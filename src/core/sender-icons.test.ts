@@ -23,6 +23,15 @@ const row = (id: string, ...addresses: string[]) =>
     )
     .join(", ")}<span class="bx0">3</span></div></td></tr>`;
 
+/**
+ * A row whose senders share one `.bA4`, as Gmail also draws them, a span with
+ * no address between each.
+ */
+const sharedRow = (id: string, ...addresses: string[]) =>
+  `<tr role="row" id="${id}"><td><div class="yW"><span class="bA4">${addresses
+    .map((address) => `<span class="yP" email="${address}">Name</span>`)
+    .join('<span class="yP">, </span>')}</span></div></td></tr>`;
+
 const list = (...rows: string[]) =>
   parseHTML(
     `<html><body><div gh="tl"><table><tbody>${rows.join("")}</tbody></table></div></body></html>`
@@ -165,7 +174,8 @@ describe(senderIconsStylesheet, () => {
       row("a2", "GRACE@EXAMPLE.COM", "linus@other.example"),
       row("b", "linus@other.example", "ada@example.com"),
       row("c", "ada@sub.example.com"),
-      row("d", "ada@notexample.com")
+      row("d", "ada@notexample.com"),
+      sharedRow("e", "linus@other.example", "ada@example.com")
     );
     const stylesheet = senderIconsStylesheet(
       new Map([
@@ -174,7 +184,7 @@ describe(senderIconsStylesheet, () => {
       ])
     );
 
-    expect(drawn(document, stylesheet)).toStrictEqual(["a1", "a2", "b"]);
+    expect(drawn(document, stylesheet)).toStrictEqual(["a1", "a2", "b", "e"]);
     expect(stylesheet).toContain(`url("${PNG}")`);
     expect(stylesheet).toContain(`url("${GIF}")`);
   });
@@ -217,11 +227,12 @@ describe("the feature's own rule", () => {
   it("keeps room before every row's first sender, whether or not it has an icon", () => {
     const document = list(
       row("a", "ada@example.com"),
-      row("b", "linus@other.example", "ada@example.com")
+      row("b", "linus@other.example", "ada@example.com"),
+      sharedRow("c", "linus@other.example", "ada@example.com")
     );
 
     expect(drawn(document, featureStylesheet("showSenderIcons"))).toStrictEqual(
-      ["a", "b"]
+      ["a", "b", "c"]
     );
   });
 });

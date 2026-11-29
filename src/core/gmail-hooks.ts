@@ -353,8 +353,11 @@ export const HOOKS: readonly Hook[] = [
     name: "sender",
     scope: "list",
     // A row's first sender, whose address Gmail keeps in `email`; a thread's
-    // other senders follow it in the same cell.
-    anchors: ['tr[role="row"] .yW > .bA4:not(.bA4 ~ .bA4) > [email]'],
+    // other senders follow it in the same cell, in a `.bA4` of their own or,
+    // live, in the first one beside it.
+    anchors: [
+      'tr[role="row"] .yW > .bA4:not(.bA4 ~ .bA4) > [email]:not([email] ~ [email])',
+    ],
     // An empty list has no row, so only a row with a sender the anchor
     // misses says it broke.
     requiredIn: [],
