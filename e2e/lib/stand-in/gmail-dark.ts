@@ -116,3 +116,26 @@ export const setGmailDark = (view: Page, dark: boolean) =>
     },
     dark ? GMAIL_DARK_PAGE : ""
   );
+
+/**
+ * Picks Gmail's theme as its picker does, which applies it 300 ms after the
+ * press (275 to 340 ms measured live), so a read only at the next frame sees
+ * the theme before it.
+ */
+export const pickGmailTheme = async (view: Page, dark: boolean) => {
+  await view.evaluate(
+    (page) => {
+      addEventListener(
+        "pointerup",
+        () => {
+          setTimeout(() => {
+            document.body.style.backgroundColor = page;
+          }, 300);
+        },
+        { once: true }
+      );
+    },
+    dark ? GMAIL_DARK_PAGE : ""
+  );
+  await view.getByRole("heading", { name: DARK_PARTS.subject }).click();
+};

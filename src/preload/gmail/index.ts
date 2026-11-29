@@ -50,6 +50,7 @@ let themeChecked = false;
 let cardsBroken = false;
 
 let themeFrame = 0;
+let themeTimer: ReturnType<typeof setTimeout> | undefined;
 
 let stopWatchingSent: (() => void) | undefined;
 
@@ -201,6 +202,19 @@ const check = (): number | undefined => {
   return undefined;
 };
 
+/**
+ * Gmail's theme picker changes the theme 275 to 340 ms after a press
+ * (measured live), so a press is read at the next frame, then after 500 ms
+ * and 1,500 ms for a slow page.
+ */
+const readPressed = () => {
+  readTheme();
+
+  if (themeChecked) {
+    tellDark(gmailDark);
+  }
+};
+
 const schedule = (delay: number) => {
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -237,13 +251,15 @@ const startChecking = () => {
       if (themeFrame === 0) {
         themeFrame = requestAnimationFrame(() => {
           themeFrame = 0;
-          readTheme();
-
-          if (themeChecked) {
-            tellDark(gmailDark);
-          }
+          readPressed();
         });
       }
+
+      clearTimeout(themeTimer);
+      themeTimer = setTimeout(() => {
+        readPressed();
+        themeTimer = setTimeout(readPressed, 1000);
+      }, 500);
     },
     { capture: true, passive: true }
   );
