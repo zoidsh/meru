@@ -44,6 +44,7 @@ export const HOOK_NAMES = [
   "darkDialogText",
   "sentNotice",
   "sentUndo",
+  "sender",
 ] as const;
 
 export type HookName = (typeof HOOK_NAMES)[number];
@@ -56,6 +57,7 @@ export type HookName = (typeof HOOK_NAMES)[number];
  * is a colour that a card sets back, a leaf paints over what it holds and so
  * never holds or sits in mail, a card holds a body or the editor, and a popup
  * is a menu or dialog of Gmail's own, or its text, never one in a message.
+ * A list hook is a part of a row of Gmail's list of mail.
  */
 export type HookScope =
   | "chrome"
@@ -66,7 +68,8 @@ export type HookScope =
   | "ink"
   | "leaf"
   | "card"
-  | "popup";
+  | "popup"
+  | "list";
 
 /**
  * One hook into Gmail's page. Every anchor applies, the most stable first;
@@ -346,6 +349,17 @@ export const HOOKS: readonly Hook[] = [
     anchors: [".vh:has(#link_vsm) #link_undo"],
     requiredIn: [],
   },
+  {
+    name: "sender",
+    scope: "list",
+    // A row's first sender, whose address Gmail keeps in `email`; a thread's
+    // other senders follow it in the same cell.
+    anchors: ['tr[role="row"] .yW > .bA4:not(.bA4 ~ .bA4) > [email]'],
+    // An empty list has no row, so only a row with a sender the anchor
+    // misses says it broke.
+    requiredIn: [],
+    witness: 'tr[role="row"]:has([email])',
+  },
 ];
 
 /** What no hide may ever take, nor anything holding it. */
@@ -441,6 +455,9 @@ const OUTSIDE_MAIL = `:not(${MESSAGE}, ${BODY}, ${EDITOR}, ${within([BODY, EDITO
 
 const OUTSIDE_MESSAGES = `:not(${MESSAGE}, ${BODY}, ${EDITOR}, ${within([MESSAGE, BODY, EDITOR])})`;
 
+/** Gmail's list of mail, which holds no message, draft or editable region. */
+const LIST = ':is([gh="tl"] *)';
+
 const GUARDS: Record<HookScope, string> = {
   chrome: HOOK_GUARD,
   message: `:is(${MESSAGE} *):not(${isOrHolds([MESSAGE, BODY, ...EDITING])}, ${within([BODY, ...EDITING])})`,
@@ -451,6 +468,7 @@ const GUARDS: Record<HookScope, string> = {
   leaf: `:not(${isOrHolds([MESSAGE, BODY, EDITOR])}, ${within([MESSAGE, BODY, EDITOR])})`,
   card: `:is(${MESSAGE} *, [data-compose-id] *):not(${MESSAGE}, ${BODY}, ${EDITOR}, :has(${MESSAGE}), ${within([BODY, EDITOR])})`,
   popup: OUTSIDE_MESSAGES,
+  list: LIST,
 };
 
 /**
@@ -471,6 +489,7 @@ const WITNESS_GUARDS: Record<HookScope, string> = {
   leaf: `:not(${AUTHORED})`,
   card: `:is(${MESSAGE} *, [data-compose-id] *):not(${within([EDITOR])})`,
   popup: `:not(${AUTHORED})`,
+  list: LIST,
 };
 
 /** What an anchor's rule and the health check both select. */
@@ -488,6 +507,7 @@ export const GMAIL_FEATURES = [
   "moveAttachmentsToTop",
   "showTrimmedContent",
   "extendDarkTheme",
+  "showSenderIcons",
 ] as const satisfies readonly SettingKey[];
 
 export type GmailFeature = (typeof GMAIL_FEATURES)[number];
@@ -670,6 +690,25 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
     }),
     paint("darkDialogText", DARK_TEXT.dialog.primary, TEXT),
     paint("darkDialogText", DARK_TEXT.dialog.link, LINK),
+  ],
+  // Room for an icon before every row's first sender, so names line up
+  // whether or not main has an icon for the domain; main's own stylesheet
+  // draws each icon in it.
+  showSenderIcons: [
+    {
+      ...paint("sender", undefined, {
+        content: '""',
+        display: "inline-block",
+        width: "16px",
+        height: "16px",
+        "margin-inline-end": "8px",
+        "vertical-align": "-3px",
+        "background-position": "center",
+        "background-size": "contain",
+        "background-repeat": "no-repeat",
+      }),
+      target: (match) => `${match}::before`,
+    },
   ],
 };
 

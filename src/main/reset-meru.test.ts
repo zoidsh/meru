@@ -219,6 +219,7 @@ const WIPED = [
   "Partitions/work/Cookies",
   "Partitions/work/Local Storage/leveldb/000003.log",
   "Preferences",
+  "Sender Icons/0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
   "Session Storage/000003.log",
   "entitlement.corrupt-1764000000000.json",
   "gmail-user-styles.css",
@@ -256,7 +257,7 @@ describe("the wipe after a reset", () => {
     await expect(tree()).resolves.toStrictEqual([...KEPT, ...WIPED].toSorted());
   });
 
-  it("deletes every profile's session, the stores, the user styles, the logs and the default session's storage, and keeps the entitlement, the caches and the downloads", async () => {
+  it("deletes every profile's session, the stores, the user styles, the sender icons, the logs and the default session's storage, and keeps the entitlement, the caches and the downloads", async () => {
     await put(RESET_MARKER);
 
     expect(wipe()).toStrictEqual({

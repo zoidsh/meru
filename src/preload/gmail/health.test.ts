@@ -20,6 +20,12 @@ const PROMO = "<div data-rp-onramp-container><p>promo</p></div>";
 const UPGRADE =
   '<header><div data-pep-id="global-pep-gmail" data-rp-onramp-container></div></header>';
 const LIST = '<div gh="tl"><table></table></div>';
+/** A row of Gmail's list, its first sender's cell as the live page draws it. */
+const senderRow = (cell: string) =>
+  `<div gh="tl"><table><tr role="row"><td>${cell}</td></tr></table></div>`;
+const SENDERS = senderRow(
+  '<div class="yW"><span class="bA4"><span email="a@example.com">A</span></span></div>'
+);
 const REFRESH = '<div act="20"></div>';
 
 const page = (body: string, hash = "#inbox") => {
@@ -42,7 +48,7 @@ describe(checkHealth, () => {
 
   it("matches every hook in an inbox that has them all", () => {
     expect(
-      checkHealth(inbox(`${PROMO}${REFRESH}${LIST}${FOOTER}`))
+      checkHealth(inbox(`${PROMO}${REFRESH}${SENDERS}${FOOTER}`))
     ).toStrictEqual({
       views: ["list"],
       hooks: {
@@ -68,8 +74,28 @@ describe(checkHealth, () => {
         darkDialogText: "absent",
         sentNotice: "absent",
         sentUndo: "absent",
+        sender: "matched",
       },
     });
+  });
+
+  it("calls the sender hook broken where a row's sender is in a cell it no longer reads, and only absent in an empty list", () => {
+    expect(checkHealth(inbox(`${REFRESH}${LIST}`)).hooks.sender).toBe("absent");
+    expect(
+      checkHealth(
+        inbox(
+          `${REFRESH}${senderRow('<div class="renamed"><span email="a@example.com">A</span></div>')}`
+        )
+      ).hooks.sender
+    ).toBe("broken");
+    // A sender outside the list's rows is no row's.
+    expect(
+      checkHealth(
+        inbox(
+          `${REFRESH}${LIST}<div class="yW"><span class="bA4"><span email="a@example.com">A</span></span></div>`
+        )
+      ).hooks.sender
+    ).toBe("absent");
   });
 
   it("calls Refresh broken in a list without it, and only absent in a thread", () => {

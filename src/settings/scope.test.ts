@@ -62,6 +62,7 @@ const APP: PageSettings = {
   hideUpgradeButton: true,
   hideInboxFooter: true,
   extendDarkTheme: true,
+  showSenderIcons: false,
   reverseConversation: false,
   moveAttachmentsToTop: false,
   showTrimmedContent: false,

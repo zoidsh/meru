@@ -75,6 +75,7 @@ export const GATED_SETTINGS: {
   reverseConversation: { capability: "gmailPageSettings", free: () => false },
   moveAttachmentsToTop: { capability: "gmailPageSettings", free: () => false },
   showTrimmedContent: { capability: "gmailPageSettings", free: () => false },
+  showSenderIcons: { capability: "gmailPageSettings", free: () => false },
   closeComposeWindowAfterSend: {
     capability: "gmailPageSettings",
     free: () => false,

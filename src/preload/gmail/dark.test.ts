@@ -168,6 +168,7 @@ const switches = (extendDarkTheme: boolean): GmailFeatures => ({
   moveAttachmentsToTop: false,
   showTrimmedContent: true,
   extendDarkTheme,
+  showSenderIcons: false,
 });
 
 describe(insertedFeatures, () => {

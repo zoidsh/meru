@@ -7,6 +7,7 @@ import { isGmailHash } from "#core/gmail-hash.ts";
 import { HOOK_NAMES } from "#core/gmail-hooks.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
+import { SENDER_DOMAINS_MAX, isSenderDomain } from "#core/sender-icons.ts";
 import { tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Ipc, IpcSender } from "#platform/ipc.ts";
@@ -27,6 +28,12 @@ export interface GmailPageDeps {
   userStyles: () => Promise<string>;
   /** The profile's label colors as a stylesheet as they are now, empty for none. */
   labelColors: (profileId: string) => string;
+  /** The icons of the senders' domains, while the setting has them on. */
+  senderIcons: {
+    on: () => boolean;
+    /** The stylesheet of the icons known now for `domains`, empty for none. */
+    stylesheet: (domains: readonly string[]) => string;
+  };
   /** Whether the compose window of its own watches for Gmail's sent notice now. */
   watchSent: (webContentsId: number) => boolean;
   /** Told of each sent notice a watching window's page reports. */
@@ -59,6 +66,7 @@ export const serveGmailContract = ({
   features,
   userStyles,
   labelColors,
+  senderIcons,
   watchSent,
   onSent,
   onHealth,
@@ -71,6 +79,13 @@ export const serveGmailContract = ({
   const reports = new Map<number, string>();
   /** The label colors each page's document holds, as last sent. */
   const colored = new Map<number, string>();
+  /**
+   * The sender domains each page's document reported, latest first, so a
+   * row from a domain it showed before gets its icon at once.
+   */
+  const domains = new Map<number, string[]>();
+  /** The sender icons' stylesheet each page's document holds, as last sent. */
+  const iconSheets = new Map<number, string>();
   /**
    * Each compose window that shook hands on Gmail's origin, by webContents,
    * with whether it was last told to watch.
@@ -118,6 +133,8 @@ export const serveGmailContract = ({
     pages.delete(webContentsId);
     reports.delete(webContentsId);
     colored.delete(webContentsId);
+    domains.delete(webContentsId);
+    iconSheets.delete(webContentsId);
     windows.delete(webContentsId);
   };
 
@@ -125,7 +142,7 @@ export const serveGmailContract = ({
 
   const refuse = (
     sender: IpcSender,
-    what: "handshake" | "health-report" | "sent-notice"
+    what: "handshake" | "health-report" | "sent-notice" | "sender-domains"
   ) => {
     log("gmail-message-refused", { message: what, ...senderFields(sender) });
     onRefused?.(sender.origin);
@@ -170,6 +187,29 @@ export const serveGmailContract = ({
 
     colored.set(webContentsId, css);
     ipc.send(webContentsId, GMAIL_CHANNELS.labelColors, css, {
+      mainFrameOrigin: gmailOrigin,
+    });
+  };
+
+  /**
+   * Sends the icons main has for the page's domains, or none while the
+   * setting is off, unless the page holds that stylesheet already.
+   */
+  const sendSenderIcons = (webContentsId: number) => {
+    if (!senderIcons.on()) {
+      domains.delete(webContentsId);
+    }
+
+    const css = senderIcons.on()
+      ? senderIcons.stylesheet(domains.get(webContentsId) ?? [])
+      : "";
+
+    if ((iconSheets.get(webContentsId) ?? "") === css) {
+      return;
+    }
+
+    iconSheets.set(webContentsId, css);
+    ipc.send(webContentsId, GMAIL_CHANNELS.senderIcons, css, {
       mainFrameOrigin: gmailOrigin,
     });
   };
@@ -246,6 +286,8 @@ export const serveGmailContract = ({
     reports.delete(sender.webContentsId);
     // A new document holds none.
     colored.delete(sender.webContentsId);
+    domains.delete(sender.webContentsId);
+    iconSheets.delete(sender.webContentsId);
     send(sender.webContentsId);
     sendLabelColors(sender.webContentsId, key.profileId);
     void sendUserStyles(sender.webContentsId);
@@ -290,6 +332,46 @@ export const serveGmailContract = ({
       ms: health.data.ms,
     });
     onHealth?.(key, health.data);
+  });
+
+  ipc.on(GMAIL_CHANNELS.senderDomains, (sender, payload) => {
+    if (!accepted(sender) || !pages.has(sender.webContentsId)) {
+      refuse(sender, "sender-domains");
+
+      return;
+    }
+
+    // A page told the setting went off may still report once.
+    if (!senderIcons.on()) {
+      return;
+    }
+
+    if (
+      !Array.isArray(payload) ||
+      payload.length > SENDER_DOMAINS_MAX ||
+      !payload.every(isSenderDomain)
+    ) {
+      // Never what it held, which names senders.
+      log("gmail-message-refused", {
+        message: "sender-domains",
+        reason: "malformed",
+      });
+
+      return;
+    }
+
+    const before = domains.get(sender.webContentsId) ?? [];
+
+    domains.set(
+      sender.webContentsId,
+      [
+        ...new Set([
+          ...payload,
+          ...before.filter((domain) => !payload.includes(domain)),
+        ]),
+      ].slice(0, SENDER_DOMAINS_MAX)
+    );
+    sendSenderIcons(sender.webContentsId);
   });
 
   ipc.on(GMAIL_CHANNELS.sent, (sender, payload) => {
@@ -394,6 +476,20 @@ export const serveGmailContract = ({
       for (const [webContentsId, key] of pages) {
         if (gmailTabOf(webContentsId)) {
           sendLabelColors(webContentsId, key.profileId);
+        } else {
+          forget(webContentsId);
+        }
+      }
+    },
+    /**
+     * Sends each page that shook hands the icons main has now for its
+     * domains, or none while the setting is off, where they differ from what
+     * it holds: as icons arrive, and as the setting or the license changes.
+     */
+    pushSenderIcons: () => {
+      for (const webContentsId of pages.keys()) {
+        if (gmailTabOf(webContentsId)) {
+          sendSenderIcons(webContentsId);
         } else {
           forget(webContentsId);
         }

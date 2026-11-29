@@ -36,6 +36,16 @@ export const GMAIL_CHANNELS = {
    */
   labelColors: "gmail:label-colors",
   /**
+   * Page to main, while `showSenderIcons` is on, as a view settles: the
+   * distinct domains of the senders its list shows, nothing else of them.
+   */
+  senderDomains: "gmail:sender-domains",
+  /**
+   * Main to page: the stylesheet that draws the icons main has for the
+   * domains the page reported, in place of the last; empty for none.
+   */
+  senderIcons: "gmail:sender-icons",
+  /**
    * Main to the page of a compose window of its own, never a tab's: `true`
    * to watch for Gmail's sent notice, `false` to stop. Without it the page
    * does nothing beyond its handshake.

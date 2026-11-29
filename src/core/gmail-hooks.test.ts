@@ -96,6 +96,7 @@ describe("the registry", () => {
       moveAttachmentsToTop: false,
       showTrimmedContent: false,
       extendDarkTheme: false,
+      showSenderIcons: false,
     });
   });
 });
@@ -112,6 +113,7 @@ describe(gmailFeatures, () => {
       moveAttachmentsToTop: true,
       showTrimmedContent: true,
       extendDarkTheme: true,
+      showSenderIcons: true,
     });
   });
 });

@@ -370,6 +370,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: false,
   }),
+  /**
+   * The icon of each sender's domain in Gmail's list and the Unified inbox,
+   * fetched by main with nothing of the account.
+   */
+  showSenderIcons: setting<boolean>({
+    schema: z.boolean(),
+    default: false,
+  }),
   /** Google's ad hosts, in every profile's pages. */
   blockAds: setting<boolean>({
     schema: z.boolean(),

@@ -7,9 +7,12 @@ import { isGmailHash } from "#core/gmail-hash.ts";
 import {
   GMAIL_FEATURES,
   featureStylesheet,
+  findHook,
+  guardedSelector,
   insertedFeatures,
 } from "#core/gmail-hooks.ts";
 import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
+import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { RECHECK_MS, checkHealth } from "./health.ts";
@@ -44,6 +47,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let lastRun = Number.NEGATIVE_INFINITY;
 let rechecked = false;
 let lastSent = "";
+let lastDomains = "";
 
 const insert = (feature: GmailFeature, on: boolean) => {
   const key = inserted.get(feature);
@@ -87,6 +91,46 @@ const readTheme = () => {
   }
 };
 
+/**
+ * Tells main the distinct domains of the first senders the list shows, when
+ * they differ from the last told, while the sender icons are on; nothing
+ * else of a row leaves the page.
+ */
+const reportSenders = () => {
+  if (!switches?.showSenderIcons) {
+    lastDomains = "";
+
+    return;
+  }
+
+  const hook = findHook("sender");
+  const domains = new Set<string>();
+
+  try {
+    for (const anchor of hook.anchors) {
+      for (const sender of document.querySelectorAll(
+        guardedSelector(hook, anchor)
+      )) {
+        const domain = senderDomain(sender.getAttribute("email") ?? "");
+
+        if (domain) {
+          domains.add(domain);
+        }
+      }
+    }
+  } catch {
+    // An anchor this engine cannot parse finds nothing, as in CSS.
+  }
+
+  const list = [...domains].slice(0, SENDER_DOMAINS_MAX);
+  const key = list.join(" ");
+
+  if (key !== lastDomains) {
+    lastDomains = key;
+    ipcRenderer.send(GMAIL_CHANNELS.senderDomains, list);
+  }
+};
+
 /** Checks the page, and says how long to wait before checking again, if at all. */
 const check = (): number | undefined => {
   const wait = lastRun + MIN_GAP_MS - performance.now();
@@ -97,6 +141,7 @@ const check = (): number | undefined => {
 
   lastRun = performance.now();
   readTheme();
+  reportSenders();
 
   const found = checkHealth({
     root: document,
@@ -189,10 +234,17 @@ ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
   switches = message;
   readTheme();
   applyAll();
+  // Main forgets a page's domains while the icons are off.
+  reportSenders();
   startChecking();
 });
 ipcRenderer.on(GMAIL_CHANNELS.catchUp, () => {
   pressRefresh(document);
+
+  // The rows Gmail's Refresh brings come with no move to hear.
+  if (switches?.showSenderIcons) {
+    schedule(SETTLE_MS);
+  }
 });
 ipcRenderer.on(GMAIL_CHANNELS.navigate, (_event, hash: unknown) => {
   if (isGmailHash(hash)) {
@@ -226,6 +278,7 @@ const replaceStylesheet = (channel: string) => {
 
 replaceStylesheet(GMAIL_CHANNELS.userStyles);
 replaceStylesheet(GMAIL_CHANNELS.labelColors);
+replaceStylesheet(GMAIL_CHANNELS.senderIcons);
 // Main sends this to a compose window of its own alone, which hears nothing
 // else, so a tab's page never watches and a window does nothing more.
 ipcRenderer.on(GMAIL_CHANNELS.watchSent, (_event, watch: unknown) => {

@@ -356,6 +356,7 @@ describe("the settings contract", () => {
       hideUpgradeButton: false,
       hideInboxFooter: true,
       extendDarkTheme: true,
+      showSenderIcons: false,
       reverseConversation: false,
       moveAttachmentsToTop: true,
       showTrimmedContent: false,

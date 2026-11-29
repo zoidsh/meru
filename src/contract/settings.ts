@@ -29,6 +29,7 @@ export const GMAIL_PAGE_KEYS = [
   "hideUpgradeButton",
   "hideInboxFooter",
   "extendDarkTheme",
+  "showSenderIcons",
   "reverseConversation",
   "moveAttachmentsToTop",
   "showTrimmedContent",

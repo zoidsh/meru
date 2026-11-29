@@ -14,6 +14,7 @@ const FEATURES = {
   moveAttachmentsToTop: false,
   showTrimmedContent: true,
   extendDarkTheme: true,
+  showSenderIcons: true,
 };
 
 describe(isGmailFeatures, () => {
@@ -66,6 +67,7 @@ describe("the health report's schema", () => {
       darkDialogText: "absent",
       sentNotice: "absent",
       sentUndo: "absent",
+      sender: "matched",
     },
     ms: 2,
   };
@@ -76,7 +78,7 @@ describe("the health report's schema", () => {
 
   it("refuses a hook it does not know, a missing one, an unknown status or view, and anything more", () => {
     for (const sample of [
-      { ...health, hooks: { ...health.hooks, sender: "matched" } },
+      { ...health, hooks: { ...health.hooks, avatar: "matched" } },
       { ...health, hooks: { footer: "broken" } },
       { ...health, hooks: { ...health.hooks, footer: "fine" } },
       { ...health, views: ["inbox"] },

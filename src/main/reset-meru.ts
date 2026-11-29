@@ -9,6 +9,7 @@ import type { UserDataFiles } from "#platform/user-data-files.ts";
 import type { Confirmation } from "#platform/window.ts";
 
 import { LOG_FILE } from "./logger.ts";
+import { SENDER_ICONS_FOLDER } from "./sender-icons.ts";
 import { SETTINGS_FILE_NAME } from "./settings.ts";
 import { STATE_FILE_NAME } from "./state-store.ts";
 import { USER_STYLES_FILE_NAME } from "./user-styles.ts";
@@ -28,6 +29,8 @@ const WIPED = [
   STATE_FILE_NAME,
   SETTINGS_FILE_NAME,
   USER_STYLES_FILE_NAME,
+  // The icons of the domains the person's mail came from.
+  SENDER_ICONS_FOLDER,
   path.dirname(LOG_FILE),
   // The default session's, which the shell, Settings and the overlay's
   // documents load in: whatever a page of ours can write there, and the

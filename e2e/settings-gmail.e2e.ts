@@ -31,6 +31,7 @@ const SWITCHES = [
   ["Hide Upgrade button", "hideUpgradeButton"],
   ["Hide inbox footer", "hideInboxFooter"],
   ["Extend Gmail's dark theme", "extendDarkTheme"],
+  ["Show sender icons", "showSenderIcons"],
   ["Newest message first", "reverseConversation"],
   ["Show attachments first", "moveAttachmentsToTop"],
   ["Show trimmed content", "showTrimmedContent"],
@@ -120,6 +121,7 @@ test("each switch shows the stored value and writes the one it is turned to", as
     hideUpgradeButton: false,
     hideInboxFooter: false,
     extendDarkTheme: false,
+    showSenderIcons: false,
     reverseConversation: true,
     moveAttachmentsToTop: false,
     showTrimmedContent: false,
@@ -159,7 +161,7 @@ test("each switch shows the stored value and writes the one it is turned to", as
     );
 });
 
-test("on a fresh profile the four Gmail appearance switches are off, and a hide switched on hides Gmail's promotions while the page stays loaded, and off shows them again", async ({
+test("on a fresh profile the five Gmail appearance switches are off, and a hide switched on hides Gmail's promotions while the page stays loaded, and off shows them again", async ({
   app,
   standIn,
 }) => {
@@ -175,7 +177,7 @@ test("on a fresh profile the four Gmail appearance switches are off, and a hide 
 
   await openGmail(page);
 
-  for (const [label] of SWITCHES.slice(0, 4)) {
+  for (const [label] of SWITCHES.slice(0, 5)) {
     // oxlint-disable-next-line no-await-in-loop -- one row after another
     await expect(switchNamed(page, label)).not.toBeChecked();
   }

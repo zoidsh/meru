@@ -35,6 +35,7 @@ const ON: GmailFeatures = {
   moveAttachmentsToTop: false,
   showTrimmedContent: true,
   extendDarkTheme: true,
+  showSenderIcons: false,
 };
 
 const HEALTH: GmailHealth = {
@@ -62,6 +63,7 @@ const HEALTH: GmailHealth = {
     darkDialogText: "matched",
     sentNotice: "matched",
     sentUndo: "matched",
+    sender: "matched",
   },
   ms: 2,
 };
@@ -78,7 +80,8 @@ const from = (
 
 const setup = (
   userStyles: () => Promise<string> = () => Promise.resolve(""),
-  labelColors: (profileId: string) => string = () => ""
+  labelColors: (profileId: string) => string = () => "",
+  senderIcons?: { on: boolean; known: Set<string> }
 ) => {
   const listeners = new Map<
     string,
@@ -148,6 +151,12 @@ const setup = (
     features: () => features,
     userStyles,
     labelColors,
+    // Stands for a stylesheet of the domains whose icon main has.
+    senderIcons: {
+      on: () => senderIcons?.on ?? false,
+      stylesheet: (domains) =>
+        domains.filter((domain) => senderIcons?.known.has(domain)).join(" "),
+    },
     watchSent: (webContentsId) => watching || waiting.has(webContentsId),
     onSent: (webContentsId, notice) => notices.push([webContentsId, notice]),
     onHealth: (key, health) => reports.push({ ...key, ...health }),
@@ -175,6 +184,8 @@ const setup = (
     shake: (sender: IpcSender) => emit(GMAIL_CHANNELS.sync, sender),
     report: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.health, sender, payload),
+    reportDomains: (sender: IpcSender, payload: unknown) =>
+      emit(GMAIL_CHANNELS.senderDomains, sender, payload),
     setFeatures: (next: GmailFeatures) => {
       features = next;
     },
@@ -601,6 +612,133 @@ describe("label colors", () => {
     await contract.profiles.updateLabelColor("a", "w", { color: "#0b8043" });
 
     expect(contract.colors()).toHaveLength(1);
+  });
+});
+
+/** The contract with the sender icons on or off, main knowing no icon yet. */
+const setupIcons = (on = true) => {
+  const icons = { on, known: new Set<string>() };
+  const contract = setup(undefined, undefined, icons);
+
+  return {
+    ...contract,
+    icons,
+    sheets: () =>
+      contract.sent
+        .filter(({ channel }) => channel === GMAIL_CHANNELS.senderIcons)
+        .map(({ to, message, options }) => {
+          expect([to, options]).toStrictEqual([
+            GMAIL_VIEW,
+            { mainFrameOrigin: GMAIL_ORIGIN },
+          ]);
+
+          return message;
+        }),
+  };
+};
+
+describe("sender icons", () => {
+  it("answers a page's domains with the icons main has, then sends the sheet again only as icons arrive", () => {
+    const contract = setupIcons();
+
+    contract.icons.known.add("a.example");
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example", "b.example"]);
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example", "b.example"]);
+    contract.page.pushSenderIcons();
+    contract.icons.known.add("b.example");
+    contract.page.pushSenderIcons();
+
+    expect(contract.sheets()).toStrictEqual([
+      "a.example",
+      "a.example b.example",
+    ]);
+  });
+
+  it("keeps the domains a document showed before, latest first, and forgets them with a new document", () => {
+    const contract = setupIcons();
+
+    contract.icons.known = new Set(["a.example", "b.example", "c.example"]);
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example", "b.example"]);
+    contract.reportDomains(from(GMAIL_VIEW), ["c.example", "a.example"]);
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportDomains(from(GMAIL_VIEW), ["c.example"]);
+
+    expect(contract.sheets()).toStrictEqual([
+      "a.example b.example",
+      "c.example a.example b.example",
+      "c.example",
+    ]);
+  });
+
+  it("takes nothing while the setting is off, and sends an empty sheet to a page holding icons once it goes off", () => {
+    const contract = setupIcons(false);
+
+    contract.icons.known.add("a.example");
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example"]);
+    contract.page.pushSenderIcons();
+    expect(contract.sheets()).toStrictEqual([]);
+
+    contract.icons.on = true;
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example"]);
+    contract.icons.on = false;
+    contract.page.pushSenderIcons();
+    contract.page.pushSenderIcons();
+    // Back on, the page reports again before it holds anything.
+    contract.icons.on = true;
+    contract.page.pushSenderIcons();
+
+    expect(contract.sheets()).toStrictEqual(["a.example", ""]);
+  });
+
+  it("refuses domains from anything but a Gmail tab's page that shook hands, and a list that is not one of host names, logging none of it", () => {
+    const contract = setupIcons();
+
+    contract.icons.known.add("a.example");
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example"]);
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportDomains(from(CALENDAR_VIEW), ["a.example"]);
+    contract.reportDomains(from(GMAIL_VIEW, { isMainFrame: false }), [
+      "a.example",
+    ]);
+    contract.reportDomains(
+      from(GMAIL_VIEW, { origin: "https://evil.example" }),
+      ["a.example"]
+    );
+    contract.reportDomains(from(GMAIL_VIEW), ["ada@a.example"]);
+    contract.reportDomains(from(GMAIL_VIEW), 'a.example"] *');
+    contract.reportDomains(
+      from(GMAIL_VIEW),
+      Array.from({ length: 201 }, (_, index) => `d${index}.example`)
+    );
+
+    expect(contract.sheets()).toStrictEqual([]);
+    expect(
+      contract.logs.filter((line) => line.startsWith("gmail-message-refused"))
+    ).toHaveLength(7);
+    expect(contract.logs.join("\n")).not.toContain("a.example");
+    expect(
+      contract.logs.filter((line) => line.includes("malformed"))
+    ).toStrictEqual(
+      Array.from(
+        { length: 3 },
+        () => "gmail-message-refused message=sender-domains reason=malformed"
+      )
+    );
+  });
+
+  it("sends nothing to a page that left Gmail or is gone", () => {
+    const contract = setupIcons();
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportDomains(from(GMAIL_VIEW), ["a.example"]);
+    contract.dropGmailView();
+    contract.icons.known.add("a.example");
+    contract.page.pushSenderIcons();
+
+    expect(contract.sheets()).toStrictEqual([]);
   });
 });
 

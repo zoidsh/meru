@@ -10,6 +10,7 @@ import { KEEP_ALIVE_TIMING, KEEP_ALIVE_URL } from "#core/keep-alive.ts";
 import type { KeepAliveTiming } from "#core/keep-alive.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
+import { SENDER_ICON_SERVICE } from "#core/sender-icons.ts";
 import { SIGN_IN_ORIGINS } from "#core/window-open.ts";
 import { capturedRelaunch } from "#platform/app.ts";
 import type { AppLifecycle } from "#platform/app.ts";
@@ -408,6 +409,16 @@ export const saveFilePicker = () =>
  */
 export const pathOpener = () =>
   MERU_E2E_BUILD ? createCapturedPathOpener() : createPathOpener();
+
+/**
+ * Google's favicon service, or for the suite's build its test's stand-in on
+ * loopback, else a port where nothing listens: the real service is off this
+ * machine.
+ */
+export const senderIconService = () =>
+  MERU_E2E_BUILD
+    ? (process.env.MERU_TEST_SENDER_ICONS_URL ?? "http://127.0.0.1:1/")
+    : SENDER_ICON_SERVICE;
 
 /** GitHub's list of releases, or the stand-in the suite's test answers. */
 export const releasesSource = () =>

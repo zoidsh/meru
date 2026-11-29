@@ -239,6 +239,20 @@ export const GmailPage = () => {
                   "Description of the Extend Gmail's dark theme switch in Settings; Dark is the name of the theme chosen in Gmail's own settings, as Gmail writes it",
               })
             ),
+            switchRow(
+              "showSenderIcons",
+              t({
+                message: "Show sender icons",
+                comment:
+                  "Label of the switch in Settings that shows a small icon of each sender's website beside their name, in Gmail's list of emails and in Meru's Unified inbox",
+              }),
+              t({
+                message:
+                  "Shows each sender's website icon in your inbox. Meru fetches the icons itself, without your account.",
+                comment:
+                  "Description of the Show sender icons switch in Settings; the icon is the small logo of the website the sender's email address belongs to; Meru downloads each icon itself, without the person's Google account or anything of it",
+              })
+            ),
           ]}
         </Rows>
       </SettingGroup>

@@ -2939,6 +2939,11 @@ msgstr "Show preview"
 msgid "Show sender"
 msgstr "Show sender"
 
+#. Label of the switch in Settings that shows a small icon of each sender's website beside their name, in Gmail's list of emails and in Meru's Unified inbox
+#: src/settings/gmail-page.tsx
+msgid "Show sender icons"
+msgstr "Show sender icons"
+
 #. Tooltip of the title bar button that shows the list of tabs down the left of the window
 #: src/shell/titlebar.tsx
 msgid "Show sidebar"
@@ -2985,6 +2990,11 @@ msgstr "Shows attachments above the message instead of below it."
 #: src/settings/gmail-page.tsx
 msgid "Shows codes even when Do Not Disturb or quiet hours are on."
 msgstr "Shows codes even when Do Not Disturb or quiet hours are on."
+
+#. Description of the Show sender icons switch in Settings; the icon is the small logo of the website the sender's email address belongs to; Meru downloads each icon itself, without the person's Google account or anything of it
+#: src/settings/gmail-page.tsx
+msgid "Shows each sender's website icon in your inbox. Meru fetches the icons itself, without your account."
+msgstr "Shows each sender's website icon in your inbox. Meru fetches the icons itself, without your account."
 
 #. Description of the Show unread count switch in Settings on Windows and Linux
 #: src/settings/notifications-page.tsx

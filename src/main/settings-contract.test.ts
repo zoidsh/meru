@@ -811,6 +811,7 @@ describe("the Settings window's Gmail page", () => {
       hideUpgradeButton: false,
       hideInboxFooter: false,
       extendDarkTheme: false,
+      showSenderIcons: false,
       reverseConversation: false,
       moveAttachmentsToTop: false,
       showTrimmedContent: false,

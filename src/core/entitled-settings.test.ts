@@ -158,7 +158,9 @@ describe(entitledSetting, () => {
       moveAttachmentsToTop: false,
       showTrimmedContent: false,
       extendDarkTheme: false,
+      showSenderIcons: false,
     });
+    expect(settingWritable("showSenderIcons", free)).toBeFalsy();
     expect(
       gmailFeatures((feature) => entitledSetting(feature, true, pro))
     ).toStrictEqual(gmailFeatures(() => true));

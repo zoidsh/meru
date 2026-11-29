@@ -6,6 +6,7 @@ import type { App } from "#core/apps.ts";
 import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-hooks.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import type { Log } from "#core/log.ts";
+import { senderIconsStylesheet } from "#core/sender-icons.ts";
 import { gmailOwnWindow, profilePartition } from "#core/state.ts";
 import { findTab } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
@@ -27,6 +28,7 @@ import { createMailActions } from "../mail-actions.ts";
 import type { MailPoller } from "../mail.ts";
 import type { Overlays } from "../overlay.ts";
 import type { Profiles } from "../profiles.ts";
+import type { SenderIcons } from "../sender-icons.ts";
 import type { SenderRegistry } from "../senders.ts";
 import { createSentCompose } from "../sent-compose.ts";
 import type { SettingsStore } from "../settings.ts";
@@ -38,6 +40,7 @@ import {
   createUserStyles,
 } from "../user-styles.ts";
 import { revealWindow } from "../windows.ts";
+import { wireSenderIcons } from "./sender-icons.ts";
 import { exposeSettingsToSuite, gmailPageCapture } from "./test-build.ts";
 
 /**
@@ -52,12 +55,14 @@ const serveGmailPage = ({
   profiles,
   settings,
   userStyles,
+  senderIcons,
   overlays,
   background,
   mainWindow,
   log,
 }: {
   log: Log;
+  senderIcons: SenderIcons;
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   gmailOrigin: string | undefined;
   senders: SenderRegistry;
@@ -105,6 +110,12 @@ const serveGmailPage = ({
     // The run's view of the state, which holds none on the free version.
     labelColors: (profileId) =>
       profileLabelColorsStylesheet(profiles.get(), profileId),
+    senderIcons: {
+      // Off on the free version, which the license's recheck tells.
+      on: () => settings.get("showSenderIcons"),
+      stylesheet: (domains) =>
+        senderIconsStylesheet(senderIcons.icons(domains)),
+    },
     // A window already waiting on its send finishes as it started.
     watchSent: (webContentsId) =>
       settings.get("closeComposeWindowAfterSend") ||
@@ -124,6 +135,8 @@ const serveGmailPage = ({
     settings.onChange(feature, gmailPage.push);
   }
 
+  settings.onChange("showSenderIcons", gmailPage.pushSenderIcons);
+  senderIcons.onChange(gmailPage.pushSenderIcons);
   settings.onChange("closeComposeWindowAfterSend", gmailPage.pushWatch);
   // A license's recheck tells these listeners too.
   profiles.onChange(gmailPage.pushLabelColors);
@@ -199,6 +212,10 @@ export const wireGmail = ({
     home: gmailHome,
     log,
   });
+  const senderIcons = wireSenderIcons({
+    userDataPath: lifecycle.userDataPath,
+    log,
+  });
   const gmailPage = serveGmailPage({
     gmailOrigin,
     senders,
@@ -213,6 +230,7 @@ export const wireGmail = ({
       log,
       allowed: () => entitlement.can("userStyles"),
     }),
+    senderIcons,
     overlays,
     background,
     mainWindow,
