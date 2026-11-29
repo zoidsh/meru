@@ -227,6 +227,11 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: false,
   }),
+  /** A download that finishes or fails says so in a notification. */
+  downloadsNotification: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
   /** Light or dark for every window of Meru, or as the system is. */
   theme: setting<ThemeChoice>({
     schema: z.enum(THEMES),

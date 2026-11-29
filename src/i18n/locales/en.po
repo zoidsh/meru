@@ -2144,6 +2144,11 @@ msgstr "Not signed in"
 msgid "Notifications"
 msgstr "Notifications"
 
+#. Label of the switch in Settings that shows a system notification when a download finishes or fails
+#: src/settings/general-page.tsx
+msgid "Notify when a download finishes"
+msgstr "Notify when a download finishes"
+
 #. A switch's value under All profiles in the Settings caption under a profile's own value: For all profiles, it's Off.
 #: src/settings/scope.ts
 msgid "Off"

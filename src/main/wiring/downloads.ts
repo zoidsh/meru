@@ -3,11 +3,11 @@ import { leavesViewFree } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
 import { profilePartition } from "#core/state.ts";
 import { createDownloadSessions } from "#platform/downloads.ts";
-import type { Notifier } from "#platform/notifications.ts";
 
 import { createDownloadNotifications } from "../download-notifications.ts";
 import { createDownloads } from "../downloads.ts";
 import type { Focus } from "../focus.ts";
+import type { SoundingNotifier } from "../notification-sounds.ts";
 import type { Overlays } from "../overlay.ts";
 import type { OwnWindows } from "../own-windows.ts";
 import type { Profiles } from "../profiles.ts";
@@ -47,7 +47,7 @@ export const wireDownloads = ({
   overlays: Overlays;
   ownWindows: OwnWindows;
   focus: Focus;
-  notifier: Notifier;
+  notifier: SoundingNotifier;
   newId: () => string;
   log: Log;
 }) => {
@@ -93,7 +93,7 @@ export const wireDownloads = ({
   const notifications = createDownloadNotifications({
     notifier,
     isMacOS,
-    quiet: background,
+    enabled: () => settings.get("downloadsNotification"),
     quietHours: () => settings.get("quietHours"),
     doNotDisturb: () => profiles.get().doNotDisturb,
     now: () => new Date(),

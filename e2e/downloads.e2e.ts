@@ -13,8 +13,10 @@ import {
   isDrawn,
   readListHighlight,
   readMenuItem,
+  readSounds,
   readState,
   test,
+  writeSettings,
   writeState,
 } from "./lib/app.ts";
 import {
@@ -431,11 +433,13 @@ test("lists a download whose connection drops as failed, with no partial file le
   await expect.poll(() => readdir(folder)).toStrictEqual([]);
 });
 
-test("tells of a finished download, whose button shows the file in its folder, and of a failed one, which opens the card", async ({
+test("tells of a finished download with the other notifications' sound, its button showing the file in its folder, and of a failed one, which opens the card", async ({
   launchApp,
   userDataDir,
   standIn,
 }) => {
+  await writeSettings(userDataDir, { notificationSoundVolume: 0.5 });
+
   const { app, download, overlay, folder } = await launch(
     launchApp,
     userDataDir,
@@ -452,6 +456,7 @@ test("tells of a finished download, whose button shows the file in its folder, a
     .toStrictEqual([
       { title: `Downloaded ${finished}`, body: "", actions: [label] },
     ]);
+  expect(await readSounds(app)).toStrictEqual([{ sound: "nod", volume: 0.5 }]);
   await actOnNotification(app, 0, 0);
   await expect
     .poll(() => readShown(app))
@@ -497,6 +502,33 @@ test("closes a tab a link opened only to download, the file saved and Gmail sele
     .toBe(true);
 });
 
+test("tells of no download, finished or failed, with its switch off, and plays nothing", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeSettings(userDataDir, { downloadsNotification: false });
+
+  const { app, shell, download, overlay } = await launch(
+    launchApp,
+    userDataDir,
+    standIn
+  );
+
+  await download("small");
+  await download("broken");
+  standIn.releaseDownload("broken");
+  await openCard(shell, overlay);
+  await expect(row(overlay, DOWNLOAD_FILES.broken.name)).toContainText(
+    "Failed · now"
+  );
+  await expect(row(overlay, DOWNLOAD_FILES.small.name)).toContainText("now");
+  expect([await readNotifications(app), await readSounds(app)]).toStrictEqual([
+    [],
+    [],
+  ]);
+});
+
 test("holds a download's notification under Do Not Disturb", async ({
   launchApp,
   userDataDir,
@@ -513,7 +545,10 @@ test("holds a download's notification under Do Not Disturb", async ({
   await download("small");
   await openCard(shell, overlay);
   await expect(row(overlay, DOWNLOAD_FILES.small.name)).toContainText("now");
-  expect(await readNotifications(app)).toStrictEqual([]);
+  expect([await readNotifications(app), await readSounds(app)]).toStrictEqual([
+    [],
+    [],
+  ]);
 });
 
 test("reads a finished file no longer in its folder as moved or deleted, and opens one that is", async ({

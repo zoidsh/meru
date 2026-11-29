@@ -17,7 +17,8 @@ import { settingsCalls, useSettingsState } from "./sync.ts";
 type SwitchKey =
   | "openInBackground"
   | "downloadsSaveAs"
-  | "downloadsShowInFolder";
+  | "downloadsShowInFolder"
+  | "downloadsNotification";
 
 const platform = () => document.documentElement.dataset.platform;
 
@@ -343,6 +344,14 @@ export const GeneralPage = () => {
                   comment:
                     "Label of the switch in Settings on Linux that shows each finished download in the desktop's file manager",
                 }),
+            }),
+            switchRow({
+              key: "downloadsNotification",
+              label: t({
+                message: "Notify when a download finishes",
+                comment:
+                  "Label of the switch in Settings that shows a system notification when a download finishes or fails",
+              }),
             }),
           ]}
         </Rows>

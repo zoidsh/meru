@@ -5,15 +5,16 @@ import type { Log } from "#core/log.ts";
 import { decideNotification, momentOf } from "#core/notification-gate.ts";
 import type { QuietWindow } from "#core/notification-gate.ts";
 import type { DoNotDisturb } from "#core/state.ts";
-import type { Notifier } from "#platform/notifications.ts";
 
 import type { EndedDownload } from "./downloads.ts";
+import type { SoundingNotifier } from "./notification-sounds.ts";
 
 export interface DownloadNotificationsDeps {
-  notifier: Notifier;
+  /** Shared with every other kind, so their sounds keep one quiet period. */
+  notifier: SoundingNotifier;
   isMacOS: boolean;
-  /** Every notification shown silent, as under the background flag. */
-  quiet: boolean;
+  /** Download notifications' switch, read as each download ends. */
+  enabled: () => boolean;
   quietHours: () => readonly QuietWindow[];
   /** As the state holds it; one that has ended holds nothing. */
   doNotDisturb: () => DoNotDisturb | undefined;
@@ -28,13 +29,14 @@ export interface DownloadNotificationsDeps {
 /**
  * Tells of each download that finished, "Downloaded" and its name, choosing
  * which shows the file in its folder, and of each that failed, which shows
- * the list; one cancelled tells nothing. Quiet hours and Do Not Disturb hold
- * both.
+ * the list; one cancelled tells nothing. Each plays the sound of every
+ * notification that is not new mail. The switch, quiet hours and Do Not
+ * Disturb hold both, sound and all.
  */
 export const createDownloadNotifications = ({
   notifier,
   isMacOS,
-  quiet,
+  enabled,
   quietHours,
   doNotDisturb,
   now,
@@ -49,9 +51,7 @@ export const createDownloadNotifications = ({
 
     const decision = decideNotification({
       kind: "download",
-      // Notification when a download completes, its own setting, is on
-      // until the Settings window lets it be turned off.
-      notifications: true,
+      notifications: enabled(),
       quietHours: quietHours(),
       doNotDisturb: doNotDisturb(),
       now: momentOf(now()),
@@ -72,9 +72,9 @@ export const createDownloadNotifications = ({
               "Title of the system notification when a download stops before it is done; the file's name is its text",
           }),
           body: fileName,
-          silent: quiet,
         },
-        { onClick: showList, onGone: noop }
+        { onClick: showList, onGone: noop },
+        { role: "other" }
       );
 
       return;
@@ -105,9 +105,9 @@ export const createDownloadNotifications = ({
                   "Button on the Windows and Linux notification of a finished download that shows the file in its folder",
               }),
         ],
-        silent: quiet,
       },
-      { onClick: show, onAction: show, onGone: noop }
+      { onClick: show, onAction: show, onGone: noop },
+      { role: "other" }
     );
   },
 });

@@ -861,6 +861,7 @@ describe("the Settings window's General page", () => {
     await app.handlers.update({ key: "openInBackground", value: true });
     await app.handlers.update({ key: "downloadsSaveAs", value: true });
     await app.handlers.update({ key: "downloadsShowInFolder", value: true });
+    await app.handlers.update({ key: "downloadsNotification", value: false });
 
     expect([before, app.saved.at(-1)]).toStrictEqual([
       {
@@ -869,12 +870,14 @@ describe("the Settings window's General page", () => {
         openInBackground: false,
         downloadsSaveAs: false,
         downloadsShowInFolder: false,
+        downloadsNotification: true,
       },
       {
         version: 1,
         openInBackground: true,
         downloadsSaveAs: true,
         downloadsShowInFolder: true,
+        downloadsNotification: false,
       },
     ]);
     app.dispose();

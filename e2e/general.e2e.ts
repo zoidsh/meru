@@ -298,6 +298,8 @@ const FILE_MANAGER_SWITCH =
     win32: "Show files in File Explorer when done",
   }[process.platform as string] ?? "Show files in the file manager when done";
 
+const NOTIFY_SWITCH = "Notify when a download finishes";
+
 /** Each value the test build's login item was asked to take, in order. */
 const loginItemCalls = (app: ElectronApplication) =>
   app.evaluate(
@@ -381,7 +383,7 @@ test.describe("the General page", () => {
       .not.toHaveProperty("openAtLogin");
   });
 
-  test("each switch writes its setting, and the values survive a relaunch, Open in the background then starting Meru hidden", async ({
+  test("each switch writes its setting, and the values survive a relaunch, Open in the background then starting Meru hidden, download notifications off", async ({
     launchApp,
     userDataDir,
   }) => {
@@ -399,6 +401,8 @@ test.describe("the General page", () => {
       await switchNamed(page, name).click();
     }
 
+    await expect(switchNamed(page, NOTIFY_SWITCH)).toBeChecked();
+    await switchNamed(page, NOTIFY_SWITCH).click();
     await expect
       .poll(() => readSettings(userDataDir))
       .toStrictEqual({
@@ -406,6 +410,7 @@ test.describe("the General page", () => {
         openInBackground: true,
         downloadsSaveAs: true,
         downloadsShowInFolder: true,
+        downloadsNotification: false,
       });
 
     await app.close();
@@ -428,6 +433,7 @@ test.describe("the General page", () => {
       // oxlint-disable-next-line no-await-in-loop -- one switch after another
       await expect(switchNamed(reopened, name)).toBeChecked();
     }
+    await expect(switchNamed(reopened, NOTIFY_SWITCH)).not.toBeChecked();
   });
 
   test("Change… picks the folder through the picker, opened where downloads go now, a cancel changes nothing, and a download lands there", async ({
