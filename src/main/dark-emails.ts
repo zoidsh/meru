@@ -20,6 +20,11 @@ export interface DarkEmailsDeps {
   log: Log;
 }
 
+/** One insert of main's sheet, whose key comes back later. */
+interface Sheet {
+  key?: string;
+}
+
 interface Page {
   key: TabKey;
   /** A window the tab opened, whose page no layer reaches. */
@@ -33,11 +38,8 @@ interface Page {
    * from the start of a navigation off it until the page settles again.
    */
   darkable: boolean;
-  /**
-   * The key of the stylesheet the document holds, empty while it is being
-   * inserted, none before.
-   */
-  css: string | undefined;
+  /** The sheet the document holds or is being given, none before. */
+  sheet: Sheet | undefined;
 }
 
 /**
@@ -92,11 +94,15 @@ export const createDarkEmails = ({
     }
   };
 
+  /** A sheet let go of before its key came back is removed as it comes. */
   const insert = async (webContentsId: number, page: Page) => {
-    let css: string;
+    const sheet: Sheet = {};
+    let key: string;
+
+    page.sheet = sheet;
 
     try {
-      css = await debuggers.insertCSS(
+      key = await debuggers.insertCSS(
         webContentsId,
         page.window ? popOutAutoDarkStylesheet() : AUTO_DARK_ROOT
       );
@@ -106,10 +112,10 @@ export const createDarkEmails = ({
       return;
     }
 
-    if (page.attached && pages.get(webContentsId) === page) {
-      page.css = css;
+    if (page.sheet === sheet && pages.get(webContentsId) === page) {
+      sheet.key = key;
     } else {
-      await remove(webContentsId, css);
+      await remove(webContentsId, key);
     }
   };
 
@@ -141,8 +147,7 @@ export const createDarkEmails = ({
       void override(webContentsId, page);
     }
 
-    if (page.css === undefined) {
-      page.css = "";
+    if (!page.sheet) {
       void insert(webContentsId, page);
     }
   };
@@ -155,12 +160,12 @@ export const createDarkEmails = ({
     page.attached = false;
     debuggers.detach(webContentsId);
 
-    const { css } = page;
+    const key = page.sheet?.key;
 
-    page.css = undefined;
+    page.sheet = undefined;
 
-    if (css) {
-      void remove(webContentsId, css);
+    if (key !== undefined) {
+      void remove(webContentsId, key);
     }
   };
 
@@ -181,7 +186,7 @@ export const createDarkEmails = ({
 
     if (event.kind === "navigated") {
       // A new document holds no sheet of ours.
-      page.css = undefined;
+      page.sheet = undefined;
       page.committed = parse(event.url) !== undefined;
       page.darkable = page.committed;
       settle(webContentsId, page);
@@ -230,7 +235,7 @@ export const createDarkEmails = ({
           attached: false,
           committed: false,
           darkable: false,
-          css: undefined,
+          sheet: undefined,
         });
       }
     },

@@ -355,6 +355,22 @@ describe(createDarkEmails, () => {
     expect(fake.darkened(1)).toBeTruthy();
   });
 
+  it("removes a sheet whose key comes back after the switch went off and on, leaving the document one sheet", async () => {
+    const context = setup();
+    const { fake, darkEmails, setSwitch } = context;
+
+    fake.add(1);
+    darkEmails.track(1, tab());
+    fake.navigate(1, INBOX);
+    darkEmails.gmailDark(TAB, true);
+    setSwitch(false);
+    setSwitch(true);
+    await settled();
+
+    expect(fake.darkened(1)).toBeTruthy();
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+  });
+
   it("lets go when the page says Gmail is light, and attaches again when it says Dark", async () => {
     const context = setup();
     const { fake, darkEmails } = context;
