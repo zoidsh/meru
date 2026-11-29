@@ -592,4 +592,28 @@ describe(createDarkEmails, () => {
     expect(fake.sheets(5)).toStrictEqual([popOutAutoDarkStylesheet()]);
     expect(fake.page(7).attaches).toBe(0);
   });
+
+  it("leaves Gmail's print view, its View entire message and an attachment's window as Gmail draws them", async () => {
+    const context = setup();
+    const { fake, darkEmails } = context;
+    const windows = [
+      `${GMAIL}/mail/u/0/?ik=a1&view=pt&search=all&permthid=thread-f:1&simpl=msg-f:1`,
+      `${GMAIL}/mail/u/0/?ui=2&ik=a1&view=lg&permmsgid=msg-a:r1`,
+      `${GMAIL}/mail/u/0/popout?ver=1#attid%3D0.1`,
+    ];
+
+    await darkTab(context);
+
+    for (const [index, url] of windows.entries()) {
+      fake.add(10 + index);
+      darkEmails.track(10 + index, window(url));
+      fake.navigate(10 + index, url);
+    }
+
+    await settled();
+
+    expect(
+      windows.map((_url, index) => fake.page(10 + index).attaches)
+    ).toStrictEqual([0, 0, 0]);
+  });
 });

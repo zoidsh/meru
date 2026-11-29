@@ -56,8 +56,8 @@ interface Page {
 
 /**
  * Chromium's auto dark for the mail in Gmail's pages: the debugger of each
- * page of a Gmail tab, and of each window it opens on Gmail's origin, turns
- * it on while the switch is on and the tab's page last said Gmail is
+ * page of a Gmail tab, and of each compose or conversation window it opens,
+ * turns it on while the switch is on and the tab's page last said Gmail is
  * Dark, and a stylesheet at each document keeps Gmail's own page out, so only
  * what the layer, or a window's own sheet, opts in is darkened. Chromium keeps
  * the override across the web contents' reloads and processes, so it is sent
@@ -80,6 +80,21 @@ export const createDarkEmails = ({
     const parsed = URL.parse(url);
 
     return parsed?.origin === gmailOrigin ? parsed : undefined;
+  };
+
+  /**
+   * Gmail's page, or a window of its compose or a conversation. Its print
+   * view, "View entire message" (each a `view`) and an attachment's window
+   * stay as Gmail draws them.
+   */
+  const darkens = (page: Page, url: string) => {
+    const parsed = parse(url);
+
+    return (
+      parsed !== undefined &&
+      (!page.window ||
+        (!parsed.searchParams.has("view") && !parsed.hash.includes("attid")))
+    );
   };
 
   const wanted = (page: Page) =>
@@ -204,7 +219,7 @@ export const createDarkEmails = ({
     if (event.kind === "navigated") {
       // A new document holds no sheet of ours.
       page.sheet = undefined;
-      page.committed = parse(event.url) !== undefined;
+      page.committed = darkens(page, event.url);
       page.darkable = page.committed;
       settle(webContentsId, page);
     } else if (event.kind === "leaving") {
