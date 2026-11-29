@@ -285,6 +285,29 @@ test("darkens the inline reply's frame around its darkened editor, as the docked
   await expect.poll(() => paintedGrey(app, view, frame)).toBe(WHITE);
 });
 
+test("lets the debugger go at the press that turns Gmail light, with no move between views", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+
+  await setDarkTheme(app, true);
+  await openSwatchedThread(view);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
+  // Past the document's first check, and every check its move scheduled.
+  await delay(2500);
+
+  // Gmail's theme picker: the page turns light, and nothing moves.
+  await view.evaluate(() => {
+    document.body.style.backgroundColor = "";
+  });
+  await view.getByRole("heading", { name: DARK_PARTS.subject }).click();
+
+  await expect
+    .poll(() => debuggerAttached(app, standIn.url), { timeout: 1000 })
+    .toBe(false);
+});
+
 test("attaches nothing while Gmail is light, the switch on", async ({
   app,
   standIn,
