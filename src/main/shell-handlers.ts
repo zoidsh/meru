@@ -10,6 +10,7 @@ import { openableApps, splittableApps } from "#core/open-app.ts";
 import type { Overlay } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
 import { profileColor } from "#core/profile-color.ts";
+import { savedSearches as listSavedSearches } from "#core/saved-searches.ts";
 import { splitBoxes, splitRoomy } from "#core/split.ts";
 import {
   enabledProfiles,
@@ -29,6 +30,7 @@ import type { ContextMenuItem } from "#platform/context-menu.ts";
 import type { AppWindow } from "#platform/window.ts";
 
 import type { Bookmarks } from "./bookmarks.ts";
+import { savedSearchOpenId } from "./commands.ts";
 import type { Command } from "./commands.ts";
 import type { Downloads } from "./downloads.ts";
 import type { Find } from "./find.ts";
@@ -42,6 +44,7 @@ import { profileDisplayName } from "./profile-copy.ts";
 import type { ProfileMenu } from "./profile-menu.ts";
 import type { ProfileQuestion } from "./profile-question.ts";
 import type { Profiles } from "./profiles.ts";
+import type { SavedSearchesOverlay } from "./saved-searches-overlay.ts";
 import type { ScreenPicker } from "./screen-picker.ts";
 import type { SentCompose } from "./sent-compose.ts";
 import type { LaunchHandlers, ShellHandlers } from "./shell-ipc.ts";
@@ -96,6 +99,7 @@ export interface ShellHandlersDeps {
   profileQuestion: Pick<ProfileQuestion, "answer">;
   sentCompose: Pick<SentCompose, "undo">;
   openApp: Pick<OpenApp, "choose" | "chooseBookmark" | "removeBookmark">;
+  savedSearches: Pick<SavedSearchesOverlay, "choose">;
   bookmarks: Pick<Bookmarks, "toggle">;
   tabMenu: Pick<TabMenu, "open" | "openOwnWindow">;
   panes: Pick<PaneResizer, "resize" | "evenOut">;
@@ -209,7 +213,7 @@ const shellNotice = (
 /** An overlay over a profile, which shows nothing once that profile is gone. */
 const shellProfileOverlay = (
   state: State,
-  overlay: Extract<Overlay, { kind: "open-app" }>,
+  overlay: Extract<Overlay, { kind: "open-app" | "saved-searches" }>,
   apps: readonly App[],
   bookmarkRows: (profileId: string) => BookmarkRows
 ): ShellState["overlay"] => {
@@ -219,6 +223,16 @@ const shellProfileOverlay = (
 
   if (!profile) {
     return { kind: "none" };
+  }
+
+  if (overlay.kind === "saved-searches") {
+    return {
+      kind: "saved-searches",
+      profileId: profile.id,
+      searches: listSavedSearches(state, profile.id).map(
+        ({ id, label, query }) => ({ id, label: label?.trim() || null, query })
+      ),
+    };
   }
 
   return {
@@ -364,6 +378,7 @@ export const createShellHandlers = ({
   profileQuestion,
   sentCompose,
   openApp,
+  savedSearches,
   bookmarks,
   tabMenu,
   panes,
@@ -642,6 +657,19 @@ export const createShellHandlers = ({
     },
     toggleOpenApp: () => {
       runCommand("app.open");
+
+      return Promise.resolve();
+    },
+    toggleSavedSearches: () => {
+      runCommand("savedSearches.toggle");
+
+      return Promise.resolve();
+    },
+    // What the search's menu item runs, so the two never differ.
+    runSavedSearch: ({ id }) => {
+      if (savedSearches.choose(id)) {
+        runCommand(savedSearchOpenId(id));
+      }
 
       return Promise.resolve();
     },

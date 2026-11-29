@@ -538,6 +538,8 @@ export const buildMenuTemplate = ({
             "Submenu of the Mail menu listing the selected profile's saved Gmail searches, each of which runs its search",
         }),
         submenu: [
+          ...item("savedSearches.toggle"),
+          separator,
           ...(searches.length > 0
             ? searches.map(({ open }) => commandItem(open, undefined, true))
             : [
@@ -771,11 +773,15 @@ export const createApplicationMenu = ({
 
   return {
     /**
-     * Runs the command with `id`, as its menu item would; one the run's
-     * Meru Pro refuses is refused into the log, as its item is disabled.
+     * Runs the command with `id`, a saved search's among them, as its menu
+     * item would; one the run's Meru Pro refuses is refused into the log, as
+     * its item is disabled.
      */
     runCommand: (id: string) => {
-      const command = commands().find((candidate) => candidate.id === id);
+      const command: Command | undefined =
+        commands().find((candidate) => candidate.id === id) ??
+        savedSearchCommands(context().state).find(({ open }) => open.id === id)
+          ?.open;
 
       if (command && needsPro(command, context())) {
         log("command-refused", {

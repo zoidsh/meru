@@ -119,6 +119,7 @@ describe(readShortcuts, () => {
       ],
       [
         ["Compose", "None"],
+        ["Show Saved Searches", "⌃ ⇧ S"],
         ["Save Current Search", "None"],
         ["Gmail Settings", "⌃ ⌘ ,"],
       ],
@@ -211,6 +212,7 @@ describe(readShortcuts, () => {
         ],
         [
           ["Compose", "None"],
+          ["Show Saved Searches", "Ctrl Shift /"],
           ["Save Current Search", "None"],
           ["Gmail Settings", "Ctrl Alt Shift ,"],
         ],

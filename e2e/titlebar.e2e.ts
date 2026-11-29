@@ -332,6 +332,7 @@ test("at its smallest, with the sidebar hidden and two profiles, every titlebar 
     "Reload",
     "New tab",
     "Unified inbox",
+    "Saved searches",
     "Downloads",
     "Do Not Disturb",
   ]) {

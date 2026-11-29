@@ -377,6 +377,7 @@ describe("the settings contract", () => {
       profileTint: false,
       titlebarNewTab: true,
       titlebarUnifiedInbox: false,
+      titlebarSavedSearches: false,
       titlebarDownloads: true,
       titlebarDoNotDisturb: false,
       dockIcon: false,

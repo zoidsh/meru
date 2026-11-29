@@ -261,6 +261,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  /**
+   * Whether the titlebar shows Saved searches, which it does only while
+   * Gmail is the active tab.
+   */
+  titlebarSavedSearches: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
   /** Whether the titlebar shows Downloads and the progress it draws. */
   titlebarDownloads: setting<boolean>({
     schema: z.boolean(),

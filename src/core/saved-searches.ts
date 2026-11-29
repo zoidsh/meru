@@ -249,3 +249,22 @@ export const removeSavedSearch = (
         return entries.filter((_, at) => at !== index);
       })
     : undefined;
+
+/**
+ * Those whose name or query holds what was typed, in any case, in their
+ * order; every one for nothing typed.
+ */
+export const filterSavedSearches = <
+  Listed extends { label: string | null; query: string },
+>(
+  searches: readonly Listed[],
+  typed: string
+): Listed[] => {
+  const wanted = typed.trim().toLocaleLowerCase();
+
+  return searches.filter(({ label, query }) =>
+    [label ?? "", query].some((text) =>
+      text.toLocaleLowerCase().includes(wanted)
+    )
+  );
+};

@@ -138,6 +138,7 @@ test("each title bar button switch hides and returns its button, its command sti
   for (const [key, name, command] of [
     ["titlebarNewTab", "New tab", "app.open"],
     ["titlebarUnifiedInbox", "Unified inbox", "inbox.toggle"],
+    ["titlebarSavedSearches", "Saved searches", "savedSearches.toggle"],
     ["titlebarDownloads", "Downloads", "downloads.toggle"],
   ] as const) {
     const button = titlebar.getByRole("button", { name, exact: true });
@@ -204,6 +205,7 @@ test("the Downloads switch hides the button in a tab's own window too, the only 
   for (const key of [
     "titlebarNewTab",
     "titlebarUnifiedInbox",
+    "titlebarSavedSearches",
     "titlebarDoNotDisturb",
     "titlebarDownloads",
   ]) {
@@ -323,12 +325,13 @@ const themeMenu = (page: Page) => page.getByRole("combobox", { name: "Theme" });
 const BUTTONS = [
   "New tab",
   "Unified inbox",
+  "Saved searches",
   "Downloads",
   "Do Not Disturb",
 ] as const;
 
 test.describe("the Appearance page", () => {
-  test("is second in the sidebar, after General and before Menu Bar & Dock, with no scopes and no Saved searches row", async ({
+  test("is second in the sidebar, after General and before Menu Bar & Dock, with no scopes, its title bar switches in the title bar's order", async ({
     app,
   }) => {
     const page = await openAppearance(app);
@@ -344,7 +347,20 @@ test.describe("the Appearance page", () => {
     await expect(
       page.getByRole("group", { name: "Title bar buttons" })
     ).toBeVisible();
-    await expect(switchNamed(page, "Saved searches")).toHaveCount(0);
+    const switches = page
+      .getByRole("group", { name: "Title bar buttons" })
+      .getByRole("switch");
+
+    await expect(switches).toHaveCount(BUTTONS.length);
+
+    for (const [index, name] of BUTTONS.entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- one switch after another
+      await expect(switches.nth(index)).toHaveAccessibleName(name);
+    }
+
+    await expect(
+      switchNamed(page, "Saved searches")
+    ).toHaveAccessibleDescription("Shows only when Gmail is open.");
   });
 
   test("Theme changes the Settings window and the main window", async ({

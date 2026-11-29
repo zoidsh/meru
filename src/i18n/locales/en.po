@@ -2101,6 +2101,16 @@ msgstr "No results."
 msgid "No Saved Searches"
 msgstr "No Saved Searches"
 
+#. Said in the Saved searches card when no saved search's name or query holds what was typed
+#: src/shell/saved-searches.tsx
+msgid "No saved searches found."
+msgstr "No saved searches found."
+
+#. Heading of the Saved searches card while the profile has no saved search
+#: src/shell/saved-searches.tsx
+msgid "No saved searches yet"
+msgstr "No saved searches yet"
+
 #. In the Screens tab of the screen sharing card when no display can be shared
 #: src/shell/screen-picker.tsx
 msgid "No screens to share."
@@ -2716,6 +2726,11 @@ msgstr "Save"
 msgid "Save a copy of the logs to send to support."
 msgstr "Save a copy of the logs to send to support."
 
+#. Shown in the Saved searches card while the profile has no saved search; the Gmail menu is the Mail menu's Saved Searches, where Save Current Search is
+#: src/shell/saved-searches.tsx
+msgid "Save a search from the Gmail menu to run it from here."
+msgstr "Save a search from the Gmail menu to run it from here."
+
 #. Menu item in the Saved Searches menu that keeps the search Gmail shows now, to run again later
 #: src/main/commands.ts
 msgid "Save Current Search"
@@ -2741,8 +2756,24 @@ msgstr "Save Image As…"
 msgid "Saved"
 msgstr "Saved"
 
+#. Label of the switch in Settings that shows the Saved searches button in the title bar; Saved searches is the button's name
+#. Name of the card over Gmail that lists the profile's saved searches, to run one
 #. Title of the card on a profile's page in Settings that lists its saved Gmail searches
+#: src/settings/appearance-page.tsx
 #: src/settings/saved-searches-card.tsx
+#: src/shell/saved-searches.tsx
+msgid "Saved searches"
+msgstr "Saved searches"
+
+#. Accessible name and tooltip of the title bar button that opens the list of the profile's saved Gmail searches, pressed while it shows
+#: src/shell/saved-searches.tsx
+msgctxt "button"
+msgid "Saved searches"
+msgstr "Saved searches"
+
+#. Accessible name of the list under the Saved searches card's field, read by screen readers
+#: src/shell/saved-searches.tsx
+msgctxt "list"
 msgid "Saved searches"
 msgstr "Saved searches"
 
@@ -2780,6 +2811,11 @@ msgstr "Scroll profiles right"
 #: src/settings/saved-searches-card.tsx
 msgid "Search"
 msgstr "Search"
+
+#. Placeholder of the search field of the Saved searches card, which filters the profile's saved searches by name or query
+#: src/shell/saved-searches.tsx
+msgid "Search saved searches"
+msgstr "Search saved searches"
 
 #. Item of a page's context menu that searches Google for the selected text in the default browser
 #: src/main/page-menu.ts
@@ -2989,6 +3025,11 @@ msgstr "Show in Unified inbox"
 msgid "Show preview"
 msgstr "Show preview"
 
+#. Menu item in the Saved Searches menu that opens, over Gmail, the list of the profile's saved searches to run one, or closes it
+#: src/main/commands.ts
+msgid "Show Saved Searches"
+msgstr "Show Saved Searches"
+
 #. Label of the switch in Settings that names who sent the mail in its notification
 #: src/settings/notifications-page.tsx
 msgid "Show sender"
@@ -3065,6 +3106,11 @@ msgstr "Shows how many unread emails you have on the Dock icon."
 #: src/settings/gmail-page.tsx
 msgid "Shows long emails in full instead of Gmail's \"View entire message\" link."
 msgstr "Shows long emails in full instead of Gmail's \"View entire message\" link."
+
+#. Description of the Saved searches switch in Settings; the button is in the title bar only while Gmail is the tab in front
+#: src/settings/appearance-page.tsx
+msgid "Shows only when Gmail is open."
+msgstr "Shows only when Gmail is open."
 
 #. Description of the New tab switch in Settings; the button is in the title bar only while the sidebar is hidden
 #: src/settings/appearance-page.tsx

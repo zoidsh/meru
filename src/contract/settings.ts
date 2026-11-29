@@ -60,6 +60,7 @@ export const APPEARANCE_PAGE_KEYS = [
   "profileTint",
   "titlebarNewTab",
   "titlebarUnifiedInbox",
+  "titlebarSavedSearches",
   "titlebarDownloads",
   "titlebarDoNotDisturb",
 ] as const;

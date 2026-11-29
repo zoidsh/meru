@@ -82,6 +82,7 @@ const APP: PageSettings = {
   profileTint: true,
   titlebarNewTab: true,
   titlebarUnifiedInbox: true,
+  titlebarSavedSearches: true,
   titlebarDownloads: true,
   titlebarDoNotDisturb: true,
   dockIcon: true,

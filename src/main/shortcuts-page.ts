@@ -42,6 +42,7 @@ const LISTING: CommandContext = {
   inboxOpen: false,
   downloadsOpen: false,
   openAppOpen: false,
+  savedSearchesOpen: false,
   sidebarShown: false,
   ...NO_PAGE,
 };

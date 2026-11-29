@@ -30,6 +30,7 @@ export const GATED_SETTINGS: {
 } = {
   unifiedInbox: { capability: "unifiedInbox", free: () => false },
   titlebarUnifiedInbox: { capability: "unifiedInbox", free: () => false },
+  titlebarSavedSearches: { capability: "savedSearches", free: () => false },
   quietHours: { capability: "notificationGates", free: () => [] },
   notificationImportantOnly: {
     capability: "notificationGates",

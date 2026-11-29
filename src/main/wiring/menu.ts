@@ -24,6 +24,7 @@ import type { Language } from "../language.ts";
 import type { OpenApp } from "../open-app.ts";
 import type { Overlays } from "../overlay.ts";
 import type { Profiles } from "../profiles.ts";
+import { createSavedSearchesOverlay } from "../saved-searches-overlay.ts";
 import type { SettingsPages } from "../settings-pages.ts";
 import type { createShellWindow } from "../shell-window.ts";
 import type { Sidebar } from "../sidebar.ts";
@@ -37,8 +38,8 @@ const devToolsAccelerator = (platform: Platform) =>
 
 /**
  * The application menu, whose commands act on the main window or on the tab
- * whose own window has focus, and the moves between windows they share with
- * the tab's menu.
+ * whose own window has focus, the moves between windows they share with the
+ * tab's menu, and Saved searches, which its command opens.
  */
 export const wireMenu = ({
   platform,
@@ -141,6 +142,12 @@ export const wireMenu = ({
     return moved;
   };
 
+  const savedSearches = createSavedSearchesOverlay({
+    state: profiles.get,
+    overlays,
+    log,
+  });
+
   const menu = createApplicationMenu({
     platform,
     zoom: createZoom({
@@ -171,6 +178,7 @@ export const wireMenu = ({
         inboxOpen: inbox.isOpen(),
         downloadsOpen: downloads.isOpen(),
         openAppOpen: openApp.isOpen(),
+        savedSearchesOpen: savedSearches.isOpen(),
         sidebarShown: sidebar.current() !== "hidden",
       };
 
@@ -241,6 +249,7 @@ export const wireMenu = ({
       setInboxOpen: inbox.setOpen,
       setDownloadsOpen: downloads.setOpen,
       setOpenAppOpen: openApp.setOpen,
+      setSavedSearchesOpen: savedSearches.setOpen,
       openSplit: openApp.openSplit,
       separateTab: profiles.separateTab,
       maximizePane: profiles.maximizePane,
@@ -286,5 +295,5 @@ export const wireMenu = ({
   onSettingsFocusChange(menu.refresh);
   settingsPages.onChange(menu.refresh);
 
-  return { menu, moveToOwnWindow, moveToMainWindow };
+  return { menu, savedSearches, moveToOwnWindow, moveToMainWindow };
 };

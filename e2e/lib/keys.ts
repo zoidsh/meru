@@ -56,6 +56,9 @@ export const KEYS = {
     win32: key("Left", "control", "alt"),
   }[process.platform as "darwin" | "linux" | "win32"],
   downloads: isMacOS ? key("J", "control", "shift") : key("J", "alt", "shift"),
+  savedSearches: isMacOS
+    ? key("S", "control", "shift")
+    : key("/", "control", "shift"),
   bookmark: isMacOS
     ? key("D", "shift", "meta")
     : key("D", "control", "alt", "shift"),

@@ -317,6 +317,16 @@ export const SHELL_CALLS = {
   openScreenRecordingSettings: { request: none, response: z.undefined() },
   /** Opens New tab, the launcher, or closes it, as its buttons ask. */
   toggleOpenApp: { request: none, response: z.undefined() },
+  /** Opens Saved searches over the selected profile's Gmail, or closes it. */
+  toggleSavedSearches: { request: none, response: z.undefined() },
+  /**
+   * Runs a search the open Saved searches lists in the profile's Gmail, as
+   * its menu item does, and closes it.
+   */
+  runSavedSearch: {
+    request: z.object({ id: z.string().check(z.minLength(1)) }),
+    response: z.undefined(),
+  },
   /**
    * Opens a bookmark the open launcher lists, selecting a tab already at
    * its page, and closes the launcher.
@@ -540,6 +550,8 @@ export const SHELL_STATE = {
       sidebar: z.boolean(),
       newTab: z.boolean(),
       unifiedInbox: z.boolean(),
+      /** Shown only while Gmail is the active tab, and not on the free version. */
+      savedSearches: z.boolean(),
       downloads: z.boolean(),
       /** Hidden only while Do Not Disturb is off. */
       doNotDisturb: z.boolean(),
@@ -703,6 +715,18 @@ export const SHELL_STATE = {
       ),
       /** Open in split, putting the pick that way of the focused pane. */
       split: z.nullable(z.enum(PANE_DIRECTIONS)),
+    }),
+    z.object({
+      kind: z.literal("saved-searches"),
+      profileId,
+      /** In the profile's order; a search with no name has no `label`. */
+      searches: z.array(
+        z.object({
+          id: z.string().check(z.minLength(1)),
+          label: z.nullable(z.string()),
+          query: z.string(),
+        })
+      ),
     }),
     /** A short notice, which takes no focus and closes by itself. */
     z.object({

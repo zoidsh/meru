@@ -14,6 +14,7 @@ import { LicenseNotice } from "./license-notice.tsx";
 import { OpenAppOverlay } from "./open-app.tsx";
 import { ProfileQuestion } from "./profile-question.tsx";
 import { useProfileTint, useTintColor } from "./profile-tint.ts";
+import { SavedSearchesOverlay } from "./saved-searches.tsx";
 import { MainScreenPicker } from "./screen-picker.tsx";
 import { openOverlayDocument } from "./shell-document.ts";
 import { shellCalls, useShellState } from "./sync.ts";
@@ -127,6 +128,10 @@ const OverlayContent = ({
           {...open}
         />
       );
+      break;
+    }
+    case "saved-searches": {
+      drawn = <SavedSearchesOverlay key={open.profileId} {...open} />;
       break;
     }
     case "toast": {

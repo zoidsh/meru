@@ -21,6 +21,9 @@ const NEEDS_THE_FOCUS = [
   "**/settings-profile-enabled.e2e.ts",
   "**/downloads.e2e.ts",
   "**/open-app.e2e.ts",
+  // Saved searches, which the window's blur closes, and whose field must
+  // keep the real focus.
+  "**/saved-searches-overlay.e2e.ts",
   "**/tab-menu.e2e.ts",
   "**/tab-sleep.e2e.ts",
   "**/profile-sleep.e2e.ts",

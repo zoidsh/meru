@@ -1638,6 +1638,7 @@ describe("the Settings window's Appearance page", () => {
       profileTint: true,
       titlebarNewTab: true,
       titlebarUnifiedInbox: true,
+      titlebarSavedSearches: true,
       titlebarDownloads: true,
       titlebarDoNotDisturb: true,
     });

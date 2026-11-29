@@ -65,6 +65,7 @@ const setup = (initial: State = twoProfiles) => {
   let reloads = 0;
   let inboxOpen = false;
   let openAppOpen = false;
+  let savedSearchesOpen = false;
   const navigations: string[] = [];
   let sidebarShown = false;
   let navigation: Navigation | null = null;
@@ -138,6 +139,9 @@ const setup = (initial: State = twoProfiles) => {
     setOpenAppOpen: (open) => {
       openAppOpen = open;
     },
+    setSavedSearchesOpen: (open) => {
+      savedSearchesOpen = open;
+    },
     openSplit: (direction) => {
       splits.push(direction);
     },
@@ -182,6 +186,7 @@ const setup = (initial: State = twoProfiles) => {
       inboxOpen,
       downloadsOpen: false,
       openAppOpen,
+      savedSearchesOpen,
       sidebarShown,
     };
 
@@ -232,6 +237,7 @@ const setup = (initial: State = twoProfiles) => {
     bookmarkToggles,
     navigations,
     openAppOpen: () => openAppOpen,
+    savedSearchesOpen: () => savedSearchesOpen,
     settingsOpened: () => settingsOpened,
     updateChecks: () => updateChecks,
     helped,
@@ -663,6 +669,52 @@ describe("the command registry", () => {
 
     expect(app.profiles.get().profiles).toHaveLength(2);
     expect(app.isAvailable("profile.next")).toBeTruthy();
+  });
+
+  it("opens Saved searches over Gmail, and closes it when run again, on Ctrl+Shift+S or Ctrl+Shift+/", async () => {
+    const app = setup();
+
+    await app.run("savedSearches.toggle");
+
+    const opened = app.savedSearchesOpen();
+
+    await app.run("savedSearches.toggle");
+
+    expect([
+      app.isAvailable("savedSearches.toggle"),
+      opened,
+      app.savedSearchesOpen(),
+      keysOf("savedSearches.toggle"),
+    ]).toStrictEqual([
+      true,
+      true,
+      false,
+      ["⌃⇧S", "Ctrl+Shift+/", "Ctrl+Shift+/"],
+    ]);
+  });
+
+  it("offers Saved searches only while Gmail is the front tab of the main window, still closing it once open, and never without Meru Pro", async () => {
+    const app = setup();
+
+    app.setOwnWindow({ profileId: "a", tabId: "gmail" });
+    const inOwnWindow = app.isAvailable("savedSearches.toggle");
+
+    app.setOwnWindow(undefined);
+    await app.run("tab.next");
+    const overCalendar = app.isAvailable("savedSearches.toggle");
+
+    app.actions.setSavedSearchesOpen(true);
+    const whileOpen = app.isAvailable("savedSearches.toggle");
+
+    await app.run("tab.previous");
+    app.refuse("savedSearches");
+
+    expect([
+      inOwnWindow,
+      overCalendar,
+      whileOpen,
+      app.isAvailable("savedSearches.toggle"),
+    ]).toStrictEqual([false, false, true, false]);
   });
 
   it("opens New tab, and closes it when run again", async () => {

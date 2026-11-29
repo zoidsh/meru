@@ -832,7 +832,7 @@ const start = async () => {
     contactSupport: () => contactSupport(licenseMailto()),
   });
 
-  const { menu, moveToOwnWindow, moveToMainWindow } = wireMenu({
+  const { menu, savedSearches, moveToOwnWindow, moveToMainWindow } = wireMenu({
     log,
     platform,
     language,
@@ -920,6 +920,7 @@ const start = async () => {
     mail,
     doNotDisturb,
     openApp,
+    savedSearches,
     bookmarks,
     menu,
     showGmail,

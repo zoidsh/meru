@@ -28,6 +28,7 @@ import { createPaneResize } from "../pane-resize.ts";
 import { createProfileMenu } from "../profile-menu.ts";
 import type { ProfileQuestion } from "../profile-question.ts";
 import type { Profiles } from "../profiles.ts";
+import type { SavedSearchesOverlay } from "../saved-searches-overlay.ts";
 import type { ScreenPicker } from "../screen-picker.ts";
 import type { SentCompose } from "../sent-compose.ts";
 import type { SettingsStore } from "../settings.ts";
@@ -89,6 +90,7 @@ export const wireShellContract = ({
   mail,
   doNotDisturb,
   openApp,
+  savedSearches,
   bookmarks,
   menu,
   showGmail,
@@ -135,6 +137,7 @@ export const wireShellContract = ({
   mail: MailPoller;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
   openApp: OpenApp;
+  savedSearches: SavedSearchesOverlay;
   bookmarks: Bookmarks;
   menu: ReturnType<typeof createApplicationMenu>;
   showGmail: ReturnType<typeof createShowGmail>;
@@ -240,6 +243,7 @@ export const wireShellContract = ({
         profileQuestion,
         sentCompose,
         openApp,
+        savedSearches,
         bookmarks,
         tabMenu,
         panes: paneResize,
@@ -291,6 +295,7 @@ export const wireShellContract = ({
                 sidebar: can("workspaceApps"),
                 newTab: settings.get("titlebarNewTab"),
                 unifiedInbox: settings.get("titlebarUnifiedInbox"),
+                savedSearches: settings.get("titlebarSavedSearches"),
                 downloads: settings.get("titlebarDownloads"),
                 doNotDisturb: settings.get("titlebarDoNotDisturb"),
               },
@@ -353,6 +358,7 @@ export const wireShellContract = ({
           "profileTint",
           "titlebarNewTab",
           "titlebarUnifiedInbox",
+          "titlebarSavedSearches",
           "titlebarDownloads",
           "titlebarDoNotDisturb",
           "showWindowsInSidebar",

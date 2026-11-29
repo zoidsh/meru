@@ -23,6 +23,7 @@ type SwitchKey =
   | "profileTint"
   | "titlebarNewTab"
   | "titlebarUnifiedInbox"
+  | "titlebarSavedSearches"
   | "titlebarDownloads"
   | "titlebarDoNotDisturb";
 
@@ -190,6 +191,19 @@ export const AppearancePage = () => {
                 message: "Shows only when you have two or more profiles.",
                 comment:
                   "Description of the Unified inbox switch in Settings; the button is in the title bar only with two or more profiles",
+              }),
+            }),
+            switchRow({
+              key: "titlebarSavedSearches",
+              label: t({
+                message: "Saved searches",
+                comment:
+                  "Label of the switch in Settings that shows the Saved searches button in the title bar; Saved searches is the button's name",
+              }),
+              description: t({
+                message: "Shows only when Gmail is open.",
+                comment:
+                  "Description of the Saved searches switch in Settings; the button is in the title bar only while Gmail is the tab in front",
               }),
             }),
             switchRow({

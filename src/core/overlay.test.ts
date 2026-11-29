@@ -35,6 +35,8 @@ const openAppA: Overlay = { kind: "open-app", profileId: "a" };
 const openAppB: Overlay = { kind: "open-app", profileId: "b" };
 const findA: Overlay = { kind: "find", profileId: "a", tabId: "gmail" };
 
+const searchesA: Overlay = { kind: "saved-searches", profileId: "a" };
+
 const changed = (current: Overlay | undefined, next: State | undefined) =>
   transitionOverlay(current, {
     kind: "state-changed",
@@ -73,8 +75,10 @@ describe(transitionOverlay, () => {
 
   it("closes when another profile is selected", () => {
     expect(
-      [openAppA, findA].map((open) => changed(open, selectProfile(two, "b")))
-    ).toStrictEqual([undefined, undefined]);
+      [openAppA, searchesA, findA].map((open) =>
+        changed(open, selectProfile(two, "b"))
+      )
+    ).toStrictEqual([undefined, undefined, undefined]);
   });
 
   it("closes when another tab of the profile is selected", () => {
@@ -93,14 +97,14 @@ describe(transitionOverlay, () => {
     }) as State;
 
     expect(
-      [openAppA, { ...findA, tabId: "cal" } as const].map((open) =>
+      [openAppA, searchesA, { ...findA, tabId: "cal" } as const].map((open) =>
         transitionOverlay(open, {
           kind: "state-changed",
           previous: withCalendar,
           next,
         })
       )
-    ).toStrictEqual([undefined, undefined]);
+    ).toStrictEqual([undefined, undefined, undefined]);
   });
 
   it("closes when its profile goes", () => {
@@ -314,12 +318,13 @@ describe(leavesViewFree, () => {
 });
 
 describe(overlayWidth, () => {
-  it("is wide for the unified inbox, medium for New tab and Downloads", () => {
+  it("is wide for the unified inbox, medium for New tab and Downloads, narrow for Saved searches", () => {
     expect([
       overlayWidth({ kind: "inbox" }),
       overlayWidth(openAppA),
       overlayWidth({ kind: "downloads" }),
-    ]).toStrictEqual(["wide", "medium", "medium"]);
+      overlayWidth(searchesA),
+    ]).toStrictEqual(["wide", "medium", "medium", "narrow"]);
   });
 });
 

@@ -88,6 +88,8 @@ export interface CommandContext {
   downloadsOpen: boolean;
   /** Whether New tab, the launcher, is open over the page. */
   openAppOpen: boolean;
+  /** Whether Saved searches is open over the page. */
+  savedSearchesOpen: boolean;
   /** Whether the sidebar shows. */
   sidebarShown: boolean;
   /**
@@ -141,6 +143,8 @@ export interface CommandActions {
   setDownloadsOpen: (open: boolean, window?: TabKey) => void;
   /** Opens New tab over the selected profile's page, or closes it. */
   setOpenAppOpen: (open: boolean) => void;
+  /** Opens Saved searches over the selected profile's Gmail, or closes it. */
+  setSavedSearchesOpen: (open: boolean) => void;
   /**
    * Opens Open in split, whose pick goes in a new pane that way of the
    * focused one, or says there is no room.
@@ -352,6 +356,20 @@ const navigateTo =
   ({ state }, { navigateGmail }) =>
     navigateGmail(state.selectedProfileId, hash);
 
+/** Whether the selected profile's front tab, the focused pane's in a split, is its Gmail. */
+const gmailInFront = ({ state }: CommandContext) => {
+  const profile = selectedProfile(state);
+
+  return (
+    findTab(state, { profileId: profile.id, tabId: profile.selectedTabId })
+      ?.app === "gmail"
+  );
+};
+
+/** The id of the command that runs the saved search `searchId`. */
+export const savedSearchOpenId = (searchId: string) =>
+  `savedSearch.open.${searchId}`;
+
 /**
  * The selected profile's saved searches, as a command each that runs it and
  * one that removes it. Made from the state as it is, so the menu lists them
@@ -363,7 +381,7 @@ export const savedSearchCommands = (state: State) =>
 
     return {
       open: {
-        id: `savedSearch.open.${search.id}`,
+        id: savedSearchOpenId(search.id),
         title: name,
         run: navigateTo(searchHash(search.query)),
       } satisfies Command,
@@ -1040,6 +1058,30 @@ export const COMMANDS: readonly Command[] = [
       linux: "Control+Alt+Shift+,",
     },
     run: navigateTo(SETTINGS_HASH),
+  },
+  {
+    id: "savedSearches.toggle",
+    capability: "savedSearches",
+    title: () =>
+      t({
+        message: "Show Saved Searches",
+        comment:
+          "Menu item in the Saved Searches menu that opens, over Gmail, the list of the profile's saved searches to run one, or closes it",
+      }),
+    shortcut: {
+      darwin: "Control+Shift+S",
+      win32: "Control+Shift+/",
+      linux: "Control+Shift+/",
+    },
+    // Available while open too, so its key and item close it.
+    isAvailable: (context) =>
+      context.savedSearchesOpen || gmailInFront(context),
+    once: true,
+    run: ({ savedSearchesOpen }, { setSavedSearchesOpen }) => {
+      setSavedSearchesOpen(!savedSearchesOpen);
+
+      return Promise.resolve();
+    },
   },
   {
     id: "savedSearch.save",

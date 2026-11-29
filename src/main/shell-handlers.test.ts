@@ -11,11 +11,13 @@ import type { State } from "#core/state.ts";
 import type { TabStatus } from "#core/tab-machine.ts";
 import type { ContextMenuItem } from "#platform/context-menu.ts";
 
+import { createSavedSearchesOverlay } from "./saved-searches-overlay.ts";
 import {
   createShellHandlers,
   shellShortcuts,
   shellState,
 } from "./shell-handlers.ts";
+import type { ShellHandlersDeps } from "./shell-handlers.ts";
 
 const two: State = {
   version: 1,
@@ -41,6 +43,18 @@ const setup = ({
   const ran: string[] = [];
   const focused: unknown[] = [];
   const logged: string[] = [];
+  const log = recordInto(logged, { profiles: () => state.profiles });
+  const overlayFake: ShellHandlersDeps["overlays"] = {
+    open: (next) => {
+      open = next;
+      overlays.push(next);
+    },
+    close: () => {
+      open = undefined;
+      overlays.push("closed");
+    },
+    current: () => open,
+  };
 
   const handlers = createShellHandlers({
     panes: {
@@ -94,17 +108,12 @@ const setup = ({
       },
     },
     pageSize: () => pageSize,
-    overlays: {
-      open: (next) => {
-        open = next;
-        overlays.push(next);
-      },
-      close: () => {
-        open = undefined;
-        overlays.push("closed");
-      },
-      current: () => open,
-    },
+    overlays: overlayFake,
+    savedSearches: createSavedSearchesOverlay({
+      state: () => state,
+      overlays: overlayFake,
+      log,
+    }),
     find: {
       type: (term, key) => {
         calls.push(["findInPage", term, ...(key ? [key.tabId] : [])]);
@@ -280,7 +289,7 @@ const setup = ({
     doNotDisturbItems: () => [
       { label: "For 5 Minutes", enabled: true, click: () => {} },
     ],
-    log: recordInto(logged, { profiles: () => state.profiles }),
+    log,
   });
 
   return {
@@ -529,6 +538,7 @@ const CHROME = {
       sidebar: true,
       newTab: true,
       unifiedInbox: true,
+      savedSearches: true,
       downloads: true,
       doNotDisturb: true,
     },
@@ -923,6 +933,71 @@ const doNotDisturbSlice = (doNotDisturb: State["doNotDisturb"]) =>
     CHROME,
     APPS
   ).doNotDisturb;
+
+describe("Saved searches in the shell", () => {
+  const withSearches: State = {
+    ...two,
+    profiles: [
+      {
+        ...newProfile("a", "Default"),
+        savedSearches: [
+          { id: "s1", query: "is:unread" },
+          { id: "s2", query: "from:boss", label: "  Boss " },
+        ],
+      },
+      {
+        ...newProfile("b", "Work"),
+        savedSearches: [{ id: "s3", query: "is:starred" }],
+      },
+    ],
+  };
+
+  it("toggles through the registry's command, and runs a search it lists through the search's own command once it closes", async () => {
+    const shell = setup({
+      state: withSearches,
+      overlay: { kind: "saved-searches", profileId: "a" },
+    });
+
+    await shell.handlers.toggleSavedSearches({});
+    await shell.handlers.runSavedSearch({ id: "s3" });
+    await shell.handlers.runSavedSearch({ id: "s2" });
+
+    expect([shell.ran, shell.overlays, shell.logged]).toStrictEqual([
+      ["savedSearches.toggle", "savedSearch.open.s2"],
+      ["closed"],
+      ["saved-search-refused reason=not-listed"],
+    ]);
+  });
+
+  it("lists the profile's searches in their order, a name only where one is given", () => {
+    expect(
+      shellState(
+        withSearches,
+        () => ({ kind: "live" }),
+        { selectedAsleep: false, panes: null, handles: [] },
+        { kind: "saved-searches", profileId: "a" },
+        () => NO_MAIL,
+        undefined,
+        CLOSED_INBOX,
+        CHROME,
+        APPS
+      ).overlay
+    ).toStrictEqual({
+      kind: "saved-searches",
+      profileId: "a",
+      searches: [
+        { id: "s1", label: null, query: "is:unread" },
+        { id: "s2", label: "Boss", query: "from:boss" },
+      ],
+    });
+  });
+
+  it("is none for a profile that is gone", () => {
+    expect(
+      overlaySlice({ kind: "saved-searches", profileId: "gone" })
+    ).toStrictEqual({ kind: "none" });
+  });
+});
 
 describe("New tab in the shell", () => {
   it("toggles through the registry's command and hands a choice to New tab", async () => {

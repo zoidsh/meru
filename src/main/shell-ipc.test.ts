@@ -103,6 +103,7 @@ const setup = () => {
         sidebar: true,
         newTab: true,
         unifiedInbox: true,
+        savedSearches: true,
         downloads: true,
         doNotDisturb: true,
       },
@@ -336,6 +337,16 @@ const setup = () => {
     },
     toggleOpenApp: (request) => {
       calls.push(["toggleOpenApp", request]);
+
+      return Promise.resolve();
+    },
+    toggleSavedSearches: (request) => {
+      calls.push(["toggleSavedSearches", request]);
+
+      return Promise.resolve();
+    },
+    runSavedSearch: (request) => {
+      calls.push(["runSavedSearch", request]);
 
       return Promise.resolve();
     },

@@ -31,6 +31,7 @@ import { InboxButton } from "./inbox.tsx";
 import { keepInViewBy } from "./keep-in-view.ts";
 import { OpenAppTitlebarButton } from "./open-app.tsx";
 import { shellPlatform } from "./platform.ts";
+import { SavedSearchesButton } from "./saved-searches.tsx";
 import { useShortcutTitle } from "./shortcut-title.ts";
 import { shellCalls, useShellState } from "./sync.ts";
 import { TitlebarButton } from "./titlebar-button.tsx";
@@ -634,6 +635,7 @@ const ALL_SHOWN = {
   sidebar: true,
   newTab: true,
   unifiedInbox: true,
+  savedSearches: true,
   downloads: true,
   doNotDisturb: true,
 };
@@ -647,12 +649,16 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
   const inbox = useShellState("inbox");
   const shortcuts = useShellState("shortcuts");
   const downloads = useShellState("downloads");
+  const tabs = useShellState("tabs");
   const profileCount = profiles?.profiles.length ?? 0;
   const shown = titlebarButtonsShown(
     useShellState("appearance")?.buttons ?? ALL_SHOWN,
     {
       sidebarShown,
       profileCount,
+      gmailActive:
+        tabs?.tabs.find((tab) => tab.id === tabs.selectedTabId)?.app ===
+        "gmail",
       doNotDisturbOn: useShellState("doNotDisturb")?.on ?? false,
     }
   );
@@ -667,6 +673,7 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
           shortcut={shortcuts?.["inbox.toggle"]}
         />
       )}
+      {shown.savedSearches && <SavedSearchesButton />}
       {shown.downloads && <DownloadsButton downloads={downloads} />}
       {shown.doNotDisturb && <DoNotDisturbButton />}
     </div>
@@ -676,7 +683,8 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
 /**
  * The row across the top: the sidebar toggle and the page's navigation, the
  * profiles, a gap that drags the window, then New tab while the sidebar is
- * hidden, the unified inbox and Do Not Disturb. The whole of it drags the
+ * hidden, the unified inbox, Saved searches while Gmail is in front,
+ * Downloads and Do Not Disturb. The whole of it drags the
  * window but for its controls. With `profilesFrom`, the content area's left
  * edge while the sidebar is wide, the profiles start there, the left group
  * widening to reach it; where the group is wider, they follow it a button

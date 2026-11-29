@@ -168,6 +168,7 @@ describe(readSetting, () => {
     const keys = [
       "titlebarNewTab",
       "titlebarUnifiedInbox",
+      "titlebarSavedSearches",
       "titlebarDownloads",
       "titlebarDoNotDisturb",
     ] as const;
@@ -179,6 +180,7 @@ describe(readSetting, () => {
         readSetting(off, key, "win32"),
       ])
     ).toStrictEqual([
+      [true, true],
       [true, true],
       [true, true],
       [true, false],

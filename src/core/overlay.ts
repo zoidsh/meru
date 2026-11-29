@@ -52,6 +52,8 @@ export type Overlay =
    * split, whose pick goes in a new pane that way of the focused one.
    */
   | { kind: "open-app"; profileId: string; split?: PaneDirection }
+  /** The profile's saved searches, one of which runs in its Gmail. */
+  | { kind: "saved-searches"; profileId: string }
   /**
    * A short notice at the page area's foot, which takes no focus; `title`
    * names the page a bookmark notice is about.
@@ -156,15 +158,20 @@ export const TOAST_VIEW = { width: 416, height: 96 } as const;
 export const UPDATE_CARD_VIEW = { width: 328, height: 132 } as const;
 
 /** The card's width for each width class, in CSS pixels. */
-export const OVERLAY_WIDTHS = { medium: 448, wide: 704 } as const;
+export const OVERLAY_WIDTHS = { narrow: 320, medium: 448, wide: 704 } as const;
 
 export type OverlayWidth = keyof typeof OVERLAY_WIDTHS;
 
 /** Each overlay's width class. */
-export const overlayWidth = (overlay: Pick<Overlay, "kind">): OverlayWidth =>
-  overlay.kind === "inbox" || overlay.kind === "screen-picker"
+export const overlayWidth = (overlay: Pick<Overlay, "kind">): OverlayWidth => {
+  if (overlay.kind === "saved-searches") {
+    return "narrow";
+  }
+
+  return overlay.kind === "inbox" || overlay.kind === "screen-picker"
     ? "wide"
     : "medium";
+};
 
 /**
  * Where the overlay's view sits while one is open: a card's over the page
@@ -218,8 +225,8 @@ const selection = (state: State) => {
 
 /**
  * The overlay open after `event`. What is underneath changing, another
- * profile or tab selected, closes New tab and the find bar, as does their
- * profile going. The unified inbox and Downloads, each over every profile,
+ * profile or tab selected, closes New tab, Saved searches and the find bar,
+ * as does their profile going. The unified inbox and Downloads, each over every profile,
  * keep their own rules, and the profile question is about no tab.
  */
 export const transitionOverlay = (

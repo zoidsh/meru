@@ -635,7 +635,7 @@ const menuSearches = (app: ElectronApplication) =>
     return labels;
   });
 
-test("the free version lists no saved search and saves none, shows Add search as Pro, and keeps each one stored", async ({
+test("the free version lists no saved search and saves none, shows Add search as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -658,7 +658,15 @@ test("the free version lists no saved search and saves none, shows Add search as
     selectedProfileId: "home",
   });
 
-  const { app, gmail } = await launchFree(launchApp, userDataDir, standIn);
+  const { app, gmail, shell } = await launchFree(
+    launchApp,
+    userDataDir,
+    standIn
+  );
+  const savedSearchesButton = titlebar(shell).getByRole("button", {
+    name: "Saved searches",
+    exact: true,
+  });
 
   await gmail.evaluate(() => {
     location.hash = "#search/is%3Astarred";
@@ -667,6 +675,10 @@ test("the free version lists no saved search and saves none, shows Add search as
     .poll(() => menuItem(app, "savedSearch.save"))
     .toStrictEqual(proItem("Save Current Search"));
   expect(await menuSearches(app)).toStrictEqual([]);
+  expect(await menuItem(app, "savedSearches.toggle")).toStrictEqual(
+    proItem("Show Saved Searches")
+  );
+  await expect(savedSearchesButton).toHaveCount(0);
 
   const page = await openSettings(app);
 
@@ -689,6 +701,12 @@ test("the free version lists no saved search and saves none, shows Add search as
   await expect
     .poll(() => menuSearches(app))
     .toStrictEqual(["is:unread", "Files"]);
+  await expect(savedSearchesButton).toBeVisible();
+  expect(await menuItem(app, "savedSearches.toggle")).toStrictEqual({
+    label: "Show Saved Searches",
+    badge: undefined,
+    enabled: true,
+  });
   await expect
     .poll(() => menuItem(app, "savedSearch.save"))
     .toStrictEqual({

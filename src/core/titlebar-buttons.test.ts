@@ -6,6 +6,7 @@ const ALL = {
   sidebar: true,
   newTab: true,
   unifiedInbox: true,
+  savedSearches: true,
   downloads: true,
   doNotDisturb: true,
 };
@@ -14,11 +15,17 @@ const NONE = {
   sidebar: false,
   newTab: false,
   unifiedInbox: false,
+  savedSearches: false,
   downloads: false,
   doNotDisturb: false,
 };
 
-const AT_REST = { sidebarShown: false, profileCount: 2, doNotDisturbOn: false };
+const AT_REST = {
+  sidebarShown: false,
+  profileCount: 2,
+  gmailActive: true,
+  doNotDisturbOn: false,
+};
 
 describe(titlebarButtonsShown, () => {
   it("shows every button where it would show anyway", () => {
@@ -29,14 +36,20 @@ describe(titlebarButtonsShown, () => {
     expect(titlebarButtonsShown(NONE, AT_REST)).toStrictEqual(NONE);
   });
 
-  it("never shows New tab beside the sidebar or Unified inbox with one profile, whatever the choice", () => {
+  it("never shows New tab beside the sidebar, Unified inbox with one profile or Saved searches away from Gmail, whatever the choice", () => {
     expect(
       titlebarButtonsShown(ALL, {
         ...AT_REST,
         sidebarShown: true,
         profileCount: 1,
+        gmailActive: false,
       })
-    ).toStrictEqual({ ...ALL, newTab: false, unifiedInbox: false });
+    ).toStrictEqual({
+      ...ALL,
+      newTab: false,
+      unifiedInbox: false,
+      savedSearches: false,
+    });
   });
 
   it("lets the sidebar's toggle show only where the sidebar may", () => {

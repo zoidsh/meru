@@ -4,6 +4,7 @@ import { SEARCH_QUERY_MAX_LENGTH } from "./gmail-hash.ts";
 import {
   SAVED_SEARCHES_MAX,
   addSavedSearch,
+  filterSavedSearches,
   removeSavedSearch,
   renameSavedSearch,
   savedSearchName,
@@ -336,5 +337,35 @@ describe(savedSearchName, () => {
 
     expect([...name]).toHaveLength(60);
     expect(name.endsWith("😀…")).toBeTruthy();
+  });
+});
+
+describe(filterSavedSearches, () => {
+  const listed = [
+    { id: "a", label: "Receipts", query: "subject:(receipt OR invoice)" },
+    { id: "b", label: null, query: "is:unread" },
+    { id: "c", label: "Build results", query: "from:build-bot" },
+  ];
+  const kept = (typed: string) =>
+    filterSavedSearches(listed, typed).map(({ id }) => id);
+
+  it("lists every search, in its order, for nothing typed or only spaces", () => {
+    expect([kept(""), kept("  ")]).toStrictEqual([
+      ["a", "b", "c"],
+      ["a", "b", "c"],
+    ]);
+  });
+
+  it("keeps those whose name or query holds what was typed, in any case", () => {
+    expect([
+      kept("receipts"),
+      kept("INVOICE"),
+      kept("unread"),
+      kept(" bot "),
+    ]).toStrictEqual([["a"], ["a"], ["b"], ["c"]]);
+  });
+
+  it("keeps none when nothing holds it", () => {
+    expect(kept("zz")).toStrictEqual([]);
   });
 });

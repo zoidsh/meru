@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { BUILT_IN_SHORTCUTS } from "#core/built-in-shortcuts.ts";
 import type { BuiltInShortcutId } from "#core/built-in-shortcuts.ts";
+import { searchHash } from "#core/gmail-hash.ts";
 import { recordInto } from "#core/log.fake.ts";
 import type { Platform } from "#core/platform.ts";
 import { decodeState, gmailTab, newProfile } from "#core/state.ts";
@@ -33,6 +34,7 @@ const contextOf = (): CommandContext => ({
   inboxOpen: false,
   downloadsOpen: false,
   openAppOpen: false,
+  savedSearchesOpen: false,
   sidebarShown: false,
   navigation: null,
   selectedTabAsleep: false,
@@ -527,6 +529,8 @@ describe(buildMenuTemplate, () => {
       expect(
         submenu(searches).map((item) => item.id ?? item.type)
       ).toStrictEqual([
+        "savedSearches.toggle",
+        "separator",
         "savedSearch.open.s1",
         "savedSearch.open.s2",
         "separator",
@@ -535,9 +539,9 @@ describe(buildMenuTemplate, () => {
       ]);
       expect(
         submenu(searches)
-          .slice(0, 2)
+          .slice(0, 4)
           .map((item) => item.label)
-      ).toStrictEqual([name, "Stars"]);
+      ).toStrictEqual(["Show Saved Searches", undefined, name, "Stars"]);
       expect(remove.enabled).toBeTruthy();
       expect(
         submenu(remove).map((item) => [item.id, item.label])
@@ -566,7 +570,7 @@ describe(buildMenuTemplate, () => {
       (item) => item.label === "Saved Searches"
     ) as MenuItemConstructorOptions;
 
-    expect(submenu(searches)[0]?.label).toBe("No Saved Searches");
+    expect(submenu(searches)[2]?.label).toBe("No Saved Searches");
   });
 
   it("says there are no saved searches, and offers none to remove, while there are none", () => {
@@ -578,6 +582,8 @@ describe(buildMenuTemplate, () => {
     expect(
       submenu(searches).map((item) => [item.label, item.enabled])
     ).toStrictEqual([
+      ["Show Saved Searches", true],
+      [undefined, undefined],
       ["No Saved Searches", false],
       [undefined, undefined],
       ["Save Current Search", false],
@@ -602,7 +608,13 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
   let inboxOpen = false;
   const selected: string[] = [];
   const zoomed: string[] = [];
+  const navigated: string[] = [];
   const actions = {
+    navigateGmail: (profileId: string, hash: string) => {
+      navigated.push(`${profileId} ${hash}`);
+
+      return Promise.resolve();
+    },
     setInboxOpen: (open: boolean) => {
       inboxOpen = open;
     },
@@ -631,6 +643,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
       inboxOpen,
       downloadsOpen: false,
       openAppOpen: false,
+      savedSearchesOpen: false,
       sidebarShown: false,
       selectedTabAsleep: false,
       findable: false,
@@ -652,6 +665,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
     reloads: () => reloads,
     selected,
     zoomed,
+    navigated,
     setState: (next: State) => {
       state = next;
       menu.refresh();
@@ -713,6 +727,17 @@ describe(createApplicationMenu, () => {
       ["command-refused command=inbox.toggle reason=needs-pro"],
       true,
     ]);
+  });
+
+  it("runs a saved search of the selected profile by its command's id, as its item does", async () => {
+    const app = setup();
+
+    app.setState(withSearches([{ id: "s1", query: "is:unread" }]));
+    app.menu.runCommand("savedSearch.open.s1");
+    app.menu.runCommand("savedSearch.open.gone");
+    await Promise.resolve();
+
+    expect(app.navigated).toStrictEqual([`a ${searchHash("is:unread")}`]);
   });
 
   it("sets the menu at once, and again only when what it offers changes", () => {

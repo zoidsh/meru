@@ -45,6 +45,8 @@ export const SHELL_CALL_NAMES = [
   "retryScreenPicker",
   "openScreenRecordingSettings",
   "toggleOpenApp",
+  "toggleSavedSearches",
+  "runSavedSearch",
   "openBookmark",
   "removeBookmark",
   "toggleTabBookmark",
