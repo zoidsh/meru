@@ -86,9 +86,11 @@ const applyAll = () => {
 /**
  * Gmail sets its theme after `DOMContentLoaded`, so a light reading is told
  * only from a settled check, which keeps main from undoing a reload's dark.
+ * Nothing is told before main's features arrive, which main sends only to a
+ * Gmail view's own page on Gmail's origin.
  */
 const tellDark = (dark: boolean) => {
-  if (dark !== toldDark) {
+  if (switches && dark !== toldDark) {
     toldDark = dark;
     ipcRenderer.send(GMAIL_CHANNELS.dark, dark);
   }
