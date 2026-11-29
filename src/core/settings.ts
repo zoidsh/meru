@@ -378,6 +378,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: false,
   }),
+  /**
+   * A message Gmail clipped shown in full in its thread, in a sandboxed frame
+   * on Gmail's own print view of it.
+   */
+  loadClippedMessages: setting<boolean>({
+    schema: z.boolean(),
+    default: false,
+  }),
   /** Google's ad hosts, in every profile's pages. */
   blockAds: setting<boolean>({
     schema: z.boolean(),

@@ -15,6 +15,7 @@ import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
+import { loadClipped } from "./clipped.ts";
 import { RECHECK_MS, checkHealth } from "./health.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 
@@ -142,6 +143,7 @@ const check = (): number | undefined => {
   lastRun = performance.now();
   readTheme();
   reportSenders();
+  loadClipped(switches?.loadClippedMessages === true);
 
   const found = checkHealth({
     root: document,
@@ -236,13 +238,14 @@ ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
   applyAll();
   // Main forgets a page's domains while the icons are off.
   reportSenders();
+  loadClipped(message.loadClippedMessages);
   startChecking();
 });
 ipcRenderer.on(GMAIL_CHANNELS.catchUp, () => {
   pressRefresh(document);
 
-  // The rows Gmail's Refresh brings come with no move to hear.
-  if (switches?.showSenderIcons) {
+  // The rows and messages Gmail's Refresh brings come with no move to hear.
+  if (switches?.showSenderIcons || switches?.loadClippedMessages) {
     schedule(SETTLE_MS);
   }
 });

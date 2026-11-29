@@ -1208,6 +1208,29 @@ describe(createTabViews, () => {
     );
   });
 
+  it("keeps a clipped message's frame on a print view of its page's origin, and lets every other frame go anywhere", async () => {
+    const window = await setup();
+    const [view] = window.views;
+
+    if (view) {
+      view.committed = `${GMAIL}/#inbox/t1`;
+    }
+
+    const go = (name: string, url: string) =>
+      view?.options.onFrameNavigation?.(name, url);
+    const print = `${GMAIL}/?ui=2&ik=1&view=lg&permmsgid=msg-a:r1`;
+
+    expect(
+      [
+        print,
+        `${GMAIL}/#inbox`,
+        "https://example.com/",
+        print.replace("mail.google.com", "mail.google.com.example.com"),
+      ].map((url) => go("meru-clipped-1", url))
+    ).toStrictEqual(["allow", "deny", "deny", "deny"]);
+    expect(go("gmail-widget", "https://example.com/")).toBe("allow");
+  });
+
   it("keeps a window a page opened on its app and sign-in, routing anywhere else as a link", async () => {
     const window = await setup();
     const { onChildNavigation } = window.views[0]?.options ?? {};

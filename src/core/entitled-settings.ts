@@ -76,6 +76,7 @@ export const GATED_SETTINGS: {
   moveAttachmentsToTop: { capability: "gmailPageSettings", free: () => false },
   showTrimmedContent: { capability: "gmailPageSettings", free: () => false },
   showSenderIcons: { capability: "gmailPageSettings", free: () => false },
+  loadClippedMessages: { capability: "gmailPageSettings", free: () => false },
   closeComposeWindowAfterSend: {
     capability: "gmailPageSettings",
     free: () => false,

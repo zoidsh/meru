@@ -159,8 +159,11 @@ describe(entitledSetting, () => {
       showTrimmedContent: false,
       extendDarkTheme: false,
       showSenderIcons: false,
+      loadClippedMessages: false,
     });
     expect(settingWritable("showSenderIcons", free)).toBeFalsy();
+    expect(settingWritable("loadClippedMessages", free)).toBeFalsy();
+    expect(settingWritable("loadClippedMessages", pro)).toBeTruthy();
     expect(
       gmailFeatures((feature) => entitledSetting(feature, true, pro))
     ).toStrictEqual(gmailFeatures(() => true));

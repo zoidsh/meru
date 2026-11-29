@@ -53,6 +53,14 @@ export interface ContentViewOptions {
    * load and redirects included; a refused one stays where it was.
    */
   onChildNavigation: (url: string) => "allow" | "deny";
+  /**
+   * Answers each place a frame of the view's own page, by its name, is about
+   * to go, its first load and redirects included. A refused one stays where
+   * it was, and its URL is answered as a window the page asked for, so a
+   * link leaves as one clicked in the page would; one that answer would open
+   * as a window of Meru's opens nothing. Every frame may go anywhere without it.
+   */
+  onFrameNavigation?: (frameName: string, url: string) => "allow" | "deny";
   /** Child windows show without activating the app, as the shell window does. */
   background: boolean;
   /**
@@ -392,6 +400,40 @@ const reportEvents = (
   );
 };
 
+const guardFrames = (
+  webContents: WebContents,
+  { onFrameNavigation, onWindowOpen }: ContentViewOptions
+) => {
+  if (!onFrameNavigation) {
+    return;
+  }
+
+  const refused = ({
+    isMainFrame,
+    frame,
+    url,
+  }: Electron.Event<{
+    isMainFrame: boolean;
+    frame: Electron.WebFrameMain | null;
+    url: string;
+  }>) =>
+    !isMainFrame &&
+    frame !== null &&
+    onFrameNavigation(frame.name, url) === "deny";
+
+  webContents.on("will-frame-navigate", (event) => {
+    if (refused(event)) {
+      event.preventDefault();
+      onWindowOpen(event.url);
+    }
+  });
+  webContents.on("will-redirect", (event) => {
+    if (refused(event)) {
+      event.preventDefault();
+    }
+  });
+};
+
 /**
  * A sandboxed, context-isolated view for a page Meru does not own, attached to
  * `window`.
@@ -434,6 +476,7 @@ export const addContentView = (
   });
   reportEvents(webContents, options.onEvent);
   routeWindowOpens(webContents, options, children);
+  guardFrames(webContents, options);
   window.contentView.addChildView(view);
 
   let owner = window;

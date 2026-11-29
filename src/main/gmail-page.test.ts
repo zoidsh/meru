@@ -36,6 +36,7 @@ const ON: GmailFeatures = {
   showTrimmedContent: true,
   extendDarkTheme: true,
   showSenderIcons: false,
+  loadClippedMessages: false,
 };
 
 const HEALTH: GmailHealth = {
@@ -64,6 +65,7 @@ const HEALTH: GmailHealth = {
     sentNotice: "matched",
     sentUndo: "matched",
     sender: "matched",
+    clipped: "matched",
   },
   ms: 2,
 };

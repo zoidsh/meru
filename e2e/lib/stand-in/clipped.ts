@@ -1,0 +1,103 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import type { Page } from "@playwright/test";
+
+import { ELSEWHERE_URL, FULL_MESSAGE_PATH, page } from "./pages.ts";
+
+/** Names of a clipped message's parts, as a person reads them. */
+export const CLIPPED_PARTS = {
+  clippedText: "The start of a long email",
+  fullText: "The whole of a long email",
+  notice: "View entire message",
+  link: "A link in the long email",
+  header: "Account header of the print view",
+} as const;
+
+/** The message whose print view the stand-in serves, and one whose it fails. */
+export const CLIPPED_MESSAGES = { served: "msg-a:r9", failing: "msg-a:r8" };
+
+const printLink = (id: string) =>
+  `${FULL_MESSAGE_PATH}?ui=2&ik=1&view=lg&permmsgid=${id}`;
+
+/**
+ * Gmail's print view of one message, cut to its structure: the account's
+ * header, the subject, the sender's and recipients' rows, then the body,
+ * whose links open in a new window as Gmail's do. It runs no script.
+ */
+const PRINT_VIEW = page(
+  "Print view",
+  `<div class="bodycontainer">
+      <table><tbody><tr><td>${CLIPPED_PARTS.header}</td></tr></tbody></table>
+      <hr>
+      <div class="maincontent">
+        <table><tbody><tr><td>Subject of the long email</td></tr></tbody></table>
+        <hr>
+        <table class="message"><tbody>
+          <tr><td>From a sender</td><td>Date</td></tr>
+          <tr><td colspan="2">To a recipient</td></tr>
+          <tr><td colspan="2"><div><p>${CLIPPED_PARTS.fullText}</p><p><a href="${ELSEWHERE_URL}" target="_blank">${CLIPPED_PARTS.link}</a></p></div></td></tr>
+        </tbody></table>
+      </div>
+    </div>`
+);
+
+/**
+ * Answers the print view of the served message, and the failing one's with
+ * a server error; any other message's, `view` or path is left to the
+ * stand-in's full message page.
+ */
+export const answerClippedPage = (
+  request: IncomingMessage,
+  response: ServerResponse
+) => {
+  const url = request.url ?? "";
+
+  if (url === printLink(CLIPPED_MESSAGES.served)) {
+    response
+      .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+      .end(PRINT_VIEW);
+
+    return true;
+  }
+
+  if (url === printLink(CLIPPED_MESSAGES.failing)) {
+    response
+      .writeHead(500, { "Content-Type": "text/html; charset=utf-8" })
+      .end(page("Error", "<p>Server error</p>"));
+
+    return true;
+  }
+
+  return false;
+};
+
+/**
+ * Opens a thread in the stand-in of one message per id, each as Gmail draws
+ * a message it clipped: the start of its body, then Gmail's notice and its
+ * link to the message's print view.
+ */
+export const openClippedThread = (view: Page, ids: readonly string[]) =>
+  view.evaluate(
+    ([messages, parts, path]) => {
+      const markup = messages
+        .map(
+          (
+            id
+          ) => `<div role="listitem"><div data-message-id="#${id}"><div class="ii gt"><div class="a3s"><div>
+            <p>${parts.clippedText} ${id}</p>
+            <div class="iX">[Message clipped]&nbsp; <a href="${path}?ui=2&amp;ik=1&amp;view=lg&amp;permmsgid=${id}" target="_blank">${parts.notice}</a></div>
+          </div></div></div></div></div>`
+        )
+        .join("");
+
+      document.querySelector('[gh="tl"]')?.setAttribute("hidden", "");
+      document
+        .querySelector('[role="main"]')
+        ?.insertAdjacentHTML(
+          "beforeend",
+          `<h2 data-legacy-thread-id="t1">Thread</h2><div role="list">${markup}</div>`
+        );
+      location.hash = "#inbox/t1";
+    },
+    [ids, CLIPPED_PARTS, FULL_MESSAGE_PATH] as const
+  );

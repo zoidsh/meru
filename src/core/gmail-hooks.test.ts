@@ -97,6 +97,7 @@ describe("the registry", () => {
       showTrimmedContent: false,
       extendDarkTheme: false,
       showSenderIcons: false,
+      loadClippedMessages: false,
     });
   });
 });
@@ -114,6 +115,7 @@ describe(gmailFeatures, () => {
       showTrimmedContent: true,
       extendDarkTheme: true,
       showSenderIcons: true,
+      loadClippedMessages: true,
     });
   });
 });

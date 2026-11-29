@@ -1660,6 +1660,11 @@ msgstr "Links to these sites open without asking."
 msgid "Lists Google app windows with your tabs so you can switch to them."
 msgstr "Lists Google app windows with your tabs so you can switch to them."
 
+#. Label of the switch in Settings that shows a long email in full inside its conversation, where Gmail cuts it short ('clips' it, Gmail's own word)
+#: src/settings/gmail-page.tsx
+msgid "Load clipped messages"
+msgstr "Load clipped messages"
+
 #. Said by screen readers after a tab's title while its page loads
 #: src/shell/tab-strip.tsx
 msgid "Loading"
@@ -3005,6 +3010,11 @@ msgstr "Shows how many unread emails you have on the app icon."
 #: src/settings/notifications-page.tsx
 msgid "Shows how many unread emails you have on the Dock icon."
 msgstr "Shows how many unread emails you have on the Dock icon."
+
+#. Description of the Load clipped messages switch in Settings; View entire message is the text of Gmail's own link below an email it cut short, as Gmail writes it in English
+#: src/settings/gmail-page.tsx
+msgid "Shows long emails in full instead of Gmail's \"View entire message\" link."
+msgstr "Shows long emails in full instead of Gmail's \"View entire message\" link."
 
 #. Description of the New tab switch in Settings; the button is in the title bar only while the sidebar is hidden
 #: src/settings/appearance-page.tsx

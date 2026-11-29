@@ -41,6 +41,15 @@ const page = (body: string, hash = "#inbox") => {
 const inbox = (main: string) =>
   page(`${UPGRADE}<div role="main">${main}</div>`);
 
+/** The clipped hook's status on a thread whose one message ends its body with `end`. */
+const clippedStatus = (end: string) =>
+  checkHealth(
+    page(
+      `<h2 data-legacy-thread-id="t1"></h2><div data-message-id="#msg-a:r1"><div class="ii gt"><div class="a3s"><div><p>Text</p>${end}</div></div></div></div>`,
+      "#inbox/t1"
+    )
+  ).hooks.clipped;
+
 describe(checkHealth, () => {
   it("looks again 3 s later before calling a hook broken in a release", () => {
     expect(RECHECK_MS).toBe(3000);
@@ -75,8 +84,18 @@ describe(checkHealth, () => {
         sentNotice: "absent",
         sentUndo: "absent",
         sender: "matched",
+        clipped: "absent",
       },
     });
+  });
+
+  it("matches Gmail's notice on a clipped body, and calls the hook broken when the link shows outside it", () => {
+    const link =
+      '<a href="https://mail.google.com/mail/u/0/?ui=2&amp;ik=1&amp;view=lg&amp;permmsgid=msg-a:r1">View entire message</a>';
+
+    expect(clippedStatus(`<div class="iX">${link}</div>`)).toBe("matched");
+    expect(clippedStatus(`<div class="iY">${link}</div>`)).toBe("broken");
+    expect(clippedStatus("")).toBe("absent");
   });
 
   it("calls the sender hook broken where a row's sender is in a cell it no longer reads, and only absent in an empty list", () => {

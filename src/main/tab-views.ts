@@ -3,6 +3,7 @@ import { isEqual } from "es-toolkit";
 import type { KeyInput } from "#core/accelerator.ts";
 import { appForUrl, findApp, restoreUrl } from "#core/apps.ts";
 import type { App, AppOpening } from "#core/apps.ts";
+import { allowsFrameNavigation } from "#core/clipped-messages.ts";
 import type { FoundInPage } from "#core/find.ts";
 import { contentViewBounds, viewFrame } from "#core/layout.ts";
 import type { ShellFrame } from "#core/layout.ts";
@@ -623,6 +624,8 @@ export const createTabViews = ({
       onWindowOpen: (url, request) =>
         routing.onWindowOpen(tabKeyed, url, request),
       onChildNavigation: (url) => routing.onChildNavigation(tabKeyed, url),
+      onFrameNavigation: (frameName, url) =>
+        allowsFrameNavigation(frameName, url, view.url()) ? "allow" : "deny",
       onWebContents: (webContentsId, role, openedAt) => {
         if (role === "child-window") {
           return senders.register(webContentsId, {

@@ -307,6 +307,20 @@ export const GmailPage = () => {
                   "Description of the Show trimmed content switch in Settings; ••• is the label of Gmail's button that shows trimmed content, kept as is",
               })
             ),
+            switchRow(
+              "loadClippedMessages",
+              t({
+                message: "Load clipped messages",
+                comment:
+                  "Label of the switch in Settings that shows a long email in full inside its conversation, where Gmail cuts it short ('clips' it, Gmail's own word)",
+              }),
+              t({
+                message:
+                  'Shows long emails in full instead of Gmail\'s "View entire message" link.',
+                comment:
+                  "Description of the Load clipped messages switch in Settings; View entire message is the text of Gmail's own link below an email it cut short, as Gmail writes it in English",
+              })
+            ),
           ]}
         </Rows>
       </SettingGroup>

@@ -12,6 +12,7 @@ import {
 import type { StandInAction } from "./actions.ts";
 import { BLOCKER_PATH, createBlockerPage } from "./blocker.ts";
 import type { BlockerImage } from "./blocker.ts";
+import { answerClippedPage } from "./clipped.ts";
 import { DOWNLOADS_PATH, createDownloadFiles } from "./downloads.ts";
 import type { DownloadFile } from "./downloads.ts";
 import {
@@ -286,7 +287,8 @@ export const startStandIn = async (): Promise<StandIn> => {
   const answerMail = (request: IncomingMessage, response: ServerResponse) => {
     if (
       downloadFiles.answer(request, response) ||
-      blockerPage.answer(request, response)
+      blockerPage.answer(request, response) ||
+      answerClippedPage(request, response)
     ) {
       return true;
     }

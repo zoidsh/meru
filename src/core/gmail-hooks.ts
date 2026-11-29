@@ -1,3 +1,4 @@
+import { CLIPPED_FRAME_NAME, CLIPPED_FRAME_SHOWN } from "./clipped-messages.ts";
 import { DARK } from "./gmail-dark.ts";
 import type { SettingKey } from "./settings.ts";
 
@@ -45,6 +46,7 @@ export const HOOK_NAMES = [
   "sentNotice",
   "sentUndo",
   "sender",
+  "clipped",
 ] as const;
 
 export type HookName = (typeof HOOK_NAMES)[number];
@@ -93,7 +95,7 @@ const POLICY_LINK = 'a[href*="/gmail/about/policy/"]';
 
 const STORAGE_LINK = 'a[href*="/settings/storage"]';
 
-const MESSAGE = "[data-message-id]";
+export const MESSAGE = "[data-message-id]";
 
 /** A draft's text as its writer types it, which Gmail sends as written. */
 const EDITOR = "[contenteditable]";
@@ -183,7 +185,9 @@ const COMPOSE_SURFACE = {
 } as const;
 
 /** A message's text as the sender wrote it, which Gmail renders in here. */
-const BODY = ".a3s";
+export const BODY = ".a3s";
+
+const PRINT_VIEW_LINK = 'a[href*="view=lg"][href*="permmsgid="]';
 
 /**
  * Gmail inserts its trimmed parts beside the sender's own top-level elements,
@@ -363,6 +367,16 @@ export const HOOKS: readonly Hook[] = [
     requiredIn: [],
     witness: 'tr[role="row"]:has([email])',
   },
+  {
+    name: "clipped",
+    scope: "body",
+    // Gmail's "View entire message" below a body it cut, beside the sender's
+    // own top-level elements; the link's message is checked against the
+    // enclosing one before anything loads.
+    anchors: [`${BODY} > div > .iX > ${PRINT_VIEW_LINK}`],
+    requiredIn: [],
+    witness: PRINT_VIEW_LINK,
+  },
 ];
 
 /** What no hide may ever take, nor anything holding it. */
@@ -511,6 +525,7 @@ export const GMAIL_FEATURES = [
   "showTrimmedContent",
   "extendDarkTheme",
   "showSenderIcons",
+  "loadClippedMessages",
 ] as const satisfies readonly SettingKey[];
 
 export type GmailFeature = (typeof GMAIL_FEATURES)[number];
@@ -626,6 +641,17 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
   showTrimmedContent: [
     { hook: "trimmed", declarations: "display: block !important;" },
     hide("trimmedToggle"),
+  ],
+  // The preload puts each frame just before the clipped body it stands for
+  // and marks it once its message shows, which alone hides that body, the
+  // notice with it; a frame that never shows hides nothing.
+  loadClippedMessages: [
+    {
+      hook: "clipped",
+      target: () =>
+        `iframe[name^="${CLIPPED_FRAME_NAME}"][${CLIPPED_FRAME_SHOWN}] + ${BODY}`,
+      declarations: "display: none !important;",
+    },
   ],
   // Inserted only while Gmail itself is Dark. Inherited colour is set on the
   // surfaces above mail and set back to Gmail's own at each card.

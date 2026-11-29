@@ -66,6 +66,7 @@ const APP: PageSettings = {
   reverseConversation: false,
   moveAttachmentsToTop: false,
   showTrimmedContent: false,
+  loadClippedMessages: false,
   closeComposeWindowAfterSend: false,
   verificationCodes: true,
   verificationCodesDuringDoNotDisturb: true,

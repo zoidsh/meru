@@ -360,6 +360,7 @@ describe("the settings contract", () => {
       reverseConversation: false,
       moveAttachmentsToTop: true,
       showTrimmedContent: false,
+      loadClippedMessages: false,
       closeComposeWindowAfterSend: false,
       verificationCodes: true,
       verificationCodesDuringDoNotDisturb: true,
