@@ -65,8 +65,8 @@ import { wireAddProfile } from "./wiring/add-profile.ts";
 import { wireContentBlocker } from "./wiring/content-blocker.ts";
 import { wireDownloads } from "./wiring/downloads.ts";
 import {
-  answerEmailLinks,
-  receiveEmailLinks,
+  answerLinks,
+  receiveLinks,
   registerAsMailApp,
   wireComposeWindows,
 } from "./wiring/email-links.ts";
@@ -190,7 +190,7 @@ const start = async () => {
   );
 
   // Before `ready`, so the link that launches Meru is heard.
-  const emailLinks = receiveEmailLinks(lifecycle, log);
+  const incomingLinks = receiveLinks(lifecycle, log);
 
   // Guards a GNOME crash in GTK 4.
   if (process.platform === "linux") {
@@ -994,9 +994,9 @@ const start = async () => {
   }
 
   void registerAsMailApp(platform, lifecycle.userDataPath, log);
-  answerEmailLinks({
+  answerLinks({
     log,
-    incoming: emailLinks,
+    incoming: incomingLinks,
     background,
     shell,
     profiles,

@@ -221,7 +221,7 @@ describe(createIncomingLinks, () => {
       incoming.receive(`mailto:${index}`);
     }
 
-    expect(logs).toStrictEqual(["email-link-dropped waiting=10"]);
+    expect(logs).toStrictEqual(["incoming-link-dropped waiting=10"]);
 
     incoming.start(async (url) => {
       await hold.promise;
@@ -269,7 +269,7 @@ describe(createIncomingLinks, () => {
     await settle();
 
     expect(answered).toStrictEqual(["mailto:2"]);
-    expect(logs).toStrictEqual(["email-link-open-failed code=other"]);
+    expect(logs).toStrictEqual(["incoming-link-failed code=other"]);
   });
 });
 

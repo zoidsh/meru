@@ -66,7 +66,7 @@ export const createIncomingLinks = ({ log }: { log: Log }) => {
       try {
         await answerWith(url);
       } catch (error) {
-        log("email-link-open-failed", { code: scrub.code(error) });
+        log("incoming-link-failed", { code: scrub.code(error) });
       } finally {
         waiting -= 1;
       }
@@ -76,7 +76,7 @@ export const createIncomingLinks = ({ log }: { log: Log }) => {
   return {
     receive: (url: string) => {
       if (waiting >= MAX_WAITING_LINKS) {
-        log("email-link-dropped", { waiting });
+        log("incoming-link-dropped", { waiting });
 
         return;
       }

@@ -24,9 +24,9 @@ import { registerMailHandler } from "./test-build.ts";
  * Listens for the links the system hands Meru from the start of the run,
  * before `ready`, so the one that launches it is not lost: macOS's
  * `open-url`, and the links in this launch's and a second launch's
- * arguments. They wait until `answerEmailLinks` is wired.
+ * arguments. They wait until `answerLinks` is wired.
  */
-export const receiveEmailLinks = (
+export const receiveLinks = (
   lifecycle: Pick<
     AppLifecycle,
     "onOpenUrl" | "onSecondInstance" | "launchArgv"
@@ -111,7 +111,7 @@ export const wireComposeWindows = ({
  * first: a compose window in the profile the person picks in the main
  * window, shown for the question, or, without Meru Pro, a toast there.
  */
-export const answerEmailLinks = ({
+export const answerLinks = ({
   incoming,
   background,
   shell,
@@ -122,7 +122,7 @@ export const answerEmailLinks = ({
   question,
   log,
 }: {
-  incoming: ReturnType<typeof receiveEmailLinks>;
+  incoming: ReturnType<typeof receiveLinks>;
   background: boolean;
   shell: ReturnType<typeof createShellWindow>;
   profiles: Pick<Profiles, "get">;
