@@ -12,6 +12,11 @@ export interface NotificationContent {
   actions?: readonly string[];
   /** Shown with no sound of the system's. */
   silent?: boolean;
+  /**
+   * Kept until it is dismissed, where the system lets an app choose: Windows
+   * and Linux. macOS leaves it to the person's alert style.
+   */
+  timeoutType?: "never";
 }
 
 export interface NotificationEvents {

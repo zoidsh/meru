@@ -88,6 +88,15 @@ export const GMAIL_PRELOAD = "preload-gmail.cjs";
  */
 export const GMAIL_PRELOAD_BUDGET = 16 * 1024;
 
+/** The preload of every Google app that may show notifications. */
+export const GOOGLE_APP_PRELOAD = "preload-google-app.cjs";
+
+/**
+ * What a production build allows the Google apps' preload, minified: a little
+ * above the takeover of two functions, which it is and should stay.
+ */
+export const GOOGLE_APP_PRELOAD_BUDGET = 1280;
+
 /**
  * What's new's Markdown renderer belongs to the Settings window alone. Its
  * bundle is told by the name of one of its options, which survives
@@ -173,6 +182,25 @@ export const appBundles = (target: BuildTarget): BuildOptions[] => {
         file: path.join(outDir(target), GMAIL_PRELOAD),
         format: "cjs",
         // Its names would count against the budget, and it logs no stack.
+        minify: mode === "prod",
+        sourcemap: mode === "dev",
+      },
+    },
+    {
+      input: path.join(
+        repositoryRoot,
+        "src",
+        "preload",
+        "google-app",
+        "index.ts"
+      ),
+      platform: "browser",
+      external: ["electron"],
+      output: {
+        file: path.join(outDir(target), GOOGLE_APP_PRELOAD),
+        format: "cjs",
+        // Never with kept names, whose helper the function it hands the page
+        // as source would call, and the page has none.
         minify: mode === "prod",
         sourcemap: mode === "dev",
       },

@@ -8,7 +8,8 @@ import { entitledApps } from "#core/apps.ts";
 import { launchWindow } from "#core/launch-window.ts";
 import { scrub } from "#core/log.ts";
 import { coversPage, overlayRectangle } from "#core/overlay.ts";
-import { allowsPermission } from "#core/permissions.ts";
+import { answersPermission } from "#core/permissions.ts";
+import type { PermissionAsk } from "#core/permissions.ts";
 import type { Platform } from "#core/platform.ts";
 import {
   activateLanguage,
@@ -73,6 +74,7 @@ import {
 import { wireFind } from "./wiring/find.ts";
 import { wireFrameColors } from "./wiring/frame-colors.ts";
 import { wireGmail } from "./wiring/gmail.ts";
+import { wireGoogleAppNotifications } from "./wiring/google-app-notifications.ts";
 import { wireHardwareAcceleration } from "./wiring/hardware-acceleration.ts";
 import { wireHoveredLink } from "./wiring/hovered-link.ts";
 import { wireIdleSleep } from "./wiring/idle-sleep.ts";
@@ -563,8 +565,15 @@ const start = async () => {
         settings,
         log,
       });
-  const preloads = new Map([
+  const googleAppPreload = path.join(
+    import.meta.dirname,
+    "preload-google-app.cjs"
+  );
+  const preloads = new Map<string, string>([
     ["gmail", path.join(import.meta.dirname, "preload-gmail.cjs")],
+    ...apps
+      .filter((app) => app.permissions.includes("notifications"))
+      .map((app) => [app.id, googleAppPreload] as const),
   ]);
   const { addProfile, addProfileFromPage } = wireAddProfile({
     profiles,
@@ -579,8 +588,15 @@ const start = async () => {
     openAppsInMeru: settings.get("openAppsInMeru", profileId),
     appsInDefaultBrowser: settings.get("appsInDefaultBrowser", profileId),
   });
+  // Read at each ask, so the page reads a change of the switch or the
+  // license at its next look.
+  const allowsInSession = (ask: PermissionAsk, request: boolean) =>
+    answersPermission(apps, ask, {
+      request,
+      notifications: settings.get("googleAppNotifications"),
+    });
   const prepareSession = (partition: string) => {
-    sessions.guard(partition, (ask) => allowsPermission(apps, ask));
+    sessions.guard(partition, allowsInSession);
     contentBlocker.prepare(partition);
     spellcheck?.prepare(partition);
     watchDownloads(partition, (webContentsId) => {
@@ -730,6 +746,24 @@ const start = async () => {
     notifier,
   });
 
+  wireGoogleAppNotifications({
+    log,
+    ipc,
+    senders,
+    apps,
+    isMacOS,
+    background,
+    settings,
+    profiles,
+    views,
+    shell,
+    showOwnWindow,
+    closeInbox: () => {
+      inbox.setOpen(false);
+    },
+    notifier,
+  });
+
   views.reconcile(profiles.get());
   pollProfiles(profiles.get());
   profiles.onChange(inbox.follow);
@@ -739,7 +773,7 @@ const start = async () => {
 
   wireKeepAlive({
     log,
-    apps,
+    allowsInSession,
     lifecycle,
     sessions,
     contentBlocker,

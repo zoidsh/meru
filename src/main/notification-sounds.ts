@@ -19,6 +19,11 @@ export interface SoundOptions {
    * it neither waits on another's sound nor silences the next.
    */
   asked?: boolean | undefined;
+  /**
+   * Shown with no sound at all, as a page asked or as an app that sounds its
+   * own wants, so it neither waits on another's sound nor silences the next.
+   */
+  silent?: boolean | undefined;
 }
 
 export interface SoundingNotifier {
@@ -52,7 +57,11 @@ export const createSoundingNotifier = ({
   let lastSoundAt: number | undefined;
 
   return {
-    show: (content, events, { role, profileId, asked }) => {
+    show: (content, events, { role, profileId, asked, silent }) => {
+      if (silent) {
+        return notifier.show({ ...content, silent: true }, events);
+      }
+
       const time = now().getTime();
       const sound = decideSound(
         role === "newEmail"

@@ -65,7 +65,11 @@ export const isDoNotDisturbOn = (
   (doNotDisturb.until === null || doNotDisturb.until > time);
 
 /** Every kind a notification may be; each later kind joins here. */
-export type NotificationKind = "newMail" | "verificationCode" | "download";
+export type NotificationKind =
+  | "newMail"
+  | "verificationCode"
+  | "download"
+  | "googleApp";
 
 export type HoldReason = "off" | "doNotDisturb" | "quietHours";
 

@@ -49,6 +49,12 @@ const setup = (changed: Partial<Settings> = {}) => {
         { onClick: noop, onGone: noop },
         { role: "other" }
       ),
+    quietPage: () =>
+      sounding.show(
+        { title: "Calendar", body: "Standup" },
+        { onClick: noop, onGone: noop },
+        { role: "other", silent: true }
+      ),
     silent,
     played: () => played.map(({ sound }) => sound),
     pass: (milliseconds: number) => {
@@ -83,5 +89,17 @@ describe(createSoundingNotifier, () => {
     download();
 
     expect(silent).toStrictEqual([false, true, false]);
+  });
+
+  it("shows one asked to be silent with no sound of either kind, leaving the next to sound", () => {
+    const { quietPage, download, silent, played } = setup({
+      otherNotificationSound: "system",
+    });
+
+    quietPage();
+    download();
+
+    expect(silent).toStrictEqual([true, false]);
+    expect(played()).toStrictEqual([]);
   });
 });

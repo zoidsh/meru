@@ -8,6 +8,8 @@ import manifest from "../package.json" with { type: "json" };
 import {
   GMAIL_PRELOAD,
   GMAIL_PRELOAD_BUDGET,
+  GOOGLE_APP_PRELOAD,
+  GOOGLE_APP_PRELOAD_BUDGET,
   SETTINGS_ONLY,
   appBundles,
   cleanOutDir,
@@ -63,17 +65,30 @@ const files = await Promise.all(
     })
 );
 
-const gmailPreload = files.find((file) => file.path === GMAIL_PRELOAD);
-const gmailPreloadBytes = Buffer.byteLength(gmailPreload?.contents ?? "");
+/** The preload's size, and what is wrong with it: missing, or over `budget`. */
+const checkPreload = (name: string, budget: number) => {
+  const preload = files.find((file) => file.path === name);
+  const bytes = Buffer.byteLength(preload?.contents ?? "");
+
+  return {
+    preload,
+    bytes,
+    problems: [
+      ...(preload ? [] : [`${name} is missing`]),
+      ...(bytes > budget
+        ? [`${name} is ${bytes} bytes, over its budget of ${budget}`]
+        : []),
+    ],
+  };
+};
+
+const gmail = checkPreload(GMAIL_PRELOAD, GMAIL_PRELOAD_BUDGET);
+const googleApp = checkPreload(GOOGLE_APP_PRELOAD, GOOGLE_APP_PRELOAD_BUDGET);
 const preloadProblems = [
-  ...(gmailPreload ? [] : [`${GMAIL_PRELOAD} is missing`]),
-  ...(gmailPreloadBytes > GMAIL_PRELOAD_BUDGET
-    ? [
-        `${GMAIL_PRELOAD} is ${gmailPreloadBytes} bytes, over its budget of ${GMAIL_PRELOAD_BUDGET}`,
-      ]
-    : []),
+  ...gmail.problems,
+  ...googleApp.problems,
   // Gmail's preload exposes nothing to the page's world.
-  ...(gmailPreload?.contents.includes("contextBridge")
+  ...(gmail.preload?.contents.includes("contextBridge")
     ? [`${GMAIL_PRELOAD} reaches contextBridge`]
     : []),
 ];
@@ -121,5 +136,5 @@ if (hits.length > 0 || problems.length > 0) {
 }
 
 console.log(
-  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold and for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder}, and ${GMAIL_PRELOAD} (${gmailPreloadBytes} bytes) against its budget of ${GMAIL_PRELOAD_BUDGET} and for contextBridge`
+  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold and for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder}, ${GMAIL_PRELOAD} (${gmail.bytes} bytes) against its budget of ${GMAIL_PRELOAD_BUDGET} and for contextBridge, and ${GOOGLE_APP_PRELOAD} (${googleApp.bytes} bytes) against its budget of ${GOOGLE_APP_PRELOAD_BUDGET}`
 );

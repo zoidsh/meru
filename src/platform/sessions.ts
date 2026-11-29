@@ -32,11 +32,15 @@ export interface Sessions {
   ) => Promise<void>;
   /**
    * Answers every permission request and check in the partition's session with
-   * `allows`, in place of Electron's default of granting all, and each request
-   * to capture the screen through `handleDisplayMedia`'s handler, refusing it
-   * until there is one. Once per session; later calls change nothing.
+   * `allows`, told which it is, in place of Electron's default of granting
+   * all, and each request to capture the screen through `handleDisplayMedia`'s
+   * handler, refusing it until there is one. Once per session; later calls
+   * change nothing.
    */
-  guard: (partition: string, allows: (ask: PermissionAsk) => boolean) => void;
+  guard: (
+    partition: string,
+    allows: (ask: PermissionAsk, request: boolean) => boolean
+  ) => void;
   /** What answers every guarded session's requests to capture the screen. */
   handleDisplayMedia: (
     handler: DisplayMediaHandler,
@@ -221,24 +225,30 @@ export const createSessions = (): Sessions => {
             "mediaTypes" in details ? details : {};
 
           answer(
-            allows({
-              permission,
-              // For media, the origin the camera or microphone is asked for.
-              requestingUrl: media.securityOrigin ?? details.requestingUrl,
-              topLevelUrl: webContents.getURL(),
-              ...(media.mediaTypes ? { mediaTypes: media.mediaTypes } : {}),
-            })
+            allows(
+              {
+                permission,
+                // For media, the origin the camera or microphone is asked for.
+                requestingUrl: media.securityOrigin ?? details.requestingUrl,
+                topLevelUrl: webContents.getURL(),
+                ...(media.mediaTypes ? { mediaTypes: media.mediaTypes } : {}),
+              },
+              true
+            )
           );
         }
       );
       guarding.setPermissionCheckHandler(
         (_webContents, permission, requestingOrigin, details) =>
-          allows({
-            permission,
-            requestingUrl: requestingOrigin,
-            topLevelUrl: details.embeddingOrigin ?? requestingOrigin,
-            ...(details.mediaType ? { mediaTypes: [details.mediaType] } : {}),
-          })
+          allows(
+            {
+              permission,
+              requestingUrl: requestingOrigin,
+              topLevelUrl: details.embeddingOrigin ?? requestingOrigin,
+              ...(details.mediaType ? { mediaTypes: [details.mediaType] } : {}),
+            },
+            false
+          )
       );
       setDisplayMedia(partition, guarding);
     },

@@ -58,3 +58,19 @@ export const allowsPermission = (
     claiming.some((app) => app.permissions.includes(permission))
   );
 };
+
+/**
+ * What a session's handlers answer. A request for notifications is Chromium
+ * about to show one of its own, or a page asking for them, so it is always
+ * refused: a Google app's page shows them through Meru instead. A check,
+ * which is what the page reads as its permission, grants them to an app that
+ * has them while `notifications` holds, Notifications from Google apps' switch.
+ */
+export const answersPermission = (
+  apps: readonly App[],
+  ask: PermissionAsk,
+  { request, notifications }: { request: boolean; notifications: boolean }
+) =>
+  ask.permission === "notifications"
+    ? !request && notifications && allowsPermission(apps, ask)
+    : allowsPermission(apps, ask);

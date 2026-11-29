@@ -74,6 +74,31 @@ export default defineConfig({
       },
     },
     {
+      // Held to a byte budget of its own, which zod alone would blow.
+      files: ["src/preload/google-app/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "#contract/google-app.ts",
+                message:
+                  "The Google apps' preload sends with #contract/google-app-channels.ts, which carries no zod.",
+              },
+            ],
+            patterns: [
+              {
+                regex: "^zod(/|$)",
+                message: "The Google apps' preload bundles no zod.",
+              },
+              NO_RELATIVE_CROSSING,
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ["src/core/**"],
       rules: {
         "no-restricted-imports": [

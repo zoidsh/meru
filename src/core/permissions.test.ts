@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { APPS } from "./apps.ts";
-import { allowsPermission } from "./permissions.ts";
+import { allowsPermission, answersPermission } from "./permissions.ts";
 
 const allows = (
   permission: string,
@@ -123,5 +123,58 @@ describe(allowsPermission, () => {
       allows("media", "https://meet.google.com", ["audio", "video"])
     ).toBeTruthy();
     expect(allows("media", "https://meet.google.com", ["unknown"])).toBeFalsy();
+  });
+});
+
+describe(answersPermission, () => {
+  const calendar = {
+    permission: "notifications",
+    requestingUrl: "https://calendar.google.com",
+  };
+
+  it("refuses every request for notifications, so Chromium never shows its own", () => {
+    expect(
+      answersPermission(APPS, calendar, {
+        request: true,
+        notifications: true,
+      })
+    ).toBeFalsy();
+  });
+
+  it("grants the check of an app given notifications while their switch is on, and only then", () => {
+    expect(
+      answersPermission(APPS, calendar, {
+        request: false,
+        notifications: true,
+      })
+    ).toBeTruthy();
+    expect(
+      answersPermission(APPS, calendar, {
+        request: false,
+        notifications: false,
+      })
+    ).toBeFalsy();
+    expect(
+      answersPermission(
+        APPS,
+        {
+          permission: "notifications",
+          requestingUrl: "https://mail.google.com",
+        },
+        { request: false, notifications: true }
+      )
+    ).toBeFalsy();
+  });
+
+  it("answers every other permission as the apps allow it, request or check", () => {
+    for (const request of [true, false]) {
+      expect(
+        answersPermission(
+          APPS,
+          { permission: "media", requestingUrl: "https://meet.google.com" },
+          { request, notifications: false }
+        )
+      ).toBeTruthy();
+    }
   });
 });

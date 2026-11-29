@@ -83,11 +83,18 @@ export interface NoticeOptions {
   copy: NotificationCopy;
 }
 
-const withProfile = (
+/**
+ * Places the profile's name, given only when there is more than one: in the
+ * subtitle where the system shows one, else atop the body.
+ */
+export const withProfile = (
   title: string,
   lines: readonly string[],
-  { profileName, hasSubtitle }: NoticeOptions
-): Notice => {
+  {
+    profileName,
+    hasSubtitle,
+  }: Pick<NoticeOptions, "profileName" | "hasSubtitle">
+): Pick<Notice, "title" | "subtitle" | "body"> => {
   if (profileName === undefined) {
     return { title, body: lines.join("\n") };
   }

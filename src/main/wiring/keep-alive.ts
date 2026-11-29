@@ -1,8 +1,7 @@
-import type { App } from "#core/apps.ts";
 import { ROTATING_COOKIE } from "#core/keep-alive.ts";
 import type { KeepAliveTiming } from "#core/keep-alive.ts";
 import type { Log } from "#core/log.ts";
-import { allowsPermission } from "#core/permissions.ts";
+import type { PermissionAsk } from "#core/permissions.ts";
 import { keptAliveProfileIds } from "#core/state.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import { createKeepAlivePages } from "#platform/keep-alive.ts";
@@ -20,7 +19,7 @@ import type { createTabViews } from "../tab-views.ts";
  * the views, and stopped as the app quits.
  */
 export const wireKeepAlive = ({
-  apps,
+  allowsInSession,
   lifecycle,
   sessions,
   contentBlocker,
@@ -32,7 +31,8 @@ export const wireKeepAlive = ({
   keepAliveTiming,
   log,
 }: {
-  apps: readonly App[];
+  /** What every profile's session answers its permission asks with. */
+  allowsInSession: (ask: PermissionAsk, request: boolean) => boolean;
   lifecycle: ReturnType<typeof createAppLifecycle>;
   sessions: ReturnType<typeof createSessions>;
   contentBlocker: ContentBlocker;
@@ -51,7 +51,7 @@ export const wireKeepAlive = ({
     signedOut: (profileId) => mail.mail(profileId).status === "signedOut",
     isOnline: network.isOnline,
     prepareSession: (partition) => {
-      sessions.guard(partition, (ask) => allowsPermission(apps, ask));
+      sessions.guard(partition, allowsInSession);
       contentBlocker.prepare(partition);
     },
     url: keepAliveUrl,
