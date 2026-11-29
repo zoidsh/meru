@@ -454,11 +454,12 @@ export const createMailNotifications = ({
     /**
      * Told of each poll of a listed profile as it ends, with the label whose
      * feed it read. Held mail stays seen and is never notified later. The
-     * first feed of the whole inbox after a label's is only recorded, since
-     * what it lists beyond the label's is not new; a label's feed after the
-     * whole inbox's lists nothing the inbox did not, so its new mail is
-     * still notified. Important only asks the Important feed just when there
-     * is something to notify.
+     * first feed of the whole inbox after a label's is only added to what was
+     * seen, since what it lists beyond the label's is not new, and what the
+     * label's feeds listed before stays seen, so a label's feed read again
+     * notifies none of it; a label's feed after the whole inbox's lists
+     * nothing the inbox did not, so its new mail is still notified. Important
+     * only asks the Important feed just when there is something to notify.
      */
     polled: async (profileId: string, outcome: FeedOutcome, label?: string) => {
       const listed = () => checkedProfile(profileId);
@@ -478,10 +479,7 @@ export const createMailNotifications = ({
         feedLabels.set(profileId, label);
       }
 
-      const taken = takeNewMail(
-        widened ? undefined : seen.get(profileId),
-        outcome
-      );
+      const taken = takeNewMail(seen.get(profileId), outcome);
 
       seen.set(profileId, taken.seen);
 
@@ -489,7 +487,7 @@ export const createMailNotifications = ({
       // never told as one of many or counted toward that.
       let fresh: FeedEntry[] = [];
 
-      for (const entry of taken.fresh) {
+      for (const entry of widened ? [] : taken.fresh) {
         const code = setting("verificationCodes")
           ? extractCode([entry.subject, entry.summary])
           : undefined;

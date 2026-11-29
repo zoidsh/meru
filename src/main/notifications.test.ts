@@ -253,6 +253,25 @@ describe(createMailNotifications, () => {
     ]);
   });
 
+  it("keeps Primary's mail seen through a whole inbox's feed that does not list it, so Primary read again notifies none of it", () => {
+    const { notifications, shown } = setup();
+    const others = Array.from({ length: 20 }, (_, index) => entry(`o${index}`));
+
+    notifications.polled(
+      "a",
+      feed(entry("p2"), entry("p1")),
+      "^sq_ig_i_personal"
+    );
+    notifications.polled("a", feed(...others));
+    notifications.polled(
+      "a",
+      feed(entry("p2"), entry("p1")),
+      "^sq_ig_i_personal"
+    );
+
+    expect(shown).toStrictEqual([]);
+  });
+
   it("keeps what it saw through a failed poll of another label", () => {
     const { notifications, shown } = setup();
 
