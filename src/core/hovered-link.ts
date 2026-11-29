@@ -128,6 +128,8 @@ const DRAW = `(pill) => {
         background: #f8f9fa;
         color: #3c4043;
         font: 12px/16px system-ui, sans-serif;
+        direction: ltr;
+        unicode-bidi: isolate;
         white-space: nowrap;
         overflow: hidden;
         opacity: 0;

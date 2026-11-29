@@ -72,4 +72,19 @@ test("a hovered link's URL shows at the bottom left of the page, in a tab's own 
     "Next week",
     `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`
   );
+
+  // On a right-to-left page the URL still reads left to right.
+  await calendar.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  await calendar.getByRole("link", { name: "Next week" }).hover();
+
+  const origin = await calendar
+    .getByText(standIn.calendarUrl.slice(0, -1), { exact: true })
+    .boundingBox();
+  const rest = await calendar
+    .getByText(NEXT_WEEK_PATH, { exact: true })
+    .boundingBox();
+
+  expect(origin?.x).toBeLessThan(rest?.x ?? 0);
 });
