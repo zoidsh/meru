@@ -153,27 +153,34 @@ const copied = (
   }
 };
 
+type PageIdentity = Extract<
+  SenderIdentity,
+  { role: "content-view" | "child-window" }
+>;
+
 /**
- * Where a web contents is shown, if it is a page that gets the menu: a tab's
- * view or a window a page opened. Meru's own documents, and a web contents
- * the registry does not know, get none.
+ * Whether a web contents is a page Meru shows, a tab's view or a window a
+ * page opened, rather than one of Meru's own documents or one the registry
+ * does not know.
  */
+export const isPage = (
+  identity: SenderIdentity | undefined
+): identity is PageIdentity =>
+  identity?.role === "content-view" || identity?.role === "child-window";
+
+/** Where a web contents is shown, if it is a page that gets the menu. */
 export const pageHostOf = (
   identity: SenderIdentity | undefined,
   url: string,
   isGmailTab: (key: TabKey) => boolean
 ): PageHost | undefined => {
-  switch (identity?.role) {
-    case "content-view": {
-      return { kind: "tab", gmail: isGmailTab(identity), url };
-    }
-    case "child-window": {
-      return { kind: "child-window" };
-    }
-    default: {
-      return undefined;
-    }
+  if (!isPage(identity)) {
+    return undefined;
   }
+
+  return identity.role === "content-view"
+    ? { kind: "tab", gmail: isGmailTab(identity), url }
+    : { kind: "child-window" };
 };
 
 /**
