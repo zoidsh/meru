@@ -55,6 +55,7 @@ const APP: PageSettings = {
   notificationSound: "welcome",
   otherNotificationSound: "nod",
   unreadBadge: true,
+  inboxCategories: "primary",
   downloadsFolder: null,
   notificationSoundVolume: 1,
   hidePromoBanner: true,

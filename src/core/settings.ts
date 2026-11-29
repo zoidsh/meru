@@ -1,5 +1,7 @@
 import { z } from "zod/mini";
 
+import { INBOX_CATEGORIES } from "./feed.ts";
+import type { InboxCategories } from "./feed.ts";
 import type { CustomShortcuts } from "./keymap.ts";
 import { quietWindowSchema } from "./notification-gate.ts";
 import type { QuietWindow } from "./notification-gate.ts";
@@ -306,6 +308,15 @@ export const SETTINGS = {
   unreadBadge: overridable<boolean>({
     schema: z.boolean(),
     default: true,
+  }),
+  /**
+   * On a tabbed inbox, whether Primary alone or every category is counted,
+   * notified and listed in the Unified inbox: v3's
+   * `gmail.inboxCategoriesToMonitor`. Any other inbox is read whole.
+   */
+  inboxCategories: overridable<InboxCategories>({
+    schema: z.enum(INBOX_CATEGORIES),
+    default: "primary",
   }),
   /** The profile's mail is listed in the Unified inbox. */
   unifiedInbox: overridable<boolean>({

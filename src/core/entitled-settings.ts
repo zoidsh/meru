@@ -36,6 +36,7 @@ export const GATED_SETTINGS: {
     free: () => false,
   },
   titlebarDoNotDisturb: { capability: "notificationGates", free: () => false },
+  inboxCategories: { capability: "notificationGates", free: () => "primary" },
   // Its command opens a tab, which the free version's one tab never does.
   titlebarNewTab: { capability: "workspaceApps", free: () => false },
   verificationCodes: { capability: "verificationCodes", free: () => false },

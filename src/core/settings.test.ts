@@ -352,6 +352,7 @@ describe("a profile's overrides", () => {
       "notificationSound",
       "downloadsFolder",
       "unreadBadge",
+      "inboxCategories",
       "unifiedInbox",
       "openAppsInMeru",
       "appsInDefaultBrowser",
@@ -375,6 +376,22 @@ describe("a profile's overrides", () => {
       readSetting(settings, "openAppsIn", "darwin", "p"),
       readSetting(settings, "openAppsIn", "darwin", "q"),
     ]).toStrictEqual(["tabs", true, "tabs", true, "windows", "tabs"]);
+  });
+
+  it("count Primary alone by default, a value no build wrote reading as the default and kept in the file, and a profile's own choice read for it", () => {
+    const settings = read({
+      version: 1,
+      inboxCategories: "updates",
+      profiles: { p: { inboxCategories: "all" }, q: { inboxCategories: 3 } },
+    });
+
+    expect([
+      readSetting(read({ version: 1 }), "inboxCategories", "darwin"),
+      readSetting(settings, "inboxCategories", "darwin"),
+      readSetting(settings, "inboxCategories", "darwin", "p"),
+      readSetting(settings, "inboxCategories", "darwin", "q"),
+      settings.inboxCategories,
+    ]).toStrictEqual(["primary", "primary", "all", "primary", "updates"]);
   });
 
   it("lists every profile's mail in the Unified inbox by default", () => {

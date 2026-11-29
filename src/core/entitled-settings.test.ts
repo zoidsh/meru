@@ -38,6 +38,15 @@ describe(entitledSetting, () => {
     ]).toStrictEqual([[], false, false]);
   });
 
+  it("counts Primary alone without Meru Pro, whatever categories are stored, and writes the choice only with it", () => {
+    expect([
+      entitledSetting("inboxCategories", "all", free),
+      entitledSetting("inboxCategories", "all", pro),
+      settingWritable("inboxCategories", free),
+      settingWritable("inboxCategories", pro),
+    ]).toStrictEqual(["primary", "all", false, true]);
+  });
+
   it("shows Meru's own screen picker without Meru Pro, whatever is stored", () => {
     expect([
       entitledSetting("systemScreenPicker", true, free),

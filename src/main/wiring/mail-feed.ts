@@ -14,6 +14,7 @@ import type { createDoNotDisturb } from "../do-not-disturb.ts";
 import { createInboxTypes } from "../inbox-types.ts";
 import { createMailPoller } from "../mail.ts";
 import type { Profiles } from "../profiles.ts";
+import type { SettingsStore } from "../settings.ts";
 
 /**
  * Gmail's feed for each profile, polled as the profiles, the network and
@@ -23,12 +24,14 @@ export const wireMailFeed = ({
   apps,
   sessions,
   profiles,
+  settings,
   doNotDisturb,
   log,
 }: {
   apps: readonly App[];
   sessions: ReturnType<typeof createSessions>;
   profiles: Profiles;
+  settings: SettingsStore;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
   log: Log;
 }) => {
@@ -52,7 +55,10 @@ export const wireMailFeed = ({
   });
   const mail = createMailPoller({
     inboxLabel: (profileId) =>
-      inboxLabel(hasTabbedInbox(profiles.get(), profileId)),
+      inboxLabel(
+        hasTabbedInbox(profiles.get(), profileId),
+        settings.get("inboxCategories", profileId)
+      ),
     fetchFeed: async (profileId, signal, label) => {
       if (!feedUrl) {
         return { kind: "failed", reason: "no Gmail" };
@@ -77,6 +83,8 @@ export const wireMailFeed = ({
 
   // A removed profile's polling stops here, before its data is cleared.
   profiles.onChange(pollProfiles);
+  // The count follows a change of categories at once rather than at the next poll.
+  settings.onChange("inboxCategories", mail.pokeAll);
   network.onOnline(mail.pokeAll);
 
   const power = createPower();

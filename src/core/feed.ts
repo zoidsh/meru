@@ -53,13 +53,18 @@ export const INBOX_TYPE_EXPRESSION = "window.GM_INBOX_TYPE";
  */
 export const isSectioned = (value: unknown) => value === "SECTIONED";
 
+/** Which of a tabbed inbox's categories are counted and notified, the default first. */
+export const INBOX_CATEGORIES = ["primary", "all"] as const;
+
+export type InboxCategories = (typeof INBOX_CATEGORIES)[number];
+
 /**
  * The label of the feed a profile's count, notifications and unified inbox
- * read: Primary on a tabbed inbox, which is what Gmail counts there, else
- * none, the whole inbox.
+ * read: Primary on a tabbed inbox while only Primary is chosen, which is what
+ * Gmail counts there, else none, the whole inbox.
  */
-export const inboxLabel = (sectioned: boolean) =>
-  sectioned ? PRIMARY_LABEL : undefined;
+export const inboxLabel = (sectioned: boolean, categories: InboxCategories) =>
+  sectioned && categories === "primary" ? PRIMARY_LABEL : undefined;
 
 /**
  * Where a profile's feed stands, `unknown` until its first poll ends, and

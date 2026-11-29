@@ -277,8 +277,16 @@ describe(isSectioned, () => {
 });
 
 describe(inboxLabel, () => {
-  it("reads Primary on a tabbed inbox and the whole inbox otherwise", () => {
-    expect(inboxLabel(true)).toBe(PRIMARY_LABEL);
-    expect(inboxLabel(false)).toBeUndefined();
+  it("reads Primary on a tabbed inbox while only Primary is chosen", () => {
+    expect(inboxLabel(true, "primary")).toBe(PRIMARY_LABEL);
+  });
+
+  it("reads the whole inbox with every category chosen", () => {
+    expect(inboxLabel(true, "all")).toBeUndefined();
+  });
+
+  it("reads the whole inbox of any other inbox type, whatever is chosen", () => {
+    expect(inboxLabel(false, "primary")).toBeUndefined();
+    expect(inboxLabel(false, "all")).toBeUndefined();
   });
 });

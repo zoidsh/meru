@@ -350,6 +350,7 @@ describe("the settings contract", () => {
       notificationSound: "welcome",
       otherNotificationSound: "nod",
       unreadBadge: true,
+      inboxCategories: "primary",
       notificationSoundVolume: 0.5,
       hidePromoBanner: true,
       hideUpgradeButton: false,

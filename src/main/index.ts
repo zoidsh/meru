@@ -514,7 +514,14 @@ const start = async () => {
     mail,
     pollProfiles,
     power,
-  } = wireMailFeed({ log, apps, sessions, profiles, doNotDisturb });
+  } = wireMailFeed({
+    log,
+    apps,
+    sessions,
+    profiles,
+    settings,
+    doNotDisturb,
+  });
 
   wirePageMenu({
     log,
