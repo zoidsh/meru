@@ -42,7 +42,9 @@ const ROWS = [
   ["cy", ["cy@c.example"]],
 ] as const;
 
-const showRows = (gmail: Page) =>
+type Rows = readonly (readonly [string, readonly string[]])[];
+
+const showRows = (gmail: Page, shown: Rows = ROWS) =>
   gmail.evaluate((rows) => {
     const table = document.querySelector('[gh="tl"] table');
 
@@ -59,7 +61,7 @@ const showRows = (gmail: Page) =>
         )
         .join("");
     }
-  }, ROWS);
+  }, shown);
 
 /**
  * Each row's first sender as drawn: the icon before it, the room kept for
@@ -143,8 +145,8 @@ test("on, each row of Gmail's list shows its first sender's icon, fetched once a
         { row: "bea", icon: true, room: "16px", nameAt },
         { row: "cy", icon: false, room: "16px", nameAt },
       ]);
-    // Each domain once, b.example in lower case, carrying neither the
-    // profile's cookie nor any the service set.
+    // Each domain once, b.example in lower case, carrying no cookie of the
+    // profile's.
     expect(
       service.requests.toSorted((a, b) =>
         String(a.domain).localeCompare(String(b.domain))
@@ -165,6 +167,25 @@ test("on, each row of Gmail's list shows its first sender's icon, fetched once a
       })
     ).toBe("signed-in");
 
+    // A domain asked for once every answer so far has set the service's
+    // cookie: a session that kept cookies would send it now.
+    await showRows(gmail, [...ROWS, ["dee", ["dee@d.example"]]]);
+    await gmail.evaluate(() => {
+      location.hash = "#inbox/p2";
+    });
+    await expect
+      .poll(() => service.requests.map(({ domain }) => domain))
+      .toContain("d.example");
+    expect(service.requests.slice(3)).toStrictEqual([
+      {
+        domain: "d.example",
+        size: "32",
+        cookie: undefined,
+        referer: undefined,
+      },
+    ]);
+
+    await showRows(gmail);
     await switchNamed(page, LABEL).click();
     await expect.poll(() => drawn(gmail)).toStrictEqual(off);
   } finally {
