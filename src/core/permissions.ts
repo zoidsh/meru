@@ -60,17 +60,16 @@ export const allowsPermission = (
 };
 
 /**
- * What a session's handlers answer. A request for notifications is Chromium
- * about to show one of its own, or a page asking for them, so it is always
- * refused: a Google app's page shows them through Meru instead. A check,
- * which is what the page reads as its permission, grants them to an app that
- * has them while `notifications` holds, Notifications from Google apps' switch.
+ * What every session's request and check handlers call. A request for
+ * notifications is Chromium about to show one of its own, or a page asking
+ * for them, so it is always refused: a Google app's page shows them through
+ * Meru instead. A check, which is what the page reads as its permission,
+ * grants them to an app that has them while `notifications` reads on, read at
+ * each check so the page sees a change at its next look.
  */
-export const answersPermission = (
-  apps: readonly App[],
-  ask: PermissionAsk,
-  { request, notifications }: { request: boolean; notifications: boolean }
-) =>
-  ask.permission === "notifications"
-    ? !request && notifications && allowsPermission(apps, ask)
-    : allowsPermission(apps, ask);
+export const sessionPermissions =
+  (apps: readonly App[], notifications: () => boolean) =>
+  (ask: PermissionAsk, request: boolean) =>
+    ask.permission === "notifications"
+      ? !request && allowsPermission(apps, ask) && notifications()
+      : allowsPermission(apps, ask);

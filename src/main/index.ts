@@ -8,8 +8,7 @@ import { entitledApps } from "#core/apps.ts";
 import { launchWindow } from "#core/launch-window.ts";
 import { scrub } from "#core/log.ts";
 import { coversPage, overlayRectangle } from "#core/overlay.ts";
-import { answersPermission } from "#core/permissions.ts";
-import type { PermissionAsk } from "#core/permissions.ts";
+import { sessionPermissions } from "#core/permissions.ts";
 import type { Platform } from "#core/platform.ts";
 import {
   activateLanguage,
@@ -588,13 +587,9 @@ const start = async () => {
     openAppsInMeru: settings.get("openAppsInMeru", profileId),
     appsInDefaultBrowser: settings.get("appsInDefaultBrowser", profileId),
   });
-  // Read at each ask, so the page reads a change of the switch or the
-  // license at its next look.
-  const allowsInSession = (ask: PermissionAsk, request: boolean) =>
-    answersPermission(apps, ask, {
-      request,
-      notifications: settings.get("googleAppNotifications"),
-    });
+  const allowsInSession = sessionPermissions(apps, () =>
+    settings.get("googleAppNotifications")
+  );
   const prepareSession = (partition: string) => {
     sessions.guard(partition, allowsInSession);
     contentBlocker.prepare(partition);

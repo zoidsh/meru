@@ -86,11 +86,12 @@ const setup = ({
     },
   };
   const senders = createSenderRegistry();
-  senders.register(CALENDAR_VIEW, {
+  const calendarView = {
     role: "content-view",
     profileId: "p0",
     tabId: "c",
-  });
+  } as const;
+  let dropCalendar = senders.register(CALENDAR_VIEW, calendarView);
 
   senders.register(MEET_VIEW, {
     role: "content-view",
@@ -176,8 +177,15 @@ const setup = ({
     );
   };
 
+  /** Closes Calendar's view, and a later one gets its id, as ids may be. */
+  const reopenCalendar = () => {
+    dropCalendar();
+    dropCalendar = senders.register(CALENDAR_VIEW, calendarView);
+  };
+
   return {
     send,
+    reopenCalendar,
     shown,
     played: () => played.map(({ sound }) => sound),
     clicked,
@@ -246,6 +254,21 @@ describe(serveGoogleAppNotifications, () => {
       ["Standup\n10:00 – 10:15", true],
       ["Standup\n10:00 – 10:15", false],
       ["Standup\nNow", false],
+    ]);
+  });
+
+  it("leaves another page's of the same tag in place, and a closed page's", () => {
+    const { send, reopenCalendar, shown } = setup();
+
+    send(REMINDER);
+    send(REMINDER, MEET_VIEW);
+    reopenCalendar();
+    send(REMINDER);
+
+    expect(shown.map(({ title, closed }) => [title, closed])).toStrictEqual([
+      ["Calendar", false],
+      ["Meet", false],
+      ["Calendar", false],
     ]);
   });
 

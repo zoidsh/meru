@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { APPS } from "./apps.ts";
-import { allowsPermission, answersPermission } from "./permissions.ts";
+import { allowsPermission, sessionPermissions } from "./permissions.ts";
 
 const allows = (
   permission: string,
@@ -126,53 +126,61 @@ describe(allowsPermission, () => {
   });
 });
 
-describe(answersPermission, () => {
-  const calendar = {
-    permission: "notifications",
-    requestingUrl: "https://calendar.google.com",
-  };
+const notificationsFor = (requestingUrl: string) => ({
+  permission: "notifications",
+  requestingUrl,
+});
 
-  it("refuses every request for notifications, so Chromium never shows its own", () => {
-    expect(
-      answersPermission(APPS, calendar, {
-        request: true,
-        notifications: true,
-      })
-    ).toBeFalsy();
+const NOTIFYING_PAGES = [
+  "https://calendar.google.com",
+  "https://meet.google.com",
+];
+
+describe(sessionPermissions, () => {
+  const NOTIFYING = APPS.filter((app) =>
+    app.permissions.includes("notifications")
+  ).map((app) => app.id);
+
+  it("is given notifications by Calendar and Meet alone", () => {
+    expect(NOTIFYING).toStrictEqual(["calendar", "meet"]);
+  });
+
+  it("refuses every request for notifications, switch on or off, so Chromium never shows its own", () => {
+    for (const on of [true, false]) {
+      const answer = sessionPermissions(APPS, () => on);
+
+      for (const page of NOTIFYING_PAGES) {
+        expect(answer(notificationsFor(page), true)).toBeFalsy();
+      }
+    }
   });
 
   it("grants the check of an app given notifications while their switch is on, and only then", () => {
+    let on = true;
+    const answer = sessionPermissions(APPS, () => on);
+
     expect(
-      answersPermission(APPS, calendar, {
-        request: false,
-        notifications: true,
-      })
-    ).toBeTruthy();
+      NOTIFYING_PAGES.map((page) => answer(notificationsFor(page), false))
+    ).toStrictEqual([true, true]);
     expect(
-      answersPermission(APPS, calendar, {
-        request: false,
-        notifications: false,
-      })
+      answer(notificationsFor("https://mail.google.com"), false)
     ).toBeFalsy();
+
+    on = false;
+
     expect(
-      answersPermission(
-        APPS,
-        {
-          permission: "notifications",
-          requestingUrl: "https://mail.google.com",
-        },
-        { request: false, notifications: true }
-      )
-    ).toBeFalsy();
+      NOTIFYING_PAGES.map((page) => answer(notificationsFor(page), false))
+    ).toStrictEqual([false, false]);
   });
 
   it("answers every other permission as the apps allow it, request or check", () => {
+    const answer = sessionPermissions(APPS, () => false);
+
     for (const request of [true, false]) {
       expect(
-        answersPermission(
-          APPS,
+        answer(
           { permission: "media", requestingUrl: "https://meet.google.com" },
-          { request, notifications: false }
+          request
         )
       ).toBeTruthy();
     }
