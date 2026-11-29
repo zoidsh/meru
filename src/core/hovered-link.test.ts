@@ -5,7 +5,7 @@ import {
   hoveredLinkScript,
   hoveredLinkText,
 } from "./hovered-link.ts";
-import type { HoveredLinkPill } from "./hovered-link.ts";
+import type { ShownLink } from "./shown-link.ts";
 
 const GMAIL = "https://mail.google.com/mail/u/0/#inbox";
 
@@ -28,7 +28,7 @@ describe("what a hovered link shows", () => {
     expect(hoveredLinkText(GMAIL, target)).toBeUndefined();
   });
 
-  it.each<[string, string, HoveredLinkPill]>([
+  it.each<[string, string, ShownLink]>([
     [
       "another site",
       "https://example.com/elsewhere?a=1#b",

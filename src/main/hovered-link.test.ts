@@ -2,7 +2,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { describe, expect, it } from "vitest";
 
-import type { HoveredLinkPill } from "#core/hovered-link.ts";
+import type { ShownLink } from "#core/shown-link.ts";
 import type { HoveredLink } from "#platform/hovered-link.ts";
 
 import { createHoveredLink } from "./hovered-link.ts";
@@ -25,7 +25,7 @@ const SHOWN = { origin: "https://example.com", rest: "/elsewhere" };
 
 /** Meru's feature over pages that record each pill drawn in them. */
 const setUp = ({ refuse = false } = {}) => {
-  const drawn: (HoveredLinkPill | undefined)[] = [];
+  const drawn: (ShownLink | undefined)[] = [];
   const hovered = createHoveredLink({ identify: (id) => IDENTITIES[id] });
   const hover = (webContentsId: number, targetUrl: string) => {
     const link: HoveredLink = {

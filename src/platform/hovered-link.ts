@@ -1,7 +1,7 @@
 import { app } from "electron";
 
 import { hoveredLinkScript } from "#core/hovered-link.ts";
-import type { HoveredLinkPill } from "#core/hovered-link.ts";
+import type { ShownLink } from "#core/shown-link.ts";
 
 /**
  * The world the pill's script runs in: neither the page's (0) nor the one
@@ -17,7 +17,7 @@ export interface HoveredLink {
   /** Where the link leads, or `""` once the pointer is on none. */
   targetUrl: string;
   /** Shows `pill` in the page's top document, or hides it. */
-  draw: (pill: HoveredLinkPill | undefined) => Promise<void>;
+  draw: (pill: ShownLink | undefined) => Promise<void>;
 }
 
 export interface HoveredLinks {

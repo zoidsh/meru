@@ -1,83 +1,26 @@
+import { shownLink } from "./shown-link.ts";
+import type { ShownLink } from "./shown-link.ts";
+
 /** The most characters the pill shows; a longer URL is cut here. */
 export const HOVERED_LINK_MAX_LENGTH = 96;
 
-/** What the pill shows, in two parts: the start is the last to be cut. */
-export interface HoveredLinkPill {
-  /** The scheme and host, whole but for a host past the pill's length. */
-  origin: string;
-  /** The path, query and fragment, or the whole of a URL with no host. */
-  rest: string;
-}
-
 const withoutFragment = (url: string) => url.split("#", 1)[0];
-
-const cutMiddle = (text: string, length: number) => {
-  const characters = [...text];
-
-  if (characters.length <= length) {
-    return text;
-  }
-
-  const kept = Math.max(length - 1, 0);
-  const head = Math.ceil(kept / 2);
-  const tail = kept - head;
-
-  return `${characters.slice(0, head).join("")}…${tail > 0 ? characters.slice(-tail).join("") : ""}`;
-};
-
-/** Keeps a host's end, where the name it is registered under is. */
-const cutStart = (text: string, length: number) => {
-  const characters = [...text];
-
-  return characters.length <= length
-    ? text
-    : `…${characters.slice(1 - length).join("")}`;
-};
 
 /**
  * What the pill shows for a link Chromium reports under the pointer in a page
  * at `pageUrl`, or `undefined` for none: the pointer is on no link, the link
  * runs script, or it only moves within the page, as Gmail's own `#inbox` and
  * the like do.
- *
- * The host is what says where a link really goes, so it is never cut for the
- * path's sake, and a user name and password before it, which can pose as
- * another host (`https://google.com@evil.example/`), are left out.
  */
 export const hoveredLinkText = (
   pageUrl: string,
   targetUrl: string
-): HoveredLinkPill | undefined => {
-  if (
-    targetUrl === "" ||
-    /^\s*javascript:/iu.test(targetUrl) ||
-    withoutFragment(targetUrl) === withoutFragment(pageUrl)
-  ) {
-    return undefined;
-  }
-
-  const url = URL.parse(targetUrl);
-
-  // Nothing to keep whole in `mailto:`, `tel:` or `data:`.
-  if (!url || url.host === "") {
-    return {
-      origin: "",
-      rest: cutMiddle(targetUrl, HOVERED_LINK_MAX_LENGTH),
-    };
-  }
-
-  const scheme = `${url.protocol}//`;
-  // Two characters stay for the path, "/…", however long the host.
-  const origin = `${scheme}${cutStart(url.host, HOVERED_LINK_MAX_LENGTH - scheme.length - 2)}`;
-
-  return {
-    origin,
-    rest: cutMiddle(
-      `${url.pathname}${url.search}${url.hash}`,
-      HOVERED_LINK_MAX_LENGTH - [...origin].length
-    ),
-  };
-};
+): ShownLink | undefined =>
+  targetUrl === "" ||
+  /^\s*javascript:/iu.test(targetUrl) ||
+  withoutFragment(targetUrl) === withoutFragment(pageUrl)
+    ? undefined
+    : shownLink(targetUrl, HOVERED_LINK_MAX_LENGTH);
 
 // Runs in the page's top document, in a world of Meru's own, so the page's
 // scripts never see its variables. Gmail enforces Trusted Types and a Content
@@ -192,5 +135,5 @@ const DRAW = `(pill) => {
  * The script that shows `pill` at the bottom left of the page, or hides it
  * when `undefined`. The pill is passed as JSON, never spliced into the code.
  */
-export const hoveredLinkScript = (pill: HoveredLinkPill | undefined) =>
+export const hoveredLinkScript = (pill: ShownLink | undefined) =>
   `(${DRAW})(${JSON.stringify(pill ?? null)})`;
