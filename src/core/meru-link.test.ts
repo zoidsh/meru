@@ -126,7 +126,12 @@ describe(readIncomingLink, () => {
     [`meru://ana@example.com/message/${ID}?compose=new`, "query"],
     // What open will not take.
     ["meru://open", "query"],
-    ["meru://open?url=", "not-google-app"],
+    ["meru://open?url=", "malformed"],
+    ["meru://open?url=not%20a%20url", "malformed"],
+    [
+      `meru://open?url=${encodeURIComponent("https://exa mple.com/")}`,
+      "malformed",
+    ],
     [`${open(INBOX)}&url=${encodeURIComponent(INBOX)}`, "query"],
     [`${open(INBOX)}&then=settings`, "query"],
     [`meru://open?link=${encodeURIComponent(INBOX)}`, "query"],

@@ -149,7 +149,14 @@ const readOpen = (
     return refused("query");
   }
 
-  const target = appLinkUrl(apps, parameters.get("url") ?? "");
+  const url = parameters.get("url") ?? "";
+
+  // A link that names no URL is no link, so it is not told of.
+  if (!URL.canParse(url)) {
+    return refused("malformed");
+  }
+
+  const target = appLinkUrl(apps, url);
 
   if ("reason" in target) {
     return refused(target.reason);

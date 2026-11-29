@@ -172,6 +172,7 @@ describe(answerIncomingLink, () => {
     await answer(`mailto:a@example.com\nbcc:b@example.com`);
     await answer("meru://ana@example.com/settings");
     await answer("ftp://example.com/");
+    await answer("meru://open?url=");
     await answer("https://mail.google.com/mail/logout?hl=en");
     await answer(
       "https://calendar.google.com/calendar/render?action=TEMPLATE&text=x"
@@ -191,6 +192,7 @@ describe(answerIncomingLink, () => {
       "incoming-link-refused url=mailto: reason=malformed",
       "incoming-link-refused url=meru: reason=route",
       "incoming-link-refused url=ftp: reason=scheme",
+      "incoming-link-refused url=meru: reason=malformed",
       "incoming-link-refused url=mail.google.com reason=not-app-path",
       "incoming-link-refused url=calendar.google.com reason=not-app-path",
     ]);
