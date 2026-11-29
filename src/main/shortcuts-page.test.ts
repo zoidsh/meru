@@ -160,6 +160,8 @@ describe(readShortcuts, () => {
       "Ctrl 9",
     ]);
     for (const platform of ["win32", "linux"] as const) {
+      const linux = platform === "linux";
+
       expect(card(platform, "Tabs")?.rows.map(shown)).toStrictEqual([
         ["New Tab…", "Ctrl T"],
         ["Bookmark Tab", "Ctrl Alt Shift D"],
@@ -168,7 +170,7 @@ describe(readShortcuts, () => {
         ["Select Pinned Tab 1 to 9", "Ctrl Alt Shift 1", "Ctrl Alt Shift 9"],
         ["Sleep Tab", "None"],
         ["Split Right", "Ctrl Alt Shift V"],
-        ["Split Down", "Ctrl Alt Shift Down"],
+        ["Split Down", linux ? "Ctrl Alt Shift -" : "Ctrl Alt Shift Down"],
         ["Maximize Pane", "Ctrl Alt Shift Enter"],
         ["Separate from Split", "None"],
         ["Move to New Window", "Ctrl Shift N"],
@@ -191,8 +193,8 @@ describe(readShortcuts, () => {
           ["Sidebar", "Ctrl Alt D"],
           ["Unified Inbox", "Ctrl Shift I"],
           ["Downloads", "Alt Shift J"],
-          ["Back", "Ctrl Alt Left"],
-          ["Forward", "Ctrl Alt Right"],
+          ["Back", linux ? "Ctrl Alt Shift [" : "Ctrl Alt Left"],
+          ["Forward", linux ? "Ctrl Alt Shift ]" : "Ctrl Alt Right"],
           ["Reload", "F5"],
           ["Stop", "None"],
         ],
@@ -231,10 +233,10 @@ describe(readShortcuts, () => {
       ],
       [
         "Control Shift F3",
-        "Control Alt Left Arrow",
+        "Control Alt Shift Left Bracket",
         "Control Alt Shift Enter",
         "Control Comma",
-        "Control Alt Shift Down Arrow",
+        "Control Alt Shift Minus",
       ],
     ]);
   });

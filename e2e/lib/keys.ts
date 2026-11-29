@@ -9,6 +9,7 @@ export interface Key {
 }
 
 const isMacOS = process.platform === "darwin";
+const isLinux = process.platform === "linux";
 
 const key = (keyCode: string, ...modifiers: Modifier[]): Key => ({
   keyCode,
@@ -49,7 +50,11 @@ export const KEYS = {
     ? key("G", "control", "shift", "meta")
     : key("F3", "control", "shift"),
   reload: isMacOS ? key("R", "control", "shift") : key("F5"),
-  back: isMacOS ? key("[", "control", "meta") : key("Left", "control", "alt"),
+  back: {
+    darwin: key("[", "control", "meta"),
+    linux: key("[", "control", "alt", "shift"),
+    win32: key("Left", "control", "alt"),
+  }[process.platform as "darwin" | "linux" | "win32"],
   downloads: isMacOS ? key("J", "control", "shift") : key("J", "alt", "shift"),
   bookmark: isMacOS
     ? key("D", "shift", "meta")
@@ -92,7 +97,7 @@ export const ACCELERATORS = isMacOS
       reload: "F5",
       bookmark: "Control+Alt+Shift+D",
       splitRight: "Control+Alt+Shift+V",
-      splitDown: "Control+Alt+Shift+Down",
+      splitDown: isLinux ? "Control+Alt+Shift+-" : "Control+Alt+Shift+Down",
       maximize: "Control+Alt+Shift+Enter",
     };
 

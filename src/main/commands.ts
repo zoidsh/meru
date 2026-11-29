@@ -517,7 +517,7 @@ export const COMMANDS: readonly Command[] = [
     shortcut: {
       darwin: "Control+Command+[",
       win32: "Control+Alt+Left",
-      linux: "Control+Alt+Left",
+      linux: "Control+Alt+Shift+[",
     },
     isAvailable: ({ navigation, settingsHistory }) =>
       (settingsHistory ?? navigation)?.canGoBack ?? false,
@@ -539,7 +539,7 @@ export const COMMANDS: readonly Command[] = [
     shortcut: {
       darwin: "Control+Command+]",
       win32: "Control+Alt+Right",
-      linux: "Control+Alt+Right",
+      linux: "Control+Alt+Shift+]",
     },
     isAvailable: ({ navigation, settingsHistory }) =>
       (settingsHistory ?? navigation)?.canGoForward ?? false,
@@ -696,7 +696,7 @@ export const COMMANDS: readonly Command[] = [
     shortcut: {
       darwin: "Command+Alt+Shift+N",
       win32: "Control+Alt+Shift+Down",
-      linux: "Control+Alt+Shift+Down",
+      linux: "Control+Alt+Shift+-",
     },
     isAvailable: ({ state }) =>
       splitTarget(selectedProfile(state)) !== undefined,

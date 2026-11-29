@@ -212,7 +212,7 @@ describe(createTabMenu, () => {
       "Bookmark Tab Control+Alt+Shift+D",
       "—",
       "Split Right Control+Alt+Shift+V",
-      "Split Down Control+Alt+Shift+Down",
+      "Split Down Control+Alt+Shift+-",
       "Maximize Pane (off) Control+Alt+Shift+Enter",
       "Separate from Split (off)",
       "—",

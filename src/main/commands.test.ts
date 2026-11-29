@@ -350,13 +350,13 @@ describe("the command registry", () => {
       )
     ).toStrictEqual({
       "tab.reload": ["⌃⇧R", "F5", "F5"],
-      "tab.back": ["⌃⌘[", "Ctrl+Alt+Left", "Ctrl+Alt+Left"],
-      "tab.forward": ["⌃⌘]", "Ctrl+Alt+Right", "Ctrl+Alt+Right"],
+      "tab.back": ["⌃⌘[", "Ctrl+Alt+Left", "Ctrl+Alt+Shift+["],
+      "tab.forward": ["⌃⌘]", "Ctrl+Alt+Right", "Ctrl+Alt+Shift+]"],
       "profile.select.1": ["⌃⌘1", "Ctrl+1", "Ctrl+1"],
       "profile.select.9": ["⌃⌘9", "Ctrl+9", "Ctrl+9"],
       "gmail.settings": ["⌃⌘,", "Ctrl+Alt+Shift+,", "Ctrl+Alt+Shift+,"],
       "tab.splitRight": ["⌥⌘N", "Ctrl+Alt+Shift+V", "Ctrl+Alt+Shift+V"],
-      "tab.splitDown": ["⌥⇧⌘N", "Ctrl+Alt+Shift+Down", "Ctrl+Alt+Shift+Down"],
+      "tab.splitDown": ["⌥⇧⌘N", "Ctrl+Alt+Shift+Down", "Ctrl+Alt+Shift+-"],
       "tab.maximize": ["⌃⌘↩", "Ctrl+Alt+Shift+Enter", "Ctrl+Alt+Shift+Enter"],
       "tab.pinned.1": ["⌃⌥1", "Ctrl+Alt+Shift+1", "Ctrl+Alt+Shift+1"],
       "tab.pinned.9": ["⌃⌥9", "Ctrl+Alt+Shift+9", "Ctrl+Alt+Shift+9"],
@@ -366,6 +366,18 @@ describe("the command registry", () => {
       "tab.findNext": ["⌃⌘G", "Ctrl+F3", "Ctrl+F3"],
       "tab.findPrevious": ["⌃⇧⌘G", "Ctrl+Shift+F3", "Ctrl+Shift+F3"],
     });
+  });
+
+  it("gives Linux keys of its own only where its desktops take Windows' (GNOME's Ctrl+Alt+arrows and Ctrl+Alt+Shift+Down)", () => {
+    expect(
+      COMMANDS.filter(
+        ({ shortcut }) => shortcut?.linux !== shortcut?.win32
+      ).map(({ id, shortcut }) => [id, shortcut?.win32, shortcut?.linux])
+    ).toStrictEqual([
+      ["tab.back", "Control+Alt+Left", "Control+Alt+Shift+["],
+      ["tab.forward", "Control+Alt+Right", "Control+Alt+Shift+]"],
+      ["tab.splitDown", "Control+Alt+Shift+Down", "Control+Alt+Shift+-"],
+    ]);
   });
 
   it("gives each command a key of its own on each platform, none a built-in one", () => {
