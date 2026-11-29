@@ -8,7 +8,6 @@ import {
   GMAIL_FEATURES,
   featureStylesheet,
   findHook,
-  guardedSelector,
   insertedFeatures,
 } from "#core/gmail-hooks.ts";
 import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
@@ -16,7 +15,7 @@ import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { loadClipped } from "./clipped.ts";
-import { RECHECK_MS, checkHealth } from "./health.ts";
+import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 
 // Gmail draws a view some time after it moves to it, so a check waits for it
@@ -104,23 +103,14 @@ const reportSenders = () => {
     return;
   }
 
-  const hook = findHook("sender");
   const domains = new Set<string>();
 
-  try {
-    for (const anchor of hook.anchors) {
-      for (const sender of document.querySelectorAll(
-        guardedSelector(hook, anchor)
-      )) {
-        const domain = senderDomain(sender.getAttribute("email") ?? "");
+  for (const sender of hookMatches(findHook("sender"))) {
+    const domain = senderDomain(sender.getAttribute("email") ?? "");
 
-        if (domain) {
-          domains.add(domain);
-        }
-      }
+    if (domain) {
+      domains.add(domain);
     }
-  } catch {
-    // An anchor this engine cannot parse finds nothing, as in CSS.
   }
 
   const list = [...domains].slice(0, SENDER_DOMAINS_MAX);

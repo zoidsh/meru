@@ -70,7 +70,7 @@ const pageHolding = (held: "body" | "svg" | "none") => {
       get activeElement() {
         return active;
       },
-      querySelector: () => control,
+      querySelectorAll: () => [control],
     } as unknown as Document,
   };
 };

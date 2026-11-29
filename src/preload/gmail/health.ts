@@ -7,7 +7,7 @@ import {
   guardedSelector,
   witnessSelector,
 } from "#core/gmail-hooks.ts";
-import type { HookName, HookStatus, Witness } from "#core/gmail-hooks.ts";
+import type { Hook, HookName, HookStatus, Witness } from "#core/gmail-hooks.ts";
 
 /**
  * How long a check waits to look again before calling a hook broken. The
@@ -30,6 +30,10 @@ const select = (root: ParentNode, selector: string): Element[] => {
   }
 };
 
+/** What the hook's anchors find in `root`, in their order. */
+export const hookMatches = (hook: Hook, root: ParentNode = document) =>
+  hook.anchors.flatMap((anchor) => select(root, guardedSelector(hook, anchor)));
+
 const related = (a: Element, b: Element) => a.contains(b) || b.contains(a);
 
 /** Every hook's status in the views the page shows, without the timing. */
@@ -48,9 +52,7 @@ export const checkHealth = ({
   );
   const hooks = Object.fromEntries(
     HOOKS.map((hook) => {
-      const matches = hook.anchors.flatMap((anchor) =>
-        select(root, guardedSelector(hook, anchor))
-      );
+      const matches = hookMatches(hook, root);
       const witnesses =
         hook.witness === undefined
           ? []

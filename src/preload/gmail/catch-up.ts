@@ -1,4 +1,6 @@
-import { findHook, guardedSelector } from "#core/gmail-hooks.ts";
+import { findHook } from "#core/gmail-hooks.ts";
+
+import { hookMatches } from "./health.ts";
 
 const REFRESH = findHook("refresh");
 
@@ -20,17 +22,8 @@ const focusable = (
   element !== null && "focus" in element && "blur" in element;
 
 /** Gmail's Refresh control, never anything in mail or a draft. */
-export const findRefresh = (root: ParentNode): Element | undefined => {
-  for (const anchor of REFRESH.anchors) {
-    const match = root.querySelector(guardedSelector(REFRESH, anchor));
-
-    if (match) {
-      return match;
-    }
-  }
-
-  return undefined;
-};
+export const findRefresh = (root: ParentNode): Element | undefined =>
+  hookMatches(REFRESH, root)[0];
 
 /**
  * Presses Gmail's Refresh, which syncs the page without reloading it, so an

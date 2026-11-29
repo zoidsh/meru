@@ -1,6 +1,8 @@
 import type { SentNotice } from "#contract/gmail-channels.ts";
 import { VIEW_ANCHORS, findHook, guardedSelector } from "#core/gmail-hooks.ts";
 
+import { hookMatches } from "./health.ts";
+
 const SENT_NOTICE = findHook("sentNotice");
 const SENT_UNDO = findHook("sentUndo");
 const SENT_UNDO_SELECTORS = SENT_UNDO.anchors.map((anchor) =>
@@ -11,12 +13,7 @@ const SENT_UNDO_SELECTORS = SENT_UNDO.anchors.map((anchor) =>
 export const sentNoticeShown = (
   root: ParentNode,
   isVisible: (element: Element) => boolean
-) =>
-  SENT_NOTICE.anchors.some((anchor) =>
-    [...root.querySelectorAll(guardedSelector(SENT_NOTICE, anchor))].some(
-      isVisible
-    )
-  );
+) => hookMatches(SENT_NOTICE, root).some(isVisible);
 
 export interface SentWatchPage {
   root: Document;

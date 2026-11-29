@@ -10,7 +10,9 @@ import {
   PRINT_VIEW_MESSAGE,
   printViewUrl,
 } from "#core/clipped-messages.ts";
-import { BODY, MESSAGE, findHook, guardedSelector } from "#core/gmail-hooks.ts";
+import { BODY, MESSAGE, findHook } from "#core/gmail-hooks.ts";
+
+import { hookMatches } from "./health.ts";
 
 const CLIPPED = findHook("clipped");
 
@@ -95,17 +97,7 @@ export const loadClipped = (on: boolean) => {
     return;
   }
 
-  let links: Element[] = [];
-
-  try {
-    links = CLIPPED.anchors.flatMap((anchor) => [
-      ...document.querySelectorAll(guardedSelector(CLIPPED, anchor)),
-    ]);
-  } catch {
-    // An anchor this engine cannot parse finds nothing, as in CSS.
-  }
-
-  for (const link of links) {
+  for (const link of hookMatches(CLIPPED)) {
     const body = link.closest(BODY);
     const src = printViewUrl(
       // The anchor takes links alone; `href` is resolved against the page.
