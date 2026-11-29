@@ -303,10 +303,9 @@ test("Do Not Disturb from the titlebar turns the row on and pauses the rows it o
   await expect(
     page.getByText("On until you turn it off. Silences all notifications.")
   ).toBeVisible();
-  // Allow notifications, Only important mail, New email sound, Quiet hours
-  // and Notifications from Google apps; a verification code still sounds, so
-  // its sound and Volume do not.
-  await expect(pausedLines(page)).toHaveCount(5);
+  // Allow notifications, Only important mail, New email sound and Quiet
+  // hours; a verification code still sounds, so its sound and Volume do not.
+  await expect(pausedLines(page)).toHaveCount(4);
   await expect(
     page.getByRole("switch", { name: "Allow notifications" })
   ).toBeChecked();
@@ -339,7 +338,7 @@ test("Do Not Disturb pauses Other notifications sound and Volume only while it h
 
   await expect(other).toHaveAccessibleDescription(paused);
   await expect(volume).toHaveAccessibleDescription(paused);
-  await expect(pausedLines(page)).toHaveCount(7);
+  await expect(pausedLines(page)).toHaveCount(6);
 });
 
 test("quiet hours are added, a day changed and removed, each edit writing the whole list", async ({
@@ -670,7 +669,7 @@ test("with two profiles Do Not Disturb holds whatever a profile sets, lives unde
     )
   ).toBeVisible();
   await page.getByRole("switch", { name: "Do Not Disturb" }).click();
-  await expect(offForAll).toHaveCount(5);
+  await expect(offForAll).toHaveCount(4);
 
   await scopeTab(page, "Work").click();
 
@@ -679,7 +678,7 @@ test("with two profiles Do Not Disturb holds whatever a profile sets, lives unde
   ).toHaveCount(0);
   await expect(
     page.getByText(
-      "You set Do Not Disturb and Notifications from Google apps under All profiles. They apply to every profile."
+      "You set Do Not Disturb under All profiles. It applies to every profile."
     )
   ).toBeVisible();
   await expect(offForAll).toHaveCount(4);

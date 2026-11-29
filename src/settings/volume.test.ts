@@ -15,6 +15,7 @@ const profile = (
   asleep: false,
   checkMail: true,
   unifiedInbox: true,
+  googleAppNotifications: true,
   mail: { status: "unknown", address: null },
   savedSearches: [],
   labelColors: [],

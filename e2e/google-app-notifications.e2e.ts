@@ -57,6 +57,28 @@ const setSetting = (app: ElectronApplication, key: string, value: unknown) =>
     { key, value }
   );
 
+/** Sets the profile's own value of `key`, as its page in Settings does. */
+const setOverride = (
+  app: ElectronApplication,
+  profileId: string,
+  key: string,
+  value: unknown
+) =>
+  app.evaluate(
+    async (_electron, change) => {
+      const settings = Reflect.get(globalThis, "meruTestSettings") as {
+        setOverride: (
+          profileId: string,
+          key: string,
+          value: unknown
+        ) => Promise<void>;
+      };
+
+      await settings.setOverride(change.profileId, change.key, change.value);
+    },
+    { profileId, key, value }
+  );
+
 const tab = (shell: Page, title: string) =>
   shell.getByRole("tablist", { name: "Tabs" }).getByRole("tab", {
     name: title,
@@ -222,7 +244,7 @@ test("a Google app's notification shows as Meru's own, named by its app, with th
   );
 });
 
-test("Do Not Disturb holds a Google app's notifications, and with their switch off the page reads them denied and shows none", async ({
+test("Do Not Disturb holds a Google app's notifications, and with the profile's switch off its page reads them denied and shows none, at once and without a restart", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -255,7 +277,7 @@ test("Do Not Disturb holds a Google app's notifications, and with their switch o
 
   await expect.poll(bodies).toStrictEqual(["Shown"]);
 
-  await setSetting(app, "googleAppNotifications", false);
+  await setOverride(app, "p0", "googleAppNotifications", false);
 
   await expect.poll(() => permission(calendar)).toBe("denied");
   await expect(
@@ -275,7 +297,9 @@ test("Do Not Disturb holds a Google app's notifications, and with their switch o
   ).resolves.toBe("TypeError");
   await notify("Off");
 
-  await setSetting(app, "googleAppNotifications", true);
+  // The profile's own value wins over the app value every profile starts from.
+  await setSetting(app, "googleAppNotifications", false);
+  await setOverride(app, "p0", "googleAppNotifications", true);
 
   await expect.poll(() => permission(calendar)).toBe("granted");
   await notify("On again");

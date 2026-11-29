@@ -713,59 +713,12 @@ export const NotificationsPage = () => {
             ]}
           </Rows>
         </SettingGroup>
-        {!profile && (
-          <SettingGroup
-            title={t({
-              message: "Google apps",
-              comment:
-                "Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar and Meet",
-            })}
-          >
-            <Rows>
-              {[
-                <SettingRow
-                  key="googleAppNotifications"
-                  label={t({
-                    message: "Notifications from Google apps",
-                    comment:
-                      "Label of the switch in Settings that lets Google apps such as Calendar and Meet show notifications",
-                  })}
-                  description={t({
-                    message:
-                      "Shows notifications from Google apps such as Calendar and Meet.",
-                    comment:
-                      "Description of the Notifications from Google apps switch in Settings",
-                  })}
-                  paused={paused}
-                  scope={{}}
-                  pro={needsPro.setting("googleAppNotifications")}
-                  disabled={needsPro.setting("googleAppNotifications")}
-                >
-                  {(ids) => (
-                    <Switch
-                      checked={settings.googleAppNotifications}
-                      disabled={needsPro.setting("googleAppNotifications")}
-                      aria-labelledby={ids.label}
-                      aria-describedby={ids.description || undefined}
-                      onCheckedChange={(checked) => {
-                        void calls.update({
-                          key: "googleAppNotifications",
-                          value: checked,
-                        });
-                      }}
-                    />
-                  )}
-                </SettingRow>,
-              ]}
-            </Rows>
-          </SettingGroup>
-        )}
       </SettingGroups>
       {profile && (
         <p className="px-1 text-sm text-muted-foreground">
           {t({
             message:
-              "You set Do Not Disturb and Notifications from Google apps under All profiles. They apply to every profile.",
+              "You set Do Not Disturb under All profiles. It applies to every profile.",
             comment:
               "Line under the cards of the Notifications page in Settings while one profile's scope is chosen",
           })}

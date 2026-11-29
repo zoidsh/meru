@@ -171,9 +171,11 @@ export const SETTINGS = {
   }),
   /**
    * A Google app's page, Calendar's or Meet's, may show its notifications,
-   * as Meru's own; off, the page is told they are denied.
+   * as Meru's own; off, the page is told they are denied. A profile's own
+   * switch on its page; the app value, which no page shows, is where each
+   * profile without a value of its own starts.
    */
-  googleAppNotifications: setting<boolean>({
+  googleAppNotifications: overridable<boolean>({
     schema: z.boolean(),
     default: true,
   }),

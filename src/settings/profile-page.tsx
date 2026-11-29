@@ -14,7 +14,6 @@ import {
   FieldContent,
   FieldDescription,
   FieldGroup,
-  FieldLabel,
   FieldSeparator,
 } from "#ui/field.tsx";
 import { Input } from "#ui/input.tsx";
@@ -30,9 +29,11 @@ import { Switch } from "#ui/switch.tsx";
 
 import { DeleteBrowsingData } from "./delete-browsing-data.tsx";
 import { LabelColorsCard } from "./label-colors-card.tsx";
+import { useNeedsPro } from "./pro-badge.tsx";
 import { SavedSearchesCard } from "./saved-searches-card.tsx";
 import { ProfileDot } from "./scope-tabs.tsx";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
+import { RowLabel } from "./setting-row.tsx";
 import { AccountLine, accountShown } from "./signed-in.tsx";
 import { settingsCalls } from "./sync.ts";
 
@@ -57,9 +58,12 @@ const Row = ({
   label,
   description,
   disabled = false,
+  pro,
   children,
 }: {
   label: string;
+  /** A Pro row on the free version, the Meru Pro badge beside its label. */
+  pro?: boolean | undefined;
   /** Nothing, or an empty string, shows no description. */
   description?: string | undefined;
   disabled?: boolean;
@@ -73,7 +77,7 @@ const Row = ({
   return (
     <Field orientation="horizontal" data-disabled={disabled || undefined}>
       <FieldContent>
-        <FieldLabel id={labelId}>{label}</FieldLabel>
+        <RowLabel id={labelId} label={label} pro={pro} />
         {described && (
           <FieldDescription id={descriptionId}>{description}</FieldDescription>
         )}
@@ -130,6 +134,57 @@ const UnifiedInboxRow = ({ profile }: { profile: ListedProfile }) => {
           onCheckedChange={(on) => {
             settingsCalls()
               .setUnifiedInbox({ profileId: profile.id, on })
+              .catch(noop);
+          }}
+        />
+      )}
+    </Row>
+  );
+};
+
+/**
+ * Whether the profile's Google apps, Calendar and Meet, may show
+ * notifications; disabled, its value kept, while the profile is off, and a
+ * Pro row, reading off, on the free version.
+ */
+const GoogleAppNotificationsRow = ({ profile }: { profile: ListedProfile }) => {
+  const { t } = useLingui();
+  const pro = useNeedsPro().setting("googleAppNotifications");
+  const blocked = !profile.enabled || pro;
+
+  return (
+    <Row
+      label={t({
+        message: "Notifications from Google apps",
+        comment:
+          "Label of the switch on a profile's page in Settings that lets its Google apps, such as Calendar and Meet, show notifications",
+      })}
+      description={
+        profile.enabled
+          ? t({
+              message:
+                "Shows notifications from Google apps such as Calendar and Meet.",
+              comment:
+                "Description of Notifications from Google apps on a profile's page in Settings",
+            })
+          : t({
+              message: "Turn on Enabled first.",
+              comment:
+                "Description of a switch on a disabled profile's page in Settings, which is disabled until Enabled, the page's first switch, is turned on",
+            })
+      }
+      disabled={blocked}
+      pro={pro}
+    >
+      {(ids) => (
+        <Switch
+          checked={profile.googleAppNotifications}
+          disabled={blocked}
+          aria-labelledby={ids.label}
+          aria-describedby={ids.description || undefined}
+          onCheckedChange={(on) => {
+            settingsCalls()
+              .setGoogleAppNotifications({ profileId: profile.id, on })
               .catch(noop);
           }}
         />
@@ -487,6 +542,12 @@ export const ProfilePage = ({
               <>
                 <FieldSeparator />
                 <UnifiedInboxRow profile={profile} />
+              </>
+            )}
+            <FieldSeparator />
+            <GoogleAppNotificationsRow profile={profile} />
+            {many && (
+              <>
                 <FieldSeparator />
                 <Row
                   label={t({

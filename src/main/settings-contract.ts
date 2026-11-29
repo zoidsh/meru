@@ -1,6 +1,7 @@
 import {
   PAGE_OVERRIDABLE_KEYS,
   PAGE_SETTING_KEYS,
+  PROFILE_PAGE_KEYS,
 } from "#contract/settings.ts";
 import type {
   OverrideChange,
@@ -398,6 +399,14 @@ export const settingsHandlers = ({
         ? settings.clearOverride(profileId, "unifiedInbox")
         : settings.setOverride(profileId, "unifiedInbox", on));
     },
+    // As Show in Unified inbox, so the file holds only what differs and an
+    // app value from before it was a profile's keeps every profile's start.
+    setGoogleAppNotifications: async ({ profileId, on }) => {
+      assertListed(profiles, profileId);
+      await (on === settings.get("googleAppNotifications")
+        ? settings.clearOverride(profileId, "googleAppNotifications")
+        : settings.setOverride(profileId, "googleAppNotifications", on));
+    },
     setAsleep: async ({ profileId, asleep }) => {
       assertListed(profiles, profileId);
 
@@ -648,6 +657,10 @@ export const readSettingsState = ({
       asleep: isAsleep(state, profile),
       checkMail: checksMail(profile),
       unifiedInbox: settings.get("unifiedInbox", profile.id),
+      googleAppNotifications: settings.get(
+        "googleAppNotifications",
+        profile.id
+      ),
       mail: {
         status: mail.mail(profile.id).status,
         address: mail.address(profile.id) ?? null,
@@ -729,7 +742,7 @@ export const onSettingsStateChange = (
 ) => {
   for (const key of [
     ...PAGE_SETTING_KEYS,
-    "unifiedInbox",
+    ...PROFILE_PAGE_KEYS,
     "trustedSites",
   ] as const) {
     settings.onChange(key, listener);

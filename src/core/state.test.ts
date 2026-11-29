@@ -32,6 +32,7 @@ import {
   nextProfileName,
   opensAtLaunch,
   ownWindowBounds,
+  partitionProfileId,
   profilePartition,
   removeProfile,
   setCheckMail,
@@ -597,6 +598,16 @@ describe(createInitialState, () => {
 describe(profilePartition, () => {
   it("names a profile's session as v3 names its account's", () => {
     expect(profilePartition("f00d")).toBe("persist:f00d");
+  });
+});
+
+describe(partitionProfileId, () => {
+  it("reads back the profile a session is named for, and none from another name", () => {
+    expect(
+      [profilePartition("f00d"), "persist:", "sender-icons", ""].map(
+        partitionProfileId
+      )
+    ).toStrictEqual(["f00d", undefined, undefined, undefined]);
   });
 });
 

@@ -296,6 +296,35 @@ describe(serveGoogleAppNotifications, () => {
     }
   });
 
+  it("reads the switch of the page's profile, its own value before the app value every profile starts from", () => {
+    const offHere = setup({
+      settings: {
+        googleAppNotifications: true,
+        profiles: { p0: { googleAppNotifications: false } },
+      },
+    });
+    const onHere = setup({
+      settings: {
+        googleAppNotifications: false,
+        profiles: { p0: { googleAppNotifications: true } },
+      },
+    });
+    const offElsewhere = setup({
+      settings: {
+        googleAppNotifications: true,
+        profiles: { p1: { googleAppNotifications: false } },
+      },
+    });
+
+    for (const each of [offHere, onHere, offElsewhere]) {
+      each.send(REMINDER);
+    }
+
+    expect(
+      [offHere, onHere, offElsewhere].map((each) => each.shown.length)
+    ).toStrictEqual([0, 1, 1]);
+  });
+
   it("shows none on the free version, whatever the switch holds", () => {
     const { send, shown, logs } = setup({ free: true });
 

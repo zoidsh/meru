@@ -352,6 +352,7 @@ describe("a profile's overrides", () => {
       "notificationImportantOnly",
       "quietHours",
       "notificationSound",
+      "googleAppNotifications",
       "downloadsFolder",
       "unreadBadge",
       "inboxCategories",
@@ -360,6 +361,34 @@ describe("a profile's overrides", () => {
       "appsInDefaultBrowser",
       "openAppsIn",
     ]);
+  });
+
+  it("start each profile's Google app notifications from the app value a file from before they were a profile's holds, a profile's own value read for it alone and the app value kept as found", () => {
+    const settings = read({
+      version: 1,
+      googleAppNotifications: false,
+      profiles: { p: { googleAppNotifications: true }, q: { other: 1 } },
+    });
+    const written = writeOverride(
+      settings,
+      "q",
+      "googleAppNotifications",
+      true
+    );
+
+    expect([
+      readSetting(settings, "googleAppNotifications", "darwin", "p"),
+      readSetting(settings, "googleAppNotifications", "darwin", "q"),
+      readSetting(settings, "googleAppNotifications", "darwin", "r"),
+      readSetting(written, "googleAppNotifications", "darwin", "q"),
+      written.googleAppNotifications,
+      readSetting(
+        read({ version: 1 }),
+        "googleAppNotifications",
+        "darwin",
+        "p"
+      ),
+    ]).toStrictEqual([true, false, false, true, false, true]);
   });
 
   it("open Google apps in tabs and show windows in the sidebar by default, a value no build wrote reading as the default, and a profile's own Open Google apps in read for it", () => {

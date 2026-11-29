@@ -10,6 +10,7 @@ import { scrub } from "#core/log.ts";
 import { coversPage, overlayRectangle } from "#core/overlay.ts";
 import { sessionPermissions } from "#core/permissions.ts";
 import type { Platform } from "#core/platform.ts";
+import { partitionProfileId } from "#core/state.ts";
 import {
   activateLanguage,
   AVAILABLE_LANGUAGES,
@@ -591,11 +592,14 @@ const start = async () => {
     appsInDefaultBrowser: settings.get("appsInDefaultBrowser", profileId),
   });
   const tabApps = () => entitledApps(apps, entitlement.can("workspaceApps"));
-  const allowsInSession = sessionPermissions(apps, () =>
-    settings.get("googleAppNotifications")
-  );
+  // Read at each check, so a change of the profile's switch applies to its
+  // pages at their next look.
+  const allowsInSession = (partition: string) =>
+    sessionPermissions(apps, () =>
+      settings.get("googleAppNotifications", partitionProfileId(partition))
+    );
   const prepareSession = (partition: string) => {
-    sessions.guard(partition, allowsInSession);
+    sessions.guard(partition, allowsInSession(partition));
     contentBlocker.prepare(partition);
     spellcheck?.prepare(partition);
     watchDownloads(partition, (webContentsId) => {

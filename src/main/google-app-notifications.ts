@@ -109,7 +109,7 @@ export const serveGoogleAppNotifications = ({
     };
     const decision = decideNotification({
       kind: "googleApp",
-      notifications: setting("googleAppNotifications"),
+      notifications: setting("googleAppNotifications", profileId),
       quietHours: setting("quietHours", profileId),
       doNotDisturb: doNotDisturb(),
       now: momentOf(now()),

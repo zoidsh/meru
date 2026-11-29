@@ -31,8 +31,10 @@ export const wireKeepAlive = ({
   keepAliveTiming,
   log,
 }: {
-  /** What every profile's session answers its permission asks with. */
-  allowsInSession: (ask: PermissionAsk, request: boolean) => boolean;
+  /** What the partition's session answers its permission asks with. */
+  allowsInSession: (
+    partition: string
+  ) => (ask: PermissionAsk, request: boolean) => boolean;
   lifecycle: ReturnType<typeof createAppLifecycle>;
   sessions: ReturnType<typeof createSessions>;
   contentBlocker: ContentBlocker;
@@ -51,7 +53,7 @@ export const wireKeepAlive = ({
     signedOut: (profileId) => mail.mail(profileId).status === "signedOut",
     isOnline: network.isOnline,
     prepareSession: (partition) => {
-      sessions.guard(partition, allowsInSession);
+      sessions.guard(partition, allowsInSession(partition));
       contentBlocker.prepare(partition);
     },
     url: keepAliveUrl,

@@ -619,6 +619,12 @@ export const createInitialState = (newId: () => string): State => {
 /** v3's partition name, so a profile's session is its v3 account's session. */
 export const profilePartition = (profileId: string) => `persist:${profileId}`;
 
+/** The profile whose session `profilePartition` named, if it named one. */
+export const partitionProfileId = (partition: string) =>
+  partition.startsWith("persist:") && partition.length > "persist:".length
+    ? partition.slice("persist:".length)
+    : undefined;
+
 /** The first `name(n)`, counting from 2, that no profile already has. */
 export const nextProfileName = (
   state: State,
