@@ -24,11 +24,11 @@ export interface ShellWindowDeps {
 const DEFAULT_SIZE = { width: 1280, height: 800 };
 
 /**
- * Chrome's height on macOS. Its 500 width would leave the titlebar's profile
- * row, with the sidebar hidden and New tab in the titlebar, too narrow to
- * show a short-named profile clear of the row's arrows.
+ * Chrome's height on macOS. A narrower width would leave the titlebar's
+ * profile row, with the sidebar hidden and every right-hand button showing,
+ * too narrow to show a short-named profile clear of the row's arrows.
  */
-const MINIMUM_SIZE = { width: 540, height: 375 };
+const MINIMUM_SIZE = { width: 576, height: 375 };
 
 /**
  * Opens the shell window and shows it once its page can paint, unless Open in

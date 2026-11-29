@@ -281,7 +281,7 @@ test("with the sidebar wide the first profile button starts where the page does;
 });
 
 /** The main window's minimum, outer size. */
-const SMALLEST = [540, 375];
+const SMALLEST = [576, 375];
 
 /** The band over a clipped end of the profile row that its arrow and fade cover. */
 const FADE = 40;

@@ -1528,7 +1528,7 @@ const shrinkToMinimum = async (app: ElectronApplication, shell: Page) => {
   });
   await expect
     .poll(() => shell.evaluate(() => [window.innerWidth, window.innerHeight]))
-    .toStrictEqual([540, 375]);
+    .toStrictEqual([576, 375]);
 };
 
 test("the smallest window: the sidebar narrow, wide and hidden, with the overlays, the find bar and a toast", async ({
