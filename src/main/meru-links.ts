@@ -31,8 +31,8 @@ export interface MeruLinkDeps {
 
 /**
  * Carries out a `meru://` or web link from outside Meru, which
- * `readIncomingLink` has already held to a message or Gmail's own app: it
- * picks a profile and shows the message or Gmail's view in its tab. The
+ * `readIncomingLink` has already held to a message or a page an app lists: it
+ * picks a profile and shows the message, or the page in a tab of its app. The
  * route a window of a page of no app would take is asked again, and any but
  * a tab refused, so nothing a link names can add a profile, open a window,
  * start a download or leave for the browser.

@@ -1,3 +1,4 @@
+import { isViewHash } from "./gmail-view.ts";
 import { isWebUrl } from "./google-redirect.ts";
 
 /**
@@ -38,6 +39,31 @@ export interface App {
 export interface Claim {
   origin: string;
   paths?: readonly string[];
+  /**
+   * The pages of this origin a link from outside Meru may open; any other
+   * is refused, since an app's origin also carries its sign-out, its
+   * redirectors and its downloads.
+   */
+  links?: readonly LinkPath[];
+}
+
+/**
+ * A page a link from outside may open, matched on the parsed URL's whole
+ * path. The URL opened is rebuilt from what the entry admits alone: any
+ * parameter it does not keep is dropped, as is a hash it does not keep.
+ */
+export interface LinkPath {
+  path: RegExp;
+  /**
+   * The parameters kept, each by its value's shape, when it is given once;
+   * every other is dropped, so a command or a redirect riding on a page
+   * never reaches it.
+   */
+  query?: Readonly<Record<string, RegExp>>;
+  /** Of `query`, those without which the link is refused. */
+  required?: readonly string[];
+  /** Whether the hash is kept. */
+  hash?: (hash: string) => boolean;
 }
 
 export const APP_IDS = [
@@ -52,15 +78,28 @@ export const APP_IDS = [
 
 export type AppId = (typeof APP_IDS)[number];
 
-// v3 claims each app's own subdomain of google.com and its usercontent one.
+/**
+ * v3 claims each app's own subdomain of google.com and its usercontent one.
+ * Links from outside may open pages of the first alone: the usercontent
+ * origin serves files.
+ */
 const googleSubdomain = (
   subdomain: string,
-  paths?: readonly string[]
-): Claim[] =>
-  [
-    `https://${subdomain}.google.com`,
-    `https://${subdomain}.usercontent.google.com`,
-  ].map((origin) => (paths ? { origin, paths } : { origin }));
+  { paths, links }: Pick<Claim, "paths" | "links"> = {}
+): Claim[] => [
+  {
+    origin: `https://${subdomain}.google.com`,
+    ...(paths && { paths }),
+    ...(links && { links }),
+  },
+  {
+    origin: `https://${subdomain}.usercontent.google.com`,
+    ...(paths && { paths }),
+  },
+];
+
+/** A pattern over a URL's whole path. */
+const wholePath = (pattern: string) => new RegExp(`^${pattern}$`, "u");
 
 const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({
   id,
@@ -103,7 +142,16 @@ export const opensInMeru = (
 /** Docs, Sheets and Slides share `docs.google.com`, told apart by path. */
 export const APPS: readonly App[] = [
   {
-    ...entry("gmail", "Gmail", googleSubdomain("mail")),
+    ...entry(
+      "gmail",
+      "Gmail",
+      googleSubdomain("mail", {
+        // Its app, with a view's or a message's hash; not `/mail/logout`.
+        links: [
+          { path: wholePath(String.raw`/mail/(?:u/\d+/)?`), hash: isViewHash },
+        ],
+      })
+    ),
     home: "https://mail.google.com/mail/u/0",
     singleInstance: true,
     // As v3: Gmail always opens at the inbox.
@@ -119,15 +167,15 @@ export const APPS: readonly App[] = [
   entry("drive", "Drive", googleSubdomain("drive")),
   entry("docs", "Docs", [
     ...googleSubdomain("docs"),
-    ...googleSubdomain("docs", ["document"]),
+    ...googleSubdomain("docs", { paths: ["document"] }),
   ]),
   entry("sheets", "Sheets", [
     ...googleSubdomain("sheets"),
-    ...googleSubdomain("docs", ["spreadsheets"]),
+    ...googleSubdomain("docs", { paths: ["spreadsheets"] }),
   ]),
   entry("slides", "Slides", [
     ...googleSubdomain("slides"),
-    ...googleSubdomain("docs", ["presentation"]),
+    ...googleSubdomain("docs", { paths: ["presentation"] }),
   ]),
   {
     ...entry("meet", "Meet", googleSubdomain("meet")),
@@ -147,16 +195,22 @@ export const isAppId = (value: string): value is AppId =>
 
 /**
  * The registry the suite's build uses: each app given a stand-in URL starts
- * there and claims that origin alone; the rest claim nothing.
+ * there and claims that origin alone, with every page a link may open on
+ * any of its origins; the rest claim nothing.
  */
 export const standInApps = (
   urls: Partial<Record<AppId, string>>
 ): readonly App[] =>
   APPS.map((registered) => {
     const url = urls[registered.id];
+    const links = registered.claims.flatMap((claim) => claim.links ?? []);
 
     return url
-      ? { ...registered, home: url, claims: [{ origin: new URL(url).origin }] }
+      ? {
+          ...registered,
+          home: url,
+          claims: [{ origin: new URL(url).origin, links }],
+        }
       : { ...registered, claims: [] };
   });
 

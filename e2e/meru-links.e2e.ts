@@ -162,12 +162,10 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
   const workBefore = await tabsOf(userDataDir, "work");
   const windows = app.windows().length;
   const hostile = [
-    // Gmail's sign-out, its redirector and its compose command, on its own
-    // origin.
+    // Gmail's sign-out and its redirector, on its own origin.
     openLink(`${standIn.url}mail/logout?hl=en`),
-    `${standIn.url}mail/u/0/?logout`,
     openLink(`${standIn.url}url?q=https://example.com/`),
-    `${standIn.url}mail/u/1/?view=cm&to=a@example.com`,
+    `${standIn.url}url?q=https://example.com/`,
     // Another app's page, until a tab's navigations are guarded.
     openLink(week),
     week,
@@ -203,7 +201,8 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
 
   await openUrl(
     app,
-    `meru://work@example.com/open?url=${encodeURIComponent(`${standIn.url}mail/u/1/#starred`)}`
+    // Gmail's commands are dropped, so the link shows the view alone.
+    `meru://work@example.com/open?url=${encodeURIComponent(`${standIn.url}mail/u/1/?logout#starred`)}`
   );
   await expect
     .poll(() => gmailUrls(app, standIn, "work"))
@@ -211,7 +210,10 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
 
   // A second launch's web link, as the system sends one to its browser, in
   // the profile selected now.
-  expect(await spawnApp([`${standIn.url}mail/u/1/#sent`]).exited).toBe(0);
+  expect(
+    await spawnApp([`${standIn.url}mail/u/1/?view=cm&to=a@example.com#sent`])
+      .exited
+  ).toBe(0);
   await expect
     .poll(() => gmailUrls(app, standIn, "work"))
     .toStrictEqual([`${standIn.url}mail/u/1/#sent`]);

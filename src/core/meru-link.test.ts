@@ -82,6 +82,21 @@ describe(readIncomingLink, () => {
   );
 
   it.each([
+    "?logout",
+    "?view=cm&to=a@b.example",
+    "?ui=2&view=att&th=x",
+    "?view=lg&permmsgid=x",
+  ])("opens Gmail without %j, since it keeps no parameter", (query) => {
+    expect(
+      read(`https://mail.google.com/mail/u/0/${query}#sent`)
+    ).toStrictEqual({
+      kind: "open",
+      url: "https://mail.google.com/mail/u/0/#sent",
+      web: true,
+    });
+  });
+
+  it.each([
     // Not Meru's, or not exactly its scheme.
     ["ftp://example.com/", "scheme"],
     [`MERU://ana@example.com/message/${ID}`, "scheme"],
@@ -115,38 +130,28 @@ describe(readIncomingLink, () => {
     [`${open(INBOX)}&url=${encodeURIComponent(INBOX)}`, "query"],
     [`${open(INBOX)}&then=settings`, "query"],
     [`meru://open?link=${encodeURIComponent(INBOX)}`, "query"],
-    // Gmail's own commands and redirectors on its origin, and every other
-    // app until a tab's navigations are guarded.
-    [open("https://mail.google.com/mail/logout?hl=en"), "not-gmail-app"],
-    [open("https://mail.google.com/mail/u/0/?logout"), "not-gmail-app"],
-    [
-      open("https://mail.google.com/mail/u/0/?view=cm&to=a@b.example"),
-      "not-gmail-app",
-    ],
-    [
-      open("https://mail.google.com/mail/u/0/?ui=2&view=att&th=x"),
-      "not-gmail-app",
-    ],
+    // Gmail's sign-out and redirector on its origin, and the pages of other
+    // apps that list none.
+    [open("https://mail.google.com/mail/logout?hl=en"), "not-app-path"],
     [
       open("https://mail.google.com/url?q=https://example.com/"),
-      "not-gmail-app",
+      "not-app-path",
     ],
-    [open("https://mail.google.com/"), "not-gmail-app"],
-    [open("https://mail.google.com/mail/u/0"), "not-gmail-app"],
-    [open("https://mail.google.com/mail/u/x/"), "not-gmail-app"],
-    [open("https://mail.google.com/mail/u/0/feed/atom"), "not-gmail-app"],
-    [open("https://mail.usercontent.google.com/mail/u/0/"), "not-gmail-app"],
+    [open("https://mail.google.com/"), "not-app-path"],
+    [open("https://mail.google.com/mail/u/0"), "not-app-path"],
+    [open("https://mail.google.com/mail/u/x/"), "not-app-path"],
+    [open("https://mail.google.com/mail/u/0/feed/atom"), "not-app-path"],
+    [open("https://mail.usercontent.google.com/mail/u/0/"), "not-app-path"],
     [
       open("https://meet.google.com/linkredirect?dest=https://example.com/"),
-      "not-gmail-app",
+      "not-app-path",
     ],
-    [open(CALENDAR), "not-gmail-app"],
-    [open("https://drive.google.com/drive/my-drive"), "not-gmail-app"],
-    [open("https://docs.google.com/spreadsheets/d/x/edit"), "not-gmail-app"],
-    ["https://mail.google.com/mail/u/0/?logout", "not-gmail-app"],
-    ["http://mail.google.com/mail/logout?hl=en", "not-gmail-app"],
-    [CALENDAR, "not-gmail-app"],
-    ["https://drive.google.com/uc?export=download&id=x", "not-gmail-app"],
+    [open(CALENDAR), "not-app-path"],
+    [open("https://drive.google.com/drive/my-drive"), "not-app-path"],
+    [open("https://docs.google.com/spreadsheets/d/x/edit"), "not-app-path"],
+    ["http://mail.google.com/mail/logout?hl=en", "not-app-path"],
+    [CALENDAR, "not-app-path"],
+    ["https://drive.google.com/uc?export=download&id=x", "not-app-path"],
     [open("https://example.com/"), "not-google-app"],
     [open("https://evil.example/calendar.google.com/"), "not-google-app"],
     [open("https://calendar.google.com.evil.example/"), "not-google-app"],
@@ -162,7 +167,7 @@ describe(readIncomingLink, () => {
       open(
         "https://drive.usercontent.google.com/download?id=x&export=download"
       ),
-      "not-gmail-app",
+      "not-app-path",
     ],
     [open("file:///etc/passwd"), "not-google-app"],
     // oxlint-disable-next-line no-script-url -- the hostile input refused
