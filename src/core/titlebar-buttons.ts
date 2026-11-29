@@ -12,9 +12,9 @@ export interface TitlebarButtonChoices {
 /**
  * Which of the titlebar's right-hand buttons show. A choice only ever hides:
  * New tab still needs the sidebar hidden, Unified inbox two profiles and
- * Saved searches Gmail the active tab. Do
- * Not Disturb's moon shows while it holds whatever the choice, so nothing
- * silences notifications with nothing on screen saying so.
+ * Saved searches Gmail the active tab. Do Not Disturb's moon shows while it
+ * holds whatever the choice, so nothing silences notifications with nothing
+ * on screen saying so.
  */
 export const titlebarButtonsShown = (
   choices: TitlebarButtonChoices,

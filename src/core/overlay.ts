@@ -226,8 +226,9 @@ const selection = (state: State) => {
 /**
  * The overlay open after `event`. What is underneath changing, another
  * profile or tab selected, closes New tab, Saved searches and the find bar,
- * as does their profile going. The unified inbox and Downloads, each over every profile,
- * keep their own rules, and the profile question is about no tab.
+ * as does their profile going. The unified inbox and Downloads, each over
+ * every profile, keep their own rules, and the profile question is about no
+ * tab.
  */
 export const transitionOverlay = (
   current: Overlay | undefined,
