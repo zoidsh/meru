@@ -188,10 +188,11 @@ const FORMS_LINKS: readonly LinkPath[] = [
   { path: wholePath(String.raw`/forms/${ACCOUNT}d/e/${FILE_ID}/viewform`) },
 ];
 
+// Not `/lookup/<nickname>`: in Workspace for Education, opening a nickname
+// no meeting has yet can create one.
 const MEET_LINKS: readonly LinkPath[] = [
   ROOT,
   { path: wholePath("/[a-z]{3}-[a-z]{4}-[a-z]{3}") },
-  { path: wholePath(String.raw`/lookup/[\w-]{1,100}`) },
 ];
 
 const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({

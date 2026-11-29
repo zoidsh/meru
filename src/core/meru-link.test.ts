@@ -305,10 +305,9 @@ describe("the pages each app lets a link from outside open", () => {
       `${G}/presentation/d/${DOC}/edit#slide=id.g1234abc_0_5`,
       `${G}/presentation/d/${DOC}/edit#slide=id.g1234abc_0_5`,
     ],
-    // Meet: its home, a meeting by its code or its nickname.
+    // Meet: its home, a meeting by its code.
     [`${M}/`, `${M}/`],
     [`${M}/abc-defg-hij?authuser=1&hs=122`, `${M}/abc-defg-hij`],
-    [`${M}/lookup/team-standup`, `${M}/lookup/team-standup`],
     // The parser's own forms of the same page: a host in capitals, the
     // default port and dot segments resolved.
     [
@@ -344,6 +343,8 @@ describe("the pages each app lets a link from outside open", () => {
     `${G}/document/u/0/create?usp=docs_home`,
     `${G}/forms/d/e/${DOC}/formResponse?entry.1=x`,
     `${M}/new`,
+    // A nickname, which can create a meeting no one has opened yet.
+    `${M}/lookup/team-standup`,
     `${C}/calendar/render?action=TEMPLATE&text=Lunch`,
     `${C}/calendar/r/eventedit`,
     `${C}/calendar/r/eventedit/copy/${EID}`,
