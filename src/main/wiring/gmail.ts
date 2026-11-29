@@ -4,6 +4,7 @@ import { noop } from "es-toolkit";
 
 import type { App } from "#core/apps.ts";
 import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-hooks.ts";
+import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import type { Log } from "#core/log.ts";
 import { gmailOwnWindow, profilePartition } from "#core/state.ts";
 import { findTab } from "#core/tabs.ts";
@@ -60,7 +61,7 @@ const serveGmailPage = ({
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   gmailOrigin: string | undefined;
   senders: SenderRegistry;
-  profiles: Pick<Profiles, "get">;
+  profiles: Pick<Profiles, "get" | "onChange">;
   settings: SettingsStore;
   userStyles: () => Promise<string>;
   overlays: Overlays;
@@ -101,6 +102,9 @@ const serveGmailPage = ({
     gmailOrigin,
     features: () => gmailFeatures(settings.get),
     userStyles,
+    // The run's view of the state, which holds none on the free version.
+    labelColors: (profileId) =>
+      profileLabelColorsStylesheet(profiles.get(), profileId),
     // A window already waiting on its send finishes as it started.
     watchSent: (webContentsId) =>
       settings.get("closeComposeWindowAfterSend") ||
@@ -121,6 +125,8 @@ const serveGmailPage = ({
   }
 
   settings.onChange("closeComposeWindowAfterSend", gmailPage.pushWatch);
+  // A license's recheck tells these listeners too.
+  profiles.onChange(gmailPage.pushLabelColors);
 
   return {
     catchUp: createCatchUp(gmailPage.catchUp),

@@ -8,11 +8,15 @@ import {
   SEARCH_QUERY_MAX_LENGTH,
   searchHash,
 } from "#core/gmail-hash.ts";
-import { recordInto } from "#core/log.fake.ts";
+import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
+import { recordInto, silentLog } from "#core/log.fake.ts";
+import { newProfile } from "#core/state.ts";
+import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Ipc, IpcSender } from "#platform/ipc.ts";
 
 import { serveGmailContract } from "./gmail-page.ts";
+import { createProfiles } from "./profiles.ts";
 import { createSenderRegistry } from "./senders.ts";
 
 const GMAIL_ORIGIN = "https://mail.google.com";
@@ -73,7 +77,8 @@ const from = (
 });
 
 const setup = (
-  userStyles: () => Promise<string> = () => Promise.resolve("")
+  userStyles: () => Promise<string> = () => Promise.resolve(""),
+  labelColors: (profileId: string) => string = () => ""
 ) => {
   const listeners = new Map<
     string,
@@ -142,6 +147,7 @@ const setup = (
     gmailOrigin: GMAIL_ORIGIN,
     features: () => features,
     userStyles,
+    labelColors,
     watchSent: (webContentsId) => watching || waiting.has(webContentsId),
     onSent: (webContentsId, notice) => notices.push([webContentsId, notice]),
     onHealth: (key, health) => reports.push({ ...key, ...health }),
@@ -480,6 +486,121 @@ describe(serveGmailContract, () => {
       .poll(() => failing.logs)
       .toStrictEqual(["user-styles-read-failed"]);
     expect(failing.sent).toHaveLength(1);
+  });
+});
+
+describe("label colors", () => {
+  const WORK = { id: "w", label: "Work", color: "#d93025", textColor: "auto" };
+
+  /**
+   * The contract over a profiles store, wired as main wires them, the
+   * store's `can` refusing label colors until `license`.
+   */
+  const setupColored = (granted: boolean) => {
+    let licensed = granted;
+    const saved: State[] = [];
+    const initial: State = {
+      version: 1,
+      profiles: [
+        { ...newProfile("a", "Default"), labelColors: [WORK] },
+        newProfile("b", "Other"),
+      ],
+      selectedProfileId: "a",
+    };
+    const profiles = createProfiles({
+      initial,
+      save: (state) => {
+        saved.push(state);
+
+        return Promise.resolve();
+      },
+      newId: () => "new",
+      profileName: (n) => `Profile ${n}`,
+      clearSession: () => Promise.resolve(),
+      now: () => 0,
+      log: silentLog,
+      can: (capability) => licensed || capability !== "labelColors",
+    });
+    const contract = setup(undefined, (profileId) =>
+      profileLabelColorsStylesheet(profiles.get(), profileId)
+    );
+
+    profiles.onChange(contract.page.pushLabelColors);
+
+    return {
+      ...contract,
+      profiles,
+      saved,
+      initial,
+      colors: () =>
+        contract.sent
+          .filter(({ channel }) => channel === GMAIL_CHANNELS.labelColors)
+          .map(({ to, message, options }) => {
+            expect([to, options]).toStrictEqual([
+              GMAIL_VIEW,
+              { mainFrameOrigin: GMAIL_ORIGIN },
+            ]);
+
+            return message as string;
+          }),
+      license: () => {
+        licensed = true;
+        profiles.recheck();
+      },
+    };
+  };
+
+  it("sends a page its profile's colors at its handshake, and each new document again", () => {
+    const contract = setupColored(true);
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.shake(from(GMAIL_VIEW));
+
+    const sheet = profileLabelColorsStylesheet(contract.initial, "a");
+
+    expect(sheet).toContain('[title="Work"]');
+    expect(contract.colors()).toStrictEqual([sheet, sheet]);
+  });
+
+  it("sends the colors again when the list changes, nothing for another change, and an empty sheet once none is left", async () => {
+    const contract = setupColored(true);
+
+    contract.shake(from(GMAIL_VIEW));
+    await contract.profiles.updateLabelColor("a", "w", { color: "#0b8043" });
+    await contract.profiles.rename("a", "Home");
+    await contract.profiles.addLabelColor("b");
+    await contract.profiles.removeLabelColor("a", "w");
+
+    const colors = contract.colors();
+
+    expect(colors).toHaveLength(3);
+    expect(colors[1]).toContain("#0b8043");
+    expect(colors[2]).toBe("");
+  });
+
+  it("sends nothing on the free version, writes nothing, and sends the colors at once with a license", () => {
+    const contract = setupColored(false);
+
+    contract.shake(from(GMAIL_VIEW));
+
+    expect(contract.colors()).toStrictEqual([]);
+
+    contract.license();
+
+    expect([contract.colors(), contract.saved]).toStrictEqual([
+      [profileLabelColorsStylesheet(contract.initial, "a")],
+      [],
+    ]);
+  });
+
+  it("sends nothing to a page that left Gmail or is gone", async () => {
+    const contract = setupColored(true);
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.dropGmailView();
+    await contract.profiles.updateLabelColor("a", "w", { color: "#0b8043" });
+
+    expect(contract.colors()).toHaveLength(1);
   });
 });
 

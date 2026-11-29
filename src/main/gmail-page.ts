@@ -25,6 +25,8 @@ export interface GmailPageDeps {
   features: () => GmailFeatures;
   /** The person's own CSS for the page as it is now, empty for none. */
   userStyles: () => Promise<string>;
+  /** The profile's label colors as a stylesheet as they are now, empty for none. */
+  labelColors: (profileId: string) => string;
   /** Whether the compose window of its own watches for Gmail's sent notice now. */
   watchSent: (webContentsId: number) => boolean;
   /** Told of each sent notice a watching window's page reports. */
@@ -56,6 +58,7 @@ export const serveGmailContract = ({
   gmailOrigin,
   features,
   userStyles,
+  labelColors,
   watchSent,
   onSent,
   onHealth,
@@ -66,6 +69,8 @@ export const serveGmailContract = ({
   const pages = new Map<number, TabKey>();
   /** The last report heard from each, as it was logged. */
   const reports = new Map<number, string>();
+  /** The label colors each page's document holds, as last sent. */
+  const colored = new Map<number, string>();
   /**
    * Each compose window that shook hands on Gmail's origin, by webContents,
    * with whether it was last told to watch.
@@ -112,6 +117,7 @@ export const serveGmailContract = ({
   const forget = (webContentsId: number) => {
     pages.delete(webContentsId);
     reports.delete(webContentsId);
+    colored.delete(webContentsId);
     windows.delete(webContentsId);
   };
 
@@ -152,6 +158,20 @@ export const serveGmailContract = ({
         mainFrameOrigin: gmailOrigin,
       });
     }
+  };
+
+  /** Sends the profile's label colors, unless the page holds them already. */
+  const sendLabelColors = (webContentsId: number, profileId: string) => {
+    const css = labelColors(profileId);
+
+    if ((colored.get(webContentsId) ?? "") === css) {
+      return;
+    }
+
+    colored.set(webContentsId, css);
+    ipc.send(webContentsId, GMAIL_CHANNELS.labelColors, css, {
+      mainFrameOrigin: gmailOrigin,
+    });
   };
 
   /** Tells the window to watch or stop, unless that is what it does. */
@@ -224,7 +244,10 @@ export const serveGmailContract = ({
 
     pages.set(sender.webContentsId, key);
     reports.delete(sender.webContentsId);
+    // A new document holds none.
+    colored.delete(sender.webContentsId);
     send(sender.webContentsId);
+    sendLabelColors(sender.webContentsId, key.profileId);
     void sendUserStyles(sender.webContentsId);
   });
 
@@ -362,6 +385,19 @@ export const serveGmailContract = ({
       }
 
       return sent;
+    },
+    /**
+     * Sends each page that shook hands its profile's label colors, where they
+     * differ from what it holds: for a change of the list or of the license.
+     */
+    pushLabelColors: () => {
+      for (const [webContentsId, key] of pages) {
+        if (gmailTabOf(webContentsId)) {
+          sendLabelColors(webContentsId, key.profileId);
+        } else {
+          forget(webContentsId);
+        }
+      }
     },
     /** Sends the switches as they are now to every page that shook hands. */
     push: () => {

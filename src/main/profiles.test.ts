@@ -453,6 +453,52 @@ describe("Do Not Disturb without Meru Pro", () => {
   });
 });
 
+describe("label colors without Meru Pro", () => {
+  const withColors: State = {
+    ...two,
+    profiles: two.profiles.map((profile) => ({
+      ...profile,
+      labelColors: [
+        { id: "c", label: "Work", color: "#d93025", textColor: "auto" },
+      ],
+    })),
+  };
+
+  it("lists none, changes none, and writes each stored list back as found", async () => {
+    const { profiles, saved } = setupGated(withColors, "labelColors");
+
+    const read = profiles.get().profiles.map((profile) => profile.labelColors);
+    const changed = await Promise.allSettled([
+      profiles.addLabelColor("a"),
+      profiles.updateLabelColor("a", "c", { color: "#000000" }),
+      profiles.removeLabelColor("a", "c"),
+    ]);
+
+    await profiles.select("a");
+
+    expect([
+      read,
+      changed.map((result) => result.status),
+      saved.map((state) => state.profiles.map((p) => p.labelColors)),
+    ]).toStrictEqual([
+      [[], []],
+      ["rejected", "rejected", "rejected"],
+      [withColors.profiles.map((profile) => profile.labelColors)],
+    ]);
+  });
+
+  it("brings them back at once with a license, and tells every listener", () => {
+    const { profiles, heard, license } = setupGated(withColors, "labelColors");
+
+    license();
+
+    expect([
+      profiles.get().profiles.map((profile) => profile.labelColors),
+      heard.length,
+    ]).toStrictEqual([withColors.profiles.map((p) => p.labelColors), 1]);
+  });
+});
+
 describe("saved searches without Meru Pro", () => {
   const withSearches: State = {
     ...two,

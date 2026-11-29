@@ -37,8 +37,6 @@ let cardsBroken = false;
 
 let themeFrame = 0;
 
-let userStylesKey: string | undefined;
-
 let stopWatchingSent: (() => void) | undefined;
 
 let checking = false;
@@ -201,20 +199,33 @@ ipcRenderer.on(GMAIL_CHANNELS.navigate, (_event, hash: unknown) => {
     location.hash = hash;
   }
 });
-ipcRenderer.on(GMAIL_CHANNELS.userStyles, (_event, css: unknown) => {
-  if (typeof css !== "string") {
-    return;
-  }
+/**
+ * Inserts each stylesheet the channel sends in place of the one before; an
+ * empty one removes it. One sheet per channel, so neither breaks the other:
+ * a person's `@import` must come first, and an unclosed block of theirs
+ * would swallow whatever followed it.
+ */
+const replaceStylesheet = (channel: string) => {
+  let key: string | undefined;
 
-  if (userStylesKey !== undefined) {
-    webFrame.removeInsertedCSS(userStylesKey);
-    userStylesKey = undefined;
-  }
+  ipcRenderer.on(channel, (_event, css: unknown) => {
+    if (typeof css !== "string") {
+      return;
+    }
 
-  if (css !== "") {
-    userStylesKey = webFrame.insertCSS(css, { cssOrigin: "author" });
-  }
-});
+    if (key !== undefined) {
+      webFrame.removeInsertedCSS(key);
+      key = undefined;
+    }
+
+    if (css !== "") {
+      key = webFrame.insertCSS(css, { cssOrigin: "author" });
+    }
+  });
+};
+
+replaceStylesheet(GMAIL_CHANNELS.userStyles);
+replaceStylesheet(GMAIL_CHANNELS.labelColors);
 // Main sends this to a compose window of its own alone, which hears nothing
 // else, so a tab's page never watches and a window does nothing more.
 ipcRenderer.on(GMAIL_CHANNELS.watchSent, (_event, watch: unknown) => {

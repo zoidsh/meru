@@ -11,6 +11,12 @@ import {
 } from "#core/entitled-profiles.ts";
 import type { StateGrants } from "#core/entitled-profiles.ts";
 import type { Capability } from "#core/entitlement.ts";
+import {
+  addLabelColor,
+  removeLabelColor,
+  updateLabelColor,
+} from "#core/label-colors.ts";
+import type { LabelColorChange } from "#core/label-colors.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { PaneDirection, Split } from "#core/pane-tree.ts";
@@ -249,6 +255,13 @@ export const createProfiles = ({
   const assertSavedSearches = () => {
     if (!grants.savedSearches) {
       throw new Error("Saved searches need Meru Pro");
+    }
+  };
+
+  /** Throws while the run holds no label colors, which stay stored. */
+  const assertLabelColors = () => {
+    if (!grants.labelColors) {
+      throw new Error("Label colors need Meru Pro");
     }
   };
 
@@ -546,6 +559,37 @@ export const createProfiles = ({
         assertSavedSearches();
 
         return commit(removeSavedSearch(state, profileId, searchId));
+      }),
+    /** The new entry's id, or nothing when none can be added. */
+    addLabelColor: (profileId: string) =>
+      exclusive(async (): Promise<string | undefined> => {
+        assertLabelColors();
+
+        const added = addLabelColor(state, profileId, newId);
+
+        if (!added) {
+          return undefined;
+        }
+
+        await commit(added.state);
+
+        return added.id;
+      }),
+    updateLabelColor: (
+      profileId: string,
+      labelColorId: string,
+      change: LabelColorChange
+    ) =>
+      exclusive(() => {
+        assertLabelColors();
+
+        return commit(updateLabelColor(state, profileId, labelColorId, change));
+      }),
+    removeLabelColor: (profileId: string, labelColorId: string) =>
+      exclusive(() => {
+        assertLabelColors();
+
+        return commit(removeLabelColor(state, profileId, labelColorId));
       }),
     /**
      * Bookmarks the page in the profile, or removes its bookmark; says

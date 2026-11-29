@@ -30,6 +30,12 @@ export const GMAIL_CHANNELS = {
    */
   userStyles: "gmail:user-styles",
   /**
+   * Main to page, after each handshake and whenever it changes: the
+   * profile's label colors as a stylesheet, in place of what the last one
+   * inserted; empty for none.
+   */
+  labelColors: "gmail:label-colors",
+  /**
    * Main to the page of a compose window of its own, never a tab's: `true`
    * to watch for Gmail's sent notice, `false` to stop. Without it the page
    * does nothing beyond its handshake.
