@@ -85,11 +85,15 @@ export const clippedLoader = (
       }
 
       shown.addEventListener("click", (event) => {
-        const link = (event.target as Element).closest?.("[href]");
+        // `:any-link` is `a[href]` and `area[href]`, shorter, and an SVG
+        // link, whose `href` is an object that main would refuse.
+        const href = (event.target as Element).closest?.<HTMLAnchorElement>(
+          ":any-link"
+        )?.href;
 
-        if (link) {
+        if (typeof href === "string") {
           event.preventDefault();
-          openLink((link as HTMLAnchorElement).href);
+          openLink(href);
         }
       });
       // A click the listener misses, `<base>` included, then navigates the
