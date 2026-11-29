@@ -7,7 +7,6 @@ import {
   LABEL_COLORS_MAX,
   LABEL_NAME_MAX_LENGTH,
   addLabelColor,
-  cssString,
   labelColors,
   labelColorsStylesheet,
   labelTextColor,
@@ -77,39 +76,6 @@ const labelMarkup = (name: string) => {
     <div class="ahR"><div class="hN" data-name="${attribute}"></div><div class="hO" data-name="${attribute}"></div></div>
     <div class="aim"><div class="aEe"></div><div data-label-name="${attribute}"></div></div>`;
 };
-
-describe(cssString, () => {
-  const hostile = [
-    'Say "hi"',
-    String.raw`back\slash`,
-    "line\nbreak",
-    "carriage\rreturn",
-    "tab\there",
-    "bracket]",
-    "</style><script>alert(1)</script>",
-    "a) b { color: red } .x(",
-    "'single'",
-    "Projekt/Übersicht",
-    "工作",
-    "שלום",
-    "\u2028separator",
-    "emoji 📬",
-    "\\22 already escaped",
-  ];
-
-  it.each(hostile)(
-    "keeps %j to one string that reads back as itself",
-    (name) => {
-      const quoted = cssString(name);
-
-      // Nothing in it can end the string or start anything else.
-      expect(quoted).toMatch(
-        /^"(?:[\p{L}\p{M}\p{N} _./-]|\\[\da-f]{1,6} )*"$/u
-      );
-      expect(unquote(quoted)).toBe(name);
-    }
-  );
-});
 
 describe(labelTextColor, () => {
   it("takes white or black as chosen", () => {

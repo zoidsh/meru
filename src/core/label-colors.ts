@@ -1,5 +1,6 @@
 import { z } from "zod/mini";
 
+import { cssString } from "./css-string.ts";
 import { HOOK_GUARD, labelAnchors } from "./gmail-hooks.ts";
 import type { LabelPaint } from "./gmail-hooks.ts";
 import type { State } from "./state.ts";
@@ -98,14 +99,6 @@ export const labelTextColor = (color: string, textColor: LabelTextColor) => {
 
   return brightness(color) < 128 ? "#ffffff" : "#000000";
 };
-
-/**
- * `text` as a quoted CSS string. Everything but letters, marks, digits, a
- * space and `_ . - /` is written as a hex escape, so no quote, backslash,
- * newline, bracket or markup in a name can end the string or the selector.
- */
-export const cssString = (text: string) =>
-  `"${text.replaceAll(/[^\p{L}\p{M}\p{N} _./-]/gu, (character) => `\\${(character.codePointAt(0) ?? 0).toString(16)} `)}"`;
 
 const declarations = (paint: LabelPaint, fill: string, text: string) => {
   const parts = {
