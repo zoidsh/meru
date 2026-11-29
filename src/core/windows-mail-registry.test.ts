@@ -35,7 +35,7 @@ const latest = (progId: string) =>
   ].join("\r\n");
 
 describe(windowsLinkRegistration, () => {
-  it("registers the installed executable for mailto alone, as Windows text", () => {
+  it("registers the installed executable for mailto and meru links, as Windows text", () => {
     expect(windowsLinkRegistration(INSTALLED)).toBe(
       [
         "Windows Registry Editor Version 5.00",
@@ -66,6 +66,16 @@ describe(windowsLinkRegistration, () => {
         "",
         String.raw`[HKEY_CURRENT_USER\Software\RegisteredApplications]`,
         String.raw`"Meru"="Software\\Clients\\Mail\\Meru\\Capabilities"`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Classes\meru]`,
+        '@="URL:Meru Link"',
+        '"URL Protocol"=""',
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Classes\meru\DefaultIcon]`,
+        String.raw`@="C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe,0"`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Classes\meru\shell\open\command]`,
+        String.raw`@="\"C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe\" \"%1\""`,
         "",
       ].join("\r\n")
     );

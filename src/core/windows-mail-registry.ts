@@ -13,11 +13,13 @@ const regString = (value: string) => JSON.stringify(value);
 
 /**
  * The per-user keys that make the executable at `executablePath` one of the
- * apps Default apps offers for `mailto`, as a `.reg` file for `reg import`:
- * the `Meru.mailto` class that opens a link, `Clients\Mail\Meru` with its
- * capabilities and their one URL association, and Meru's entry under
- * `RegisteredApplications`. Importing it again changes nothing, and it holds
- * no web link association.
+ * apps Default apps offers for `mailto`, and the one that opens `meru:`
+ * links, as a `.reg` file for `reg import`: the `Meru.mailto` class that
+ * opens an email link, `Clients\Mail\Meru` with its capabilities and their
+ * one URL association, Meru's entry under `RegisteredApplications`, and the
+ * `meru` scheme's class, which electron-builder writes only on macOS and
+ * Linux. Importing it again changes nothing, and it holds no web link
+ * association.
  */
 export const windowsLinkRegistration = (executablePath: string) => {
   const icon = regString(`${executablePath},0`);
@@ -53,6 +55,16 @@ export const windowsLinkRegistration = (executablePath: string) => {
     "",
     String.raw`[HKEY_CURRENT_USER\Software\RegisteredApplications]`,
     String.raw`"Meru"="Software\\Clients\\Mail\\Meru\\Capabilities"`,
+    "",
+    String.raw`[HKEY_CURRENT_USER\Software\Classes\meru]`,
+    '@="URL:Meru Link"',
+    '"URL Protocol"=""',
+    "",
+    String.raw`[HKEY_CURRENT_USER\Software\Classes\meru\DefaultIcon]`,
+    `@=${icon}`,
+    "",
+    String.raw`[HKEY_CURRENT_USER\Software\Classes\meru\shell\open\command]`,
+    `@=${openLink}`,
     "",
   ].join("\r\n");
 };

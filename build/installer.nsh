@@ -8,6 +8,7 @@
     DeleteRegKey HKCU "Software\Clients\StartMenuInternet\Meru"
     DeleteRegKey HKCU "Software\Classes\Meru.mailto"
     DeleteRegKey HKCU "Software\Classes\Meru.url"
+    DeleteRegKey HKCU "Software\Classes\meru"
     DeleteRegValue HKCU "Software\RegisteredApplications" "Meru"
     DeleteRegValue HKCU "Software\RegisteredApplications" "Meru.url"
 
