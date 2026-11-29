@@ -44,6 +44,11 @@ export interface GmailPageDeps {
   openLink: (url: string) => Promise<void>;
   /** Told of each sent notice a watching window's page reports. */
   onSent?: (webContentsId: number, notice: SentNotice) => void;
+  /**
+   * Told as each document of a compose window's page shakes hands on
+   * Gmail's origin, before it is told whether to watch.
+   */
+  onComposeDocument?: (webContentsId: number) => void;
   /** Told of each report that differs from the tab's last. */
   onHealth?: (key: TabKey, health: GmailHealth) => void;
   /** Told of each message refused, by the sender's origin alone. */
@@ -76,6 +81,7 @@ export const serveGmailContract = ({
   watchSent,
   openLink,
   onSent,
+  onComposeDocument,
   onHealth,
   onRefused,
   log,
@@ -260,6 +266,7 @@ export const serveGmailContract = ({
       return;
     }
 
+    onComposeDocument?.(sender.webContentsId);
     // A new document watches nothing until told.
     windows.set(sender.webContentsId, false);
     sendWatch(sender.webContentsId);

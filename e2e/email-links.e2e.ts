@@ -487,6 +487,42 @@ test("a window left in view whose send Gmail's keyboard Undo takes back stays on
   expect(await composeShown(app)).toBe(true);
 });
 
+test("a window left in view whose send Gmail's keyboard Undo takes back by reloading it, its page telling nothing, is let go at once, so its next send is closed after", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, compose, overlay } = await openCompose(
+    launchApp,
+    userDataDir,
+    standIn,
+    true
+  );
+
+  await hideMainWindow(app);
+  await expect.poll(() => mainWindowVisible(app)).toBe(false);
+  await showSentNotice(compose, true);
+  await delay(500);
+  // Live, the bar goes and Gmail loads the draft into a new document before
+  // the old one's fallback looks.
+  await showSentNotice(compose, false);
+  await compose.reload();
+  await delay(500);
+
+  expect(await composeShown(app)).toBe(true);
+
+  await app.evaluate(({ BrowserWindow }, shellUrl) => {
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().startsWith(shellUrl))
+      ?.showInactive();
+  }, SHELL_URL);
+  await expect.poll(() => mainWindowVisible(app)).toBe(true);
+  await showSentNotice(compose, true);
+
+  await expect.poll(() => composeShown(app)).toBe(false);
+  await expect(sentToast(overlay)).toBeVisible();
+});
+
 test("Undo in the main window shows the hidden window again and keeps it, though Gmail brings the draft back a second later", async ({
   launchApp,
   userDataDir,

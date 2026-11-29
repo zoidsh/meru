@@ -103,6 +103,7 @@ const setup = (
   let watching = false;
   const waiting = new Set<number>();
   const notices: [number, SentNotice][] = [];
+  const documents: number[] = [];
   const opened: string[] = [];
   const senders = createSenderRegistry();
   /** Views whose main frame is off Gmail's origin and has not shaken hands. */
@@ -168,6 +169,11 @@ const setup = (
       return Promise.resolve();
     },
     onSent: (webContentsId, notice) => notices.push([webContentsId, notice]),
+    // As main's own: a window in view that waited is let go here.
+    onComposeDocument: (webContentsId) => {
+      documents.push(webContentsId);
+      waiting.delete(webContentsId);
+    },
     onHealth: (key, health) => reports.push({ ...key, ...health }),
     onRefused: (origin) => refused.push(origin),
     log: recordInto(logs, {
@@ -202,6 +208,7 @@ const setup = (
       features = next;
     },
     notices,
+    documents,
     tellSent: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.sent, sender, payload),
     setWatching: (next: boolean) => {
@@ -865,6 +872,25 @@ describe("a compose window of its own", () => {
       watchOf(CHILD_WINDOW, true),
       watchOf(CHILD_WINDOW, false),
     ]);
+  });
+
+  it("tells of each new document on Gmail's origin before the word to watch, so a window let go there stops watching", () => {
+    const contract = setup();
+
+    contract.setWaiting(CHILD_WINDOW, true);
+    contract.shake(from(CHILD_WINDOW));
+    contract.setWaiting(CHILD_WINDOW, true);
+    contract.shake(from(CHILD_WINDOW));
+    contract.shake(
+      from(CHILD_WINDOW, { origin: "https://accounts.google.com" })
+    );
+    contract.shake(from(CONVERSATION_WINDOW));
+    contract.shake(from(GMAIL_VIEW));
+
+    expect(contract.documents).toStrictEqual([CHILD_WINDOW, CHILD_WINDOW]);
+    expect(
+      contract.sent.filter((each) => each.to === CHILD_WINDOW)
+    ).toStrictEqual([]);
   });
 
   it("is heard telling of the sent notice once it shook hands on Gmail's origin", () => {

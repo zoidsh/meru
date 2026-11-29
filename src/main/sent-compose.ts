@@ -240,6 +240,17 @@ export const createSentCompose = ({
       undoPage(webContentsId);
       bringBack(webContentsId);
     },
+    /**
+     * A new document of the window's page on Gmail shook hands. In view, that
+     * is Gmail's keyboard Undo, which reloads the window into its draft
+     * before the old document can tell; a hidden window, which nobody
+     * presses keys in, waits on.
+     */
+    newDocument: (webContentsId: number) => {
+      if (waiting.get(webContentsId)?.hidden === false) {
+        forget(webContentsId);
+      }
+    },
     /** Whether the window waits on its send, whose watch must go on. */
     waits: (webContentsId: number) => waiting.has(webContentsId),
   };

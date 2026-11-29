@@ -280,6 +280,38 @@ describe(createSentCompose, () => {
     expect([state(1), sent.waits(1)]).toStrictEqual(["shown", false]);
   });
 
+  it("lets a window in view go, leaving it be, once Gmail's keyboard Undo reloads it into its draft with nothing told", () => {
+    const { state, released, sent } = setup({ mainShown: false });
+
+    sent.notice(1, "shown");
+    sent.newDocument(1);
+
+    expect([state(1), sent.waits(1), released]).toStrictEqual([
+      "shown",
+      false,
+      [1],
+    ]);
+
+    vi.advanceTimersByTime(SENT_WINDOW_BOUND_MS);
+
+    expect([state(1), released]).toStrictEqual(["shown", [1]]);
+  });
+
+  it("keeps a hidden window waiting on its send through a new document, its toast still offering Undo", () => {
+    const { state, overlays, released, sent } = setup();
+
+    sent.notice(1, "shown");
+    sent.newDocument(1);
+    sent.newDocument(2);
+
+    expect([
+      state(1),
+      sent.waits(1),
+      overlays.current(),
+      released,
+    ]).toStrictEqual(["hidden", true, SENT_TOAST, []]);
+  });
+
   it("lets a window in view go at the bound, never closing it, since a person may be writing there", () => {
     const { state, released, sent } = setup({ mainShown: false });
 

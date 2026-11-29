@@ -132,6 +132,7 @@ const serveGmailPage = ({
 
       sentCompose.notice(webContentsId, notice);
     },
+    onComposeDocument: sentCompose.newDocument,
     log,
   });
 
