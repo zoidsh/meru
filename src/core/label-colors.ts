@@ -76,35 +76,27 @@ const stored = (state: State, profileId: string) =>
 export const labelColors = (state: State, profileId: string): LabelColor[] =>
   readLabelColors(stored(state, profileId));
 
-/** A channel of sRGB, `0` to `255`, as linear light. */
-const linear = (channel: number) => {
-  const value = channel / 255;
-
-  // sRGB's linear segment ends at 0.04045, between channels 10 and 11.
-  return channel <= 10 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-};
-
-/** WCAG's relative luminance of a `#rrggbb` color. */
-const luminance = (color: string) => {
+/** The YIQ brightness of a `#rrggbb` color, `0` to `255`. */
+const brightness = (color: string) => {
   const [red, green, blue] = [1, 3, 5].map((at) =>
-    linear(Number.parseInt(color.slice(at, at + 2), 16))
+    Number.parseInt(color.slice(at, at + 2), 16)
   ) as [number, number, number];
 
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return (299 * red + 587 * green + 114 * blue) / 1000;
 };
 
 /**
- * The text color on `color`: as chosen, or, for `auto`, whichever of white
- * and black contrasts with it more, black on a tie.
+ * The text color on `color`: as chosen, or, for `auto`, white on a color
+ * darker than the middle of YIQ brightness and black from there. WCAG's
+ * contrast puts black on mid blues such as Gmail's own `#1a73e8`, where
+ * Gmail shows white.
  */
 export const labelTextColor = (color: string, textColor: LabelTextColor) => {
   if (textColor !== "auto") {
     return textColor === "white" ? "#ffffff" : "#000000";
   }
 
-  const background = luminance(color) + 0.05;
-
-  return background / 0.05 >= 1.05 / background ? "#000000" : "#ffffff";
+  return brightness(color) < 128 ? "#ffffff" : "#000000";
 };
 
 /**

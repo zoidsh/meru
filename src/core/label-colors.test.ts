@@ -117,17 +117,20 @@ describe(labelTextColor, () => {
     expect(labelTextColor("#000000", "black")).toBe("#000000");
   });
 
-  it("resolves automatic to the text that contrasts more, at both ends and between", () => {
+  it("resolves automatic to white on black and black on white", () => {
     expect(labelTextColor("#000000", "auto")).toBe("#ffffff");
     expect(labelTextColor("#ffffff", "auto")).toBe("#000000");
   });
 
-  it("resolves automatic either side of the luminance where white and black contrast alike, about 0.179", () => {
+  it("resolves automatic to white on Gmail's own blue and black on its yellow, as Gmail draws them", () => {
+    expect(labelTextColor("#1a73e8", "auto")).toBe("#ffffff");
     expect(labelTextColor("#0b57d0", "auto")).toBe("#ffffff");
     expect(labelTextColor("#fbbc04", "auto")).toBe("#000000");
-    // Just either side of the luminance where both contrast alike, about 0.179.
-    expect(labelTextColor("#757575", "auto")).toBe("#ffffff");
-    expect(labelTextColor("#777777", "auto")).toBe("#000000");
+  });
+
+  it("resolves automatic either side of the middle brightness, 128", () => {
+    expect(labelTextColor("#7f7f7f", "auto")).toBe("#ffffff");
+    expect(labelTextColor("#808080", "auto")).toBe("#000000");
   });
 });
 
@@ -176,8 +179,15 @@ describe(labelColorsStylesheet, () => {
     }
   });
 
-  it("selects the chips and the row of the label named, whatever its name holds, and none of another's or in mail", () => {
-    const names = ['Say "hi"', String.raw`a\b`, "x]y", "Clients/Acme"];
+  it("selects the chips and the row of the label named, whatever its name holds, and none of another's, its parent's or its child's, or in mail", () => {
+    // Gmail draws a nested label's row as its parent's sibling, not inside it.
+    const names = [
+      'Say "hi"',
+      String.raw`a\b`,
+      "x]y",
+      "Clients",
+      "Clients/Acme",
+    ];
     const { document } = parseHTML(
       `<html><body>${names.map(labelMarkup).join("")}<div data-message-id="m">${labelMarkup(names[0] ?? "")}</div></body></html>`
     );
