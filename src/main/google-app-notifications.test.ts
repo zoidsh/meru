@@ -313,10 +313,15 @@ describe(serveGoogleAppNotifications, () => {
   });
 });
 
-const shower = ({
-  profiles = [home()] as Profile[],
-  ownWindow = false,
-} = {}) => {
+/** Home with its Calendar tab in a window of its own. */
+const inOwnWindow = (profile: Profile): Profile => ({
+  ...profile,
+  tabs: profile.tabs.map((entry) =>
+    "id" in entry && entry.id === "c" ? { ...entry, ownWindow: true } : entry
+  ),
+});
+
+const shower = ({ profiles = [home()] as Profile[] } = {}) => {
   const done: string[] = [];
   const state: State = {
     version: STATE_VERSION,
@@ -325,7 +330,6 @@ const shower = ({
   };
   const show = createTabShower({
     state: () => state,
-    inOwnWindow: () => ownWindow,
     showOwnWindow: () => {
       done.push("own window");
     },
@@ -366,11 +370,27 @@ describe(createTabShower, () => {
   });
 
   it("brings forward the tab's own window when it lives in one", async () => {
-    const { show, done } = shower({ ownWindow: true });
+    const { show, done } = shower({ profiles: [inOwnWindow(home())] });
 
     await show({ profileId: "p0", tabId: "c" });
 
     expect(done).toStrictEqual(["own window"]);
+  });
+
+  it("shows a tab of a profile put to sleep since in the main window, where its own window went", async () => {
+    // Sleep takes the tab out of its own window in state, its window closed.
+    const { show, done } = shower({
+      profiles: [{ ...home(), asleep: true }],
+    });
+
+    await show({ profileId: "p0", tabId: "c" });
+
+    expect(done).toStrictEqual([
+      "tab c",
+      "profile p0",
+      "inbox closed",
+      "main window",
+    ]);
   });
 
   it("shows nothing for a tab closed or a profile turned off since", async () => {

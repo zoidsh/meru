@@ -10,7 +10,7 @@ import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { decideNotification, momentOf } from "#core/notification-gate.ts";
 import type { SettingKey, SettingValue } from "#core/settings.ts";
-import { enabledProfiles } from "#core/state.ts";
+import { enabledProfiles, inOwnWindow } from "#core/state.ts";
 import type { DoNotDisturb, State } from "#core/state.ts";
 import { findTab } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
@@ -210,8 +210,6 @@ export const serveGoogleAppNotifications = ({
 
 export interface TabShowerDeps {
   state: () => State;
-  /** Whether the tab's page is in a window of its own. */
-  inOwnWindow: (key: TabKey) => boolean;
   showOwnWindow: (key: TabKey) => void;
   selectTab: (key: TabKey) => Promise<unknown>;
   selectProfile: (profileId: string) => Promise<unknown>;
@@ -231,7 +229,6 @@ export interface TabShowerDeps {
 export const createTabShower =
   ({
     state,
-    inOwnWindow,
     showOwnWindow,
     selectTab,
     selectProfile,
@@ -249,7 +246,9 @@ export const createTabShower =
       return;
     }
 
-    if (inOwnWindow(key)) {
+    const tab = findTab(state(), key);
+
+    if (tab && inOwnWindow(tab)) {
       showOwnWindow(key);
 
       return;

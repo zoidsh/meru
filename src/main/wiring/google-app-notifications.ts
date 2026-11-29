@@ -1,6 +1,5 @@
 import type { App } from "#core/apps.ts";
 import type { Log } from "#core/log.ts";
-import { tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Ipc } from "#platform/ipc.ts";
 
@@ -48,8 +47,6 @@ export const wireGoogleAppNotifications = ({
 }) => {
   const show = createTabShower({
     state: profiles.get,
-    inOwnWindow: (key) =>
-      views.windowTabs().some((each) => tabKey(each) === tabKey(key)),
     showOwnWindow,
     selectTab: views.select,
     selectProfile: profiles.select,
