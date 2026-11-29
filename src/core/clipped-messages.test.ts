@@ -5,7 +5,7 @@ import {
   CLIPPED_FRAME_NAME,
   CLIPPED_FRAME_SHOWN,
   PRINT_VIEW_CSS,
-  allowsFrameNavigation,
+  createClippedFrameGuard,
   printViewUrl,
 } from "./clipped-messages.ts";
 import { featureStylesheet, findHook, guardedSelector } from "./gmail-hooks.ts";
@@ -69,33 +69,123 @@ describe(printViewUrl, () => {
   });
 });
 
-describe(allowsFrameNavigation, () => {
+describe(createClippedFrameGuard, () => {
   const page = `${ORIGIN}/mail/u/0/#inbox/t1`;
+  const name = `${CLIPPED_FRAME_NAME}1`;
+  const first = {
+    name,
+    frameId: 1,
+    url: LINK,
+    byFrame: false,
+    redirect: false,
+  };
 
-  it("keeps Meru's frame on a print view of the page's own origin", () => {
-    const frame = `${CLIPPED_FRAME_NAME}1`;
+  it("lets each of Meru's frames go once, to a print view on the page's own origin", () => {
+    const guard = createClippedFrameGuard();
+
+    expect(
+      [1, 2, 3].map((frameId) => guard({ ...first, frameId }, page))
+    ).toStrictEqual(["allow", "allow", "allow"]);
+    expect(
+      guard({ ...first, frameId: 4, url: `${ORIGIN}/mail/u/0/#inbox` }, page)
+    ).toBe("deny");
+    expect(
+      guard(
+        {
+          ...first,
+          frameId: 5,
+          url: LINK.replace(ORIGIN, "https://evil.example"),
+        },
+        page
+      )
+    ).toBe("deny");
+    expect([
+      guard({ ...first, frameId: 6 }, "about:blank"),
+      guard({ ...first, frameId: 7 }, ""),
+    ]).toStrictEqual(["deny", "deny"]);
+  });
+
+  it("refuses each later navigation and every redirect, even to the same print view", () => {
+    const guard = createClippedFrameGuard();
 
     expect(
       [
+        first,
+        { ...first, redirect: true },
+        first,
+        // A redirect of the first load, before any other, to a print view too.
+        { ...first, frameId: 2, redirect: true },
+        // A refused first load does not let the frame try again.
+        { ...first, frameId: 3, url: "https://example.com/" },
+        { ...first, frameId: 3 },
+      ].map((navigation) => guard(navigation, page))
+    ).toStrictEqual(["allow", "deny", "deny", "deny", "deny", "deny"]);
+  });
+
+  it("answers a click on a link in the frame as a link for the default browser, whatever it names, when a link leaves Meru by its scheme", () => {
+    const guard = createClippedFrameGuard();
+
+    guard(first, page);
+
+    expect(
+      [
+        "https://docs.google.com/document/d/1/edit",
+        "https://accounts.google.com/AddSession",
+        `${ORIGIN}/mail/u/0/?view=cm&fs=1&to=someone@example.com`,
         LINK,
-        `${ORIGIN}/mail/u/0/#inbox`,
-        "https://example.com/",
-        "https://www.google.com/url?q=https://example.com/",
-        LINK.replace(ORIGIN, "https://evil.example"),
-      ].map((url) => allowsFrameNavigation(frame, url, page))
-    ).toStrictEqual([true, false, false, false, false]);
-    expect([
-      allowsFrameNavigation(frame, LINK, "about:blank"),
-      allowsFrameNavigation(frame, LINK, ""),
-    ]).toStrictEqual([false, false]);
+        "http://example.com/",
+        "mailto:someone@example.com",
+        "chrome://settings/",
+        "file:///etc/passwd",
+        "data:text/html,x",
+        "about:blank",
+        "not a url",
+      ].map((url) => guard({ ...first, url, byFrame: true }, page))
+    ).toStrictEqual([
+      "link",
+      "link",
+      "link",
+      "link",
+      "link",
+      "link",
+      "deny",
+      "deny",
+      "deny",
+      "deny",
+      "deny",
+    ]);
+    // The page moving the frame, or a redirect, is no click.
+    expect(guard({ ...first, url: "https://example.com/" }, page)).toBe("deny");
+    expect(
+      guard(
+        {
+          ...first,
+          url: "https://example.com/",
+          byFrame: true,
+          redirect: true,
+        },
+        page
+      )
+    ).toBe("deny");
   });
 
   it("leaves every other frame of the page alone", () => {
+    const guard = createClippedFrameGuard();
+
     expect(
-      ["widget", ""].map((name) =>
-        allowsFrameNavigation(name, "https://example.com/", page)
-      )
-    ).toStrictEqual([true, true]);
+      ["widget", ""].flatMap((other) => [
+        guard({ ...first, name: other, url: "https://example.com/" }, page),
+        guard(
+          {
+            ...first,
+            name: other,
+            url: "https://example.com/",
+            redirect: true,
+          },
+          page
+        ),
+      ])
+    ).toStrictEqual(["allow", "allow", "allow", "allow"]);
   });
 });
 

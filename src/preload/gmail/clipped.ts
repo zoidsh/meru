@@ -18,6 +18,10 @@ const CLIPPED = findHook("clipped");
 
 const FRAMES = `iframe[name^="${CLIPPED_FRAME_NAME}"]`;
 
+// A refused redirect leaves the frame with no load at all; the suite's build
+// gives up on it sooner, so its test of one waits less.
+const TIMEOUT_MS = MERU_E2E_BUILD ? 5000 : CLIPPED_FRAME_TIMEOUT_MS;
+
 /** Bodies whose frame failed, which keep Gmail's link from then on. */
 const failed = new WeakSet<Element>();
 
@@ -27,8 +31,9 @@ let made = 0;
  * Frames one clipped body on Gmail's print view of its message, just before
  * it. The frame is drawn with no height until its message shows: on Gmail's
  * origin still, a print view, its header hidden and sized to it. Only then is
- * it marked, which hides the body by the feature's stylesheet; any failure
- * or a load that never comes takes the frame away and leaves the body be.
+ * it marked, which hides the body by the feature's stylesheet; any failure,
+ * at any load, or a load that never comes takes the frame away and leaves the
+ * body be.
  */
 const frameBody = (body: Element, src: string) => {
   const frame = document.createElement("iframe");
@@ -39,7 +44,7 @@ const frameBody = (body: Element, src: string) => {
       frame.remove();
     }
   };
-  const timer = setTimeout(fail, CLIPPED_FRAME_TIMEOUT_MS);
+  const timer = setTimeout(fail, TIMEOUT_MS);
 
   made += 1;
   frame.name = `${CLIPPED_FRAME_NAME}${made}`;
@@ -47,39 +52,41 @@ const frameBody = (body: Element, src: string) => {
   // The print view draws on the canvas, light whatever Gmail's theme.
   frame.style.cssText =
     "display:block;width:100%;height:0;border:0;background:#fff";
-  frame.addEventListener(
-    "load",
-    () => {
-      clearTimeout(timer);
+  frame.addEventListener("load", () => {
+    clearTimeout(timer);
 
-      // Null for a document off Gmail's origin, such as an error page.
-      const shown = frame.contentDocument;
-      const own = webFrame.findFrameByName(frame.name);
+    // Null for a document off Gmail's origin, such as an error page.
+    const shown = frame.contentDocument;
+    const own = webFrame.findFrameByName(frame.name);
 
-      if (
-        !shown?.body ||
-        !own ||
-        !printViewUrl(shown.URL, location.origin) ||
-        !shown.querySelector(PRINT_VIEW_MESSAGE)
-      ) {
-        fail();
+    if (
+      !shown ||
+      !own ||
+      !printViewUrl(shown.URL, location.origin) ||
+      !shown.querySelector(PRINT_VIEW_MESSAGE)
+    ) {
+      fail();
 
-        return;
-      }
+      return;
+    }
 
-      own.insertCSS(PRINT_VIEW_CSS);
+    // Each link, `<base>` included, then navigates the frame, which main
+    // refuses and sends to the default browser.
+    for (const each of shown.querySelectorAll("[target]")) {
+      each.removeAttribute("target");
+    }
+    own.insertCSS(PRINT_VIEW_CSS);
 
-      const size = () => {
-        frame.style.height = `${Math.min(shown.documentElement.scrollHeight, CLIPPED_FRAME_MAX_HEIGHT)}px`;
-      };
+    const root = shown.documentElement;
+    const size = () => {
+      frame.style.height = `${Math.min(root.scrollHeight, CLIPPED_FRAME_MAX_HEIGHT)}px`;
+    };
 
-      size();
-      // The body's height follows the frame's width, and so Gmail's.
-      new ResizeObserver(size).observe(shown.body);
-      frame.setAttribute(CLIPPED_FRAME_SHOWN, "");
-    },
-    { once: true }
-  );
+    size();
+    // The message's height follows the frame's width, and so Gmail's.
+    new ResizeObserver(size).observe(root);
+    frame.setAttribute(CLIPPED_FRAME_SHOWN, "");
+  });
   frame.src = src;
   body.before(frame);
 };

@@ -1208,7 +1208,7 @@ describe(createTabViews, () => {
     );
   });
 
-  it("keeps a clipped message's frame on a print view of its page's origin, and lets every other frame go anywhere", async () => {
+  it("lets a clipped message's frame load its print view once, sends a link clicked in it to the default browser with no tab, window or profile, and lets every other frame go anywhere", async () => {
     const window = await setup();
     const [view] = window.views;
 
@@ -1216,19 +1216,31 @@ describe(createTabViews, () => {
       view.committed = `${GMAIL}/#inbox/t1`;
     }
 
-    const go = (name: string, url: string) =>
-      view?.options.onFrameNavigation?.(name, url);
+    const go = (url: string, byFrame = false, name = "meru-clipped-1") =>
+      view?.options.onFrameNavigation?.({
+        name,
+        frameId: 7,
+        url,
+        byFrame,
+        redirect: false,
+      });
     const print = `${GMAIL}/?ui=2&ik=1&view=lg&permmsgid=msg-a:r1`;
+    const links = [
+      "https://docs.google.com/document/d/1/edit",
+      "https://accounts.google.com/AddSession",
+      `${GMAIL}/?view=cm&fs=1`,
+      print,
+    ];
 
-    expect(
-      [
-        print,
-        `${GMAIL}/#inbox`,
-        "https://example.com/",
-        print.replace("mail.google.com", "mail.google.com.example.com"),
-      ].map((url) => go("meru-clipped-1", url))
-    ).toStrictEqual(["allow", "deny", "deny", "deny"]);
-    expect(go("gmail-widget", "https://example.com/")).toBe("allow");
+    expect([
+      go(print),
+      ...[...links, "file:///etc/passwd"].map((url) => go(url, true)),
+      go("https://example.com/", true, "gmail-widget"),
+    ]).toStrictEqual(["allow", ...links.map(() => "deny"), "deny", "allow"]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(window.opened).toStrictEqual(links);
+    expect([window.views.length, window.profilesAdded()]).toStrictEqual([1, 0]);
   });
 
   it("keeps a window a page opened on its app and sign-in, routing anywhere else as a link", async () => {

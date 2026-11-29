@@ -2,13 +2,12 @@
 export const CLIPPED_FRAME_NAME = "meru-clipped-";
 
 /**
- * No scripts, forms or top navigation. Pop-ups only so that a click on one
- * of the message's links, which Gmail's print view all opens in a new
- * window, reaches the view's window-open handler and leaves through the link
- * path; with scripts off nothing can open one but a person's click, and a
- * window it opens keeps the sandbox.
+ * No scripts, forms, pop-ups or top navigation: the frame's one way out is a
+ * click on one of the message's links, once the preload has taken their
+ * targets, a navigation of the frame, which main refuses and sends to the
+ * default browser.
  */
-export const CLIPPED_FRAME_SANDBOX = "allow-same-origin allow-popups";
+export const CLIPPED_FRAME_SANDBOX = "allow-same-origin";
 
 /** Set on a frame once its message shows, which hides Gmail's clipped body. */
 export const CLIPPED_FRAME_SHOWN = "data-meru-shown";
@@ -57,15 +56,53 @@ export const printViewUrl = (
     : undefined;
 };
 
+/** A navigation of a frame in a tab's page, as main is told of it. */
+export interface FrameNavigation {
+  /** The frame's name, which the page gives it. */
+  name: string;
+  /** The frame's own, for as long as it lasts. */
+  frameId: number;
+  url: string;
+  /** Asked for by the frame itself, as a click on a link in it is. */
+  byFrame: boolean;
+  redirect: boolean;
+}
+
+const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+
 /**
- * Whether a frame of a page at `pageUrl` may go to `url`: one of Meru's
- * frames for a clipped message only to a print view on the page's origin,
- * any other frame anywhere.
+ * Answers each navigation of a frame in one tab's page. One of Meru's frames
+ * for a clipped message goes once, to a print view on the page's origin, and
+ * never again, redirects included. A refused navigation it asked for itself
+ * is a click on one of the message's links, answered `link`, for the default
+ * browser, when its scheme is one a link leaves Meru by. Any other frame goes
+ * anywhere.
  */
-export const allowsFrameNavigation = (
-  frameName: string,
-  url: string,
-  pageUrl: string
-) =>
-  !frameName.startsWith(CLIPPED_FRAME_NAME) ||
-  printViewUrl(url, URL.parse(pageUrl)?.origin ?? "") !== undefined;
+export const createClippedFrameGuard = () => {
+  const navigated = new Set<number>();
+
+  return (
+    { name, frameId, url, byFrame, redirect }: FrameNavigation,
+    pageUrl: string
+  ): "allow" | "deny" | "link" => {
+    if (!name.startsWith(CLIPPED_FRAME_NAME)) {
+      return "allow";
+    }
+
+    if (redirect) {
+      return "deny";
+    }
+
+    const first = !navigated.has(frameId);
+
+    navigated.add(frameId);
+
+    if (first && printViewUrl(url, URL.parse(pageUrl)?.origin ?? "")) {
+      return "allow";
+    }
+
+    return byFrame && LINK_SCHEMES.has(URL.parse(url)?.protocol ?? "")
+      ? "link"
+      : "deny";
+  };
+};

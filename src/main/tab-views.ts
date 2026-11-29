@@ -3,7 +3,7 @@ import { isEqual } from "es-toolkit";
 import type { KeyInput } from "#core/accelerator.ts";
 import { appForUrl, findApp, restoreUrl } from "#core/apps.ts";
 import type { App, AppOpening } from "#core/apps.ts";
-import { allowsFrameNavigation } from "#core/clipped-messages.ts";
+import { createClippedFrameGuard } from "#core/clipped-messages.ts";
 import type { FoundInPage } from "#core/find.ts";
 import { contentViewBounds, viewFrame } from "#core/layout.ts";
 import type { ShellFrame } from "#core/layout.ts";
@@ -613,6 +613,7 @@ export const createTabViews = ({
 
     const app = findTab(state(), tabKeyed)?.app ?? "";
     const preload = preloadFor(app);
+    const guardFrame = createClippedFrameGuard();
     const view = window.addContentView({
       partition,
       ...(preload !== undefined && {
@@ -624,8 +625,18 @@ export const createTabViews = ({
       onWindowOpen: (url, request) =>
         routing.onWindowOpen(tabKeyed, url, request),
       onChildNavigation: (url) => routing.onChildNavigation(tabKeyed, url),
-      onFrameNavigation: (frameName, url) =>
-        allowsFrameNavigation(frameName, url, view.url()) ? "allow" : "deny",
+      onFrameNavigation: (navigation) => {
+        const answer = guardFrame(navigation, view.url());
+
+        // Never routed as a window open: a link of a sender's that names a
+        // Google app, Gmail's compose or Add another account would otherwise
+        // open a tab, a window or a profile on one click.
+        if (answer === "link") {
+          routing.openLink(navigation.url);
+        }
+
+        return answer === "allow" ? "allow" : "deny";
+      },
       onWebContents: (webContentsId, role, openedAt) => {
         if (role === "child-window") {
           return senders.register(webContentsId, {

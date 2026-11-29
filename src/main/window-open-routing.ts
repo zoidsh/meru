@@ -135,5 +135,9 @@ export const createWindowOpenRouting = ({
 
       return "deny";
     },
+    /** Opens `url` in the default browser as a link, whatever its route. */
+    openLink: (url: string) => {
+      void openInSystemBrowser(url);
+    },
   };
 };

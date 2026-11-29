@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Page } from "@playwright/test";
 
 import { ELSEWHERE_URL, FULL_MESSAGE_PATH, page } from "./pages.ts";
+import type { Origins } from "./server.ts";
 
 /** Names of a clipped message's parts, as a person reads them. */
 export const CLIPPED_PARTS = {
@@ -13,20 +14,42 @@ export const CLIPPED_PARTS = {
   header: "Account header of the print view",
 } as const;
 
-/** The message whose print view the stand-in serves, and one whose it fails. */
-export const CLIPPED_MESSAGES = { served: "msg-a:r9", failing: "msg-a:r8" };
+/**
+ * The message whose print view the stand-in serves, one whose it fails, and
+ * one whose it redirects to the served one's.
+ */
+export const CLIPPED_MESSAGES = {
+  served: "msg-a:r9",
+  failing: "msg-a:r8",
+  redirecting: "msg-a:r7",
+};
 
 const printLink = (id: string) =>
   `${FULL_MESSAGE_PATH}?ui=2&ik=1&view=lg&permmsgid=${id}`;
+
+/**
+ * The links a sender put in the long email, by their names, each of which
+ * Meru would answer with something of its own were it asked as a window: a
+ * site elsewhere, a tab of Drive, a profile, a Gmail window for compose, and
+ * a frame of the print view of another message.
+ */
+export const clippedLinks = (origins: Origins) => ({
+  [CLIPPED_PARTS.link]: ELSEWHERE_URL,
+  "A file in Drive": origins.drive,
+  "Add another account": `${origins.signIn}AddSession?continue=x`,
+  "Write in Gmail": `${origins.gmail}mail/u/0/?view=cm&fs=1&tf=1`,
+  "Another long email": `${origins.gmail}${printLink(CLIPPED_MESSAGES.served).slice(1)}`,
+});
 
 /**
  * Gmail's print view of one message, cut to its structure: the account's
  * header, the subject, the sender's and recipients' rows, then the body,
  * whose links open in a new window as Gmail's do. It runs no script.
  */
-const PRINT_VIEW = page(
-  "Print view",
-  `<div class="bodycontainer">
+const printView = (origins: Origins) =>
+  page(
+    "Print view",
+    `<div class="bodycontainer">
       <table><tbody><tr><td>${CLIPPED_PARTS.header}</td></tr></tbody></table>
       <hr>
       <div class="maincontent">
@@ -35,27 +58,46 @@ const PRINT_VIEW = page(
         <table class="message"><tbody>
           <tr><td>From a sender</td><td>Date</td></tr>
           <tr><td colspan="2">To a recipient</td></tr>
-          <tr><td colspan="2"><div><p>${CLIPPED_PARTS.fullText}</p><p><a href="${ELSEWHERE_URL}" target="_blank">${CLIPPED_PARTS.link}</a></p></div></td></tr>
+          <tr><td colspan="2"><div><p>${CLIPPED_PARTS.fullText}</p>${Object.entries(
+            clippedLinks(origins)
+          )
+            .map(
+              ([name, href]) =>
+                `<p><a href="${href.replaceAll("&", "&amp;")}" target="_blank">${name}</a></p>`
+            )
+            .join("")}</div></td></tr>
         </tbody></table>
       </div>
     </div>`
-);
+  );
 
 /**
- * Answers the print view of the served message, and the failing one's with
- * a server error; any other message's, `view` or path is left to the
- * stand-in's full message page.
+ * Answers the print view of the served message, the failing one's with a
+ * server error and the redirecting one's with a redirect to the served
+ * one's; any other message's, `view` or path is left to the stand-in's full
+ * message page.
  */
 export const answerClippedPage = (
   request: IncomingMessage,
-  response: ServerResponse
+  response: ServerResponse,
+  origins: Origins
 ) => {
   const url = request.url ?? "";
 
   if (url === printLink(CLIPPED_MESSAGES.served)) {
     response
       .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-      .end(PRINT_VIEW);
+      .end(printView(origins));
+
+    return true;
+  }
+
+  if (url === printLink(CLIPPED_MESSAGES.redirecting)) {
+    response
+      .writeHead(302, {
+        Location: `${origins.gmail}${printLink(CLIPPED_MESSAGES.served).slice(1)}`,
+      })
+      .end();
 
     return true;
   }

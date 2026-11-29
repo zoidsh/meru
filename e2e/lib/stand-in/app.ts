@@ -288,7 +288,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     if (
       downloadFiles.answer(request, response) ||
       blockerPage.answer(request, response) ||
-      answerClippedPage(request, response)
+      answerClippedPage(request, response, origins)
     ) {
       return true;
     }

@@ -19,8 +19,10 @@ import {
   CLIPPED_MESSAGES,
   CLIPPED_PARTS,
   ELSEWHERE_URL,
+  clippedLinks,
   openClippedThread,
 } from "./lib/stand-in.ts";
+import type { StandIn } from "./lib/stand-in.ts";
 
 const LABEL = "Load clipped messages";
 
@@ -51,6 +53,7 @@ const frames = (gmail: Page) =>
         text: [...(shown?.querySelectorAll("p") ?? [])].map(
           (paragraph) => paragraph.textContent
         ),
+        targets: shown?.querySelectorAll("[target]").length,
         // The print view's header, subject and address rows, each a cell of
         // text alone, any one still shown.
         headerShown: [...(shown?.querySelectorAll("td") ?? [])].some(
@@ -64,15 +67,26 @@ const frames = (gmail: Page) =>
     })
   );
 
-const SHOWN = {
-  sandbox: "allow-same-origin allow-popups",
+const linksOf = (standIn: StandIn) =>
+  clippedLinks({
+    gmail: standIn.url,
+    calendar: standIn.calendarUrl,
+    drive: standIn.driveUrl,
+    signIn: `${new URL(standIn.signInUrl).origin}/`,
+  });
+
+/** The served message's frame, shown. */
+const shownFrame = (standIn: StandIn) => ({
+  sandbox: "allow-same-origin",
   shown: true,
   message: `#${CLIPPED_MESSAGES.served}`,
   view: "lg",
-  text: [CLIPPED_PARTS.fullText, CLIPPED_PARTS.link],
+  text: [CLIPPED_PARTS.fullText, ...Object.keys(linksOf(standIn))],
+  // Taken from every link, so a click navigates the frame.
+  targets: 0,
   headerShown: false,
   sized: true,
-};
+});
 
 const clippedText = (gmail: Page, id: string) =>
   gmail.getByText(`${CLIPPED_PARTS.clippedText} ${id}`);
@@ -81,15 +95,19 @@ const clippedText = (gmail: Page, id: string) =>
 const notices = (gmail: Page) =>
   gmail.getByRole("listitem").getByRole("link", { name: CLIPPED_PARTS.notice });
 
-/** Where the link in the frame is, on the page, once scrolled into view. */
-const linkInFrame = (gmail: Page) =>
-  gmail.evaluate((name) => {
+/**
+ * Clicks the link of that name in the frame as a pointer would, at its place
+ * on the page once scrolled into view: the frame's scripts are off, and its
+ * document is reached only from the page.
+ */
+const clickInFrame = async (gmail: Page, name: string) => {
+  const { x, y } = await gmail.evaluate((text) => {
     const frame = document.querySelector("iframe");
     const link = [...(frame?.contentDocument?.links ?? [])].find(
-      (each) => each.textContent === name
+      (each) => each.textContent === text
     );
 
-    frame?.scrollIntoView({ block: "start" });
+    link?.scrollIntoView({ block: "center" });
 
     const outer = frame?.getBoundingClientRect();
     const inner = link?.getBoundingClientRect();
@@ -98,10 +116,17 @@ const linkInFrame = (gmail: Page) =>
       x: (outer?.left ?? 0) + (inner?.left ?? 0) + (inner?.width ?? 0) / 2,
       y: (outer?.top ?? 0) + (inner?.top ?? 0) + (inner?.height ?? 0) / 2,
     };
-  }, CLIPPED_PARTS.link);
+  }, name);
 
-const windowCount = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  await gmail.mouse.click(x, y);
+};
+
+/** Every window, tab and pop-up of Meru's, a profile's tab among them. */
+const contentsCount = (app: ElectronApplication) =>
+  app.evaluate(
+    ({ BrowserWindow, webContents }) =>
+      `${BrowserWindow.getAllWindows().length} windows, ${webContents.getAllWebContents().length} web contents`
+  );
 
 const askedLinks = (app: ElectronApplication) =>
   app.evaluate(
@@ -113,11 +138,13 @@ const askedLinks = (app: ElectronApplication) =>
       )?.asked.map(({ detail }) => detail) ?? []
   );
 
-test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, a link in it leaves through the link path while the frame stays, and off restores Gmail's body", async ({
+test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser, never as a tab, window or profile, while the frame stays, and off restores Gmail's body", async ({
   app,
   standIn,
 }) => {
   const gmail = await findPage(app, standIn.url);
+  const shown = shownFrame(standIn);
+  const links = linksOf(standIn);
 
   await stubSystemBrowser(app);
   await openClippedThread(gmail, [CLIPPED_MESSAGES.served]);
@@ -129,32 +156,31 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
   );
   await switchNamed(page, LABEL).click();
 
-  await expect.poll(() => frames(gmail)).toStrictEqual([SHOWN]);
+  await expect.poll(() => frames(gmail)).toStrictEqual([shown]);
   await expect(clippedText(gmail, CLIPPED_MESSAGES.served)).toBeHidden();
   await expect(notices(gmail)).toBeHidden();
 
-  const windows = await windowCount(app);
-  const { x, y } = await linkInFrame(gmail);
+  const contents = await contentsCount(app);
 
-  await gmail.mouse.click(x, y);
-  // Asked as a link in a message is, then opened in the default browser.
-  await expect
-    .poll(() => readOpenedExternally(app))
-    .toStrictEqual([ELSEWHERE_URL]);
-  expect(await askedLinks(app)).toStrictEqual([ELSEWHERE_URL]);
-  expect(await windowCount(app)).toBe(windows);
-  expect(await frames(gmail)).toStrictEqual([SHOWN]);
-
-  // Nothing moves the frame off its print view: a place it is sent is
-  // refused and leaves as a link would.
+  // The page moving the frame is refused, and is no link to open.
   await gmail.evaluate((url) => {
     document.querySelector("iframe")?.setAttribute("src", url);
   }, ELSEWHERE_URL);
+
+  for (const name of Object.keys(links)) {
+    // oxlint-disable-next-line no-await-in-loop -- one pointer, one click at a time
+    await clickInFrame(gmail, name);
+  }
+
+  // Each asked as a link in a message is, then opened in the default
+  // browser: a site elsewhere, Drive, Add another account, Gmail's compose
+  // and another message's print view alike.
   await expect
     .poll(() => readOpenedExternally(app))
-    .toStrictEqual([ELSEWHERE_URL, ELSEWHERE_URL]);
-  expect(await frames(gmail)).toStrictEqual([SHOWN]);
-  expect(await windowCount(app)).toBe(windows);
+    .toStrictEqual(Object.values(links));
+  expect(await askedLinks(app)).toStrictEqual(Object.values(links));
+  expect(await contentsCount(app)).toBe(contents);
+  expect(await frames(gmail)).toStrictEqual([shown]);
 
   await switchNamed(page, LABEL).click();
   await expect.poll(() => frames(gmail)).toStrictEqual([]);
@@ -162,7 +188,7 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
   await expect(notices(gmail)).toBeVisible();
 });
 
-test("a message whose print view fails to load keeps Gmail's body and link, beside one that shows", async ({
+test("a message whose print view fails to load, or redirects, even to another print view, keeps Gmail's body and link, beside one that shows", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -172,19 +198,20 @@ test("a message whose print view fails to load keeps Gmail's body and link, besi
   const app = await launchApp();
   const gmail = await findPage(app, standIn.url);
 
+  await stubSystemBrowser(app);
   await openClippedThread(gmail, [
     CLIPPED_MESSAGES.failing,
+    CLIPPED_MESSAGES.redirecting,
     CLIPPED_MESSAGES.served,
   ]);
 
-  await expect.poll(() => frames(gmail)).toStrictEqual([SHOWN]);
+  await expect.poll(() => frames(gmail)).toStrictEqual([shownFrame(standIn)]);
   await expect(clippedText(gmail, CLIPPED_MESSAGES.failing)).toBeVisible();
+  await expect(clippedText(gmail, CLIPPED_MESSAGES.redirecting)).toBeVisible();
   await expect(clippedText(gmail, CLIPPED_MESSAGES.served)).toBeHidden();
-  // The failing message's alone: the other is hidden with its body.
-  await expect(notices(gmail)).toHaveAttribute(
-    "href",
-    new RegExp(`permmsgid=${CLIPPED_MESSAGES.failing}$`, "u")
-  );
+  // The two kept messages' alone: the other is hidden with its body.
+  await expect(notices(gmail)).toHaveCount(2);
+  expect(await readOpenedExternally(app)).toStrictEqual([]);
 });
 
 test("the free version frames no clipped message, shows the switch as a Pro row, and keeps it stored on", async ({
