@@ -14,7 +14,7 @@ import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
-import { loadClipped } from "./clipped.ts";
+import { clippedLoader } from "./clipped.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 
@@ -29,6 +29,8 @@ const UNDONE_SETTLE_MS = 500;
 const MIN_GAP_MS = 2000;
 
 const inserted = new Map<GmailFeature, string>();
+
+const loadClipped = clippedLoader(webFrame);
 
 let switches: GmailFeatures | undefined;
 
