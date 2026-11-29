@@ -1,8 +1,17 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 
-import { expect, findPage, readSounds, test, writeState } from "./lib/app.ts";
+import {
+  clickMenuItem,
+  expect,
+  findPage,
+  readSounds,
+  test,
+  writeState,
+} from "./lib/app.ts";
+import { KEYS, pressInPage } from "./lib/keys.ts";
+import { findTitlebar, readOwnWindows } from "./lib/own-window.ts";
 import type { StandIn } from "./lib/stand-in.ts";
-import { CALENDAR_TITLE } from "./lib/stand-in.ts";
+import { CALENDAR_TITLE, NEXT_WEEK_PATH } from "./lib/stand-in.ts";
 
 interface Captured {
   title: string;
@@ -86,7 +95,24 @@ const launch = async (
 
 const permission = (page: Page) => page.evaluate(() => Notification.permission);
 
-test("a Google app's notification shows as Meru's own, named by its app, Calendar's without Meru's sound and Meet's with it, and a click shows its tab", async ({
+const soundNames = async (app: ElectronApplication) => {
+  const sounds = await readSounds(app);
+
+  return sounds.map(({ sound }) => sound);
+};
+
+/** Whether each page at `url` is muted. */
+const muted = (app: ElectronApplication, url: string) =>
+  app.evaluate(
+    ({ webContents }, prefix) =>
+      webContents
+        .getAllWebContents()
+        .filter((each) => each.getURL().startsWith(prefix))
+        .map((each) => each.isAudioMuted()),
+    url
+  );
+
+test("a Google app's notification shows as Meru's own, named by its app, with the other notifications' sound once in its quiet period, and a click shows its tab", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -130,6 +156,7 @@ test("a Google app's notification shows as Meru's own, named by its app, Calenda
         shown: true,
       },
     ]);
+  await expect.poll(() => soundNames(app)).toStrictEqual(["nod"]);
 
   // A registration's, which Calendar uses, with the same tag in its place.
   await calendar.evaluate(async () => {
@@ -160,7 +187,7 @@ test("a Google app's notification shows as Meru's own, named by its app, Calenda
         shown: true,
       },
     ]);
-  expect(await readSounds(app)).toStrictEqual([]);
+  expect(await soundNames(app)).toStrictEqual(["nod"]);
 
   // Not loaded yet, so named by its app.
   await tab(shell, "Meet").click();
@@ -184,13 +211,8 @@ test("a Google app's notification shows as Meru's own, named by its app, Calenda
       silent: true,
       shown: true,
     });
-  await expect
-    .poll(async () => {
-      const sounds = await readSounds(app);
-
-      return sounds.map(({ sound }) => sound);
-    })
-    .toStrictEqual(["nod"]);
+  // Within the five seconds since Calendar's sound, so silent.
+  expect(await soundNames(app)).toStrictEqual(["nod"]);
 
   await clickNotification(app, 1);
 
@@ -259,4 +281,47 @@ test("Do Not Disturb holds a Google app's notifications, and with their switch o
   await notify("On again");
 
   await expect.poll(bodies).toStrictEqual(["Shown", "On again"]);
+});
+
+test("Calendar's page is muted, through a reload, a navigation, sleep and waking, and a move to its own window and back, and Meet's is not", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, shell, calendar } = await launch(
+    launchApp,
+    userDataDir,
+    standIn
+  );
+  const calendarMuted = () => muted(app, standIn.calendarUrl);
+
+  await expect.poll(calendarMuted).toStrictEqual([true]);
+
+  await calendar.reload();
+  expect(await calendarMuted()).toStrictEqual([true]);
+
+  await calendar.getByRole("link", { name: "Next week" }).click();
+  await expect(calendar).toHaveURL(new RegExp(`${NEXT_WEEK_PATH}$`, "u"));
+  expect(await calendarMuted()).toStrictEqual([true]);
+
+  await clickMenuItem(app, "tab.sleep");
+  await expect(
+    shell.getByRole("region", { name: `${CALENDAR_TITLE} is sleeping` })
+  ).toBeVisible();
+  expect(await calendarMuted()).toStrictEqual([]);
+  await clickMenuItem(app, "tab.sleep");
+  await expect.poll(calendarMuted).toStrictEqual([true]);
+
+  await clickMenuItem(app, "tab.moveToNewWindow");
+  await findTitlebar(app);
+  await expect.poll(() => readOwnWindows(app)).toHaveLength(1);
+  expect(await calendarMuted()).toStrictEqual([true]);
+  await pressInPage(app, standIn.calendarUrl, KEYS.moveToMainWindow);
+  await expect.poll(() => readOwnWindows(app)).toHaveLength(0);
+  expect(await calendarMuted()).toStrictEqual([true]);
+
+  // Not loaded yet, so named by its app.
+  await tab(shell, "Meet").click();
+  await findPage(app, standIn.meetUrl);
+  await expect.poll(() => muted(app, standIn.meetUrl)).toStrictEqual([false]);
 });

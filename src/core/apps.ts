@@ -23,10 +23,11 @@ export interface App {
    */
   permissions: readonly string[];
   /**
-   * Whether its page plays a sound of its own with each notification it
-   * shows, so Meru's notification of it plays none.
+   * Whether Meru mutes its page, whose only sound is the chime it plays with
+   * each notification: Meru's own sound plays instead, under the person's
+   * choice, volume, Do Not Disturb and quiet hours, which the page's ignores.
    */
-  soundsItsNotifications: boolean;
+  pageMuted: boolean;
 }
 
 /**
@@ -69,7 +70,7 @@ const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({
   singleInstance: false,
   restoresUrl: true,
   permissions: [],
-  soundsItsNotifications: false,
+  pageMuted: false,
 });
 
 /**
@@ -113,8 +114,7 @@ export const APPS: readonly App[] = [
   {
     ...entry("calendar", "Calendar", googleSubdomain("calendar")),
     permissions: ["notifications"],
-    // While its "Play notification sounds" is on, as it is by default.
-    soundsItsNotifications: true,
+    pageMuted: true,
   },
   entry("drive", "Drive", googleSubdomain("drive")),
   entry("docs", "Docs", [

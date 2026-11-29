@@ -32,6 +32,8 @@ export interface ContentViewOptions {
   partition: string;
   /** A preload for the view's own documents. */
   preload?: string;
+  /** The page plays no sound, from creation, whatever it loads. */
+  muted?: boolean;
   /**
    * The preload of a window the page, or a window it opened, opens at `url`,
    * if any: Electron gives a child only the security preferences it inherits
@@ -458,6 +460,11 @@ export const addContentView = (
     },
   });
   const { webContents } = view;
+
+  if (options.muted) {
+    // Held by the web contents, so across every navigation and reload.
+    webContents.setAudioMuted(true);
+  }
 
   trackDestroyed(webContents, "content-view", onWebContents);
   webContents.on("before-input-event", (event, input) => {

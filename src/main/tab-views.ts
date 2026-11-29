@@ -616,6 +616,7 @@ export const createTabViews = ({
     const guardFrame = createClippedFrameGuard();
     const view = window.addContentView({
       partition,
+      muted: findApp(apps, app)?.pageMuted === true,
       ...(preload !== undefined && {
         preload,
         childPreload: (url: string) =>

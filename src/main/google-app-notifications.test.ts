@@ -193,7 +193,7 @@ const REMINDER = {
 };
 
 describe(serveGoogleAppNotifications, () => {
-  it("shows Calendar's as its own, named by the app, kept until dismissed, and silent since Calendar sounds its own", () => {
+  it("shows Calendar's as its own, named by the app, kept until dismissed, with the other notifications' sound, its page being muted", () => {
     const { send, shown, played } = setup();
 
     send(REMINDER);
@@ -205,7 +205,7 @@ describe(serveGoogleAppNotifications, () => {
       timeoutType: "never",
       silent: true,
     });
-    expect(played()).toStrictEqual([]);
+    expect(played()).toStrictEqual(["nod"]);
   });
 
   it("plays the other notifications' sound with Meet's, and none for one the page asked to be silent", () => {

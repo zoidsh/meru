@@ -560,6 +560,26 @@ describe(createTabViews, () => {
     ]);
   });
 
+  it("mutes Calendar's view, whose page Meru sounds for, and no other app's, also once woken from sleep", async () => {
+    const window = await setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+
+    await window.profiles.selectTab(calendar);
+    await vi.advanceTimersByTimeAsync(60_000);
+    window.tabs.sleepAllButGmail("a");
+    window.tabs.reloadProfile("a");
+
+    expect(
+      window.views
+        .filter((view) => view.partition === "persist:a")
+        .map((view) => [view.closed, view.options.muted])
+    ).toStrictEqual([
+      [false, false],
+      [true, true],
+      [false, true],
+    ]);
+  });
+
   it("registers each view's webContents with its profile and tab", async () => {
     const window = await setup();
 

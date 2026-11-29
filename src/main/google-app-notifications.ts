@@ -161,7 +161,7 @@ export const serveGoogleAppNotifications = ({
       },
       {
         role: "other",
-        silent: app.soundsItsNotifications || notification.silent === true,
+        silent: notification.silent === true,
       }
     );
 
