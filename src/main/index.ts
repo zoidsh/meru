@@ -68,6 +68,7 @@ import { wireFind } from "./wiring/find.ts";
 import { wireFrameColors } from "./wiring/frame-colors.ts";
 import { wireGmail } from "./wiring/gmail.ts";
 import { wireHardwareAcceleration } from "./wiring/hardware-acceleration.ts";
+import { wireHoveredLink } from "./wiring/hovered-link.ts";
 import { wireIdleSleep } from "./wiring/idle-sleep.ts";
 import { wireKeepAlive } from "./wiring/keep-alive.ts";
 import { wireLauncher } from "./wiring/launcher.ts";
@@ -525,6 +526,7 @@ const start = async () => {
     browser: systemBrowser,
     downloads,
   });
+  wireHoveredLink({ senders, theme });
 
   const contentBlocker = wireContentBlocker({ settings, signInOrigins });
   // macOS checks spelling with its own, whatever a session is given.
