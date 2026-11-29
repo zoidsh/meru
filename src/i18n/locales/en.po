@@ -2267,6 +2267,8 @@ msgid "Only notifies you about email Gmail marks as important."
 msgstr "Only notifies you about email Gmail marks as important."
 
 #. Button of the Settings file row in Settings that opens settings.json in the text editor
+#. Button on the system notification of a finished download that opens the file in its default app
+#: src/main/download-notifications.ts
 #: src/settings/advanced-page.tsx
 msgid "Open"
 msgstr "Open"
@@ -2342,6 +2344,11 @@ msgstr "Open settings file"
 #: src/shell/screen-picker.tsx
 msgid "Open System Settings"
 msgstr "Open System Settings"
+
+#. Choice in Settings of what a finished download's notification does when clicked: open the file in its default app
+#: src/settings/general-page.tsx
+msgid "Open the file"
+msgstr "Open the file"
 
 #. Description of the Saved searches card on a profile's page in Settings; the title bar is the strip across the top of the main window, with a Saved searches button; Saved Searches and Mail name the menus as the app's menu bar shows them
 #: src/settings/saved-searches-card.tsx
@@ -3022,13 +3029,22 @@ msgstr "Show files in the file manager when done"
 msgid "Show in Dock"
 msgstr "Show in Dock"
 
+#. Choice in Settings of what a finished download's notification does when clicked: show the file in File Explorer, Windows's own name
+#: src/settings/general-page.tsx
+msgid "Show in File Explorer"
+msgstr "Show in File Explorer"
+
 #. Button on the macOS notification of a finished download that shows the file in Finder
+#. Choice in Settings of what a finished download's notification does when clicked: show the file in Finder, macOS's own name
 #: src/main/download-notifications.ts
+#: src/settings/general-page.tsx
 msgid "Show in Finder"
 msgstr "Show in Finder"
 
 #. Button on the Windows and Linux notification of a finished download that shows the file in its folder
+#. Choice in Settings on Linux of what a finished download's notification does when clicked: show the file in the desktop's file manager
 #: src/main/download-notifications.ts
+#: src/settings/general-page.tsx
 msgid "Show in folder"
 msgstr "Show in folder"
 
@@ -3885,6 +3901,11 @@ msgstr "What's new"
 #: src/settings/appearance-page.tsx
 msgid "When hidden, it still shows while Do Not Disturb is on."
 msgstr "When hidden, it still shows while Do Not Disturb is on."
+
+#. Label of the menu in Settings, under Notify when a download finishes, choosing what a click on that notification or its button does
+#: src/settings/general-page.tsx
+msgid "When the notification is clicked"
+msgstr "When the notification is clicked"
 
 #. Choice of the Copy code menu in Settings: the code is copied when the Copy button on its notification is clicked
 #: src/settings/gmail-page.tsx

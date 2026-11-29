@@ -383,7 +383,7 @@ test.describe("the General page", () => {
       .not.toHaveProperty("openAtLogin");
   });
 
-  test("each switch writes its setting, and the values survive a relaunch, Open in the background then starting Meru hidden, download notifications off", async ({
+  test("each switch and the notification's click menu write their settings, the menu disabled with notifications off, and the values survive a relaunch, Open in the background then starting Meru hidden, download notifications off", async ({
     launchApp,
     userDataDir,
   }) => {
@@ -401,8 +401,27 @@ test.describe("the General page", () => {
       await switchNamed(page, name).click();
     }
 
+    const click = page.getByRole("combobox", {
+      name: "When the notification is clicked",
+    });
+
     await expect(switchNamed(page, NOTIFY_SWITCH)).toBeChecked();
+    // Base UI's select icon holds a "▼" that the chevron drawn over it hides.
+    await expect(click).toHaveText(
+      new RegExp(
+        `^${
+          { darwin: "Show in Finder", win32: "Show in File Explorer" }[
+            process.platform as string
+          ] ?? "Show in folder"
+        }`,
+        "u"
+      )
+    );
+    await click.click();
+    await page.getByRole("option", { name: "Open the file" }).click();
+    await expect(click).toHaveText(/^Open the file/u);
     await switchNamed(page, NOTIFY_SWITCH).click();
+    await expect(click).toBeDisabled();
     await expect
       .poll(() => readSettings(userDataDir))
       .toStrictEqual({
@@ -410,6 +429,7 @@ test.describe("the General page", () => {
         openInBackground: true,
         downloadsSaveAs: true,
         downloadsShowInFolder: true,
+        downloadsNotificationClick: "openFile",
         downloadsNotification: false,
       });
 
@@ -434,6 +454,11 @@ test.describe("the General page", () => {
       await expect(switchNamed(reopened, name)).toBeChecked();
     }
     await expect(switchNamed(reopened, NOTIFY_SWITCH)).not.toBeChecked();
+    await expect(
+      reopened.getByRole("combobox", {
+        name: "When the notification is clicked",
+      })
+    ).toHaveText(/^Open the file/u);
   });
 
   test("Change… picks the folder through the picker, opened where downloads go now, a cancel changes nothing, and a download lands there", async ({

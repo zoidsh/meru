@@ -475,6 +475,33 @@ test("tells of a finished download with the other notifications' sound, its butt
   await expect(row(overlay, failed)).toContainText("Failed · now");
 });
 
+test("opens a finished download's file from its notification, recorded in place of the system's, when Settings says so", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeSettings(userDataDir, { downloadsNotificationClick: "openFile" });
+
+  const { app, download, folder } = await launch(
+    launchApp,
+    userDataDir,
+    standIn
+  );
+  const finished = DOWNLOAD_FILES.small.name;
+
+  await download("small");
+  await expect
+    .poll(() => readNotifications(app))
+    .toStrictEqual([
+      { title: `Downloaded ${finished}`, body: "", actions: ["Open"] },
+    ]);
+  await clickNotification(app, 0);
+  await expect
+    .poll(() => readOpened(app))
+    .toStrictEqual([path.join(folder, finished)]);
+  expect(await readShown(app)).toStrictEqual([]);
+});
+
 test("closes a tab a link opened only to download, the file saved and Gmail selected again", async ({
   launchApp,
   userDataDir,

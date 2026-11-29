@@ -3,7 +3,17 @@ import { noop } from "es-toolkit";
 
 import { GENERAL_OVERRIDABLE_KEYS } from "#contract/settings.ts";
 import type { SettingChange } from "#contract/settings.ts";
+import { DOWNLOAD_NOTIFICATION_CLICKS } from "#core/settings.ts";
+import type { DownloadNotificationClick } from "#core/settings.ts";
 import { Button } from "#ui/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "#ui/select.tsx";
 import { Switch } from "#ui/switch.tsx";
 
 import { emailLinksRow } from "./email-links-row.ts";
@@ -93,6 +103,77 @@ export const GeneralPage = () => {
         "Label of the switch in Settings on Windows that shows each finished download in File Explorer; File Explorer is Windows's own name",
     }),
   }[platform() ?? ""];
+
+  const showInFileManager = {
+    darwin: t({
+      message: "Show in Finder",
+      comment:
+        "Choice in Settings of what a finished download's notification does when clicked: show the file in Finder, macOS's own name",
+    }),
+    win32: t({
+      message: "Show in File Explorer",
+      comment:
+        "Choice in Settings of what a finished download's notification does when clicked: show the file in File Explorer, Windows's own name",
+    }),
+  }[platform() ?? ""];
+  const clickLabels: Record<DownloadNotificationClick, string> = {
+    showInFolder:
+      showInFileManager ??
+      t({
+        message: "Show in folder",
+        comment:
+          "Choice in Settings on Linux of what a finished download's notification does when clicked: show the file in the desktop's file manager",
+      }),
+    openFile: t({
+      message: "Open the file",
+      comment:
+        "Choice in Settings of what a finished download's notification does when clicked: open the file in its default app",
+    }),
+  };
+  const notificationOff = !settings.downloadsNotification;
+  const clickRow = (
+    <SettingRow
+      key="downloadsNotificationClick"
+      label={t({
+        message: "When the notification is clicked",
+        comment:
+          "Label of the menu in Settings, under Notify when a download finishes, choosing what a click on that notification or its button does",
+      })}
+      disabled={notificationOff}
+    >
+      {(ids) => (
+        <Select
+          items={DOWNLOAD_NOTIFICATION_CLICKS.map((each) => ({
+            value: each,
+            label: clickLabels[each],
+          }))}
+          value={settings.downloadsNotificationClick}
+          disabled={notificationOff}
+          onValueChange={(chosen) => {
+            if (chosen !== null) {
+              write({ key: "downloadsNotificationClick", value: chosen });
+            }
+          }}
+        >
+          <SelectTrigger
+            aria-labelledby={ids.label}
+            aria-describedby={ids.description || undefined}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {DOWNLOAD_NOTIFICATION_CLICKS.map((each) => (
+                <SelectItem key={each} value={each}>
+                  {clickLabels[each]}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )}
+    </SettingRow>
+  );
 
   const folderRow = (
     <SettingRow
@@ -353,6 +434,7 @@ export const GeneralPage = () => {
                   "Label of the switch in Settings that shows a system notification when a download finishes or fails",
               }),
             }),
+            clickRow,
           ]}
         </Rows>
       </SettingGroup>

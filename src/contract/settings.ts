@@ -52,6 +52,7 @@ export const GENERAL_PAGE_KEYS = [
   "downloadsSaveAs",
   "downloadsShowInFolder",
   "downloadsNotification",
+  "downloadsNotificationClick",
 ] as const;
 
 /** The Appearance page's settings, in its order; the app holds them, never a profile. */

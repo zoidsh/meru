@@ -79,6 +79,7 @@ const APP: PageSettings = {
   downloadsSaveAs: false,
   downloadsShowInFolder: false,
   downloadsNotification: true,
+  downloadsNotificationClick: "showInFolder",
   theme: "system",
   profileTint: true,
   titlebarNewTab: true,

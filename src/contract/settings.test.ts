@@ -373,6 +373,7 @@ describe("the settings contract", () => {
       downloadsSaveAs: true,
       downloadsShowInFolder: false,
       downloadsNotification: false,
+      downloadsNotificationClick: "openFile",
       downloadsFolder: "/Users/example/Mail",
       theme: "dark",
       profileTint: false,

@@ -97,8 +97,12 @@ export const wireDownloads = ({
     quietHours: () => settings.get("quietHours"),
     doNotDisturb: () => profiles.get().doNotDisturb,
     now: () => new Date(),
+    click: () => settings.get("downloadsNotificationClick"),
     showInFolder: (id) => {
       void downloads.showInFolder(id);
+    },
+    openFile: (id) => {
+      void downloads.openFile(id);
     },
     showList: () => {
       // The person asked by clicking; never under the background flag.

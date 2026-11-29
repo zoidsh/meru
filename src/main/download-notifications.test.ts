@@ -34,8 +34,9 @@ const setup = ({
   const shown: Shown[] = [];
   const played: SoundRequest[] = [];
   const shownFiles: string[] = [];
+  const openedFiles: string[] = [];
   const logs: string[] = [];
-  const settings: Settings = { ...createInitialSettings(), ...changed };
+  let settings: Settings = { ...createInitialSettings(), ...changed };
   let clock = NOW;
   let listed = 0;
   const notifier: Notifier = {
@@ -65,11 +66,15 @@ const setup = ({
     }),
     isMacOS,
     enabled: () => readSetting(settings, "downloadsNotification", "darwin"),
+    click: () => readSetting(settings, "downloadsNotificationClick", "darwin"),
     quietHours: () => quietHours,
     doNotDisturb: () => doNotDisturb,
     now: () => clock,
     showInFolder: (id) => {
       shownFiles.push(id);
+    },
+    openFile: (id) => {
+      openedFiles.push(id);
     },
     showList: () => {
       listed += 1;
@@ -82,6 +87,10 @@ const setup = ({
     shown,
     played,
     shownFiles,
+    openedFiles,
+    change: (next: Partial<Settings>) => {
+      settings = { ...settings, ...next };
+    },
     logs,
     listed: () => listed,
     pass: (milliseconds: number) => {
@@ -117,6 +126,36 @@ describe(createDownloadNotifications, () => {
       ],
       ["d1", "d1"],
     ]);
+  });
+
+  it("opens the file in its default app on a click or its Open button when the setting says so, read as the download ends", () => {
+    const { notifications, shown, shownFiles, openedFiles, change } = setup({
+      settings: { downloadsNotificationClick: "openFile" },
+    });
+
+    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    change({ downloadsNotificationClick: "showInFolder" });
+    shown[0]?.events.onClick();
+    shown[0]?.events.onAction?.(0);
+
+    expect([
+      shown.map(text)[0]?.actions,
+      openedFiles,
+      shownFiles,
+    ]).toStrictEqual([["Open"], ["d1", "d1"], []]);
+  });
+
+  it("shows the file in its folder for a value it cannot read, as by default", () => {
+    const { notifications, shown, shownFiles, openedFiles } = setup({
+      settings: {
+        downloadsNotificationClick: "launch" as unknown as "openFile",
+      },
+    });
+
+    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    shown[0]?.events.onClick();
+
+    expect([openedFiles, shownFiles]).toStrictEqual([[], ["d1"]]);
   });
 
   it("names the button Show in folder off macOS", () => {

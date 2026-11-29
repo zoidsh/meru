@@ -87,6 +87,18 @@ export const VERIFICATION_CODE_COPY_MODES = [
 export type VerificationCodeCopyMode =
   (typeof VERIFICATION_CODE_COPY_MODES)[number];
 
+/**
+ * What a finished download's notification does when clicked, the default
+ * first; v3's `notifications.onClickDownloadCompleted` values.
+ */
+export const DOWNLOAD_NOTIFICATION_CLICKS = [
+  "showInFolder",
+  "openFile",
+] as const;
+
+export type DownloadNotificationClick =
+  (typeof DOWNLOAD_NOTIFICATION_CLICKS)[number];
+
 /** What is done with the email once its code is copied, the default first. */
 export const VERIFICATION_CODE_AFTER_COPY = [
   "nothing",
@@ -239,6 +251,11 @@ export const SETTINGS = {
   downloadsNotification: setting<boolean>({
     schema: z.boolean(),
     default: true,
+  }),
+  /** What a click on a finished download's notification, or its button, does. */
+  downloadsNotificationClick: setting<DownloadNotificationClick>({
+    schema: z.enum(DOWNLOAD_NOTIFICATION_CLICKS),
+    default: "showInFolder",
   }),
   /** Light or dark for every window of Meru, or as the system is. */
   theme: setting<ThemeChoice>({
