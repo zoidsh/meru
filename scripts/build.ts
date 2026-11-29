@@ -72,13 +72,15 @@ const files = await Promise.all(
 const checkPreload = (name: string, budget: number) => {
   const preload = files.find((file) => file.path === name);
   const bytes = Buffer.byteLength(preload?.contents ?? "");
+  // GitHub Actions shows a line so prefixed in the run's summary.
+  const annotation = process.env.GITHUB_ACTIONS === "true" ? "::warning::" : "";
 
   return {
     preload,
     size: `${name}: ${bytes} bytes against its budget of ${budget}`,
     warning:
       bytes > budget
-        ? `Warning: ${name} is ${bytes - budget} bytes over its budget of ${budget}`
+        ? `${annotation}Warning: ${name} is ${bytes - budget} bytes over its budget of ${budget}`
         : undefined,
     problems: preload ? [] : [`${name} is missing`],
   };

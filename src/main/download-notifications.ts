@@ -33,8 +33,8 @@ export interface DownloadNotificationsDeps {
 
 /**
  * Tells of each download that finished, "Downloaded" and its name, choosing
- * which shows the file in its folder or opens it, as the setting says, and of each that failed, which shows
- * the list; one cancelled tells nothing. Each plays the sound of every
+ * which shows the file in its folder or opens it, as the setting says, and
+ * of each that failed, which shows the list; one cancelled tells nothing. Each plays the sound of every
  * notification that is not new mail. The switch, quiet hours and Do Not
  * Disturb hold both, sound and all.
  */
