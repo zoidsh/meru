@@ -2,7 +2,8 @@ import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
 import { SHELL_URL, expect, findPage, test } from "./lib/app.ts";
-import { onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
+import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
+import type { Theme } from "./lib/shots.ts";
 import {
   DARK_PARTS,
   POPOUT_PATH,
@@ -22,14 +23,24 @@ const SWATCH = {
 const swatch = (name: string) =>
   `<div role="img" aria-label="${name}" style="background-color: #ffffff; width: 48px; height: 48px"></div>`;
 
-const setDarkTheme = (app: ElectronApplication, on: boolean) =>
-  app.evaluate(async (_electron, value) => {
-    const settings = Reflect.get(globalThis, "meruTestSettings") as {
-      set: (key: string, value: unknown) => Promise<void>;
-    };
+const setSetting = (
+  app: ElectronApplication,
+  key: "extendDarkTheme" | "theme",
+  value: boolean | Theme
+) =>
+  app.evaluate(
+    async (_electron, [name, next]) => {
+      const settings = Reflect.get(globalThis, "meruTestSettings") as {
+        set: (key: string, value: unknown) => Promise<void>;
+      };
 
-    await settings.set("extendDarkTheme", value);
-  }, on);
+      await settings.set(name, next);
+    },
+    [key, value] as const
+  );
+
+const setDarkTheme = (app: ElectronApplication, on: boolean) =>
+  setSetting(app, "extendDarkTheme", on);
 
 /** Puts a white swatch in the first body, in the docked editor and in Gmail's own page outside both. */
 const addSwatches = (view: Page) =>
@@ -45,17 +56,6 @@ const addSwatches = (view: Page) =>
     },
     [swatch(SWATCH.body), swatch(SWATCH.editor), swatch(SWATCH.page)] as const
   );
-
-/**
- * The page as the app shows it, with Playwright's emulation of the light
- * scheme taken off: under it, Chromium's auto dark ignores `color-scheme:
- * only light`, so Gmail's own page would darken as it never does in the app.
- */
-const unemulated = async (page: Page) => {
-  await page.emulateMedia({ colorScheme: null });
-
-  return page;
-};
 
 /** The stand-in's dark thread with its swatches, in Gmail's Dark theme. */
 const openSwatchedThread = async (view: Page) => {
@@ -75,6 +75,14 @@ const paintedGrey = async (
   target: Locator
 ) => {
   await target.scrollIntoViewIfNeeded();
+  // A capture holds the last frame drawn, so one is drawn after any change.
+  await page.evaluate(
+    () =>
+      // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      })
+  );
 
   const box = await target.boundingBox();
 
@@ -94,7 +102,13 @@ const paintedGrey = async (
 
       const image = await contents.capturePage({ x, y, width: 1, height: 1 });
 
-      return image.toBitmap()[0];
+      const [grey] = image.toBitmap();
+
+      if (grey === undefined) {
+        throw new Error("Nothing was captured");
+      }
+
+      return grey;
     },
     {
       url: page.url(),
@@ -125,49 +139,125 @@ const editorHtml = (view: Page) =>
     .getByRole("textbox", { name: DARK_PARTS.editor })
     .evaluate((editor) => editor.innerHTML);
 
-test("paints a body and the editor dark under Gmail's Dark with the switch on, leaving Gmail's own page and the editor's HTML as they were, and restores both with the switch off", async ({
+/** Whether a body and the editor read dark, and the grey Gmail's own page reads. */
+const darkened = ([body = WHITE, editor = WHITE, own]: number[]) => [
+  body < DARK_BELOW,
+  editor < DARK_BELOW,
+  own,
+];
+
+for (const theme of THEMES) {
+  test(`paints a body and the editor dark under Gmail's Dark with the switch on, Meru's theme ${theme}, leaving Gmail's own page and the editor's HTML as they were, and restores both with the switch off`, async ({
+    app,
+    standIn,
+  }) => {
+    const view = await findPage(app, standIn.url);
+    const swatches = [SWATCH.body, SWATCH.editor, SWATCH.page].map((name) =>
+      view.getByRole("img", { name })
+    );
+    const readings = async (label: string) => {
+      const greys: number[] = [];
+
+      for (const target of swatches) {
+        // oxlint-disable-next-line no-await-in-loop -- each is scrolled to in turn
+        greys.push(await paintedGrey(app, view, target));
+      }
+
+      test.info().annotations.push({
+        type: "greys",
+        description: `${theme}, ${label}: ${greys.join(", ")}`,
+      });
+
+      return greys;
+    };
+
+    await setSetting(app, "theme", theme);
+    await setDarkTheme(app, true);
+    await openSwatchedThread(view);
+
+    const before = await editorHtml(view);
+
+    await expect(async () => {
+      expect(darkened(await readings("on"))).toStrictEqual([true, true, WHITE]);
+    }).toPass();
+    expect(await debuggerAttached(app, standIn.url)).toBe(true);
+    expect(
+      await view.evaluate(
+        () => matchMedia("(prefers-color-scheme: dark)").matches
+      )
+    ).toBe(true);
+
+    // Meru's theme changing under the attached page changes nothing of it.
+    await setSetting(app, "theme", theme === "light" ? "dark" : "light");
+    expect(darkened(await readings("theme changed"))).toStrictEqual([
+      true,
+      true,
+      WHITE,
+    ]);
+    await setSetting(app, "theme", theme);
+    expect(darkened(await readings("theme back"))).toStrictEqual([
+      true,
+      true,
+      WHITE,
+    ]);
+    expect(await editorHtml(view)).toBe(before);
+
+    await setDarkTheme(app, false);
+    expect(await readings("off")).toStrictEqual([WHITE, WHITE, WHITE]);
+    expect(await debuggerAttached(app, standIn.url)).toBe(false);
+    expect(
+      await view.evaluate(
+        () => matchMedia("(prefers-color-scheme: dark)").matches
+      )
+    ).toBe(theme === "dark");
+    expect(await editorHtml(view)).toBe(before);
+
+    await setDarkTheme(app, true);
+    await expect(async () => {
+      expect(darkened(await readings("on again"))).toStrictEqual([
+        true,
+        true,
+        WHITE,
+      ]);
+    }).toPass();
+  });
+}
+
+test("lets the debugger go on an error page at Gmail's address and attaches again once Gmail loads", async ({
   app,
   standIn,
 }) => {
-  const view = await unemulated(await findPage(app, standIn.url));
-  const body = view.getByRole("img", { name: SWATCH.body });
-  const editor = view.getByRole("img", { name: SWATCH.editor });
-  const own = view.getByRole("img", { name: SWATCH.page });
+  const view = await findPage(app, standIn.url);
 
   await setDarkTheme(app, true);
   await openSwatchedThread(view);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
 
-  const before = await editorHtml(view);
+  await standIn.refuse();
+  await view.reload().catch(() => {
+    // The error page is what is being looked at.
+  });
+  // Past the error page's load and anything settling after it.
+  await delay(1500);
 
-  await expect
-    .poll(() => paintedGrey(app, view, body))
-    .toBeLessThan(DARK_BELOW);
-  await expect
-    .poll(() => paintedGrey(app, view, editor))
-    .toBeLessThan(DARK_BELOW);
-  await expect.poll(() => paintedGrey(app, view, own)).toBe(WHITE);
-  expect(await editorHtml(view)).toBe(before);
-  expect(await debuggerAttached(app, standIn.url)).toBe(true);
-
-  await setDarkTheme(app, false);
-  await expect.poll(() => paintedGrey(app, view, body)).toBe(WHITE);
-  await expect.poll(() => paintedGrey(app, view, editor)).toBe(WHITE);
-  await expect.poll(() => paintedGrey(app, view, own)).toBe(WHITE);
   expect(await debuggerAttached(app, standIn.url)).toBe(false);
-  expect(await editorHtml(view)).toBe(before);
 
-  await setDarkTheme(app, true);
+  await standIn.answer();
+  await view.reload();
+  await openSwatchedThread(view);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
   await expect
-    .poll(() => paintedGrey(app, view, body))
+    .poll(() =>
+      paintedGrey(app, view, view.getByRole("img", { name: SWATCH.body }))
+    )
     .toBeLessThan(DARK_BELOW);
-  await expect.poll(() => paintedGrey(app, view, own)).toBe(WHITE);
 });
 
 test("attaches nothing while Gmail is light, the switch on", async ({
   app,
   standIn,
 }) => {
-  const view = await unemulated(await findPage(app, standIn.url));
+  const view = await findPage(app, standIn.url);
 
   await setDarkTheme(app, true);
   await openDarkThread(view, false);
@@ -185,7 +275,7 @@ test("keeps a body dark across a reload without letting the debugger go, and let
   app,
   standIn,
 }) => {
-  const view = await unemulated(await findPage(app, standIn.url));
+  const view = await findPage(app, standIn.url);
   const body = view.getByRole("img", { name: SWATCH.body });
 
   await setDarkTheme(app, true);
@@ -245,7 +335,7 @@ test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the wi
   app,
   standIn,
 }) => {
-  const view = await unemulated(await findPage(app, standIn.url));
+  const view = await findPage(app, standIn.url);
 
   await setDarkTheme(app, true);
   await openSwatchedThread(view);
@@ -258,11 +348,9 @@ test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the wi
     .getByRole("button", { name: "Open conversation in new window" })
     .click();
 
-  const popout = await unemulated(
-    await findPage(
-      app,
-      `${standIn.url}${POPOUT_PATH.slice(1)}?ver=1&search=inbox`
-    )
+  const popout = await findPage(
+    app,
+    `${standIn.url}${POPOUT_PATH.slice(1)}?ver=1&search=inbox`
   );
 
   await expect(
@@ -299,7 +387,7 @@ test.describe("pictures", () => {
     app,
     standIn,
   }) => {
-    const view = await unemulated(await findPage(app, standIn.url));
+    const view = await findPage(app, standIn.url);
     const shell = await findPage(app, SHELL_URL);
     const richBody = view.getByText(RICH_MAIL.heading);
     const show = async (dark: boolean) => {

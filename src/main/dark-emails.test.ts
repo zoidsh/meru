@@ -6,7 +6,12 @@ import { recordedLog } from "#core/log.fake.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { PageDebuggers, PageEvent } from "#platform/page-debugger.ts";
 
-import { AUTO_DARK_COMMAND, createDarkEmails } from "./dark-emails.ts";
+import {
+  AUTO_DARK_COMMAND,
+  EMULATED_MEDIA_COMMAND,
+  PREFERS_DARK,
+  createDarkEmails,
+} from "./dark-emails.ts";
 import type { SenderIdentity } from "./senders.ts";
 
 const GMAIL = "https://mail.google.com";
@@ -227,7 +232,7 @@ const darkTab = async (context: ReturnType<typeof setup>, id = 1) => {
 };
 
 describe(createDarkEmails, () => {
-  it("attaches once a Gmail tab's page says Gmail is Dark, turns auto dark on once and keeps Gmail's own page light", async () => {
+  it("attaches once a Gmail tab's page says Gmail is Dark, turns auto dark on and tells the page it prefers dark once, and keeps Gmail's own page light", async () => {
     const context = setup();
     const { fake, darkEmails } = context;
 
@@ -246,6 +251,7 @@ describe(createDarkEmails, () => {
     expect(fake.darkened(1)).toBeTruthy();
     expect(fake.page(1).commands).toStrictEqual([
       { method: AUTO_DARK_COMMAND, params: { enabled: true } },
+      { method: EMULATED_MEDIA_COMMAND, params: PREFERS_DARK },
     ]);
     expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
   });
@@ -263,7 +269,7 @@ describe(createDarkEmails, () => {
     await settled();
 
     expect(fake.page(1).attaches).toBe(1);
-    expect(fake.page(1).commands).toHaveLength(1);
+    expect(fake.page(1).commands).toHaveLength(2);
     expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
   });
 

@@ -9,6 +9,18 @@ import type { SenderIdentity } from "./senders.ts";
 
 export const AUTO_DARK_COMMAND = "Emulation.setAutoDarkModeOverride";
 
+export const EMULATED_MEDIA_COMMAND = "Emulation.setEmulatedMedia";
+
+/**
+ * Chromium keeps an element marked `color-scheme: only light` out of auto
+ * dark only while the page prefers dark, so the page is told it does,
+ * whatever Meru's theme or the system says. A detach drops it with the
+ * override.
+ */
+export const PREFERS_DARK = {
+  features: [{ name: "prefers-color-scheme", value: "dark" }],
+};
+
 export interface DarkEmailsDeps {
   debuggers: PageDebuggers;
   /** Gmail's origin, or the suite's stand-in's. */
@@ -124,6 +136,11 @@ export const createDarkEmails = ({
       await debuggers.sendCommand(webContentsId, AUTO_DARK_COMMAND, {
         enabled: true,
       });
+      await debuggers.sendCommand(
+        webContentsId,
+        EMULATED_MEDIA_COMMAND,
+        PREFERS_DARK
+      );
     } catch (error) {
       failed("dark-emails-override-failed", webContentsId, page, error);
     }
