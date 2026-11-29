@@ -83,7 +83,7 @@ const markDocument = (view: Page) =>
 const isSameDocument = (view: Page) =>
   view.evaluate(() => Reflect.get(window, "meruTestMark") === true);
 
-test("the title bar's Saved searches, only over Gmail, lists the profile's searches with the field focused, filters them as typed, and runs the one chosen with Enter in Gmail, as its menu item does", async ({
+test("the title bar's Saved searches, only over Gmail, lists the profile's searches with the field focused, filters them as typed, runs the one the arrows or the filter reach with Enter in Gmail, as its menu item does, and closes on a press beside it or Escape", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -124,7 +124,7 @@ test("the title bar's Saved searches, only over Gmail, lists the profile's searc
   await expect(overlay.getByText("No saved searches found.")).toBeVisible();
   await expect(options).toHaveCount(0);
 
-  await field(overlay).fill("OFFICE");
+  await field(overlay).fill("BUILD");
   await expect(options).toHaveCount(1);
   await markDocument(gmail);
   await field(overlay).press("Enter");
@@ -132,16 +132,39 @@ test("the title bar's Saved searches, only over Gmail, lists the profile's searc
   await expect(card(overlay)).toHaveCount(0);
   await expect
     .poll(() => gmail.evaluate(() => location.hash))
-    .toBe("#search/subject%3A%22out%20of%20office%22%20%26%20c%2B%2B");
+    .toBe("#search/from%3Abuild-bot%20has%3Aattachment");
   expect(await isSameDocument(gmail)).toBeTruthy();
   await expect.poll(gmailHasFocus).toBeTruthy();
   await expect(button).toHaveAttribute("aria-pressed", "false");
 
-  // A second click closes it, and Escape gives the focus back to Gmail.
+  // The arrows move through the rows, and Enter runs the one they reach.
   await button.click();
   await expect(field(overlay)).toHaveValue("");
+  // Home first, since the pointer resting over the card may have
+  // highlighted a row, as on Windows and Linux.
+  await field(overlay).press("Home");
+  await expect(overlay.getByRole("option", { selected: true })).toHaveText(
+    "is:unread"
+  );
+  await field(overlay).press("ArrowDown");
+  await field(overlay).press("Enter");
+  await expect(card(overlay)).toHaveCount(0);
+  await expect
+    .poll(() => gmail.evaluate(() => location.hash))
+    .toBe("#search/subject%3A%22out%20of%20office%22%20%26%20c%2B%2B");
+  expect(await isSameDocument(gmail)).toBeTruthy();
+
+  // A second click closes it, as do a press beside the card and Escape,
+  // which give the focus back to Gmail.
+  await button.click();
+  await expect(card(overlay)).toBeVisible();
   await button.click();
   await expect(card(overlay)).toHaveCount(0);
+  await button.click();
+  await expect(field(overlay)).toBeFocused();
+  await overlay.mouse.click(16, 300);
+  await expect(card(overlay)).toHaveCount(0);
+  await expect.poll(gmailHasFocus).toBeTruthy();
   await button.click();
   await expect(field(overlay)).toBeFocused();
   await overlay.keyboard.press("Escape");

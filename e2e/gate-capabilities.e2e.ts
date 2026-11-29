@@ -635,7 +635,7 @@ const menuSearches = (app: ElectronApplication) =>
     return labels;
   });
 
-test("the free version lists no saved search and saves none, shows Add search as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
+test("the free version lists no saved search and saves none, shows Add search and the title bar switch as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -657,7 +657,9 @@ test("the free version lists no saved search and saves none, shows Add search as
     ],
     selectedProfileId: "home",
   });
+  await writeSettings(userDataDir, { titlebarSavedSearches: true });
 
+  const settingsBefore = await readStored(userDataDir, SETTINGS_FILE);
   const { app, gmail, shell } = await launchFree(
     launchApp,
     userDataDir,
@@ -697,10 +699,22 @@ test("the free version lists no saved search and saves none, shows Add search as
     readState<{ profiles: { savedSearches?: unknown }[] }>(userDataDir)
   ).resolves.toMatchObject({ profiles: [{ savedSearches: searches }] });
 
+  await openSection(page, "Appearance");
+  await expect(switchNamed(page, "Saved searches")).toBeDisabled();
+  await expect(switchNamed(page, "Saved searches")).not.toBeChecked();
+  await expect(badgeOf(page, "Saved searches")).toBeVisible();
+  await expect(readStored(userDataDir, SETTINGS_FILE)).resolves.toBe(
+    settingsBefore
+  );
+
   await activate(page);
   await expect
     .poll(() => menuSearches(app))
     .toStrictEqual(["is:unread", "Files"]);
+  await openSection(page, "Appearance");
+  await expect(switchNamed(page, "Saved searches")).toBeChecked();
+  await expect(switchNamed(page, "Saved searches")).toBeEnabled();
+  await expect(badgeOf(page, "Saved searches")).toHaveCount(0);
   await expect(savedSearchesButton).toBeVisible();
   expect(await menuItem(app, "savedSearches.toggle")).toStrictEqual({
     label: "Show Saved Searches",
