@@ -35,7 +35,7 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
     <h2 class="hP" data-legacy-thread-id="t1">Subject</h2>
     <div class="lnBNA">By Gemini <a class="R6DxZc">Learn more</a></div>
     <div role="list"><div role="listitem"><div data-message-id="m1">
-      <span class="gD">Sender</span><span class="go">address</span><span class="g3">date</span><div class="iA g6"><span>snippet</span></div>
+      <span class="gD">Sender</span><table><tr><td class="ady"><div class="ajy" role="button"><img class="ajz"></div></td></tr></table><span class="go">address</span><span class="g3">date</span><div class="iA g6"><span>snippet</span></div>
       <span class="hb"><span class="g2">to</span></span>
       <div class="gs"><div><div class="ii gt"><div class="a3s">${mail}</div></div>
         <div class="hq gt"><span class="aVW">One attachment</span><span class="mUIrbf-anl">Add to Drive</span></div>
@@ -44,9 +44,9 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
     <span class="ams" role="link">Reply</span><svg class="aoH"></svg>
     <div class="btDi4d"><div class="nr wR"></div><div class="aC2"></div>
       <div data-compose-id="r1"><table><tr><td class="I5">
-        <table class="IG"><tr><td><div class="J-JN-M-I Un"><img class="mL"><div class="J-JN-M-I-JG"></div></div><span class="oL aDm">To</span><span class="Sz SB"></span></td></tr></table>
+        <table class="IG"><tr><td><div class="J-JN-M-I Un"><img class="mL"></div><span class="oL aDm">To</span><span class="Sz SB"></span></td></tr></table>
         <div class="qz aiL"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table><div class="et"><div class="ajR" role="button"><img class="ajT"></div></div></div>
-        <div class="aX"><div class="J-Z" role="toolbar"><div class="aaA"></div><div class="J-Z-M-I-JG"></div></div></div><div class="Bswxkd"></div>
+        <div class="aX"><div class="J-Z" role="toolbar"><div class="J-Z-M-I-Jm" role="option">Sans Serif</div><div class="aaA"></div><div class="J-Z-M-I-JG"></div></div></div><div class="Bswxkd"><button><svg class="aoH"></svg></button><button disabled><svg class="aoH"></svg></button></div>
       </td></tr></table><div class="aDj ahe"><table><tr class="btC"><td><div class="aaA"></div><div class="og"></div><div class="J-JN-M-I-JG"></div></td></tr></table><div class="aC3"></div></div></div>
     </div>
   </div></div>
@@ -54,9 +54,9 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
     <div class="l m"><h2 class="a3E"><div class="a3I">New Message</div><span>×</span></h2></div>
     <div class="aaZ"><div data-compose-id="c1">
       <div class="aGb"><label class="gO">To</label><span class="aB">Cc</span><input class="agP"><input class="aoT"></div>
-      <div class="az2"><div class="J-JN-M-I-Jm"><span>From</span></div></div>
+      <div class="az2"><div class="J-JN-M-I-Jm"><span>From</span></div><div class="J-JN-M-I-JG"></div></div>
       <div class="qz"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table><div class="et"><div class="ajR" role="button"><img class="ajT"></div></div></div>
-      <div class="aX"><div class="J-Z" role="toolbar"><div class="aaA"></div><div class="J-Z-M-I-JG"></div></div></div><div class="Bswxkd"></div>
+      <div class="aX"><div class="J-Z" role="toolbar"><div class="J-Z-M-I-Jm" role="option">Sans Serif</div><div class="aaA"></div><div class="J-Z-M-I-JG"></div></div></div><div class="Bswxkd"><button><svg class="aoH"></svg></button><button disabled><svg class="aoH"></svg></button></div>
       <div class="aDj"><table><tr class="btC"><td><div class="aaA"></div><div class="og"></div><div class="J-JN-M-I-JG"></div></td></tr></table></div>
       <div class="aoD"></div><svg class="aoH"></svg>
     </div></div>

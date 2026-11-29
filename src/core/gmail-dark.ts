@@ -43,6 +43,8 @@ export const DARK = {
   divider: "rgba(255, 255, 255, 0.12)",
   outline: "rgba(255, 255, 255, 0.3)",
   hover: "rgba(255, 255, 255, 0.08)",
+  /** An icon on a disabled button, at Gmail Dark's disabled opacity. */
+  disabled: "rgba(255, 255, 255, 0.38)",
   link: "#a8c7fa",
   /**
    * A body's and the editor's card, which Chromium's auto dark paints

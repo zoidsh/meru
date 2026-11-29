@@ -74,7 +74,9 @@ const openSwatchedThread = async (view: Page) => {
 const paintedGrey = async (
   app: ElectronApplication,
   page: Page,
-  target: Locator
+  target: Locator,
+  /** How far across the target, from its left, to read. */
+  across = 0.5
 ) => {
   await target.scrollIntoViewIfNeeded();
   // A capture holds the last frame drawn, so one is drawn after any change.
@@ -114,7 +116,7 @@ const paintedGrey = async (
     },
     {
       url: page.url(),
-      x: Math.round(box.x + box.width / 2),
+      x: Math.round(box.x + box.width * across),
       y: Math.round(box.y + box.height / 2),
     }
   );
@@ -145,9 +147,20 @@ const SURFACE = 44;
 /** A sprite's `rgb(68, 68, 68)` inverted. */
 const INVERTED = 187;
 
+const SECONDARY_TEXT = "rgba(255, 255, 255, 0.7)";
+
+/** An icon in `DARK.secondary` on a raised pill. */
+const ENABLED_ICON = 194;
+
+/** An icon in `DARK.disabled` on a raised pill. */
+const DISABLED_ICON = 129;
+
 const CLEAR = "rgba(0, 0, 0, 0)";
 
 const WHITE_RGB = "rgb(255, 255, 255)";
+
+const color = (target: Locator) =>
+  target.evaluate((element) => getComputedStyle(element).color);
 
 const editorHtml = (view: Page) =>
   view
@@ -367,7 +380,55 @@ test("darkens the light pills of a reply and the docked compose, inverts their i
     pills: [RAISED, RAISED, RAISED, RAISED],
     icons: [INVERTED, INVERTED, INVERTED, INVERTED],
     backdrop: SURFACE,
-    recipients: "rgba(255, 255, 255, 0.7)",
+    recipients: SECONDARY_TEXT,
+  });
+});
+
+test("lightens what the pills, the reply's header, the From row and a message's header still draw dark, and dims a disabled button's icon", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const grey = (target: Locator, across?: number) =>
+    paintedGrey(app, view, target, across);
+  const reply = pillNames("reply");
+  const docked = pillNames("docked");
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect
+    .poll(() => grey(view.getByRole("toolbar", { name: reply.toolbar })))
+    .toBe(RAISED);
+
+  const readings = {
+    fonts: [
+      await color(view.getByRole("option", { name: reply.font })),
+      await color(view.getByRole("option", { name: docked.font })),
+    ],
+    undo: [
+      await grey(view.getByRole("button", { name: reply.undoButton })),
+      await grey(view.getByRole("button", { name: docked.undoButton })),
+    ],
+    redo: [
+      await grey(view.getByRole("button", { name: reply.redoButton })),
+      await grey(view.getByRole("button", { name: docked.redoButton })),
+    ],
+    sprites: [
+      // The type button's arrow, its pseudo-element after the 16 px icon.
+      await grey(
+        view.getByRole("button", { name: DARK_PARTS.replyTypeMenu }),
+        0.75
+      ),
+      await grey(view.getByRole("img", { name: DARK_PARTS.fromArrow })),
+      await grey(view.getByRole("button", { name: DARK_PARTS.showDetails })),
+    ],
+  };
+
+  expect(readings).toStrictEqual({
+    fonts: [SECONDARY_TEXT, SECONDARY_TEXT],
+    undo: [ENABLED_ICON, ENABLED_ICON],
+    redo: [DISABLED_ICON, DISABLED_ICON],
+    sprites: [INVERTED, INVERTED, INVERTED],
   });
 });
 

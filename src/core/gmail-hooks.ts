@@ -38,6 +38,7 @@ export const HOOK_NAMES = [
   "darkComposePills",
   "darkComposeText",
   "darkComposePaint",
+  "darkMessagePaint",
   "editorCard",
   "bodyCard",
   "darkMenu",
@@ -145,6 +146,13 @@ const DARK_TEXT = {
     icon: parts(DOCKED, ["svg.aoH"]),
     // The reply's header: its type button and the line of its recipients.
     reply: parts(PANE, ["table.IG .J-JN-M-I.Un", "table.IG .oL.aDm"]),
+    font: [DOCKED, PANE].flatMap((surface) =>
+      parts(surface, ['.aX .J-Z .J-Z-M-I-Jm[role="option"]'])
+    ),
+    // Gmail fills an icon alike whatever its button's state.
+    disabled: [DOCKED, PANE].flatMap((surface) =>
+      parts(surface, ["button:disabled svg.aoH"])
+    ),
   },
   menu: {
     primary: parts(MENU, [".J-N-Jz", ".VO", ".a21", ".Q2", ".ST"]),
@@ -174,12 +182,16 @@ const DARK_PAINT = {
         ])
       ),
       // The reply type's and the pop-out's, in the reply's header.
-      ...parts(PANE, [
-        "table.IG img.mL",
-        "table.IG .J-JN-M-I-JG",
-        "table.IG span.Sz.SB",
-      ]),
+      ...parts(PANE, ["table.IG img.mL", "table.IG span.Sz.SB"]),
+      // The From row's arrow, on an account that sends as another address.
+      ...parts(DOCKED, [".az2 .J-JN-M-I-JG"]),
     ],
+    // The reply type's arrow, a background of the button's own pseudo-element.
+    afterSprite: parts(PANE, ["table.IG .J-JN-M-I.Un"]),
+  },
+  message: {
+    // The Show details arrow under each sender.
+    sprite: parts(PANE, ['td.ady > div.ajy[role="button"] > img.ajz']),
   },
   menu: {
     hover: parts(MENU, [".J-N-JT"]),
@@ -343,6 +355,12 @@ export const HOOKS: readonly Hook[] = [
     name: "darkComposePaint",
     scope: "leaf",
     anchors: Object.values(DARK_PAINT.compose).flat(),
+    requiredIn: [],
+  },
+  {
+    name: "darkMessagePaint",
+    scope: "message",
+    anchors: Object.values(DARK_PAINT.message).flat(),
     requiredIn: [],
   },
   {
@@ -780,8 +798,18 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       "background-color": DARK.raised,
     }),
     paint("darkComposePaint", DARK_PAINT.compose.sprite, SPRITE),
+    {
+      ...paint("darkComposePaint", DARK_PAINT.compose.afterSprite, SPRITE),
+      target: (match) => `${match}::after`,
+    },
+    paint("darkMessagePaint", undefined, SPRITE),
     paint("darkComposeText", DARK_TEXT.compose.divider, DIVIDER),
     paint("darkComposeText", DARK_TEXT.compose.icon, ICON),
+    paint("darkComposeText", DARK_TEXT.compose.font, SECONDARY),
+    // After every icon's fill, which it takes back on a disabled button.
+    paint("darkComposeText", DARK_TEXT.compose.disabled, {
+      fill: DARK.disabled,
+    }),
     paint("editorCard", undefined, CARD),
     paint("bodyCard", undefined, BODY_CARD),
     paint("darkMenu", undefined, {

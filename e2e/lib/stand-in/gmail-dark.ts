@@ -14,6 +14,9 @@ export const DARK_PARTS = {
   replyHeader: "Reply header",
   replyEditor: "Reply body",
   replyType: "Reply type",
+  replyTypeMenu: "Choose the reply type",
+  fromArrow: "Send from another address",
+  showDetails: "Show details",
   replyPopOut: "Pop out reply",
   recipients: "Recipients of the reply",
   trimmed: "Show trimmed content",
@@ -24,7 +27,10 @@ export const DARK_PARTS = {
 export const pillNames = (where: "reply" | "docked") => ({
   toolbar: `Formatting options, ${where}`,
   bold: `Bold, ${where}`,
+  font: `Sans Serif, ${where}`,
   undo: `Undo and redo, ${where}`,
+  undoButton: `Undo, ${where}`,
+  redoButton: `Redo, ${where}`,
 });
 
 /** Gmail's dark grey sprites, which the dark theme inverts. */
@@ -34,12 +40,15 @@ const spriteImage = `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="${SPRITE_GREY}"/></svg>`
 )}`;
 
+/** Gmail's icon, filled as its button draws it whatever the button's state. */
+const ICON = `<svg class="aoH" width="16" height="16"><rect width="16" height="16"/></svg>`;
+
 /** The formatting bar and the undo and redo pill, wide enough to read a pixel clear of their icons. */
 const pills = (where: "reply" | "docked") => {
   const names = pillNames(where);
 
-  return `<div class="aX"><div class="J-Z" role="toolbar" aria-label="${names.toolbar}"><div class="aaA" role="img" aria-label="${names.bold}"></div><div class="J-Z-M-I-JG"></div></div></div>
-        <div class="Bswxkd" role="group" aria-label="${names.undo}"></div>`;
+  return `<div class="aX"><div class="J-Z" role="toolbar" aria-label="${names.toolbar}"><div class="J-Z-M-I-Jm" role="option" aria-selected="true">${names.font}</div><div class="aaA" role="img" aria-label="${names.bold}"></div><div class="J-Z-M-I-JG"></div></div></div>
+        <div class="Bswxkd" role="group" aria-label="${names.undo}"><button aria-label="${names.undoButton}">${ICON}</button><button disabled aria-label="${names.redoButton}">${ICON}</button></div>`;
 };
 
 /** The colour of Gmail Dark's page, which says Gmail is Dark. */
@@ -70,6 +79,12 @@ const darkPane = (mail: string) => `<style>
       .aX .J-Z, .Bswxkd { background-color: rgb(240, 244, 249); width: 240px; height: 32px; }
       .ajR { background-color: rgb(232, 234, 237); width: 120px; height: 24px; }
       .aaA, .J-Z-M-I-JG, .J-JN-M-I-JG, .Sz.SB { display: inline-block; width: 16px; height: 16px; background-color: ${SPRITE_GREY}; }
+      .J-Z-M-I-Jm { display: inline-block; color: ${SPRITE_GREY}; }
+      .Bswxkd button { padding: 0; border: 0; background: none; width: 16px; height: 16px; }
+      svg.aoH { display: block; fill: ${SPRITE_GREY}; }
+      .J-JN-M-I.Un { display: inline-flex; }
+      .J-JN-M-I.Un::after { content: ""; width: 16px; height: 16px; background-color: ${SPRITE_GREY}; }
+      img.ajz { display: block; width: 12px; height: 12px; }
       .oL.aDm { color: rgb(68, 71, 70); }
       .aC2 { background-color: rgb(255, 255, 255); height: 24px; }
     </style>
@@ -77,6 +92,7 @@ const darkPane = (mail: string) => `<style>
       <h2 class="hP" data-legacy-thread-id="t1">${DARK_PARTS.subject}</h2>
       <div role="list"><div role="listitem"><div data-message-id="#msg-a:r9">
         <span class="gD">${DARK_PARTS.sender}</span>
+        <table><tr><td class="ady"><div class="ajy" role="button" aria-label="${DARK_PARTS.showDetails}"><img class="ajz" alt="" src="${spriteImage}"></div></td></tr></table>
         <div class="gs"><div class="ii gt"><div class="a3s">
           <p>${DARK_PARTS.body}</p>
           ${mail}
@@ -85,7 +101,7 @@ const darkPane = (mail: string) => `<style>
       <span class="ams" role="link" tabindex="0">${DARK_PARTS.reply}</span>
       <div data-compose-id="r1"><table><tr><td class="I5">
         <table class="IG"><tr><td role="group" aria-label="${DARK_PARTS.replyHeader}" style="width: 240px; height: 32px"></td><td>
-          <div class="J-JN-M-I Un"><img class="mL" alt="${DARK_PARTS.replyType}" src="${spriteImage}"><div class="J-JN-M-I-JG"></div></div>
+          <div class="J-JN-M-I Un" role="button" aria-label="${DARK_PARTS.replyTypeMenu}"><img class="mL" alt="${DARK_PARTS.replyType}" src="${spriteImage}"></div>
           <span class="oL aDm">${DARK_PARTS.recipients}</span><span class="Sz SB" role="img" aria-label="${DARK_PARTS.replyPopOut}"></span>
         </td></tr></table>
         <div class="qz aiL"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true" role="textbox" aria-label="${DARK_PARTS.replyEditor}"><p>Reply text</p></div></td></tr></table>
@@ -98,6 +114,7 @@ const DARK_COMPOSE = `<div class="AD"><div class="aoI" role="dialog" aria-label=
       <div class="l m"><h2 class="a3E"><div class="a3I">${DARK_PARTS.compose}</div></h2></div>
       <div class="aaZ"><div data-compose-id="c1">
         <div class="aGb"><input class="agP" aria-label="${DARK_PARTS.to}"></div>
+        <div class="az2"><div class="J-JN-M-I-JG" role="img" aria-label="${DARK_PARTS.fromArrow}"></div></div>
         <table><tr><td class="Ap"><div g_editable="true" contenteditable="true" role="textbox" aria-label="${DARK_PARTS.editor}"><p>Draft text</p><div class="aaZ">Pasted</div>${HOSTILE_MAIL.replace(DARK_PARTS.mimic, "Pasted heading")}</div></td></tr></table>
         ${pills("docked")}
       </div></div>
