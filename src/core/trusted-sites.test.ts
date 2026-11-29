@@ -83,20 +83,35 @@ describe(siteName, () => {
 });
 
 describe(shownUrl, () => {
-  it("shows a link of up to 256 characters whole, and cuts a longer one to 256", () => {
-    const long = `https://example.com/${"a".repeat(300)}`;
+  it("shows a link of up to 256 characters whole, and cuts a longer one in its path's middle to 256", () => {
+    const long = `https://example.com/${"a".repeat(300)}/end.pdf`;
 
-    expect([
-      shownUrl("https://example.com/"),
-      shownUrl(long).length,
-      shownUrl(long).endsWith("…"),
-    ]).toStrictEqual(["https://example.com/", 256, true]);
+    expect(shownUrl("https://example.com/")).toBe("https://example.com/");
+    expect([...shownUrl(long)]).toHaveLength(256);
+    expect(shownUrl(long)).toMatch(
+      /^https:\/\/example\.com\/a+…a+\/end\.pdf$/u
+    );
   });
 
+  // A path's are percent-encoded; an address with no host keeps its own.
   it("cuts between characters, never inside one written with two code units", () => {
-    expect(shownUrl(`https://example.com/${"😀".repeat(300)}`)).toBe(
-      `https://example.com/${"😀".repeat(235)}…`
+    expect(shownUrl(`mailto:${"😀".repeat(300)}`)).toBe(
+      `mailto:${"😀".repeat(121)}…${"😀".repeat(127)}`
     );
+  });
+
+  it.each([
+    [
+      "a long user name that poses as a host",
+      `https://accounts.google.com.${"x".repeat(260)}@evil.example/login`,
+    ],
+    ["a short user name", "https://google.com@evil.example/login"],
+    [
+      "a user name and password",
+      "https://google.com:secret@evil.example/login",
+    ],
+  ])("shows the real host and no credentials for %s", (_name, url) => {
+    expect(shownUrl(url)).toBe("https://evil.example/login");
   });
 });
 

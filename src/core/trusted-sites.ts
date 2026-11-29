@@ -1,4 +1,5 @@
 import { isGoogleRedirect } from "./google-redirect.ts";
+import { shownLink } from "./shown-link.ts";
 
 /**
  * The site a link belongs to, as trusted sites are kept: its origin, such as
@@ -49,13 +50,11 @@ export const withoutSite = (trusted: readonly string[], site: string) =>
 const MAX_SHOWN_URL_LENGTH = 256;
 
 /**
- * The link as the prompt shows it, cut with an ellipsis past its limit,
- * between characters, never inside one written with two code units.
+ * The link as the prompt shows it, by the hovered link's rule: no user name
+ * or password, the scheme and host whole, a longer path cut in its middle.
  */
 export const shownUrl = (url: string) => {
-  const characters = [...url];
+  const { origin, rest } = shownLink(url, MAX_SHOWN_URL_LENGTH);
 
-  return characters.length > MAX_SHOWN_URL_LENGTH
-    ? `${characters.slice(0, MAX_SHOWN_URL_LENGTH - 1).join("")}…`
-    : url;
+  return `${origin}${rest}`;
 };
