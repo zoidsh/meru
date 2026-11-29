@@ -101,6 +101,99 @@ const googleSubdomain = (
 /** A pattern over a URL's whole path. */
 const wholePath = (pattern: string) => new RegExp(`^${pattern}$`, "u");
 
+/** Whether a hash is, whole, of the pattern. */
+const hashOf = (pattern: string) => {
+  const shape = wholePath(pattern);
+
+  return (hash: string) => shape.test(hash);
+};
+
+// The signed-in account a page is for, where an app's paths name one.
+const ACCOUNT = String.raw`(?:u/\d+/)?`;
+const FILE_ID = String.raw`[\w-]{10,200}`;
+const ROOT: LinkPath = { path: wholePath("/") };
+
+// Drive asks for a file's or folder's key, from a link shared since
+// September 2021, of anyone who has not opened it before.
+const RESOURCE_KEY = { resourcekey: /^[\w-]{1,100}$/u };
+
+/**
+ * What a link from outside may open of each app: its home and the pages
+ * people share of it, each of which shows something and changes nothing.
+ * Never a page that signs out, adds or switches an account, redirects to a
+ * URL it carries, downloads, exports, copies, creates, deletes or sends:
+ * so `?action=RESPOND` on an event, Docs' `/copy` (which offers to put a
+ * copy of a stranger's file into the account), `/export`, Drive's `/uc` and
+ * Meet's `/new` and `/linkredirect` are left out.
+ */
+const CALENDAR_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath(String.raw`/calendar/(?:u/\d+/?)?`) },
+  {
+    path: wholePath(
+      String.raw`/calendar/${ACCOUNT}r(?:/(?:day|week|month|agenda)(?:/\d{4}/\d{1,2}/\d{1,2})?)?/?`
+    ),
+  },
+  {
+    path: wholePath(String.raw`/calendar/${ACCOUNT}r/eventedit/[\w-]{1,1024}`),
+  },
+  {
+    path: wholePath(String.raw`/calendar/${ACCOUNT}event`),
+    query: { eid: /^[\w-]{1,1024}$/u },
+    required: ["eid"],
+  },
+];
+
+const DRIVE_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath(String.raw`/drive/(?:u/\d+/?)?`) },
+  {
+    path: wholePath(
+      String.raw`/drive/${ACCOUNT}(?:my-drive|shared-with-me|recent|starred|shared-drives)`
+    ),
+  },
+  {
+    path: wholePath(String.raw`/drive/${ACCOUNT}folders/${FILE_ID}`),
+    query: RESOURCE_KEY,
+  },
+  {
+    path: wholePath(String.raw`/file/d/${FILE_ID}/(?:view|preview)`),
+    query: RESOURCE_KEY,
+  },
+];
+
+/** An editor's home and a file of it, as Docs, Sheets and Slides share them. */
+const editorLinks = (
+  kind: string,
+  file: Pick<LinkPath, "query" | "hash">
+): LinkPath[] => [
+  { path: wholePath(String.raw`/${kind}/(?:u/\d+/?)?`) },
+  {
+    path: wholePath(
+      String.raw`/${kind}/${ACCOUNT}d/${FILE_ID}/(?:edit|view|preview)`
+    ),
+    ...file,
+  },
+];
+
+// Forms has no app of its own, so its pages open in Docs, which claims the
+// rest of docs.google.com; `/formResponse`, which submits, is none of them.
+const FORMS_LINKS: readonly LinkPath[] = [
+  { path: wholePath(String.raw`/forms/(?:u/\d+/?)?`) },
+  {
+    path: wholePath(
+      String.raw`/forms/${ACCOUNT}d/${FILE_ID}/(?:edit|viewform)`
+    ),
+  },
+  { path: wholePath(String.raw`/forms/${ACCOUNT}d/e/${FILE_ID}/viewform`) },
+];
+
+const MEET_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath("/[a-z]{3}-[a-z]{4}-[a-z]{3}") },
+  { path: wholePath(String.raw`/lookup/[\w-]{1,100}`) },
+];
+
 const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({
   id,
   name,
@@ -160,25 +253,48 @@ export const APPS: readonly App[] = [
     permissions: [],
   },
   {
-    ...entry("calendar", "Calendar", googleSubdomain("calendar")),
+    ...entry(
+      "calendar",
+      "Calendar",
+      googleSubdomain("calendar", { links: CALENDAR_LINKS })
+    ),
     permissions: ["notifications"],
     pageMuted: true,
   },
-  entry("drive", "Drive", googleSubdomain("drive")),
+  entry("drive", "Drive", googleSubdomain("drive", { links: DRIVE_LINKS })),
   entry("docs", "Docs", [
-    ...googleSubdomain("docs"),
-    ...googleSubdomain("docs", { paths: ["document"] }),
+    ...googleSubdomain("docs", { links: [ROOT, ...FORMS_LINKS] }),
+    ...googleSubdomain("docs", {
+      paths: ["document"],
+      links: editorLinks("document", {
+        query: { tab: /^t\.[\w-]{1,100}$/u },
+        hash: hashOf(String.raw`#heading=h\.[\w-]{1,100}`),
+      }),
+    }),
   ]),
   entry("sheets", "Sheets", [
-    ...googleSubdomain("sheets"),
-    ...googleSubdomain("docs", { paths: ["spreadsheets"] }),
+    ...googleSubdomain("sheets", { links: [ROOT] }),
+    ...googleSubdomain("docs", {
+      paths: ["spreadsheets"],
+      links: editorLinks("spreadsheets", {
+        query: { gid: /^\d{1,12}$/u },
+        hash: hashOf(
+          String.raw`#gid=\d{1,12}(?:&range=[A-Z]{1,3}\d{0,7}(?::[A-Z]{1,3}\d{0,7})?)?`
+        ),
+      }),
+    }),
   ]),
   entry("slides", "Slides", [
-    ...googleSubdomain("slides"),
-    ...googleSubdomain("docs", { paths: ["presentation"] }),
+    ...googleSubdomain("slides", { links: [ROOT] }),
+    ...googleSubdomain("docs", {
+      paths: ["presentation"],
+      links: editorLinks("presentation", {
+        hash: hashOf(String.raw`#slide=id\.[\w-]{1,100}`),
+      }),
+    }),
   ]),
   {
-    ...entry("meet", "Meet", googleSubdomain("meet")),
+    ...entry("meet", "Meet", googleSubdomain("meet", { links: MEET_LINKS })),
     // Unprompted, as v3: macOS asks for the camera and microphone itself.
     // A screen is shared only through the display-media handler's picker.
     permissions: [

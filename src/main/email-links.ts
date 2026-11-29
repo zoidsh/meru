@@ -2,7 +2,11 @@ import type { Capability } from "#core/entitlement.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { composeUrl } from "#core/mailto.ts";
-import type { IncomingLink, MeruLinkTarget } from "#core/meru-link.ts";
+import type {
+  IncomingLink,
+  MeruLinkTarget,
+  RefusedReason,
+} from "#core/meru-link.ts";
 import {
   enabledProfiles,
   GMAIL_TAB_ID,
@@ -105,16 +109,33 @@ export const createIncomingLinks = ({ log }: { log: Log }) => {
   };
 };
 
-/** Which of Meru Pro's toasts refuses a link of its kind. */
-export type ProRefusal = "email-links-pro" | "meru-links-pro" | "web-links-pro";
+/**
+ * The toast that refuses a link: Meru Pro's for a link of its kind, or the
+ * one for a link that names a page Meru does not open.
+ */
+export type LinkRefusal =
+  | "email-links-pro"
+  | "meru-links-pro"
+  | "web-links-pro"
+  | "link-refused";
+
+/**
+ * Why a well-formed link names nothing Meru opens, which the person is told
+ * of; a link that is not one, such as a malformed `meru://` link, is only
+ * logged.
+ */
+const TOLD: ReadonlySet<RefusedReason> = new Set([
+  "not-google-app",
+  "not-app-path",
+]);
 
 /**
  * What answers an incoming link, as `read` reads it: a `mailto:` link opens
  * a compose window in the profile the person picks, a `meru://` or web link
  * goes to `open`, and anything else is dropped with a log line naming its
- * scheme or site and why. Without the Meru Pro each kind needs, as in v3,
- * it is refused, which the person is told of. No other part of a link is
- * logged or kept.
+ * scheme or site and why, the person told when it names a page Meru does
+ * not open. Without the Meru Pro each kind needs, as in v3, it is refused,
+ * which the person is told of. No other part of a link is logged or kept.
  */
 export const answerIncomingLink =
   ({
@@ -133,8 +154,8 @@ export const answerIncomingLink =
     ask: AskProfile;
     compose: (profileId: string, mailto: string) => void;
     open: (link: MeruLinkTarget) => Promise<unknown>;
-    /** Tells the person the link needs Meru Pro. */
-    refuse: (toast: ProRefusal) => void;
+    /** Tells the person the link needs Meru Pro, or opens nothing. */
+    refuse: (toast: LinkRefusal) => void;
     log: Log;
   }) =>
   async (url: string) => {
@@ -145,6 +166,10 @@ export const answerIncomingLink =
         url: scrub.host(url),
         reason: scrub.token(link.reason),
       });
+
+      if (TOLD.has(link.reason)) {
+        refuse("link-refused");
+      }
 
       return;
     }

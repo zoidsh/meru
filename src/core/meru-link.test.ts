@@ -130,8 +130,7 @@ describe(readIncomingLink, () => {
     [`${open(INBOX)}&url=${encodeURIComponent(INBOX)}`, "query"],
     [`${open(INBOX)}&then=settings`, "query"],
     [`meru://open?link=${encodeURIComponent(INBOX)}`, "query"],
-    // Gmail's sign-out and redirector on its origin, and the pages of other
-    // apps that list none.
+    // Gmail's sign-out and redirector on its origin, and pages no app lists.
     [open("https://mail.google.com/mail/logout?hl=en"), "not-app-path"],
     [
       open("https://mail.google.com/url?q=https://example.com/"),
@@ -146,11 +145,8 @@ describe(readIncomingLink, () => {
       open("https://meet.google.com/linkredirect?dest=https://example.com/"),
       "not-app-path",
     ],
-    [open(CALENDAR), "not-app-path"],
-    [open("https://drive.google.com/drive/my-drive"), "not-app-path"],
     [open("https://docs.google.com/spreadsheets/d/x/edit"), "not-app-path"],
     ["http://mail.google.com/mail/logout?hl=en", "not-app-path"],
-    [CALENDAR, "not-app-path"],
     ["https://drive.google.com/uc?export=download&id=x", "not-app-path"],
     [open("https://example.com/"), "not-google-app"],
     [open("https://evil.example/calendar.google.com/"), "not-google-app"],
@@ -198,6 +194,211 @@ describe(readIncomingLink, () => {
       web: false,
     });
     expect(readIncomingLink(open(INBOX), apps)).toStrictEqual({
+      kind: "refused",
+      reason: "not-google-app",
+    });
+  });
+
+  it("admits on a stand-in's origin the pages its app lists on any of its own", () => {
+    const apps = standInApps({ sheets: "http://127.0.0.1:4001/" });
+
+    expect(
+      readIncomingLink(
+        "http://127.0.0.1:4001/spreadsheets/d/budget2026/edit",
+        apps
+      )
+    ).toStrictEqual({
+      kind: "open",
+      url: "http://127.0.0.1:4001/spreadsheets/d/budget2026/edit",
+      web: true,
+    });
+    expect(
+      readIncomingLink(
+        "http://127.0.0.1:4001/spreadsheets/d/budget2026/export",
+        apps
+      )
+    ).toStrictEqual({ kind: "refused", reason: "not-app-path" });
+  });
+});
+
+describe("the pages each app lets a link from outside open", () => {
+  const DOC = "1aBcD3fGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+  const FOLDER = "0B2WS17qmp9--TGJZdVBjUGEyeFk";
+  const KEY = "0-shared";
+  // An event's id and its calendar's, encoded as Calendar writes them.
+  const EID = "NmJpM2xzcDVhYjZoMmlxMjNmOGY2ZDdzZnIgYW5hQGV4YW1wbGUuY29t";
+  const C = "https://calendar.google.com";
+  const D = "https://drive.google.com";
+  const G = "https://docs.google.com";
+  const M = "https://meet.google.com";
+
+  it.each([
+    // Calendar: its home, its views with dates, an event shared or edited.
+    [`${C}/`, `${C}/`],
+    [`${C}/calendar/`, `${C}/calendar/`],
+    [`${C}/calendar/u/1`, `${C}/calendar/u/1`],
+    [`${C}/calendar/u/0/r`, `${C}/calendar/u/0/r`],
+    [`${C}/calendar/r/week`, `${C}/calendar/r/week`],
+    [
+      `${C}/calendar/u/2/r/month/2026/11/29`,
+      `${C}/calendar/u/2/r/month/2026/11/29`,
+    ],
+    [
+      `${C}/calendar/u/0/r?continue=https://example.com/`,
+      `${C}/calendar/u/0/r`,
+    ],
+    [`${C}/calendar/event?eid=${EID}`, `${C}/calendar/event?eid=${EID}`],
+    [
+      // An invitation's link: its command, token and zone are dropped.
+      `${C}/calendar/event?action=RESPOND&eid=${EID}&rst=1&tok=abc&ctz=Europe/Berlin&hl=en`,
+      `${C}/calendar/event?eid=${EID}`,
+    ],
+    [
+      `${C}/calendar/u/0/r/eventedit/${EID}`,
+      `${C}/calendar/u/0/r/eventedit/${EID}`,
+    ],
+    // Drive: its views, a folder and a file, keeping a shared link's key.
+    [`${D}/`, `${D}/`],
+    [`${D}/drive/`, `${D}/drive/`],
+    [`${D}/drive/u/1/my-drive`, `${D}/drive/u/1/my-drive`],
+    [`${D}/drive/shared-with-me`, `${D}/drive/shared-with-me`],
+    [
+      `${D}/drive/folders/${FOLDER}?usp=sharing`,
+      `${D}/drive/folders/${FOLDER}`,
+    ],
+    [
+      `${D}/drive/u/0/folders/${FOLDER}?resourcekey=${KEY}`,
+      `${D}/drive/u/0/folders/${FOLDER}?resourcekey=${KEY}`,
+    ],
+    [
+      `${D}/file/d/${FOLDER}/view?usp=sharing&resourcekey=${KEY}`,
+      `${D}/file/d/${FOLDER}/view?resourcekey=${KEY}`,
+    ],
+    [`${D}/file/d/${FOLDER}/preview`, `${D}/file/d/${FOLDER}/preview`],
+    // Docs, at a tab and a heading; Forms, which Docs shows.
+    [`${G}/`, `${G}/`],
+    [`${G}/document/u/0/`, `${G}/document/u/0/`],
+    [`${G}/document/d/${DOC}/edit?usp=sharing`, `${G}/document/d/${DOC}/edit`],
+    [
+      `${G}/document/d/${DOC}/edit?tab=t.0#heading=h.gjdgxs`,
+      `${G}/document/d/${DOC}/edit?tab=t.0#heading=h.gjdgxs`,
+    ],
+    [`${G}/document/u/1/d/${DOC}/view`, `${G}/document/u/1/d/${DOC}/view`],
+    [
+      `${G}/document/d/${DOC}/preview#bookmark=x`,
+      `${G}/document/d/${DOC}/preview`,
+    ],
+    [
+      `${G}/forms/d/e/${DOC}/viewform?usp=pp_url&entry.1=x`,
+      `${G}/forms/d/e/${DOC}/viewform`,
+    ],
+    [`${G}/forms/d/${DOC}/edit`, `${G}/forms/d/${DOC}/edit`],
+    // Sheets, at a sheet and a range; Slides, at a slide.
+    ["https://sheets.google.com/", "https://sheets.google.com/"],
+    [
+      `${G}/spreadsheets/d/${DOC}/edit?gid=0#gid=0&range=A1:C10`,
+      `${G}/spreadsheets/d/${DOC}/edit?gid=0#gid=0&range=A1:C10`,
+    ],
+    [`${G}/spreadsheets/u/0/`, `${G}/spreadsheets/u/0/`],
+    ["https://slides.google.com/", "https://slides.google.com/"],
+    [
+      `${G}/presentation/d/${DOC}/edit#slide=id.g1234abc_0_5`,
+      `${G}/presentation/d/${DOC}/edit#slide=id.g1234abc_0_5`,
+    ],
+    // Meet: its home, a meeting by its code or its nickname.
+    [`${M}/`, `${M}/`],
+    [`${M}/abc-defg-hij?authuser=1&hs=122`, `${M}/abc-defg-hij`],
+    [`${M}/lookup/team-standup`, `${M}/lookup/team-standup`],
+    // The parser's own forms of the same page: a host in capitals, the
+    // default port and dot segments resolved.
+    [
+      `https://DOCS.Google.COM:443/document/d/${DOC}/edit`,
+      `${G}/document/d/${DOC}/edit`,
+    ],
+    [`${G}/document/d/${DOC}/export/../edit`, `${G}/document/d/${DOC}/edit`],
+  ])("opens %s as %s", (url, opened) => {
+    expect(read(url)).toStrictEqual({ kind: "open", url: opened, web: true });
+    expect(read(open(url))).toStrictEqual({
+      kind: "open",
+      url: opened,
+      web: false,
+    });
+  });
+
+  it.each([
+    // What signs out, or redirects.
+    `${C}/calendar/logout`,
+    `${D}/drive/logout`,
+    `${G}/document/d/${DOC}/edit/../../../../logout`,
+    `${M}/linkredirect?dest=https://example.com/`,
+    `${G}/url?q=https://example.com/`,
+    `${D}/open?id=${FOLDER}`,
+    // What downloads, exports, publishes, copies, creates or submits.
+    `${D}/uc?export=download&id=${FOLDER}`,
+    `${D}/file/d/${FOLDER}/download`,
+    `${G}/document/d/${DOC}/export?format=pdf`,
+    `${G}/spreadsheets/d/${DOC}/export?format=csv`,
+    `${G}/document/d/${DOC}/copy`,
+    `${G}/document/d/${DOC}/pub`,
+    `${G}/document/create`,
+    `${G}/document/u/0/create?usp=docs_home`,
+    `${G}/forms/d/e/${DOC}/formResponse?entry.1=x`,
+    `${M}/new`,
+    `${C}/calendar/render?action=TEMPLATE&text=Lunch`,
+    `${C}/calendar/r/eventedit`,
+    `${C}/calendar/r/eventedit/copy/${EID}`,
+    // An event link naming no event, or one not of an event's shape.
+    `${C}/calendar/event`,
+    `${C}/calendar/event?eid=a%2F..%2Fb`,
+    `${C}/calendar/event?eid=${EID}&eid=${EID}`,
+    // A path that only begins as an admitted one, or goes on past it.
+    `${C}/calendar/r/weekly`,
+    `${D}/drive/my-drive-extra`,
+    `${G}/document/d/${DOC}/edit/extra`,
+    `${G}/document/d/${DOC}/editx`,
+    `${G}/document/d/${DOC}`,
+    `${M}/abc-defg-hij/extra`,
+    // An id too short, or holding an encoded slash or dots.
+    `${G}/document/d/short/edit`,
+    `${G}/document/d/${DOC}%2F..%2Fexport/edit`,
+    `${D}/file/d/%2E%2E/view`,
+    // Another case than Google writes.
+    `${G}/Document/d/${DOC}/edit`,
+    `${G}/document/d/${DOC}/EDIT`,
+    `${M}/ABC-DEFG-HIJ`,
+    // An account path other than `/u/<n>/`, and Workspace's old one.
+    `${G}/document/u/x/d/${DOC}/edit`,
+    `${G}/a/example.com/document/d/${DOC}/edit`,
+    // A page left out, and the usercontent origins, which serve files.
+    `${G}/spreadsheets/d/${DOC}/htmlview`,
+    `https://docs.usercontent.google.com/document/d/${DOC}/edit`,
+    `https://drive.usercontent.google.com/download?id=${FOLDER}`,
+  ])("refuses %s", (url) => {
+    expect(read(url)).toStrictEqual({
+      kind: "refused",
+      reason: "not-app-path",
+    });
+  });
+
+  it.each([
+    // Hosts no app claims: Google's account pages and redirector, a
+    // look-alike, a trailing dot, another port, credentials, and apps Meru
+    // does not show.
+    "https://accounts.google.com/Logout",
+    "https://myaccount.google.com/",
+    "https://www.google.com/url?q=https://example.com/",
+    "https://www.google.com/calendar/event?eid=x",
+    "https://calendar.google.com.evil.example/calendar/r",
+    "https://docs.google.com./document/u/0/",
+    "https://meet.google.com:8443/abc-defg-hij",
+    "https://ana@meet.google.com/abc-defg-hij",
+    "https://chat.google.com/",
+    "https://keep.google.com/",
+    "https://contacts.google.com/",
+    "https://photos.google.com/",
+    "https://forms.gle/abc",
+  ])("refuses %s, which no app claims", (url) => {
+    expect(read(url)).toStrictEqual({
       kind: "refused",
       reason: "not-google-app",
     });

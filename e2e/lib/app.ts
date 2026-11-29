@@ -841,8 +841,8 @@ export const test = base.extend<AppFixtures, WorkerFixtures>({
           args: launchArgs(userDataDir),
           env: {
             ...env,
-            ...added,
             MERU_TEST_APP_URLS: standIn.appUrls,
+            ...added,
             ...(display && { DISPLAY: display }),
           },
         });

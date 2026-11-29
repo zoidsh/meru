@@ -18,8 +18,8 @@ import { revealWindow } from "../windows.ts";
 
 /**
  * What a `meru://` or web link from outside does: a message shown as a
- * notification's click shows it, or a view of Gmail opened in its tab as a
- * link of a page of no app opens, its window brought forward.
+ * notification's click shows it, or an app's page opened in a tab as a link
+ * of a page of no app opens, its window brought forward.
  */
 export const wireMeruLinks = ({
   background,
@@ -131,6 +131,10 @@ export const wireMeruLinks = ({
     unknownAccount: () => {
       revealWindow(shell.window, background);
       overlays.open({ kind: "toast", message: "link-account-missing" });
+    },
+    cannotOpen: () => {
+      revealWindow(shell.window, background);
+      overlays.open({ kind: "toast", message: "link-refused" });
     },
     log,
   });

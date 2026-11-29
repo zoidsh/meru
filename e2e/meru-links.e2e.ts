@@ -21,7 +21,14 @@ import {
   test,
 } from "./lib/app.ts";
 import { launchWithMail, profileTab } from "./lib/settings.ts";
-import { STAND_IN_TITLE, listing } from "./lib/stand-in.ts";
+import {
+  CALENDAR_EVENT_PATH,
+  CALENDAR_TITLE,
+  DOCS_FILE_PATH,
+  DOCS_TITLE,
+  STAND_IN_TITLE,
+  listing,
+} from "./lib/stand-in.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 
 const HOME_ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
@@ -150,14 +157,18 @@ test("a Meru link for an account no profile is signed in to opens nothing and sa
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
 });
 
-test("an open link and a web link to a view of Gmail show it in the profile's Gmail, and a link that signs out, redirects or names another app opens nothing anywhere", async ({
+test("an open link and a web link to a view of Gmail show it in the profile's Gmail, and a link that signs out, redirects, downloads, copies or names a page no app lists opens nothing anywhere, saying so once", async ({
   launchApp,
   spawnApp,
   userDataDir,
   standIn,
 }) => {
-  const { app } = await launchSignedIn(launchApp, userDataDir, standIn);
-  const week = `${standIn.calendarUrl}r/week`;
+  const { app, overlay } = await launchSignedIn(
+    () => launchApp({ MERU_TEST_APP_URLS: standIn.appUrlsWithDocs }),
+    userDataDir,
+    standIn
+  );
+  const doc = `${standIn.docsUrl}${DOCS_FILE_PATH.slice(1)}`;
   const before = await tabsOf(userDataDir, "home");
   const workBefore = await tabsOf(userDataDir, "work");
   const windows = app.windows().length;
@@ -166,9 +177,13 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
     openLink(`${standIn.url}mail/logout?hl=en`),
     openLink(`${standIn.url}url?q=https://example.com/`),
     `${standIn.url}url?q=https://example.com/`,
-    // Another app's page, until a tab's navigations are guarded.
-    openLink(week),
-    week,
+    // Other apps' pages no list holds: a new event drafted from the link,
+    // an export, a copy, a download and Meet's redirector.
+    openLink(`${standIn.calendarUrl}calendar/render?action=TEMPLATE&text=x`),
+    doc.replace("/edit", "/export?format=pdf"),
+    openLink(doc.replace("/edit", "/copy")),
+    `${standIn.driveUrl}uc?export=download&id=x`,
+    `${standIn.meetUrl}linkredirect?dest=https://example.com/`,
     // Google's Add another account, a site Meru does not show, a link inside
     // a link and a command of Meru's.
     openLink(new URL("/AddSession", standIn.signInUrl).href),
@@ -192,6 +207,13 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
       )
     )
     .toBe(hostile.length);
+  // One notice for them all, however many came; a malformed or unknown
+  // Meru link among them says nothing.
+  await expect(
+    overlay
+      .getByRole("region", { name: "Notifications" })
+      .getByText("Meru couldn't open that link.", { exact: true })
+  ).toHaveCount(1);
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
   expect(await gmailUrls(app, standIn, "work")).toStrictEqual([standIn.url]);
   expect(await tabsOf(userDataDir, "home")).toStrictEqual(before);
@@ -219,6 +241,46 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
     .toStrictEqual([`${standIn.url}mail/u/1/#sent`]);
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
   expect(await tabsOf(userDataDir, "work")).toStrictEqual(workBefore);
+  expect(await readOpenedExternally(app)).toStrictEqual([]);
+});
+
+test("a Calendar event link opens in a Calendar tab of the profile its address names, and a Docs file link in a Docs tab of the selected one, each without the parameters its page does not keep", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, shell } = await launchSignedIn(
+    () => launchApp({ MERU_TEST_APP_URLS: standIn.appUrlsWithDocs }),
+    userDataDir,
+    standIn
+  );
+  const event = `${standIn.calendarUrl}${CALENDAR_EVENT_PATH.slice(1)}?eid=NmJpM2xzcDVhYjZo`;
+  const doc = `${standIn.docsUrl}${DOCS_FILE_PATH.slice(1)}`;
+
+  await openUrl(
+    app,
+    `meru://work@example.com/open?url=${encodeURIComponent(`${event}&action=RESPOND&rst=1`)}`
+  );
+  await expect
+    .poll(() => tabsOf(userDataDir, "work"))
+    .toStrictEqual([`calendar ${event}`]);
+  await expect(profileTab(shell, "Work")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await expect(
+    shell.getByRole("tab", { name: CALENDAR_TITLE })
+  ).toHaveAttribute("aria-selected", "true");
+
+  await openUrl(app, `${doc}?usp=sharing`);
+  await expect
+    .poll(() => tabsOf(userDataDir, "work"))
+    .toStrictEqual([`calendar ${event}`, `docs ${doc}`]);
+  await expect(shell.getByRole("tab", { name: DOCS_TITLE })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  expect(await tabsOf(userDataDir, "home")).toStrictEqual([]);
   expect(await readOpenedExternally(app)).toStrictEqual([]);
 });
 
@@ -264,6 +326,17 @@ test("without Meru Pro a Meru link and a web link open nothing, each saying so i
       exact: true,
     })
   ).toBeVisible();
+
+  // Another app's page, which the free version's Gmail alone cannot show,
+  // reads the same, once the first notice has gone from the region, as a
+  // replaced notice stays a moment while it leaves.
+  const meruLinksPro = notices.getByText("Opening Meru links needs Meru Pro.", {
+    exact: true,
+  });
+
+  await expect(meruLinksPro).toHaveCount(0);
+  await openUrl(app, openLink(`${standIn.calendarUrl}calendar/r/week`));
+  await expect(meruLinksPro).toBeVisible();
 
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
 });

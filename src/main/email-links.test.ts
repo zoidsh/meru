@@ -14,7 +14,7 @@ import type {
   SessionWindowOptions,
 } from "#platform/content-view.ts";
 
-import type { AskProfile, ProRefusal } from "./email-links.ts";
+import type { AskProfile, LinkRefusal } from "./email-links.ts";
 import {
   answerIncomingLink,
   chooseProfile,
@@ -101,7 +101,7 @@ const answering = ({
   const composed: [string, string][] = [];
   const opened: MeruLinkTarget[] = [];
   const logs: string[] = [];
-  const toasts: ProRefusal[] = [];
+  const toasts: LinkRefusal[] = [];
   const { question, asked } = fakeQuestion(answer);
   const answer_ = answerIncomingLink({
     can: (capability: Capability) => pro.includes(capability),
@@ -165,19 +165,27 @@ describe(answerIncomingLink, () => {
     expect(asked).toStrictEqual([]);
   });
 
-  it("drops any link it cannot act on, logging its scheme or site and why alone", async () => {
-    const { answer, composed, opened, logs, refused } = answering({ pro: [] });
+  it("drops any link it cannot act on, logging its scheme or site and why alone, and tells the person of one that names a page Meru does not open", async () => {
+    const { answer, composed, opened, logs, toasts } = answering({ pro: [] });
 
     await answer("https://example.com/private?token=1");
     await answer(`mailto:a@example.com\nbcc:b@example.com`);
     await answer("meru://ana@example.com/settings");
     await answer("ftp://example.com/");
     await answer("https://mail.google.com/mail/logout?hl=en");
-    await answer("https://calendar.google.com/calendar/r/week");
+    await answer(
+      "https://calendar.google.com/calendar/render?action=TEMPLATE&text=x"
+    );
 
     expect(composed).toStrictEqual([]);
     expect(opened).toStrictEqual([]);
-    expect(refused()).toBe(0);
+    // Before Meru Pro is asked, so a link that would open nothing never
+    // offers an upgrade.
+    expect(toasts).toStrictEqual([
+      "link-refused",
+      "link-refused",
+      "link-refused",
+    ]);
     expect(logs).toStrictEqual([
       'incoming-link-refused url="another site" reason=not-google-app',
       "incoming-link-refused url=mailto: reason=malformed",

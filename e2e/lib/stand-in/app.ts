@@ -34,7 +34,10 @@ import {
 } from "./gmail-page.ts";
 import { PAGE_MENU_PAGE, PAGE_MENU_PATH } from "./page-menu.ts";
 import {
+  CALENDAR_EVENT_PATH,
   CALENDAR_TITLE,
+  DOCS_FILE_PATH,
+  DOCS_TITLE,
   DRIVE_TITLE,
   FIND_LINE,
   FIND_MOVES,
@@ -106,6 +109,13 @@ export interface StandIn {
   releaseDownload: (file: DownloadFile) => void;
   /** What the app is given as `MERU_TEST_APP_URLS`. */
   appUrls: string;
+  /**
+   * Where the Docs stand-in is. Only `appUrlsWithDocs` names it, so the Docs
+   * tabs other tests seed claim nothing and keep their titles.
+   */
+  docsUrl: string;
+  /** `appUrls` with Docs at `docsUrl`, for a launch to be given instead. */
+  appUrlsWithDocs: string;
   /** The `Cookie` header of each request for the Gmail stand-in, in order. */
   cookieHeaders: string[];
   /** The same for the sign-in pop-up the Gmail stand-in opens. */
@@ -372,6 +382,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     return {
       "/": body,
       [NEXT_WEEK_PATH]: body,
+      [CALENDAR_EVENT_PATH]: body,
       [FRAME_PATH]: page("Frame", "<p>Notes</p>"),
       [PAGE_MENU_PATH]: PAGE_MENU_PAGE,
     };
@@ -383,6 +394,10 @@ export const startStandIn = async (): Promise<StandIn> => {
     }),
     current,
     downloadFiles.answer
+  );
+  const docs = await listen(
+    () => ({ [DOCS_FILE_PATH]: page(DOCS_TITLE, "") }),
+    current
   );
   const meet = await listen(
     () => ({
@@ -411,6 +426,14 @@ export const startStandIn = async (): Promise<StandIn> => {
     signIn: signInServer.url(),
   };
 
+  const appUrls = {
+    gmail: gmail.url(),
+    calendar: calendar.url(),
+    drive: drive.url(),
+    meet: meet.url(),
+    signIn: signInServer.url(),
+  };
+
   return {
     url: gmail.url(),
     calendarUrl: calendar.url(),
@@ -422,13 +445,9 @@ export const startStandIn = async (): Promise<StandIn> => {
     releaseDownload: downloadFiles.release,
     popupUrl: `${signInServer.url()}${POPUP_PATH.slice(1)}`,
     signInUrl: `${signInServer.url()}${SIGN_IN_PATH.slice(1)}`,
-    appUrls: JSON.stringify({
-      gmail: gmail.url(),
-      calendar: calendar.url(),
-      drive: drive.url(),
-      meet: meet.url(),
-      signIn: signInServer.url(),
-    }),
+    appUrls: JSON.stringify(appUrls),
+    docsUrl: docs.url(),
+    appUrlsWithDocs: JSON.stringify({ ...appUrls, docs: docs.url() }),
     get cookieHeaders() {
       return gmail.requests.map((request) => request.cookie);
     },
@@ -496,6 +515,7 @@ export const startStandIn = async (): Promise<StandIn> => {
         calendar.stop(),
         drive.stop(),
         meet.stop(),
+        docs.stop(),
         signInServer.stop(),
       ]);
     },

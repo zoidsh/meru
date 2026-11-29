@@ -62,6 +62,9 @@ const setup = ({
     unknownAccount: () => {
       done.push("unknown account");
     },
+    cannotOpen: () => {
+      done.push("cannot open");
+    },
     log: recordInto(logs),
   });
 
@@ -115,6 +118,43 @@ describe(createMeruLinks, () => {
     expect(done).toStrictEqual([`tab home gmail ${INBOX}`]);
   });
 
+  it("opens another app's page in a tab of that app, in the profile the address names", async () => {
+    const { open, done } = setup();
+    const event = "https://calendar.google.com/calendar/event?eid=abc123";
+
+    await open({
+      kind: "open",
+      url: event,
+      web: false,
+      address: "ana@example.com",
+    });
+
+    expect(done).toStrictEqual([`tab home calendar ${event}`]);
+  });
+
+  it("opens nothing, saying so, for an app the person sends to the default browser, which may be Meru itself", async () => {
+    const { open, done, logs } = setup({
+      route: (url) =>
+        routeWindowOpen(url, {
+          signInOrigins: SIGN_IN_ORIGINS,
+          apps: APPS,
+          openerApp: "",
+          opening: { openAppsInMeru: true, appsInDefaultBrowser: ["calendar"] },
+        }),
+    });
+
+    await open({
+      kind: "open",
+      url: "https://calendar.google.com/calendar/r/week",
+      web: true,
+    });
+
+    expect(done).toStrictEqual(["cannot open"]);
+    expect(logs).toStrictEqual([
+      "meru-link-refused reason=system-browser url=calendar.google.com",
+    ]);
+  });
+
   it.each([
     // The default browser may be Meru itself.
     [{ kind: "system-browser", url: INBOX }, "system-browser"],
@@ -123,13 +163,13 @@ describe(createMeruLinks, () => {
     [{ kind: "download" }, "download"],
     [{ kind: "deny" }, "deny"],
   ] as const)(
-    "never follows a %o route from outside: no browser, profile, window or download",
+    "never follows a %o route from outside, saying so: no browser, profile, window or download",
     async (route, reason) => {
       const { open, done, logs } = setup({ route: () => route });
 
       await open({ kind: "open", url: INBOX, web: true });
 
-      expect(done).toStrictEqual([]);
+      expect(done).toStrictEqual(["cannot open"]);
       expect(logs).toStrictEqual([
         `meru-link-refused reason=${reason} url=mail.google.com`,
       ]);

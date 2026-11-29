@@ -25,6 +25,7 @@ export const TOAST_MESSAGES = [
   "meru-links-pro",
   "web-links-pro",
   "link-account-missing",
+  "link-refused",
   "screen-source-gone",
   ...DOWNGRADE_TOASTS,
   "license-refused",

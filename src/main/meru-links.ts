@@ -26,6 +26,8 @@ export interface MeruLinkDeps {
   openTab: (profileId: string, app: App, url: string) => Promise<unknown>;
   /** Tells the person no profile's address matches the link's. */
   unknownAccount: () => void;
+  /** Tells the person the link opens nothing. */
+  cannotOpen: () => void;
   log: Log;
 }
 
@@ -45,6 +47,7 @@ export const createMeruLinks = ({
   route,
   openTab,
   unknownAccount,
+  cannotOpen,
   log,
 }: MeruLinkDeps) => {
   /** The profile the link is for: by its address, else the selected one. */
@@ -90,6 +93,7 @@ export const createMeruLinks = ({
         reason: scrub.token(routed.kind),
         url: scrub.host(link.url),
       });
+      cannotOpen();
     }
   };
 };

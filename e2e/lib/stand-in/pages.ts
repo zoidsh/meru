@@ -63,6 +63,14 @@ export const POPOUT_SIZE = { width: 640, height: 480 };
 /** Where the Calendar stand-in's link to its next week goes. */
 export const NEXT_WEEK_PATH = "/week/2";
 
+/** Calendar's page of an event, which a link from outside may open. */
+export const CALENDAR_EVENT_PATH = "/calendar/event";
+
+export const DOCS_TITLE = "Docs stand-in";
+
+/** A document's page on the Docs stand-in, as a shared link names one. */
+export const DOCS_FILE_PATH = "/document/d/plan2026q4notesAbCdEf/edit";
+
 /** Where the Calendar stand-in's link to Gmail goes, after Gmail's URL. */
 export const GMAIL_LINK_HASH = "#inbox/from-calendar";
 

@@ -110,6 +110,11 @@ export const Toast = ({
       comment:
         "Short notice at the foot of the window when a Meru link clicked outside Meru names an email account Meru cannot match to a profile (none signed in to it, or its profile turned off or not checking mail), so nothing opens; at most two lines of a narrow notice",
     }),
+    "link-refused": t({
+      message: "Meru couldn't open that link.",
+      comment:
+        "Short notice at the foot of the window when a link clicked outside Meru (a web link sent to Meru as the default browser, or a Meru link) names a page Meru does not open, such as a Google sign-out, a download or a site other than Google's apps, so nothing opens; at most two lines of a narrow notice",
+    }),
     "screen-source-gone": t({
       message: "That window is no longer open.",
       comment:

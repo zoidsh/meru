@@ -154,6 +154,28 @@ describe(createOverlays, () => {
     vi.useRealTimers();
   });
 
+  it("shows a toast once however often it is opened while it shows, as a burst of refused links opens it, closing at its first time", () => {
+    vi.useFakeTimers();
+
+    const { overlays, events } = setup();
+
+    for (let link = 0; link < 10; link += 1) {
+      overlays.open({ kind: "toast", message: "link-refused" });
+      vi.advanceTimersByTime(TOAST_DURATION / 20);
+    }
+
+    vi.advanceTimersByTime(TOAST_DURATION / 2);
+
+    expect(events).toStrictEqual([
+      "bounds 100",
+      "show",
+      "shell told toast",
+      "hide",
+      "shell told closed",
+    ]);
+    vi.useRealTimers();
+  });
+
   it.each(["email-links-pro", "message-sent"] as const)(
     "keeps a toast with a button (%s) past a plain one's time, closing it at its own",
     (message) => {
