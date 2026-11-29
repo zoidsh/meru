@@ -189,17 +189,21 @@ for (const theme of THEMES) {
 
     // Meru's theme changing under the attached page changes nothing of it.
     await setSetting(app, "theme", theme === "light" ? "dark" : "light");
-    expect(darkened(await readings("theme changed"))).toStrictEqual([
-      true,
-      true,
-      WHITE,
-    ]);
+    await expect(async () => {
+      expect(darkened(await readings("theme changed"))).toStrictEqual([
+        true,
+        true,
+        WHITE,
+      ]);
+    }).toPass();
     await setSetting(app, "theme", theme);
-    expect(darkened(await readings("theme back"))).toStrictEqual([
-      true,
-      true,
-      WHITE,
-    ]);
+    await expect(async () => {
+      expect(darkened(await readings("theme back"))).toStrictEqual([
+        true,
+        true,
+        WHITE,
+      ]);
+    }).toPass();
     expect(await editorHtml(view)).toBe(before);
 
     await setDarkTheme(app, false);

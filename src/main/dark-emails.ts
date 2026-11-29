@@ -46,10 +46,11 @@ interface Page {
   /** Whether the document last committed is one to darken. */
   committed: boolean;
   /**
-   * Whether the page is on such a document and heading nowhere else: false
-   * from the start of a navigation off it until the page settles again.
+   * Whether a navigation off Gmail's origin is on its way: from its start
+   * until a document off Gmail commits or the page fails or stops loading. A
+   * Gmail document committing meanwhile is an older navigation's.
    */
-  darkable: boolean;
+  heading: boolean;
   /** The sheet the document holds or is being given, none before. */
   sheet: Sheet | undefined;
 }
@@ -202,7 +203,7 @@ export const createDarkEmails = ({
   };
 
   const settle = (webContentsId: number, page: Page) => {
-    if (page.darkable && wanted(page)) {
+    if (page.committed && !page.heading && wanted(page)) {
       darken(webContentsId, page);
     } else {
       undarken(webContentsId, page);
@@ -220,21 +221,26 @@ export const createDarkEmails = ({
       // A new document holds no sheet of ours.
       page.sheet = undefined;
       page.committed = darkens(page, event.url);
-      page.darkable = page.committed;
+
+      if (!parse(event.url)) {
+        page.heading = false;
+      }
+
       settle(webContentsId, page);
     } else if (event.kind === "leaving") {
-      if (!parse(event.url)) {
-        page.darkable = false;
+      page.heading = !parse(event.url);
+
+      if (page.heading) {
         undarken(webContentsId, page);
       }
     } else if (event.kind === "failed") {
       // Its error page commits with no "navigated", even on Gmail's origin.
       page.committed = false;
-      page.darkable = false;
+      page.heading = false;
       undarken(webContentsId, page);
     } else if (event.kind === "stopped") {
       // A navigation off Gmail that never committed, such as a download.
-      page.darkable = page.committed;
+      page.heading = false;
       settle(webContentsId, page);
     } else if (page.attached) {
       page.attached = false;
@@ -266,7 +272,7 @@ export const createDarkEmails = ({
           stop,
           attached: false,
           committed: false,
-          darkable: false,
+          heading: false,
           sheet: undefined,
         });
       }

@@ -325,6 +325,34 @@ describe(createDarkEmails, () => {
     expect(fake.page(1).attaches).toBe(1);
   });
 
+  it("stays let go when an older navigation commits on Gmail while one to sign-in is on its way, so sign-in commits unattached", async () => {
+    const context = setup();
+    const { fake } = context;
+    await darkTab(context);
+
+    const page = fake.page(1);
+    const { listener } = page;
+
+    // Electron finishes a committing navigation after a newer one started.
+    listener?.({ kind: "leaving", url: INBOX });
+    listener?.({ kind: "leaving", url: SIGN_IN });
+    listener?.({ kind: "navigated", url: INBOX });
+    await settled();
+
+    expect(page.attached).toBeFalsy();
+
+    page.url = SIGN_IN;
+    page.commits.push({ url: SIGN_IN, attached: page.attached });
+    listener?.({ kind: "navigated", url: SIGN_IN });
+    await settled();
+
+    expect(page.commits.at(-1)).toStrictEqual({
+      url: SIGN_IN,
+      attached: false,
+    });
+    expect(page.attaches).toBe(1);
+  });
+
   it("attaches again when a navigation off Gmail never commits, as a download's does", async () => {
     const context = setup();
     const { fake } = context;
