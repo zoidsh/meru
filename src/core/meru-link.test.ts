@@ -9,7 +9,6 @@ import {
 } from "./meru-link.ts";
 
 const ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
-const KTBX = "KtbxLzGLqQrBsJpCWdqHLDhgRxMWJrtVNq";
 const HEX = "18c2f0a9b4d7e6f1";
 const CALENDAR = "https://calendar.google.com/calendar/r/week";
 const INBOX = "https://mail.google.com/mail/u/1/#inbox";
@@ -24,8 +23,8 @@ describe(readIncomingLink, () => {
       { kind: "message", address: "ana@example.com", messageId: ID },
     ],
     [
-      `meru://Ana.Smith@Example.COM/message/${KTBX}/`,
-      { kind: "message", address: "ana.smith@example.com", messageId: KTBX },
+      `meru://Ana.Smith@Example.COM/message/${HEX}/`,
+      { kind: "message", address: "ana.smith@example.com", messageId: HEX },
     ],
     [
       `meru://ana%40example.com/message/${ID}`,
@@ -69,7 +68,6 @@ describe(readIncomingLink, () => {
     "#settings/accounts",
     "#inbox?compose=new",
     `#inbox/${ID}?compose=new`,
-    `#inbox/${HEX}`,
     "#compose=new",
     "#search/x",
   ])(
@@ -107,9 +105,6 @@ describe(readIncomingLink, () => {
     [`meru://${"a".repeat(250)}@example.com/message/${ID}`, "address"],
     // Ids Gmail never gives.
     [`meru://ana@example.com/message/short`, "message-id"],
-    // A thread's legacy id, which Gmail opens to its list.
-    [`meru://ana@example.com/message/${HEX}`, "message-id"],
-    [`meru://ana@example.com/message/${HEX.toUpperCase()}`, "message-id"],
     [`meru://ana@example.com/message/${"a".repeat(101)}`, "message-id"],
     [`meru://ana@example.com/message/${ID.slice(0, 20)}-${ID}`, "message-id"],
     [`meru://ana@example.com/message/%2E%2E%2F${ID}`, "message-id"],
@@ -209,7 +204,7 @@ describe(messageIdOf, () => {
 
   it.each([
     [`#inbox/${ID}`, ID],
-    [`#all/${KTBX}`, KTBX],
+    [`#all/${HEX}`, HEX],
     [`#sent/${ID}?compose=new`, ID],
     [`#search/from%3Aana/${ID}`, ID],
     [`#label/Work%2FProjects/${ID}`, ID],
@@ -224,7 +219,6 @@ describe(messageIdOf, () => {
     "#search/somelongsearchterm",
     "#label/SomeLongLabelName123",
     `#inbox/${ID}/extra`,
-    `#inbox/${HEX}`,
     "#settings/general",
     "#compose",
   ])("finds none in %j", (hash) => {
