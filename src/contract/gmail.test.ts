@@ -59,6 +59,7 @@ describe("the health report's schema", () => {
       darkPaneText: "absent",
       darkCompose: "absent",
       darkReply: "absent",
+      darkComposePills: "absent",
       darkComposeText: "absent",
       darkComposePaint: "absent",
       editorCard: "absent",

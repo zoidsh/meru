@@ -12,6 +12,7 @@ import {
   SIGN_IN_TITLE,
   openDarkThread,
   pickGmailTheme,
+  pillNames,
 } from "./lib/stand-in.ts";
 
 /** Names of the white swatches the tests put in the page, as a person reads them. */
@@ -134,6 +135,15 @@ const debuggerAttached = (app: ElectronApplication, url: string) =>
 const DARK_BELOW = 64;
 
 const WHITE = 255;
+
+/** Gmail's raised surface, `DARK.raised`. */
+const RAISED = 51;
+
+/** Gmail's surface, `DARK.surface`. */
+const SURFACE = 44;
+
+/** A sprite's `rgb(68, 68, 68)` inverted. */
+const INVERTED = 187;
 
 const CLEAR = "rgba(0, 0, 0, 0)";
 
@@ -317,6 +327,48 @@ test("follows Gmail's theme picker, which applies a pick after the press, both w
     .poll(() => debuggerAttached(app, standIn.url), { timeout: 1500 })
     .toBe(true);
   expect(await paneBackground()).toBe(CLEAR);
+});
+
+test("darkens the light pills of a reply and the docked compose, inverts their icons and the reply header's, and keeps the stuck Send bar's backdrop opaque", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const grey = (target: Locator) => paintedGrey(app, view, target);
+  const reply = pillNames("reply");
+  const docked = pillNames("docked");
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect
+    .poll(() => grey(view.getByRole("toolbar", { name: reply.toolbar })))
+    .toBe(RAISED);
+
+  const readings = {
+    pills: [
+      await grey(view.getByRole("toolbar", { name: docked.toolbar })),
+      await grey(view.getByRole("group", { name: reply.undo })),
+      await grey(view.getByRole("group", { name: docked.undo })),
+      await grey(view.getByRole("button", { name: DARK_PARTS.trimmed })),
+    ],
+    icons: [
+      await grey(view.getByRole("img", { name: reply.bold })),
+      await grey(view.getByRole("img", { name: docked.bold })),
+      await grey(view.getByRole("img", { name: DARK_PARTS.replyType })),
+      await grey(view.getByRole("img", { name: DARK_PARTS.replyPopOut })),
+    ],
+    backdrop: await grey(view.getByRole("img", { name: DARK_PARTS.backdrop })),
+    recipients: await view
+      .getByText(DARK_PARTS.recipients)
+      .evaluate((element) => getComputedStyle(element).color),
+  };
+
+  expect(readings).toStrictEqual({
+    pills: [RAISED, RAISED, RAISED, RAISED],
+    icons: [INVERTED, INVERTED, INVERTED, INVERTED],
+    backdrop: SURFACE,
+    recipients: "rgba(255, 255, 255, 0.7)",
+  });
 });
 
 test("attaches nothing while Gmail is light, the switch on", async ({

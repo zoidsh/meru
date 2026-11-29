@@ -35,6 +35,7 @@ export const HOOK_NAMES = [
   "darkPaneText",
   "darkCompose",
   "darkReply",
+  "darkComposePills",
   "darkComposeText",
   "darkComposePaint",
   "editorCard",
@@ -142,6 +143,8 @@ const DARK_TEXT = {
     secondary: parts(DOCKED, [".gO", ".aB"]),
     divider: parts(DOCKED, [".aoD"]),
     icon: parts(DOCKED, ["svg.aoH"]),
+    // The reply's header: its type button and the line of its recipients.
+    reply: parts(PANE, ["table.IG .J-JN-M-I.Un", "table.IG .oL.aDm"]),
   },
   menu: {
     primary: parts(MENU, [".J-N-Jz", ".VO", ".a21", ".Q2", ".ST"]),
@@ -157,9 +160,26 @@ const DARK_TEXT = {
 /** What paints over or through what it holds, rather than colouring text. */
 const DARK_PAINT = {
   compose: {
-    sprite: [DOCKED, PANE].flatMap((surface) =>
-      parts(surface, [".btC .aaA", ".btC .og", ".btC .J-JN-M-I-JG"])
-    ),
+    sprite: [
+      ...[DOCKED, PANE].flatMap((surface) =>
+        parts(surface, [
+          ".btC .aaA",
+          ".btC .og",
+          ".btC .J-JN-M-I-JG",
+          // The formatting bar's.
+          ".aX .J-Z .aaA",
+          ".aX .J-Z .J-Z-M-I-JG",
+          // The trimmed content's chip.
+          ".qz .et img.ajT",
+        ])
+      ),
+      // The reply type's and the pop-out's, in the reply's header.
+      ...parts(PANE, [
+        "table.IG img.mL",
+        "table.IG .J-JN-M-I-JG",
+        "table.IG span.Sz.SB",
+      ]),
+    ],
   },
   menu: {
     hover: parts(MENU, [".J-N-JT"]),
@@ -174,16 +194,28 @@ const PANE_SURFACE = {
   // the pane's own colour, opaque, as Gmail's white is.
   stickyBar: parts(PANE, [".btDi4d"]),
   // The white around a reply's own card.
-  bars: parts(PANE, [".nr.wR", ".aC2"]),
+  bars: parts(PANE, [".nr.wR"]),
   // The reply's Send bar, once it sticks to the bottom, opaque as the strip
   // below it, which hides what scrolls beneath; Gmail draws its white 8 px
   // wider than the reply's card, as a pseudo-element, unseen on its white pane.
   sendBar: parts(PANE, [".aDj.ahe"]),
-  belowSendBar: parts(PANE, [".aC3"]),
+  // Behind the Send bar, from its top to past the pane, and the strip below
+  // it once it sticks, which hide the reply's text scrolled beneath.
+  belowSendBar: parts(PANE, [".aC2", ".aC3"]),
 } as const;
 
 /** A reply inline in a thread: its card, its header row and the frame around its editor. */
 const REPLY_SURFACE = parts(PANE, ["td.I5", "table.IG", ".qz"]);
+
+/**
+ * Gmail's light pills in a reply and the docked compose: the formatting bar,
+ * the undo and redo pill and the trimmed content's chip. `.Bswxkd` reads as
+ * a generated class, which nothing steadier around it names, so it is
+ * fragile.
+ */
+const COMPOSE_PILLS = [DOCKED, PANE].flatMap((surface) =>
+  parts(surface, ['.aX .J-Z[role="toolbar"]', ".Bswxkd", ".qz .et .ajR"])
+);
 
 const COMPOSE_SURFACE = {
   window: parts(DOCKED, [".aaZ"]),
@@ -294,6 +326,12 @@ export const HOOKS: readonly Hook[] = [
     anchors: REPLY_SURFACE,
     requiredIn: [],
     witness: `${PANE} [data-compose-id]`,
+  },
+  {
+    name: "darkComposePills",
+    scope: "surface",
+    anchors: COMPOSE_PILLS,
+    requiredIn: [],
   },
   {
     name: "darkComposeText",
@@ -737,6 +775,10 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
     }),
     paint("darkComposeText", DARK_TEXT.compose.primary, TEXT),
     paint("darkComposeText", DARK_TEXT.compose.secondary, SECONDARY),
+    paint("darkComposeText", DARK_TEXT.compose.reply, SECONDARY),
+    paint("darkComposePills", undefined, {
+      "background-color": DARK.raised,
+    }),
     paint("darkComposePaint", DARK_PAINT.compose.sprite, SPRITE),
     paint("darkComposeText", DARK_TEXT.compose.divider, DIVIDER),
     paint("darkComposeText", DARK_TEXT.compose.icon, ICON),

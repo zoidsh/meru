@@ -44,8 +44,9 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
     <span class="ams" role="link">Reply</span><svg class="aoH"></svg>
     <div class="btDi4d"><div class="nr wR"></div><div class="aC2"></div>
       <div data-compose-id="r1"><table><tr><td class="I5">
-        <table class="IG"><tr><td><span>To</span></td></tr></table>
-        <div class="qz aiL"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table></div>
+        <table class="IG"><tr><td><div class="J-JN-M-I Un"><img class="mL"><div class="J-JN-M-I-JG"></div></div><span class="oL aDm">To</span><span class="Sz SB"></span></td></tr></table>
+        <div class="qz aiL"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table><div class="et"><div class="ajR" role="button"><img class="ajT"></div></div></div>
+        <div class="aX"><div class="J-Z" role="toolbar"><div class="aaA"></div><div class="J-Z-M-I-JG"></div></div></div><div class="Bswxkd"></div>
       </td></tr></table><div class="aDj ahe"><table><tr class="btC"><td><div class="aaA"></div><div class="og"></div><div class="J-JN-M-I-JG"></div></td></tr></table><div class="aC3"></div></div></div>
     </div>
   </div></div>
@@ -54,7 +55,8 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
     <div class="aaZ"><div data-compose-id="c1">
       <div class="aGb"><label class="gO">To</label><span class="aB">Cc</span><input class="agP"><input class="aoT"></div>
       <div class="az2"><div class="J-JN-M-I-Jm"><span>From</span></div></div>
-      <div class="qz"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table></div>
+      <div class="qz"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table><div class="et"><div class="ajR" role="button"><img class="ajT"></div></div></div>
+      <div class="aX"><div class="J-Z" role="toolbar"><div class="aaA"></div><div class="J-Z-M-I-JG"></div></div></div><div class="Bswxkd"></div>
       <div class="aDj"><table><tr class="btC"><td><div class="aaA"></div><div class="og"></div><div class="J-JN-M-I-JG"></div></td></tr></table></div>
       <div class="aoD"></div><svg class="aoH"></svg>
     </div></div>
