@@ -81,9 +81,7 @@ export const GmailPage = () => {
             aria-labelledby={ids.label}
             aria-describedby={ids.description || undefined}
             onCheckedChange={(checked) => {
-              // TypeScript no longer splits a key of this many switches into
-              // one change apiece; every one of them takes a boolean.
-              write({ key, value: checked } as SettingChange);
+              write(checked ? { key, value: true } : { key, value: false });
             }}
           />
         )}
