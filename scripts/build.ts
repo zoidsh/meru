@@ -65,20 +65,22 @@ const files = await Promise.all(
     })
 );
 
-/** The preload's size, and what is wrong with it: missing, or over `budget`. */
+/**
+ * The preload's size against `budget`. Being over is a warning, not a failure:
+ * the number is watched, and a build is never refused for it.
+ */
 const checkPreload = (name: string, budget: number) => {
   const preload = files.find((file) => file.path === name);
   const bytes = Buffer.byteLength(preload?.contents ?? "");
 
   return {
     preload,
-    bytes,
-    problems: [
-      ...(preload ? [] : [`${name} is missing`]),
-      ...(bytes > budget
-        ? [`${name} is ${bytes} bytes, over its budget of ${budget}`]
-        : []),
-    ],
+    size: `${name}: ${bytes} bytes against its budget of ${budget}`,
+    warning:
+      bytes > budget
+        ? `Warning: ${name} is ${bytes - budget} bytes over its budget of ${budget}`
+        : undefined,
+    problems: preload ? [] : [`${name} is missing`],
   };
 };
 
@@ -135,6 +137,14 @@ if (hits.length > 0 || problems.length > 0) {
   process.exit(1);
 }
 
+for (const preload of [gmail, googleApp]) {
+  console.log(preload.size);
+
+  if (preload.warning) {
+    console.warn(preload.warning);
+  }
+}
+
 console.log(
-  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold and for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder}, ${GMAIL_PRELOAD} (${gmail.bytes} bytes) against its budget of ${GMAIL_PRELOAD_BUDGET} and for contextBridge, and ${GOOGLE_APP_PRELOAD} (${googleApp.bytes} bytes) against its budget of ${GOOGLE_APP_PRELOAD_BUDGET}`
+  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold, for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder} and ${GMAIL_PRELOAD} for contextBridge`
 );

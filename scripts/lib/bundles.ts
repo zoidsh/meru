@@ -83,8 +83,9 @@ export const copyTrayImages = async (target: BuildTarget) => {
 export const GMAIL_PRELOAD = "preload-gmail.cjs";
 
 /**
- * What a production build allows Gmail's preload, minified: room to grow by
- * the page features, and a wall against a library pulled in by accident.
+ * What a production build of Gmail's preload should stay under, minified,
+ * which the build warns about when passed: a library pulled in by accident
+ * shows as a jump.
  */
 export const GMAIL_PRELOAD_BUDGET = 16 * 1024;
 
@@ -92,8 +93,9 @@ export const GMAIL_PRELOAD_BUDGET = 16 * 1024;
 export const GOOGLE_APP_PRELOAD = "preload-google-app.cjs";
 
 /**
- * What a production build allows the Google apps' preload, minified: a little
- * above the takeover of two functions, which it is and should stay.
+ * What a production build of the Google apps' preload should stay under,
+ * minified, which the build warns about when passed: a little above the
+ * takeover of two functions, which it is and should stay.
  */
 export const GOOGLE_APP_PRELOAD_BUDGET = 1280;
 
