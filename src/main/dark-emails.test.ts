@@ -167,7 +167,7 @@ const fakeDebuggers = () => {
       const page = live(id);
 
       page.attached = false;
-      page.listener?.({ kind: "detached", reason: "target closed" });
+      page.listener?.({ kind: "detached", reason: "render_process_gone" });
     },
     /** Whether the page is darkened now: attached with the override sent. */
     darkened: (id: number) => {
@@ -206,7 +206,7 @@ const settled = () => delay(0);
 const setup = ({ on = true }: { on?: boolean } = {}) => {
   const fake = fakeDebuggers();
   const switchOn = { value: on };
-  const { log, events } = recordedLog();
+  const { log, events, lines } = recordedLog();
   const darkEmails = createDarkEmails({
     debuggers: fake.debuggers,
     gmailOrigin: GMAIL,
@@ -219,7 +219,7 @@ const setup = ({ on = true }: { on?: boolean } = {}) => {
     darkEmails.follow();
   };
 
-  return { fake, darkEmails, setSwitch, events };
+  return { fake, darkEmails, setSwitch, events, lines };
 };
 
 /** A Gmail tab's page on Gmail that has said Gmail is Dark. */
@@ -505,15 +505,15 @@ describe(createDarkEmails, () => {
 
   it("logs a debugger that detaches by itself and attaches again only at the next document on Gmail", async () => {
     const context = setup();
-    const { fake, events } = context;
+    const { fake, lines } = context;
 
     await darkTab(context);
     fake.lose(1);
     await settled();
 
     expect(fake.page(1).attached).toBeFalsy();
-    expect(events.map(({ name }) => name)).toStrictEqual([
-      "dark-emails-detached",
+    expect(lines).toStrictEqual([
+      "dark-emails-detached webContents=1 reason=render_process_gone",
     ]);
 
     fake.navigate(1, INBOX);

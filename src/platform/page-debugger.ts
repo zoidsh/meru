@@ -12,7 +12,18 @@ export type PageEvent =
   /** The page stopped loading, whether or not a navigation committed. */
   | { kind: "stopped" }
   /** The debugger detached without main asking, for `reason`. */
-  | { kind: "detached"; reason: string };
+  | { kind: "detached"; reason: DetachReason };
+
+/** Why Chromium let a debugger go, as Electron words it, by what main logs. */
+const DETACH_REASONS = {
+  canceled_by_user: "canceled_by_user",
+  replaced_with_devtools: "replaced_with_devtools",
+  "Render process gone.": "render_process_gone",
+} as const;
+
+export type DetachReason =
+  | (typeof DETACH_REASONS)[keyof typeof DETACH_REASONS]
+  | "other";
 
 /**
  * Chromium's DevTools protocol on a page Meru shows, by web contents, through
@@ -89,7 +100,18 @@ export const createPageDebuggers = (): PageDebuggers => ({
       listener({ kind: "stopped" });
     };
     const detached = (_event: unknown, reason: string) => {
-      listener({ kind: "detached", reason });
+      // Electron sends this as a closing web contents goes, before
+      // `destroyed`, and the page is forgotten with it.
+      if (reason === "target closed") {
+        return;
+      }
+
+      listener({
+        kind: "detached",
+        reason: Object.hasOwn(DETACH_REASONS, reason)
+          ? DETACH_REASONS[reason as keyof typeof DETACH_REASONS]
+          : "other",
+      });
     };
 
     contents.on("did-navigate", navigated);
