@@ -13,6 +13,7 @@ import {
   findHook,
   gmailFeatures,
   guardedSelector,
+  labelAnchors,
   witnessSelector,
 } from "./gmail-hooks.ts";
 import { SETTINGS } from "./settings.ts";
@@ -51,6 +52,25 @@ describe("the registry", () => {
         /aria-label|aria-description|aria-roledescription|aria-valuetext|data-tooltip|data-name|\[title|\balt\b|placeholder|:contains/u
       );
     }
+  });
+
+  it("lets a label's anchors read only its name, in title, data-name and data-label-name, and nothing else Gmail translates", () => {
+    const anchors = labelAnchors('"NAME"').map(({ anchor }) => anchor);
+
+    for (const anchor of anchors) {
+      const rest = anchor.replaceAll(
+        /\[(?:title|data-name|data-label-name)="NAME"\]/gu,
+        "[]"
+      );
+
+      expect(rest).not.toContain("NAME");
+      expect(rest).not.toMatch(
+        /aria-label|aria-description|aria-roledescription|aria-valuetext|data-tooltip|data-name|\[title|\balt\b|placeholder|:contains/u
+      );
+      expect(rest.replaceAll(/\([^()]*\)/gu, "()")).not.toContain(",");
+    }
+
+    expect(anchors.join(" ").match(/NAME/gu)).toHaveLength(anchors.length);
   });
 
   it("makes each anchor one selector, so the guard applies to all of it", () => {

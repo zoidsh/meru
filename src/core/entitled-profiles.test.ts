@@ -10,6 +10,7 @@ import {
   storedAfterView,
 } from "./entitled-profiles.ts";
 import type { StateGrants } from "./entitled-profiles.ts";
+import { labelColors } from "./label-colors.ts";
 import { savedSearches } from "./saved-searches.ts";
 import {
   decodeState,
@@ -135,6 +136,7 @@ const ALL: StateGrants = {
   workspaceApps: true,
   splitView: true,
   bookmarks: true,
+  labelColors: true,
 };
 
 const FREE: StateGrants = {
@@ -144,6 +146,7 @@ const FREE: StateGrants = {
   workspaceApps: false,
   splitView: false,
   bookmarks: false,
+  labelColors: false,
 };
 
 const half = (a: string, b: string) => ({
@@ -413,6 +416,41 @@ describe(entitledView, () => {
       next && JSON.stringify(encodeState(storedAfterView(state, grants, next))),
     ]).toStrictEqual([
       [],
+      renamedStored && JSON.stringify(encodeState(renamedStored)),
+    ]);
+  });
+
+  it("holds no label colors without labelColors, and writes each profile's back as found, in its place", () => {
+    const grants = { ...ALL, labelColors: false };
+    const colors = [
+      { id: "c", label: "Work", color: "#d93025", textColor: "auto" },
+      "not a color",
+    ];
+    const decoded = decodeState({
+      version: 1,
+      profiles: [
+        { id: "a", name: "A", labelColors: colors },
+        { id: "b", name: "B" },
+      ],
+      selectedProfileId: "a",
+    });
+
+    if (decoded.kind !== "read") {
+      throw new Error("The fixture does not decode");
+    }
+
+    const state = decoded.value;
+    const view = entitledView(state, grants);
+    const next = renameProfile(view, "a", "Mine");
+    const renamedStored = renameProfile(state, "a", "Mine");
+
+    expect([
+      labelColors(view, "a"),
+      labelColors(entitledView(state, ALL), "a").map(({ id }) => id),
+      next && JSON.stringify(encodeState(storedAfterView(state, grants, next))),
+    ]).toStrictEqual([
+      [],
+      ["c"],
       renamedStored && JSON.stringify(encodeState(renamedStored)),
     ]);
   });

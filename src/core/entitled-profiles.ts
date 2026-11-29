@@ -16,6 +16,7 @@ export const STATE_CAPABILITIES = [
   "workspaceApps",
   "splitView",
   "bookmarks",
+  "labelColors",
 ] as const satisfies readonly Capability[];
 
 /** Whether the run holds each of `STATE_CAPABILITIES`. */
@@ -30,10 +31,11 @@ export const stateGrants = (
   workspaceApps: can("workspaceApps"),
   splitView: can("splitView"),
   bookmarks: can("bookmarks"),
+  labelColors: can("labelColors"),
 });
 
 /**
- * What a profile's splits, bookmarks or saved searches read as while
+ * What a profile's splits, bookmarks, saved searches or label colors read as while
  * hidden, in their key's place, so the stored ones go back where they were
  * found.
  */
@@ -55,7 +57,8 @@ const gmailOf = (profile: Profile): Tab => {
 /**
  * Each profile as `grants` let a run use it: without `workspaceApps` its
  * Gmail tab alone, selected; without that or `splitView` no split; without
- * `bookmarks` none, and without `savedSearches` no saved search.
+ * `bookmarks` none, without `savedSearches` no saved search, and without
+ * `labelColors` no label color.
  */
 const profileView = (profile: Profile, grants: StateGrants): Profile => {
   let view = profile;
@@ -81,6 +84,10 @@ const profileView = (profile: Profile, grants: StateGrants): Profile => {
     view = { ...view, savedSearches: HIDDEN };
   }
 
+  if (!grants.labelColors && Object.hasOwn(view, "labelColors")) {
+    view = { ...view, labelColors: HIDDEN };
+  }
+
   return view;
 };
 
@@ -95,7 +102,8 @@ const withChangesOf = (stored: Tab, changed: Tab): Tab => {
  * The profile after `next`, a change made to `profileView` of `stored`,
  * with what the view left out as `stored` holds it: its tabs but the Gmail
  * tab, which takes the change but keeps where its window was stored, the
- * selection, the splits, the bookmarks and the saved searches. A Gmail tab
+ * selection, the splits, the bookmarks, the saved searches and the label
+ * colors. A Gmail tab
  * the view made for a profile with none is never written.
  */
 const profileAfterView = (
@@ -132,6 +140,10 @@ const profileAfterView = (
 
   if (written.savedSearches === HIDDEN) {
     written = { ...written, savedSearches: stored.savedSearches };
+  }
+
+  if (written.labelColors === HIDDEN) {
+    written = { ...written, labelColors: stored.labelColors };
   }
 
   return written;

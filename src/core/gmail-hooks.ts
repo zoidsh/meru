@@ -378,6 +378,32 @@ const AUTHORED = [
  */
 export const HOOK_GUARD = `:not(${PROTECTED}, :has(${PROTECTED}), ${AUTHORED})`;
 
+/** What a label color paints on a part: its fill, its text, or both. */
+export type LabelPaint = "fill" | "text" | "both";
+
+/**
+ * Where a label shows, by its name, `quoted` already a CSS string: its chip
+ * in the list and the chip's text, its chip in an open thread's header with
+ * the chip's remove button, and the icon of its row in the navigation, each
+ * matched through `HOOK_GUARD`. The one hook that reads `title`, `data-name`
+ * and `data-label-name`, which the registry otherwise bans: here they hold
+ * the person's own label name, which Gmail shows as typed and never
+ * translates, and Gmail draws a label's chip with nothing else that names
+ * it. A nested label's chips carry its whole path, as `data-label-name` does,
+ * where the row's `data-tooltip` holds its last part alone. Not a `Hook`,
+ * since a label is on the page only where mail carries it, so the health
+ * check has nothing to require.
+ */
+export const labelAnchors = (
+  quoted: string
+): readonly { anchor: string; paint: LabelPaint }[] => [
+  { anchor: `.at[title=${quoted}]`, paint: "fill" },
+  { anchor: `.at[title=${quoted}] *`, paint: "text" },
+  { anchor: `.ahR .hN[data-name=${quoted}]`, paint: "both" },
+  { anchor: `.ahR .hO[data-name=${quoted}]`, paint: "both" },
+  { anchor: `.aim:has([data-label-name=${quoted}]) .aEe`, paint: "fill" },
+];
+
 const EDITING = ["[data-compose-id]", "[contenteditable]"];
 
 const isOrHolds = (selectors: readonly string[]) =>
