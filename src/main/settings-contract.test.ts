@@ -673,6 +673,7 @@ describe("the Settings window's profile calls", () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        labelColors: [],
         overrides: {},
       },
       {
@@ -1906,6 +1907,7 @@ describe(readSettingsState, () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        labelColors: [],
         overrides: {},
       },
     ]);
@@ -1933,6 +1935,7 @@ describe(readSettingsState, () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        labelColors: [],
         overrides: {},
       },
       {
@@ -1946,6 +1949,7 @@ describe(readSettingsState, () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        labelColors: [],
         overrides: { notificationSound: "bloom" },
       },
     ]);
@@ -2270,6 +2274,87 @@ describe("the Settings window's saved searches", () => {
       [{ id: "b", query: "is:unread", name: null }],
       "No saved search of work has the id b",
       "No listed profile has the id gone",
+    ]);
+    app.dispose();
+  });
+});
+
+const colored = (...labelColors: unknown[]): State => {
+  const state = stateOf("Home", "Work");
+
+  return {
+    ...state,
+    profiles: state.profiles.map((profile) =>
+      profile.id === "home" ? { ...profile, labelColors } : profile
+    ),
+  };
+};
+
+describe("the Settings window's label colors", () => {
+  it("adds an unnamed one, names and colors it, and sends those that read, in order", async () => {
+    const app = setup(
+      colored("not one", {
+        id: "a",
+        label: "Work",
+        color: "#d93025",
+        textColor: "white",
+      })
+    );
+
+    const id = await app.handlers.addLabelColor({ profileId: "home" });
+
+    await app.handlers.updateLabelColor({
+      profileId: "home",
+      labelColorId: "new",
+      label: " Clients/Acme ",
+      color: "#0B8043",
+      textColor: "black",
+    });
+
+    expect([
+      id,
+      app.read().profiles.map((profile) => profile.labelColors),
+    ]).toStrictEqual([
+      "new",
+      [
+        [
+          { id: "a", label: "Work", color: "#d93025", textColor: "white" },
+          {
+            id: "new",
+            label: "Clients/Acme",
+            color: "#0b8043",
+            textColor: "black",
+          },
+        ],
+        [],
+      ],
+    ]);
+    app.dispose();
+  });
+
+  it("removes one, and refuses an unlisted profile or an id it does not show", async () => {
+    const app = setup(
+      colored({ id: "a", label: "Work", color: "#d93025", textColor: "auto" })
+    );
+
+    expect([
+      await refusal(
+        app.handlers.updateLabelColor({
+          profileId: "home",
+          labelColorId: "gone",
+          color: "#000000",
+        })
+      ),
+      await refusal(app.handlers.addLabelColor({ profileId: "gone" })),
+      await refusal(
+        app.handlers.removeLabelColor({ profileId: "home", labelColorId: "a" })
+      ),
+      app.read().profiles[0]?.labelColors,
+    ]).toStrictEqual([
+      "No label color of home has the id gone",
+      "No listed profile has the id gone",
+      "done",
+      [],
     ]);
     app.dispose();
   });

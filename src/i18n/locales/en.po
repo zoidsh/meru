@@ -335,6 +335,11 @@ msgstr "Actual Size"
 msgid "Add"
 msgstr "Add"
 
+#. Button on a profile's page in Settings that adds a row for a Gmail label's color
+#: src/settings/label-colors-card.tsx
+msgid "Add label color"
+msgstr "Add label color"
+
 #. Button under Settings' list of profiles that adds one and opens its page
 #: src/settings/profiles-page.tsx
 msgid "Add profile"
@@ -468,6 +473,11 @@ msgstr "At least one profile has to stay on."
 msgid "Aurora"
 msgstr "Aurora"
 
+#. Choice of a label color's text color in Settings: white or black, whichever reads better on the color
+#: src/settings/label-colors-card.tsx
+msgid "Automatic"
+msgstr "Automatic"
+
 #. Accessible name and tooltip of the title bar button that goes to the page the tab showed before
 #. Accessible name of the Settings window's button that goes back to the page shown before, a section or a profile's page
 #. Menu item in the View menu that goes to the page the selected tab showed before
@@ -502,6 +512,11 @@ msgstr "Beta"
 #: src/settings/updates-group.tsx
 msgid "Beta versions come sooner and may have bugs. Switching downloads the latest version from that channel."
 msgstr "Beta versions come sooner and may have bugs. Switching downloads the latest version from that channel."
+
+#. Choice of a label color's text color in Settings
+#: src/settings/label-colors-card.tsx
+msgid "Black"
+msgstr "Black"
 
 #. Label of the switch in Settings that blocks ads in Meru's pages
 #: src/settings/privacy-page.tsx
@@ -789,6 +804,11 @@ msgstr "Collapse sidebar"
 #: src/settings/profile-page.tsx
 msgid "Color"
 msgstr "Color"
+
+#. Accessible name of the color picker in Settings' Label colors card; {shown} is the Gmail label's name, or New label while it has none
+#: src/settings/label-colors-card.tsx
+msgid "Color of {shown}"
+msgstr "Color of {shown}"
 
 #. Description of the Tint with profile color switch in Settings
 #: src/settings/appearance-page.tsx
@@ -1333,6 +1353,11 @@ msgstr "From"
 msgid "General"
 msgstr "General"
 
+#. Description of the Label colors card on a profile's page in Settings; a nested label's name includes its parent, as Gmail shows it on an email
+#: src/settings/label-colors-card.tsx
+msgid "Give a Gmail label a color of your own. Type its name as it appears on your emails."
+msgstr "Give a Gmail label a color of your own. Type its name as it appears on your emails."
+
 #. Name of a notification sound, picked in Settings
 #: src/settings/notifications-page.tsx
 msgid "Glint"
@@ -1509,6 +1534,16 @@ msgstr "Kept for 30 days"
 #: src/settings/notifications-page.tsx
 msgid "Knock"
 msgstr "Knock"
+
+#. Title of the card on a profile's page in Settings that gives Gmail labels colors of the person's own; label is Gmail's word
+#: src/settings/label-colors-card.tsx
+msgid "Label colors"
+msgstr "Label colors"
+
+#. Placeholder of the field in Settings' Label colors card that takes the exact name of a Gmail label; label is Gmail's word
+#: src/settings/label-colors-card.tsx
+msgid "Label name"
+msgstr "Label name"
 
 #. Example Gmail query in the empty Search field of a new saved search; Gmail's operators (label:, is:) stay as they are, the label name may be translated
 #: src/settings/saved-searches-card.tsx
@@ -1925,7 +1960,9 @@ msgstr "Moved or deleted"
 msgid "Name"
 msgstr "Name"
 
+#. Accessible name of the field in Settings' Label colors card holding a Gmail label's name; {shown} is the label's name, or New label while it has none
 #. Name of the field that renames a saved search in Settings; shown is its name, else its Gmail query
+#: src/settings/label-colors-card.tsx
 #: src/settings/saved-searches-card.tsx
 msgid "Name of {shown}"
 msgstr "Name of {shown}"
@@ -1934,6 +1971,11 @@ msgstr "Name of {shown}"
 #: src/settings/notifications-page.tsx
 msgid "New email sound"
 msgstr "New email sound"
+
+#. Stands for a Gmail label's name in Settings' Label colors card while its row has no name yet
+#: src/settings/label-colors-card.tsx
+msgid "New label"
+msgstr "New label"
 
 #. Title of the group of Settings for how new mail is announced
 #: src/settings/notifications-page.tsx
@@ -2417,10 +2459,12 @@ msgid "Reload"
 msgstr "Reload"
 
 #. Button in the dialog that confirms removing a profile
+#. Tooltip of the button in Settings that removes a label's color
 #. Tooltip of the button in Settings that removes a saved search
 #. Tooltip of the button in the Trusted sites dialog of Settings that stops trusting the site in its row
 #. Tooltip of the button that removes one window of quiet hours in Settings
 #: src/main/profile-copy.ts
+#: src/settings/label-colors-card.tsx
 #: src/settings/quiet-hours-field.tsx
 #: src/settings/saved-searches-card.tsx
 #: src/settings/trusted-sites-dialog.tsx
@@ -2438,6 +2482,8 @@ msgid "Remove {name}?"
 msgstr "Remove {name}?"
 
 #. Button in Settings that removes a saved search at once; shown is its name, else its Gmail query
+#. Button in Settings' Label colors card that removes a label's color at once; {shown} is the Gmail label's name, or New label while it has none
+#: src/settings/label-colors-card.tsx
 #: src/settings/saved-searches-card.tsx
 msgid "Remove {shown}"
 msgstr "Remove {shown}"
@@ -3199,6 +3245,11 @@ msgstr "Tabs you choose"
 msgid "Test notification"
 msgstr "Test notification"
 
+#. Accessible name of the menu in Settings' Label colors card choosing the color of a label's text; {shown} is the Gmail label's name, or New label while it has none
+#: src/settings/label-colors-card.tsx
+msgid "Text color of {shown}"
+msgstr "Text color of {shown}"
+
 #. On the screen sharing card when the window or screen chosen to share closed before Share was clicked, so nothing is shared
 #. Short notice at the foot of the window when the window or screen chosen to share in a meeting closed before Share was clicked, so nothing is shared
 #: src/shell/screen-picker.tsx
@@ -3682,6 +3733,11 @@ msgstr "When you click Copy"
 msgid "Which profile should write this email?"
 msgstr "Which profile should write this email?"
 
+#. Choice of a label color's text color in Settings
+#: src/settings/label-colors-card.tsx
+msgid "White"
+msgstr "White"
+
 #. Name of the Window menu
 #: src/main/application-menu.ts
 msgid "Window"
@@ -3721,6 +3777,11 @@ msgstr "You can't remove your only profile."
 #: src/shared/license-status.ts
 msgid "You have every feature, and you can use Meru for work. Thanks for your support."
 msgstr "You have every feature, and you can use Meru for work. Thanks for your support."
+
+#. Shown in the Label colors card on a profile's page in Settings while it has none
+#: src/settings/label-colors-card.tsx
+msgid "You haven't added any label colors yet."
+msgstr "You haven't added any label colors yet."
 
 #. Shown in the Saved searches card on a profile's page in Settings while it has none
 #: src/settings/saved-searches-card.tsx

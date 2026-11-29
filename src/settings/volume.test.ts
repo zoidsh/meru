@@ -17,6 +17,7 @@ const profile = (
   unifiedInbox: true,
   mail: { status: "unknown", address: null },
   savedSearches: [],
+  labelColors: [],
   overrides,
 });
 

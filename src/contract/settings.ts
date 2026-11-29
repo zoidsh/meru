@@ -3,6 +3,7 @@ import { z } from "zod/mini";
 import { APP_IDS } from "#core/apps.ts";
 import { CAPABILITIES } from "#core/entitlement.ts";
 import { MAIL_STATUSES } from "#core/feed.ts";
+import { LABEL_TEXT_COLORS } from "#core/label-colors.ts";
 import { PROFILE_COLOR_NAMES } from "#core/profile-color.ts";
 import { SAVED_SEARCH_REFUSALS } from "#core/saved-searches.ts";
 import { SETTINGS_SECTIONS } from "#core/settings-pages.ts";
@@ -220,6 +221,8 @@ const none = z.object({});
 
 const searchId = z.string().check(z.minLength(1));
 
+const labelColorId = z.string().check(z.minLength(1));
+
 const page = z.object({
   section: z.enum(SETTINGS_SECTIONS),
   /** A profile's page inside Profiles, else `null` for the section itself. */
@@ -363,6 +366,33 @@ export const SETTINGS_CALLS = {
   /** At once, asking nothing. */
   removeSavedSearch: {
     request: z.object({ profileId, searchId }),
+    response: z.undefined(),
+  },
+  /**
+   * Adds an unnamed label color last in a listed profile's list; answers its
+   * id, or `null` when the list can take no more.
+   */
+  addLabelColor: {
+    request: z.object({ profileId }),
+    response: z.nullable(labelColorId),
+  },
+  /**
+   * Changes what is given of a label color, by core's rules: the name
+   * trimmed, the color `#rrggbb`; a change it cannot write changes nothing.
+   */
+  updateLabelColor: {
+    request: z.object({
+      profileId,
+      labelColorId,
+      label: z.optional(z.string()),
+      color: z.optional(z.string()),
+      textColor: z.optional(z.enum(LABEL_TEXT_COLORS)),
+    }),
+    response: z.undefined(),
+  },
+  /** At once, asking nothing. */
+  removeLabelColor: {
+    request: z.object({ profileId, labelColorId }),
     response: z.undefined(),
   },
   /**
@@ -612,6 +642,15 @@ export const SETTINGS_STATE = {
           id: searchId,
           query: z.string(),
           name: z.nullable(z.string()),
+        })
+      ),
+      /** Its label colors that read, in their order, unnamed ones included. */
+      labelColors: z.array(
+        z.object({
+          id: labelColorId,
+          label: z.string(),
+          color: z.string(),
+          textColor: z.enum(LABEL_TEXT_COLORS),
         })
       ),
       overrides: pageOverrides,

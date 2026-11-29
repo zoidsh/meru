@@ -29,6 +29,7 @@ import {
 import { Switch } from "#ui/switch.tsx";
 
 import { DeleteBrowsingData } from "./delete-browsing-data.tsx";
+import { LabelColorsCard } from "./label-colors-card.tsx";
 import { SavedSearchesCard } from "./saved-searches-card.tsx";
 import { ProfileDot } from "./scope-tabs.tsx";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
@@ -515,6 +516,7 @@ export const ProfilePage = ({
           </FieldGroup>
         </SettingGroup>
         <SavedSearchesCard profile={profile} />
+        <LabelColorsCard profile={profile} />
         <SettingGroup>
           <FieldGroup>
             <Row

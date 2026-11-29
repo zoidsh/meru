@@ -172,6 +172,7 @@ describe("the settings contract", () => {
       unifiedInbox: true,
       mail: { status: "ok", address: "work@example.org" },
       savedSearches: [],
+      labelColors: [],
       overrides: { notificationSound: "bloom" },
     };
 
@@ -206,6 +207,7 @@ describe("the settings contract", () => {
         unifiedInbox: false,
         mail: { status: "notChecked", address: null },
         savedSearches: [],
+        labelColors: [],
         overrides: {},
       },
     ]);
@@ -285,6 +287,7 @@ describe("the settings contract", () => {
           unifiedInbox: true,
           mail: { status: "ok", address: null },
           savedSearches,
+          labelColors: [],
           overrides: {},
         },
       ]).success;

@@ -146,3 +146,145 @@ export const showSentNotice = (page: Page, shown: boolean) =>
     },
     [SENT_NOTICE_MARKUP, shown] as const
   );
+
+/** Gmail's own grey for a label it has no color for, on a chip and an icon. */
+export const LABEL_GREY = "rgb(225, 227, 225)";
+
+/**
+ * Shows the label named `name` where Gmail does, in its live page's markup:
+ * a chip on the list's row, a chip with its remove button in an open
+ * thread's header, and its row in the navigation with its icon. Each takes
+ * the name as Gmail sets it, in `title`, `data-name` or `data-label-name`; a
+ * nested label's chips and row carry its whole path, its link the last part.
+ */
+export const showLabel = (view: Page, name: string) =>
+  view.evaluate(
+    ([label, grey]) => {
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, which gets this function alone
+      const element = (
+        tag: string,
+        attributes: Record<string, string>,
+        ...children: (Node | string)[]
+      ) => {
+        const made = document.createElement(tag);
+
+        for (const [attribute, value] of Object.entries(attributes)) {
+          made.setAttribute(attribute, value);
+        }
+
+        made.append(...children);
+
+        return made;
+      };
+      const chipStyle = `background-color: ${grey}; border-color: ${grey};`;
+
+      document
+        .querySelector('[gh="tl"] td')
+        ?.append(
+          element(
+            "div",
+            { class: "at", title: label, style: chipStyle },
+            element(
+              "div",
+              { class: "au", style: `border-color: ${grey}` },
+              element("div", { class: "av", style: "color: #444746" }, label)
+            )
+          )
+        );
+      document.querySelector('[role="main"]')?.prepend(
+        element(
+          "div",
+          { class: "ahR" },
+          element(
+            "div",
+            {
+              class: "hN",
+              role: "button",
+              "data-name": label,
+              "aria-label": `Search for all messages with label ${label}`,
+              style: chipStyle,
+            },
+            label
+          ),
+          element("div", {
+            class: "hO",
+            role: "button",
+            "data-name": label,
+            "aria-label": `Remove label ${label} from this conversation`,
+            style: chipStyle,
+          })
+        )
+      );
+      document.body.prepend(
+        element(
+          "div",
+          { role: "navigation" },
+          element(
+            "div",
+            { class: "aim" },
+            element(
+              "div",
+              { class: "TO" },
+              element("div", {
+                class: "qj aEe qr",
+                style: `display: inline-block; width: 20px; height: 20px; background-color: ${grey}`,
+              }),
+              element(
+                "a",
+                { href: `#label/${encodeURIComponent(label)}` },
+                label.split("/").at(-1) ?? label
+              ),
+              element("div", {
+                class: "pM",
+                role: "button",
+                "data-label-name": label,
+                "aria-label": `Options for ${label}`,
+              })
+            )
+          )
+        )
+      );
+    },
+    [name, LABEL_GREY] as const
+  );
+
+/** The fill and text color of each of a label's parts that `showLabel` drew. */
+export const labelPaint = (view: Page, name: string) =>
+  view.evaluate((label) => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, which gets this function alone
+    const paint = (element: Element | null | undefined) => {
+      if (!element) {
+        return null;
+      }
+
+      const style = getComputedStyle(element);
+
+      return { fill: style.backgroundColor, text: style.color };
+    };
+    const named = (attribute: string) =>
+      [...document.querySelectorAll(`[${attribute}]`)].find(
+        (element) => element.getAttribute(attribute) === label
+      );
+    const chip = named("title");
+
+    return {
+      listChip: paint(chip)?.fill,
+      listText: paint(chip?.querySelector(".av"))?.text,
+      threadChip: paint(named("data-name"))?.fill,
+      threadText: paint(named("data-name"))?.text,
+      navIcon: paint(
+        named("data-label-name")?.closest(".aim")?.querySelector(".aEe")
+      )?.fill,
+    };
+  }, name);
+
+/** One part's color of those `labelPaint` reads. */
+export const labelPart = async (
+  view: Page,
+  name: string,
+  part: keyof Awaited<ReturnType<typeof labelPaint>>
+) => {
+  const paint = await labelPaint(view, name);
+
+  return paint[part];
+};

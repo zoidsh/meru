@@ -45,7 +45,10 @@ import {
   BLOCKER_WITHOUT_AD,
   ELSEWHERE_URL,
   GMAIL_PARTS,
+  LABEL_GREY,
+  labelPart,
   listing,
+  showLabel,
 } from "./lib/stand-in.ts";
 import type { BlockerImage, StandIn } from "./lib/stand-in.ts";
 
@@ -661,6 +664,54 @@ test("the free version lists no saved search and saves none, shows Add search as
       badge: undefined,
       enabled: true,
     });
+});
+
+test("the free version colors no label, shows Add label color as Pro, keeps the stored colors, and a license colors the open page at once", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const colors = [
+    { id: "a", label: "Work", color: "#d93025", textColor: "auto" },
+  ];
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "home",
+        name: "Home",
+        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
+        selectedTabId: "gmail",
+        labelColors: colors,
+      },
+    ],
+    selectedProfileId: "home",
+  });
+
+  const { app, gmail } = await launchFree(launchApp, userDataDir, standIn);
+
+  await showLabel(gmail, "Work");
+
+  const page = await openSettings(app);
+
+  await openProfiles(page);
+  await profileRow(page, "Home").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await expect(
+    page.getByRole("button", { name: "Add label color", exact: true })
+  ).toBeDisabled();
+  await expect(badgeOf(page, "Add label color")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Work" })).toHaveCount(0);
+  expect(await labelPart(gmail, "Work", "listChip")).toBe(LABEL_GREY);
+  await expect(
+    readState<{ profiles: { labelColors?: unknown }[] }>(userDataDir)
+  ).resolves.toMatchObject({ profiles: [{ labelColors: colors }] });
+
+  await activate(page);
+  // The same document, never reloaded: main sends the colors on the license.
+  await expect
+    .poll(() => labelPart(gmail, "Work", "listChip"))
+    .toBe("rgb(217, 48, 37)");
 });
 
 /** Each image's line in the blocker's message once it has settled. */

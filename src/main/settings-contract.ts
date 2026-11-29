@@ -16,6 +16,7 @@ import type {
 import type { BrowsingDataKinds } from "#core/browsing-data.ts";
 import { isFreeSound } from "#core/entitled-settings.ts";
 import { CAPABILITIES } from "#core/entitlement.ts";
+import { labelColors } from "#core/label-colors.ts";
 import { UNTIL_OFF } from "#core/notification-gate.ts";
 import {
   isProfileColorName,
@@ -77,6 +78,9 @@ export interface SettingsContractDeps {
     | "addSavedSearch"
     | "renameSavedSearch"
     | "removeSavedSearch"
+    | "addLabelColor"
+    | "updateLabelColor"
+    | "removeLabelColor"
     | "setEnabled"
   > & {
     get: () => State;
@@ -204,6 +208,25 @@ const assertSearch = (
     )
   ) {
     throw new Error(`No saved search of ${profileId} has the id ${searchId}`);
+  }
+};
+
+/** Throws unless the listed profile shows a label color with the id. */
+const assertLabelColor = (
+  profiles: Pick<SettingsContractDeps["profiles"], "get">,
+  profileId: string,
+  labelColorId: string
+) => {
+  assertListed(profiles, profileId);
+
+  if (
+    !labelColors(profiles.get(), profileId).some(
+      (entry) => entry.id === labelColorId
+    )
+  ) {
+    throw new Error(
+      `No label color of ${profileId} has the id ${labelColorId}`
+    );
   }
 };
 
@@ -417,6 +440,19 @@ export const settingsHandlers = ({
       assertSearch(profiles, profileId, searchId);
       await profiles.removeSavedSearch(profileId, searchId);
     },
+    addLabelColor: async ({ profileId }) => {
+      assertListed(profiles, profileId);
+
+      return (await profiles.addLabelColor(profileId)) ?? null;
+    },
+    updateLabelColor: async ({ profileId, labelColorId, ...change }) => {
+      assertLabelColor(profiles, profileId, labelColorId);
+      await profiles.updateLabelColor(profileId, labelColorId, change);
+    },
+    removeLabelColor: async ({ profileId, labelColorId }) => {
+      assertLabelColor(profiles, profileId, labelColorId);
+      await profiles.removeLabelColor(profileId, labelColorId);
+    },
     setProfileEnabled: async ({ profileId, enabled }) => {
       assertListed(profiles, profileId);
 
@@ -618,6 +654,9 @@ export const readSettingsState = ({
       },
       savedSearches: savedSearches(state, profile.id).map(
         ({ id, query, label }) => ({ id, query, name: label?.trim() || null })
+      ),
+      labelColors: labelColors(state, profile.id).map(
+        ({ id, label, color, textColor }) => ({ id, label, color, textColor })
       ),
       overrides: Object.fromEntries(
         PAGE_OVERRIDABLE_KEYS.filter((key) =>
