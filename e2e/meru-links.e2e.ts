@@ -25,7 +25,7 @@ import { STAND_IN_TITLE, listing } from "./lib/stand-in.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 
 const HOME_ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
-const WORK_ID = "18c2f0a9b4d7e6f1";
+const WORK_ID = "KtbxLzGLqQrBsJpCWdqHLDhgRxMWJrtVNq";
 
 /** Hands `url` in as macOS's `open-url` does. */
 const openUrl = (app: ElectronApplication, url: string) =>

@@ -4,8 +4,13 @@ import { isMailtoUrl, MAILTO_MAX_LENGTH } from "./mailto.ts";
 
 const MERU_PREFIX = "meru://";
 
-/** Gmail's ids in a view's hash, the hex and the newer forms alike. */
-const MESSAGE_ID = /^[\dA-Za-z]{15,100}$/u;
+/**
+ * Gmail's ids in a view's hash (`FMfcg…`, `Ktbx…`, `Qgrc…`). A thread's
+ * legacy hex id is none: Gmail opens `#inbox/<hex>` to its list with nothing
+ * said, and v3's links never held one, since v3 took the id from the view's
+ * URL as this does.
+ */
+const MESSAGE_ID = /^(?![\dA-Fa-f]+$)[\dA-Za-z]{15,100}$/u;
 
 // One address, nothing that would end a path segment or a query.
 const ADDRESS = /^[^\s"#%/:<>?@\\]+@[^\s"#%/:<>?@\\]+\.[^\s"#%/:<>?@\\]+$/u;
