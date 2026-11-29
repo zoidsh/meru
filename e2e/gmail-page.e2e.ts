@@ -216,6 +216,7 @@ test("reports a hook broken when the markup it anchors on goes, and absent when 
       darkPane: "absent",
       darkPaneText: "absent",
       darkCompose: "absent",
+      darkReply: "absent",
       darkComposeText: "absent",
       darkComposePaint: "absent",
       editorCard: "absent",

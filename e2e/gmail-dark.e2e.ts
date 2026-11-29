@@ -132,6 +132,7 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
       darkPane: "matched",
       darkPaneText: "matched",
       darkCompose: "matched",
+      darkReply: "matched",
       darkComposeText: "matched",
       editorCard: "matched",
       bodyCard: "matched",
