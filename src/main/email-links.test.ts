@@ -135,7 +135,7 @@ const answering = ({
 
 const MESSAGE =
   "meru://ana@example.com/message/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
-const CALENDAR = "https://calendar.google.com/calendar/r/week";
+const GMAIL = "https://mail.google.com/mail/u/0/#starred";
 
 describe(answerIncomingLink, () => {
   it("composes the link, whole, in the profile chosen", async () => {
@@ -172,6 +172,8 @@ describe(answerIncomingLink, () => {
     await answer(`mailto:a@example.com\nbcc:b@example.com`);
     await answer("meru://ana@example.com/settings");
     await answer("ftp://example.com/");
+    await answer("https://mail.google.com/mail/u/0/?logout");
+    await answer("https://calendar.google.com/calendar/r/week");
 
     expect(composed).toStrictEqual([]);
     expect(opened).toStrictEqual([]);
@@ -181,6 +183,8 @@ describe(answerIncomingLink, () => {
       "incoming-link-refused url=mailto: reason=malformed",
       "incoming-link-refused url=meru: reason=route",
       "incoming-link-refused url=ftp: reason=scheme",
+      "incoming-link-refused url=mail.google.com reason=not-gmail-app",
+      "incoming-link-refused url=calendar.google.com reason=not-gmail-app",
     ]);
   });
 
@@ -188,7 +192,7 @@ describe(answerIncomingLink, () => {
     const { answer, opened, asked } = answering();
 
     await answer(MESSAGE);
-    await answer(CALENDAR);
+    await answer(GMAIL);
 
     expect(opened).toStrictEqual([
       {
@@ -196,7 +200,7 @@ describe(answerIncomingLink, () => {
         address: "ana@example.com",
         messageId: "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV",
       },
-      { kind: "open", url: CALENDAR, web: true },
+      { kind: "open", url: GMAIL, web: true },
     ]);
     expect(asked).toStrictEqual([]);
   });
@@ -205,7 +209,7 @@ describe(answerIncomingLink, () => {
     const onlyIncoming = answering({ pro: ["incomingLinks"] });
 
     await onlyIncoming.answer(MESSAGE);
-    await onlyIncoming.answer(CALENDAR);
+    await onlyIncoming.answer(GMAIL);
 
     expect(onlyIncoming.toasts).toStrictEqual(["meru-links-pro"]);
     expect(onlyIncoming.opened).toMatchObject([{ kind: "open", web: true }]);
@@ -213,7 +217,7 @@ describe(answerIncomingLink, () => {
     const onlyMessage = answering({ pro: ["messageLink"] });
 
     await onlyMessage.answer(MESSAGE);
-    await onlyMessage.answer(CALENDAR);
+    await onlyMessage.answer(GMAIL);
     await onlyMessage.answer(LINK);
 
     expect(onlyMessage.toasts).toStrictEqual([

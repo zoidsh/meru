@@ -1008,9 +1008,6 @@ const start = async () => {
     overlays,
     composeWindows,
     question: profileQuestion,
-    // Read against every app, so the free version's refusal names a link
-    // to Calendar as it does one to Gmail; a tab opens only of an app Meru
-    // Pro allows.
     apps: () => apps,
     open: wireMeruLinks({
       log,
@@ -1024,7 +1021,6 @@ const start = async () => {
       apps: tabApps,
       signInOrigins,
       appOpening,
-      systemBrowser,
       navigateGmail,
       showOwnWindow,
     }),

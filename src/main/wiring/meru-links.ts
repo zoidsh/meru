@@ -5,7 +5,6 @@ import { enabledProfiles, inOwnWindow } from "#core/state.ts";
 import { findTab } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import { routeWindowOpen } from "#core/window-open.ts";
-import type { SystemBrowser } from "#platform/system-browser.ts";
 
 import type { Inbox } from "../inbox.ts";
 import { FETCH_TIMEOUT } from "../mail.ts";
@@ -19,8 +18,8 @@ import { revealWindow } from "../windows.ts";
 
 /**
  * What a `meru://` or web link from outside does: a message shown as a
- * notification's click shows it, or a Google URL opened in a tab as a link
- * of a page of no app opens, its window brought forward.
+ * notification's click shows it, or a view of Gmail opened in its tab as a
+ * link of a page of no app opens, its window brought forward.
  */
 export const wireMeruLinks = ({
   background,
@@ -33,7 +32,6 @@ export const wireMeruLinks = ({
   apps,
   signInOrigins,
   appOpening,
-  systemBrowser,
   navigateGmail,
   showOwnWindow,
   log,
@@ -49,8 +47,6 @@ export const wireMeruLinks = ({
   apps: () => readonly App[];
   signInOrigins: readonly string[];
   appOpening: (profileId: string) => AppOpening;
-  /** The default browser, which holds a link while Meru is it. */
-  systemBrowser: SystemBrowser;
   navigateGmail: (profileId: string, hash: string) => Promise<unknown>;
   showOwnWindow: (key: TabKey) => void;
   log: Log;
@@ -132,13 +128,6 @@ export const wireMeruLinks = ({
         opening: appOpening(profileId),
       }),
     openTab,
-    openInBrowser: async (url) => {
-      try {
-        await systemBrowser.open(url);
-      } catch (error) {
-        log("system-browser-open-failed", { code: scrub.code(error) });
-      }
-    },
     unknownAccount: () => {
       revealWindow(shell.window, background);
       overlays.open({ kind: "toast", message: "link-account-missing" });

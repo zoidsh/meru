@@ -42,6 +42,7 @@ import {
   ELSEWHERE_LINK,
   ELSEWHERE_URL,
   FULL_MESSAGE_PATH,
+  GMAIL_APP_PATH,
   FULL_MESSAGE_TITLE,
   GMAIL_LINK_HASH,
   GRABBY_FIELD,
@@ -331,8 +332,8 @@ export const startStandIn = async (): Promise<StandIn> => {
     return true;
   };
   const gmail = await listen(
-    (links) => ({
-      "/": page(
+    (links) => {
+      const inbox = page(
         STAND_IN_TITLE,
         `${ELSEWHERE_LINK}
     <a href="${links.signIn}${POPUP_PATH.slice(1)}" target="_blank">Open a pop-up</a>
@@ -342,15 +343,20 @@ export const startStandIn = async (): Promise<StandIn> => {
     <textarea aria-label="${DRAFT_LABEL}"></textarea>
     ${GMAIL_MARKUP.replace("REFRESH_CONTROL", refreshMarkup(refreshAct))}
     ${inboxType === undefined ? "" : `<script>Object.defineProperty(window, "GM_INBOX_TYPE", { get: () => (${inboxType}) });</script>`}`
-      ),
-      [POPOUT_PATH]: page(
-        POPOUT_TITLE,
-        `${OPENER_LINE}
+      );
+
+      return {
+        "/": inbox,
+        [GMAIL_APP_PATH]: inbox,
+        [POPOUT_PATH]: page(
+          POPOUT_TITLE,
+          `${OPENER_LINE}
     <button type="button" onclick="window.close()">Send</button>
     <a href="${ELSEWHERE_URL}">Leave for another site</a>`
-      ),
-      [FULL_MESSAGE_PATH]: page(FULL_MESSAGE_TITLE, OPENER_LINE),
-    }),
+        ),
+        [FULL_MESSAGE_PATH]: page(FULL_MESSAGE_TITLE, OPENER_LINE),
+      };
+    },
     current,
     answerMail
   );

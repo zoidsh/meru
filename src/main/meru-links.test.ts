@@ -12,7 +12,7 @@ import type { WindowOpenRoute } from "#core/window-open.ts";
 import { createMeruLinks } from "./meru-links.ts";
 
 const ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
-const CALENDAR = "https://calendar.google.com/calendar/r/week";
+const INBOX = "https://mail.google.com/mail/u/0/#inbox";
 
 const STATE: State = {
   version: 1,
@@ -27,10 +27,8 @@ const ADDRESSES: Record<string, string> = {
 
 const setup = ({
   route,
-  opening = { openAppsInMeru: true, appsInDefaultBrowser: [] },
 }: {
   route?: (url: string) => WindowOpenRoute;
-  opening?: { openAppsInMeru: boolean; appsInDefaultBrowser: string[] };
 } = {}) => {
   const done: string[] = [];
   const logs: string[] = [];
@@ -54,15 +52,10 @@ const setup = ({
         signInOrigins: SIGN_IN_ORIGINS,
         apps: APPS,
         openerApp: "",
-        opening,
+        opening: { openAppsInMeru: true, appsInDefaultBrowser: [] },
       }),
     openTab: (profileId, app: App, url) => {
       done.push(`tab ${profileId} ${app.id} ${url}`);
-
-      return Promise.resolve();
-    },
-    openInBrowser: (url) => {
-      done.push(`browser ${url}`);
 
       return Promise.resolve();
     },
@@ -100,12 +93,12 @@ describe(createMeruLinks, () => {
     expect(logs).toStrictEqual(["meru-link-refused reason=unknown-account"]);
   });
 
-  it("opens a Google URL in a tab of the selected profile when the link names no address, waiting for no feed", async () => {
+  it("opens a view of Gmail in the selected profile's tab when the link names no address, waiting for no feed", async () => {
     const { open, done, reads } = setup();
 
-    await open({ kind: "open", url: CALENDAR, web: true });
+    await open({ kind: "open", url: INBOX, web: true });
 
-    expect(done).toStrictEqual([`tab work calendar ${CALENDAR}`]);
+    expect(done).toStrictEqual([`tab work gmail ${INBOX}`]);
     expect(reads()).toBe(0);
   });
 
@@ -114,39 +107,31 @@ describe(createMeruLinks, () => {
 
     await open({
       kind: "open",
-      url: CALENDAR,
+      url: INBOX,
       web: false,
       address: "ana@example.com",
     });
 
-    expect(done).toStrictEqual([`tab home calendar ${CALENDAR}`]);
-  });
-
-  it("sends an app the profile opens in the default browser there, through the guard that holds it while Meru is the browser", async () => {
-    const { open, done } = setup({
-      opening: { openAppsInMeru: true, appsInDefaultBrowser: ["calendar"] },
-    });
-
-    await open({ kind: "open", url: CALENDAR, web: true });
-
-    expect(done).toStrictEqual([`browser ${CALENDAR}`]);
+    expect(done).toStrictEqual([`tab home gmail ${INBOX}`]);
   });
 
   it.each([
+    // The default browser may be Meru itself.
+    [{ kind: "system-browser", url: INBOX }, "system-browser"],
     [{ kind: "add-profile" }, "add-profile"],
     [{ kind: "child-window" }, "child-window"],
     [{ kind: "download" }, "download"],
     [{ kind: "deny" }, "deny"],
   ] as const)(
-    "never follows a %o route from outside: no profile, window or download",
+    "never follows a %o route from outside: no browser, profile, window or download",
     async (route, reason) => {
       const { open, done, logs } = setup({ route: () => route });
 
-      await open({ kind: "open", url: CALENDAR, web: true });
+      await open({ kind: "open", url: INBOX, web: true });
 
       expect(done).toStrictEqual([]);
       expect(logs).toStrictEqual([
-        `meru-link-refused reason=${reason} url=calendar.google.com`,
+        `meru-link-refused reason=${reason} url=mail.google.com`,
       ]);
     }
   );

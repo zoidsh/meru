@@ -11,6 +11,7 @@ import {
 const ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
 const HEX = "18c2f0a9b4d7e6f1";
 const CALENDAR = "https://calendar.google.com/calendar/r/week";
+const INBOX = "https://mail.google.com/mail/u/1/#inbox";
 const open = (url: string) => `meru://open?url=${encodeURIComponent(url)}`;
 
 const read = (url: string) => readIncomingLink(url, APPS);
@@ -29,23 +30,31 @@ describe(readIncomingLink, () => {
       `meru://ana%40example.com/message/${ID}`,
       { kind: "message", address: "ana@example.com", messageId: ID },
     ],
-    [open(CALENDAR), { kind: "open", url: CALENDAR, web: false }],
+    [open(INBOX), { kind: "open", url: INBOX, web: false }],
     [
-      `meru://ana@example.com/open/?url=${encodeURIComponent(CALENDAR)}`,
-      { kind: "open", url: CALENDAR, web: false, address: "ana@example.com" },
+      `meru://ana@example.com/open/?url=${encodeURIComponent(INBOX)}`,
+      { kind: "open", url: INBOX, web: false, address: "ana@example.com" },
     ],
     [
-      open("https://docs.google.com/spreadsheets/d/x/edit"),
+      open("https://mail.google.com/mail/"),
+      { kind: "open", url: "https://mail.google.com/mail/", web: false },
+    ],
+    [
+      open(`https://mail.google.com/mail/u/0/#search/plans/${ID}`),
       {
         kind: "open",
-        url: "https://docs.google.com/spreadsheets/d/x/edit",
+        url: `https://mail.google.com/mail/u/0/#search/plans/${ID}`,
         web: false,
       },
     ],
-    [CALENDAR, { kind: "open", url: CALENDAR, web: true }],
+    [INBOX, { kind: "open", url: INBOX, web: true }],
     [
-      "http://meet.google.com/abc-defg-hij",
-      { kind: "open", url: "https://meet.google.com/abc-defg-hij", web: true },
+      "http://mail.google.com/mail/u/2/#starred",
+      {
+        kind: "open",
+        url: "https://mail.google.com/mail/u/2/#starred",
+        web: true,
+      },
     ],
     [
       "mailto:ana@example.com",
@@ -54,6 +63,23 @@ describe(readIncomingLink, () => {
   ])("reads %s", (url, expected) => {
     expect(read(url)).toStrictEqual(expected);
   });
+
+  it.each([
+    "#settings/accounts",
+    "#inbox?compose=new",
+    `#inbox/${ID}?compose=new`,
+    "#compose=new",
+    "#search/x",
+  ])(
+    "opens Gmail without %j, which names neither a view nor a message",
+    (hash) => {
+      expect(read(`https://mail.google.com/mail/u/0/${hash}`)).toStrictEqual({
+        kind: "open",
+        url: "https://mail.google.com/mail/u/0/",
+        web: true,
+      });
+    }
+  );
 
   it.each([
     // Not Meru's, or not exactly its scheme.
@@ -69,7 +95,7 @@ describe(readIncomingLink, () => {
     [`meru://ana@example.com/message/${ID}/more`, "route"],
     ["meru://ana@example.com/settings", "route"],
     ["meru://ana@example.com/sign-out", "route"],
-    [`meru://open/x?url=${encodeURIComponent(CALENDAR)}`, "route"],
+    [`meru://open/x?url=${encodeURIComponent(INBOX)}`, "route"],
     // Addresses that are none.
     [`meru://ana@@example.com/message/${ID}`, "address"],
     [`meru://@example.com/message/${ID}`, "address"],
@@ -86,8 +112,41 @@ describe(readIncomingLink, () => {
     // What open will not take.
     ["meru://open", "query"],
     ["meru://open?url=", "not-google-app"],
-    [`${open(CALENDAR)}&url=${encodeURIComponent(CALENDAR)}`, "query"],
-    [`${open(CALENDAR)}&then=settings`, "query"],
+    [`${open(INBOX)}&url=${encodeURIComponent(INBOX)}`, "query"],
+    [`${open(INBOX)}&then=settings`, "query"],
+    [`meru://open?link=${encodeURIComponent(INBOX)}`, "query"],
+    // Gmail's own commands and redirectors on its origin, and every other
+    // app until a tab's navigations are guarded.
+    [open("https://mail.google.com/mail/logout?hl=en"), "not-gmail-app"],
+    [open("https://mail.google.com/mail/u/0/?logout"), "not-gmail-app"],
+    [
+      open("https://mail.google.com/mail/u/0/?view=cm&to=a@b.example"),
+      "not-gmail-app",
+    ],
+    [
+      open("https://mail.google.com/mail/u/0/?ui=2&view=att&th=x"),
+      "not-gmail-app",
+    ],
+    [
+      open("https://mail.google.com/url?q=https://example.com/"),
+      "not-gmail-app",
+    ],
+    [open("https://mail.google.com/"), "not-gmail-app"],
+    [open("https://mail.google.com/mail/u/0"), "not-gmail-app"],
+    [open("https://mail.google.com/mail/u/x/"), "not-gmail-app"],
+    [open("https://mail.google.com/mail/u/0/feed/atom"), "not-gmail-app"],
+    [open("https://mail.usercontent.google.com/mail/u/0/"), "not-gmail-app"],
+    [
+      open("https://meet.google.com/linkredirect?dest=https://example.com/"),
+      "not-gmail-app",
+    ],
+    [open(CALENDAR), "not-gmail-app"],
+    [open("https://drive.google.com/drive/my-drive"), "not-gmail-app"],
+    [open("https://docs.google.com/spreadsheets/d/x/edit"), "not-gmail-app"],
+    ["https://mail.google.com/mail/u/0/?logout", "not-gmail-app"],
+    ["http://mail.google.com/mail/logout?hl=en", "not-gmail-app"],
+    [CALENDAR, "not-gmail-app"],
+    ["https://drive.google.com/uc?export=download&id=x", "not-gmail-app"],
     [open("https://example.com/"), "not-google-app"],
     [open("https://evil.example/calendar.google.com/"), "not-google-app"],
     [open("https://calendar.google.com.evil.example/"), "not-google-app"],
@@ -103,7 +162,7 @@ describe(readIncomingLink, () => {
       open(
         "https://drive.usercontent.google.com/download?id=x&export=download"
       ),
-      "not-google-app",
+      "not-gmail-app",
     ],
     [open("file:///etc/passwd"), "not-google-app"],
     // oxlint-disable-next-line no-script-url -- the hostile input refused
@@ -123,17 +182,17 @@ describe(readIncomingLink, () => {
     expect(read(url)).toStrictEqual({ kind: "refused", reason });
   });
 
-  it("opens only what the registry it is given claims, as the suite's stand-ins", () => {
-    const apps = standInApps({ calendar: "http://127.0.0.1:4000/calendar" });
+  it("opens Gmail only on the origin the registry it is given claims, as the suite's stand-in", () => {
+    const apps = standInApps({ gmail: "http://127.0.0.1:4000/" });
 
     expect(
-      readIncomingLink(open("http://127.0.0.1:4000/calendar/r"), apps)
+      readIncomingLink(open("http://127.0.0.1:4000/mail/u/0/#sent"), apps)
     ).toStrictEqual({
       kind: "open",
-      url: "http://127.0.0.1:4000/calendar/r",
+      url: "http://127.0.0.1:4000/mail/u/0/#sent",
       web: false,
     });
-    expect(readIncomingLink(open(CALENDAR), apps)).toStrictEqual({
+    expect(readIncomingLink(open(INBOX), apps)).toStrictEqual({
       kind: "refused",
       reason: "not-google-app",
     });

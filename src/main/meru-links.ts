@@ -24,18 +24,18 @@ export interface MeruLinkDeps {
   route: (profileId: string, url: string) => WindowOpenRoute;
   /** Opens `url` in a tab of `app`, selected, the profile and its window shown. */
   openTab: (profileId: string, app: App, url: string) => Promise<unknown>;
-  /** The default browser, which holds a link while Meru is it. */
-  openInBrowser: (url: string) => Promise<unknown>;
   /** Tells the person no profile's address matches the link's. */
   unknownAccount: () => void;
   log: Log;
 }
 
 /**
- * Carries out a `meru://` or web link from outside Meru. A link can pick a
- * profile, show one of its messages and open a URL of a Google app in a
- * tab, as a link clicked in a page of no app is routed; it can never add a
- * profile, open a window or start a download, since a link is anyone's.
+ * Carries out a `meru://` or web link from outside Meru, which
+ * `readIncomingLink` has already held to a message or Gmail's own app: it
+ * picks a profile and shows the message or Gmail's view in its tab. The
+ * route a window of a page of no app would take is asked again, and any but
+ * a tab refused, so nothing a link names can add a profile, open a window,
+ * start a download or leave for the browser.
  */
 export const createMeruLinks = ({
   state,
@@ -44,7 +44,6 @@ export const createMeruLinks = ({
   showInGmail,
   route,
   openTab,
-  openInBrowser,
   unknownAccount,
   log,
 }: MeruLinkDeps) => {
@@ -86,8 +85,6 @@ export const createMeruLinks = ({
 
     if (routed.kind === "tab") {
       await openTab(profileId, routed.app, link.url);
-    } else if (routed.kind === "system-browser") {
-      await openInBrowser(routed.url);
     } else {
       log("meru-link-refused", {
         reason: scrub.token(routed.kind),

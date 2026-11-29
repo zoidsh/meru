@@ -2,11 +2,10 @@
 // `open-url` and through a real second launch's arguments, as the email
 // links' suite hands them; no build under test claims a scheme. Each
 // profile's feed names its address, as Gmail's title does.
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ElectronApplication } from "@playwright/test";
-import { delay } from "es-toolkit";
 
 import { DAY } from "#core/entitlement.ts";
 
@@ -35,6 +34,9 @@ const openUrl = (app: ElectronApplication, url: string) =>
   }, url);
 
 const openLink = (url: string) => `meru://open?url=${encodeURIComponent(url)}`;
+
+const readLog = (userDataDir: string) =>
+  readFile(path.join(userDataDir, "logs", "main.log"), "utf-8").catch(() => "");
 
 /** The address of each Gmail page in the profile's session. */
 const gmailUrls = (app: ElectronApplication, standIn: StandIn, id: string) =>
@@ -148,7 +150,7 @@ test("a Meru link for an account no profile is signed in to opens nothing and sa
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
 });
 
-test("an open link and a web link to Calendar each open a Calendar tab in the profile, and a link Meru does not show opens nothing anywhere", async ({
+test("an open link and a web link to a view of Gmail show it in the profile's Gmail, and a link that signs out, redirects or names another app opens nothing anywhere", async ({
   launchApp,
   spawnApp,
   userDataDir,
@@ -159,22 +161,41 @@ test("an open link and a web link to Calendar each open a Calendar tab in the pr
   const before = await tabsOf(userDataDir, "home");
   const workBefore = await tabsOf(userDataDir, "work");
   const windows = app.windows().length;
-
-  // Google's Add another account, a site Meru does not show, a link inside
-  // a link and a Gmail page's command: none is a page of an app.
-  for (const hostile of [
+  const hostile = [
+    // Gmail's sign-out, its redirector and its compose command, on its own
+    // origin.
+    openLink(`${standIn.url}mail/logout?hl=en`),
+    `${standIn.url}mail/u/0/?logout`,
+    openLink(`${standIn.url}url?q=https://example.com/`),
+    `${standIn.url}mail/u/1/?view=cm&to=a@example.com`,
+    // Another app's page, until a tab's navigations are guarded.
+    openLink(week),
+    week,
+    // Google's Add another account, a site Meru does not show, a link inside
+    // a link and a command of Meru's.
     openLink(new URL("/AddSession", standIn.signInUrl).href),
     openLink("https://example.com/"),
-    openLink(openLink(week)),
-    `meru://work@example.com/open?url=${encodeURIComponent(week)}&then=settings`,
+    openLink(openLink(`${standIn.url}mail/u/1/#inbox`)),
+    `meru://work@example.com/open?url=${encodeURIComponent(`${standIn.url}mail/u/1/`)}&then=settings`,
     "meru://work@example.com/settings",
     "https://example.com/",
-  ]) {
+  ];
+
+  for (const link of hostile) {
     // oxlint-disable-next-line no-await-in-loop -- one link after another, as they come
-    await openUrl(app, hostile);
+    await openUrl(app, link);
   }
 
-  await delay(500);
+  // Each refusal is logged once it is answered.
+  await expect
+    .poll(() =>
+      readLog(userDataDir).then(
+        (log) => log.split("incoming-link-refused").length - 1
+      )
+    )
+    .toBe(hostile.length);
+  expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
+  expect(await gmailUrls(app, standIn, "work")).toStrictEqual([standIn.url]);
   expect(await tabsOf(userDataDir, "home")).toStrictEqual(before);
   expect(await tabsOf(userDataDir, "work")).toStrictEqual(workBefore);
   expect(app.windows()).toHaveLength(windows);
@@ -182,21 +203,20 @@ test("an open link and a web link to Calendar each open a Calendar tab in the pr
 
   await openUrl(
     app,
-    `meru://work@example.com/open?url=${encodeURIComponent(week)}`
+    `meru://work@example.com/open?url=${encodeURIComponent(`${standIn.url}mail/u/1/#starred`)}`
   );
   await expect
-    .poll(() => tabsOf(userDataDir, "work"))
-    .toContain(`calendar ${week}`);
+    .poll(() => gmailUrls(app, standIn, "work"))
+    .toStrictEqual([`${standIn.url}mail/u/1/#starred`]);
 
   // A second launch's web link, as the system sends one to its browser, in
   // the profile selected now.
-  const next = `${standIn.calendarUrl}r/day`;
-
-  expect(await spawnApp([next]).exited).toBe(0);
+  expect(await spawnApp([`${standIn.url}mail/u/1/#sent`]).exited).toBe(0);
   await expect
-    .poll(() => tabsOf(userDataDir, "work"))
-    .toContain(`calendar ${next}`);
-  expect(await tabsOf(userDataDir, "home")).toStrictEqual(before);
+    .poll(() => gmailUrls(app, standIn, "work"))
+    .toStrictEqual([`${standIn.url}mail/u/1/#sent`]);
+  expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
+  expect(await tabsOf(userDataDir, "work")).toStrictEqual(workBefore);
   expect(await readOpenedExternally(app)).toStrictEqual([]);
 });
 
@@ -236,7 +256,7 @@ test("without Meru Pro a Meru link and a web link open nothing, each saying so i
   ).toBeVisible();
   await expect(notices.getByRole("button", { name: "Upgrade" })).toBeVisible();
 
-  await openUrl(app, `${standIn.calendarUrl}r/week`);
+  await openUrl(app, `${standIn.url}mail/u/1/#sent`);
   await expect(
     notices.getByText("Opening links sent to Meru needs Meru Pro.", {
       exact: true,
@@ -244,9 +264,6 @@ test("without Meru Pro a Meru link and a web link open nothing, each saying so i
   ).toBeVisible();
 
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
-  expect(await tabsOf(userDataDir, "home")).not.toContainEqual(
-    expect.stringMatching(/^calendar /u)
-  );
 });
 
 test("Copy Message Link in Gmail's page menu copies the message's Meru link, and is not offered off a message", async ({

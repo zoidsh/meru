@@ -48,6 +48,12 @@ export const FULL_MESSAGE_TITLE = "Gmail full message stand-in";
 /** Gmail's "View entire message" and print pages, told apart by query. */
 export const FULL_MESSAGE_PATH = "/mail/u/0/";
 
+/**
+ * Gmail's app, at a path a link from outside may open; the second account's,
+ * since the first's serves the full message.
+ */
+export const GMAIL_APP_PATH = "/mail/u/1/";
+
 /** A pop-out whose first load is redirected to another site. */
 export const POPOUT_REDIRECT_PATH = "/mail/u/0/popout-redirect";
 
