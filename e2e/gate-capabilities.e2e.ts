@@ -56,7 +56,8 @@ import type { BlockerImage, StandIn } from "./lib/stand-in.ts";
 const seedOneProfile = (
   userDataDir: string,
   standIn: StandIn,
-  extra: Record<string, unknown> = {}
+  extra: Record<string, unknown> = {},
+  profileExtra: Record<string, unknown> = {}
 ) =>
   writeState(userDataDir, {
     profiles: [
@@ -65,6 +66,7 @@ const seedOneProfile = (
         name: "Home",
         tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
         selectedTabId: "gmail",
+        ...profileExtra,
       },
     ],
     selectedProfileId: "home",
@@ -249,6 +251,8 @@ test("the free version offers no unified inbox, shows its title bar switch as a 
 const DO_NOT_DISTURB = { until: null };
 const QUIET_ALL_DAY = [{ start: "00:00", end: "00:00" }];
 
+const PRIMARY = "^sq_ig_i_personal";
+
 const categories = (page: Page) =>
   page.getByRole("combobox", { name: "Categories to monitor" });
 
@@ -257,14 +261,19 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
   userDataDir,
   standIn,
 }) => {
-  await seedOneProfile(userDataDir, standIn, { doNotDisturb: DO_NOT_DISTURB });
+  await seedOneProfile(
+    userDataDir,
+    standIn,
+    { doNotDisturb: DO_NOT_DISTURB },
+    { tabbedInbox: true }
+  );
   await writeSettings(userDataDir, {
     quietHours: QUIET_ALL_DAY,
     notificationImportantOnly: true,
     titlebarDoNotDisturb: true,
     inboxCategories: "all",
   });
-  standIn.setFeed(ANY_SESSION, listing("1"));
+  standIn.setFeed(ANY_SESSION, { ...listing("1"), primary: ["1"] });
 
   const settingsBefore = await readStored(userDataDir, SETTINGS_FILE);
   const { app, shell, gmail } = await launchFree(
@@ -273,8 +282,21 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
     standIn
   );
 
-  await arrive(app, gmail, standIn, { important: [] });
+  await arrive(app, gmail, standIn, { important: [], primary: ["2", "1"] });
   await expect.poll(() => notified(app)).toStrictEqual(["Sender 2"]);
+  // A promotion, which the whole inbox lists and Primary does not.
+  standIn.setFeed(ANY_SESSION, {
+    ...listing("3", "2", "1"),
+    important: [],
+    primary: ["2", "1"],
+  });
+
+  const asked = standIn.feedLabels.length;
+
+  await retitle(gmail, "Inbox (3)");
+  await expect.poll(() => standIn.feedLabels.length).toBeGreaterThan(asked);
+  expect(new Set(standIn.feedLabels)).toStrictEqual(new Set([PRIMARY]));
+  await expect.poll(() => readUnreadTotal(app)).toBe(2);
   await expect(
     titlebar(shell).getByRole("button", { name: "Do Not Disturb" })
   ).toHaveCount(0);
@@ -319,6 +341,8 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
   ).resolves.toMatchObject({ doNotDisturb: DO_NOT_DISTURB });
 
   await activate(page);
+  await expect.poll(() => standIn.feedLabels.at(-1)).toBe("");
+  await expect.poll(() => readUnreadTotal(app)).toBe(3);
   await expect(
     titlebar(shell).getByRole("button", { name: "Do Not Disturb" })
   ).toHaveAttribute("aria-pressed", "true");
