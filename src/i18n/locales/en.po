@@ -1844,6 +1844,11 @@ msgstr "Meru couldn't confirm your trial"
 msgid "Meru couldn't confirm your trial. Pro features turn off when you quit Meru."
 msgstr "Meru couldn't confirm your trial. Pro features turn off when you quit Meru."
 
+#. Short notice at the foot of the window when a Meru link clicked outside Meru names an email account Meru cannot match to a profile (none signed in to it, or its profile turned off or not checking mail), so nothing opens; at most two lines of a narrow notice
+#: src/shell/toast.tsx
+msgid "Meru couldn't find the account for that link."
+msgstr "Meru couldn't find the account for that link."
+
 #: src/main/entitlement.ts
 msgid "Meru couldn't identify this computer, so it can't check your license. Restart Meru and try again."
 msgstr "Meru couldn't identify this computer, so it can't check your license. Restart Meru and try again."
@@ -3407,11 +3412,6 @@ msgstr "Test notification"
 #: src/settings/label-colors-card.tsx
 msgid "Text color of {shown}"
 msgstr "Text color of {shown}"
-
-#. Short notice at the foot of the window when a Meru link clicked outside Meru names an email account that no profile is signed in to, so nothing opens; at most two lines of a narrow notice
-#: src/shell/toast.tsx
-msgid "That link is for an account that isn't in Meru."
-msgstr "That link is for an account that isn't in Meru."
 
 #. On the screen sharing card when the window or screen chosen to share closed before Share was clicked, so nothing is shared
 #. Short notice at the foot of the window when the window or screen chosen to share in a meeting closed before Share was clicked, so nothing is shared

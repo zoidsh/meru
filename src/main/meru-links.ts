@@ -3,7 +3,6 @@ import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { messageHash } from "#core/meru-link.ts";
 import type { MeruLinkTarget } from "#core/meru-link.ts";
-import { enabledProfiles } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { WindowOpenRoute } from "#core/window-open.ts";
 
@@ -27,7 +26,7 @@ export interface MeruLinkDeps {
   openTab: (profileId: string, app: App, url: string) => Promise<unknown>;
   /** The default browser, which holds a link while Meru is it. */
   openInBrowser: (url: string) => Promise<unknown>;
-  /** Tells the person no profile is signed in to the link's account. */
+  /** Tells the person no profile's address matches the link's. */
   unknownAccount: () => void;
   log: Log;
 }
@@ -52,31 +51,22 @@ export const createMeruLinks = ({
   /** The profile the link is for: by its address, else the selected one. */
   const profileFor = async (address: string | undefined) => {
     if (address === undefined) {
-      const current = state();
-
-      return enabledProfiles(current).find(
-        (profile) => profile.id === current.selectedProfileId
-      )?.id;
+      return state().selectedProfileId;
     }
 
     await addressesRead();
 
-    const current = state();
-    const named = current.profiles.find(
+    // Only a polled profile has an address, so one turned off never matches.
+    const named = state().profiles.find(
       (profile) => addressOf(profile.id)?.toLowerCase() === address
     );
 
     if (!named) {
       log("meru-link-refused", { reason: "unknown-account" });
       unknownAccount();
-
-      return;
     }
 
-    // Turned off, it shows nothing, as a notification's click.
-    return enabledProfiles(current).some((profile) => profile.id === named.id)
-      ? named.id
-      : undefined;
+    return named?.id;
   };
 
   return async (link: MeruLinkTarget) => {

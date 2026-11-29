@@ -141,7 +141,7 @@ test("a Meru link for an account no profile is signed in to opens nothing and sa
   await openUrl(app, `meru://someone@else.example/message/${HOME_ID}`);
 
   await expect(
-    overlay.getByText("That link is for an account that isn't in Meru.", {
+    overlay.getByText("Meru couldn't find the account for that link.", {
       exact: true,
     })
   ).toBeVisible();

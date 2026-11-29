@@ -106,9 +106,9 @@ export const Toast = ({
         "Short notice at the foot of the window when a web link the system sent to Meru, as the default browser, is not opened, as the free version opens none; at most two lines of a narrow notice",
     }),
     "link-account-missing": t({
-      message: "That link is for an account that isn't in Meru.",
+      message: "Meru couldn't find the account for that link.",
       comment:
-        "Short notice at the foot of the window when a Meru link clicked outside Meru names an email account that no profile is signed in to, so nothing opens; at most two lines of a narrow notice",
+        "Short notice at the foot of the window when a Meru link clicked outside Meru names an email account Meru cannot match to a profile (none signed in to it, or its profile turned off or not checking mail), so nothing opens; at most two lines of a narrow notice",
     }),
     "screen-source-gone": t({
       message: "That window is no longer open.",

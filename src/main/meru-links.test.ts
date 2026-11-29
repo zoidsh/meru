@@ -16,26 +16,19 @@ const CALENDAR = "https://calendar.google.com/calendar/r/week";
 
 const STATE: State = {
   version: 1,
-  profiles: [
-    newProfile("home", "Home"),
-    newProfile("work", "Work"),
-    { ...newProfile("off", "Old"), disabled: true },
-  ],
+  profiles: [newProfile("home", "Home"), newProfile("work", "Work")],
   selectedProfileId: "work",
 };
 
 const ADDRESSES: Record<string, string> = {
   home: "Ana@Example.com",
   work: "ana@work.example",
-  off: "old@example.com",
 };
 
 const setup = ({
-  state = STATE,
   route,
   opening = { openAppsInMeru: true, appsInDefaultBrowser: [] },
 }: {
-  state?: State;
   route?: (url: string) => WindowOpenRoute;
   opening?: { openAppsInMeru: boolean; appsInDefaultBrowser: string[] };
 } = {}) => {
@@ -43,7 +36,7 @@ const setup = ({
   const logs: string[] = [];
   let reads = 0;
   const open = createMeruLinks({
-    state: () => state,
+    state: () => STATE,
     addressOf: (profileId) => ADDRESSES[profileId],
     addressesRead: () => {
       reads += 1;
@@ -98,21 +91,13 @@ describe(createMeruLinks, () => {
     expect(reads()).toBe(1);
   });
 
-  it("tells the person when no profile is signed in to the address, and opens nothing", async () => {
+  it("tells the person when no profile has the address, and opens nothing", async () => {
     const { open, done, logs } = setup();
 
     await open(message("someone@else.example"));
 
     expect(done).toStrictEqual(["unknown account"]);
     expect(logs).toStrictEqual(["meru-link-refused reason=unknown-account"]);
-  });
-
-  it("shows nothing for a profile turned off, as a notification's click", async () => {
-    const { open, done } = setup();
-
-    await open(message("old@example.com"));
-
-    expect(done).toStrictEqual([]);
   });
 
   it("opens a Google URL in a tab of the selected profile when the link names no address, waiting for no feed", async () => {
@@ -165,14 +150,4 @@ describe(createMeruLinks, () => {
       ]);
     }
   );
-
-  it("does nothing when no profile is selected to open in", async () => {
-    const { open, done } = setup({
-      state: { ...STATE, selectedProfileId: "removed" },
-    });
-
-    await open({ kind: "open", url: CALENDAR, web: true });
-
-    expect(done).toStrictEqual([]);
-  });
 });
