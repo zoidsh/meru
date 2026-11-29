@@ -48,6 +48,11 @@ const frames = (document: Document) =>
 /** Webframe's lookup, which finds no frame until the page has drawn one. */
 const styler = { findFrameByName: () => null };
 
+/** No frame here loads, so none has a link to click. */
+const noLinks = () => {
+  throw new Error("No link can be clicked here");
+};
+
 describe(clippedLoader, () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -60,7 +65,7 @@ describe(clippedLoader, () => {
 
   it("frames each clipped body once, sandboxed, on the print view of its own message", () => {
     const document = thread(["msg-a:r1", "msg-a:r2"]);
-    const load = clippedLoader(styler);
+    const load = clippedLoader(styler, noLinks);
 
     load(true);
     load(true);
@@ -78,14 +83,14 @@ describe(clippedLoader, () => {
   it("frames no body whose link names another message", () => {
     const document = thread(["msg-a:r1"], () => "msg-a:r9");
 
-    clippedLoader(styler)(true);
+    clippedLoader(styler, noLinks)(true);
 
     expect(frames(document)).toStrictEqual([]);
   });
 
   it("takes away a frame that has not loaded in time, and never frames its body again", () => {
     const document = thread(["msg-a:r1"]);
-    const load = clippedLoader(styler);
+    const load = clippedLoader(styler, noLinks);
 
     load(true);
     vi.advanceTimersByTime(CLIPPED_FRAME_TIMEOUT_MS - 1);
@@ -100,7 +105,7 @@ describe(clippedLoader, () => {
 
   it("takes away a frame whose load shows no print view it can read, and never frames its body again", () => {
     const document = thread(["msg-a:r1", "msg-a:r2"]);
-    const load = clippedLoader(styler);
+    const load = clippedLoader(styler, noLinks);
 
     load(true);
     // No document to read, as for an error page off Gmail's origin.
@@ -114,7 +119,7 @@ describe(clippedLoader, () => {
 
   it("off, takes every frame away, and on again frames each body anew", () => {
     const document = thread(["msg-a:r1"]);
-    const load = clippedLoader(styler);
+    const load = clippedLoader(styler, noLinks);
 
     load(true);
     load(false);

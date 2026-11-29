@@ -30,7 +30,9 @@ const MIN_GAP_MS = 2000;
 
 const inserted = new Map<GmailFeature, string>();
 
-const loadClipped = clippedLoader(webFrame);
+const loadClipped = clippedLoader(webFrame, (href) => {
+  ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
+});
 
 let switches: GmailFeatures | undefined;
 

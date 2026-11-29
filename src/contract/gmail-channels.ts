@@ -51,6 +51,11 @@ export const GMAIL_CHANNELS = {
    * does nothing beyond its handshake.
    */
   watchSent: "gmail:watch-sent",
+  /**
+   * Page to main, while `loadClippedMessages` is on: the URL of a link
+   * clicked in a clipped message's frame, to open in the default browser.
+   */
+  clippedLink: "gmail:clipped-link",
   /** Page to main, from a window told to watch: a `SentNotice`. */
   sent: "gmail:sent",
   /** Main to a window whose send is shown as sent: press Gmail's Undo. */

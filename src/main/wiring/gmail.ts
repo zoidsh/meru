@@ -16,6 +16,7 @@ import { createIpc } from "#platform/ipc.ts";
 import type { createPower } from "#platform/power.ts";
 import { createSentWindows } from "#platform/sent-windows.ts";
 import type { createSessions } from "#platform/sessions.ts";
+import type { SystemBrowser } from "#platform/system-browser.ts";
 import { readTextUpTo } from "#platform/text-file.ts";
 
 import { createCatchUp } from "../catch-up.ts";
@@ -59,10 +60,12 @@ const serveGmailPage = ({
   overlays,
   background,
   mainWindow,
+  linkOpener,
   log,
 }: {
   log: Log;
   senderIcons: SenderIcons;
+  linkOpener: SystemBrowser;
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   gmailOrigin: string | undefined;
   senders: SenderRegistry;
@@ -120,6 +123,7 @@ const serveGmailPage = ({
     watchSent: (webContentsId) =>
       settings.get("closeComposeWindowAfterSend") ||
       sentCompose.waits(webContentsId),
+    openLink: linkOpener.open,
     ...capture,
     onSent: (webContentsId, notice) => {
       if (capture) {
@@ -173,9 +177,12 @@ export const wireGmail = ({
   entitlement,
   background,
   mainWindow,
+  linkOpener,
   log,
 }: {
   background: boolean;
+  /** What opens a link of a page's in the default browser, asking first. */
+  linkOpener: SystemBrowser;
   /** The main window, whose toast says a compose window sent. */
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   entitlement: Pick<Entitlement, "can">;
@@ -234,6 +241,7 @@ export const wireGmail = ({
     overlays,
     background,
     mainWindow,
+    linkOpener,
     log,
   });
   const { catchUp, sentCompose } = gmailPage;

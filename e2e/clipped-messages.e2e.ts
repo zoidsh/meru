@@ -18,7 +18,6 @@ import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
 import {
   CLIPPED_MESSAGES,
   CLIPPED_PARTS,
-  ELSEWHERE_URL,
   clippedLinks,
   openClippedThread,
 } from "./lib/stand-in.ts";
@@ -162,10 +161,11 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
 
   const contents = await contentsCount(app);
 
-  // The page moving the frame is refused, and is no link to open.
+  // The page moving the frame, to a page of its own origin that its
+  // `frame-src` lets through, is refused, and is no link to open.
   await gmail.evaluate((url) => {
     document.querySelector("iframe")?.setAttribute("src", url);
-  }, ELSEWHERE_URL);
+  }, standIn.url);
 
   for (const name of Object.keys(links)) {
     // oxlint-disable-next-line no-await-in-loop -- one pointer, one click at a time
@@ -173,8 +173,8 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
   }
 
   // Each asked as a link in a message is, then opened in the default
-  // browser: a site elsewhere, Drive, Add another account, Gmail's compose
-  // and another message's print view alike.
+  // browser: a site elsewhere, Drive, Add another account, Gmail's compose,
+  // another message's print view and an address alike.
   await expect
     .poll(() => readOpenedExternally(app))
     .toStrictEqual(Object.values(links));

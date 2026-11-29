@@ -5,6 +5,8 @@ import {
   CLIPPED_FRAME_NAME,
   CLIPPED_FRAME_SHOWN,
   PRINT_VIEW_CSS,
+  CLIPPED_LINK_MAX,
+  clippedLink,
   createClippedFrameGuard,
   printViewUrl,
 } from "./clipped-messages.ts";
@@ -66,6 +68,38 @@ describe(printViewUrl, () => {
     expect(
       printViewUrl("file:///mail/u/0/?view=lg&permmsgid=a", "null")
     ).toBeUndefined();
+  });
+});
+
+describe(clippedLink, () => {
+  it("takes a web or mail link up to its length, and nothing else", () => {
+    const long = `https://example.com/${"a".repeat(CLIPPED_LINK_MAX - 20)}`;
+
+    expect(
+      [
+        "https://example.com/",
+        "http://example.com/",
+        "mailto:someone@example.com",
+        long,
+      ].map(clippedLink)
+    ).toStrictEqual([
+      "https://example.com/",
+      "http://example.com/",
+      "mailto:someone@example.com",
+      long,
+    ]);
+    expect(
+      [
+        `${long}a`,
+        "chrome://settings/",
+        "file:///etc/passwd",
+        "data:text/html,x",
+        "not a url",
+        42,
+        ["https://example.com/"],
+        undefined,
+      ].map(clippedLink)
+    ).toStrictEqual(Array.from({ length: 8 }));
   });
 });
 

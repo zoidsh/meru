@@ -2,6 +2,7 @@ import { isSentNotice } from "#contract/gmail-channels.ts";
 import type { SentNotice } from "#contract/gmail-channels.ts";
 import { GMAIL_CHANNELS, GMAIL_HEALTH_SCHEMA } from "#contract/gmail.ts";
 import type { GmailFeatures, GmailHealth } from "#contract/gmail.ts";
+import { clippedLink } from "#core/clipped-messages.ts";
 import { opensCompose } from "#core/compose-window.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
 import { HOOK_NAMES } from "#core/gmail-hooks.ts";
@@ -36,6 +37,11 @@ export interface GmailPageDeps {
   };
   /** Whether the compose window of its own watches for Gmail's sent notice now. */
   watchSent: (webContentsId: number) => boolean;
+  /**
+   * Opens a link clicked in a clipped message's frame in the default
+   * browser, asking first as a link in a message does.
+   */
+  openLink: (url: string) => Promise<void>;
   /** Told of each sent notice a watching window's page reports. */
   onSent?: (webContentsId: number, notice: SentNotice) => void;
   /** Told of each report that differs from the tab's last. */
@@ -68,6 +74,7 @@ export const serveGmailContract = ({
   labelColors,
   senderIcons,
   watchSent,
+  openLink,
   onSent,
   onHealth,
   onRefused,
@@ -142,7 +149,12 @@ export const serveGmailContract = ({
 
   const refuse = (
     sender: IpcSender,
-    what: "handshake" | "health-report" | "sent-notice" | "sender-domains"
+    what:
+      | "handshake"
+      | "health-report"
+      | "sent-notice"
+      | "sender-domains"
+      | "clipped-link"
   ) => {
     log("gmail-message-refused", { message: what, ...senderFields(sender) });
     onRefused?.(sender.origin);
@@ -372,6 +384,44 @@ export const serveGmailContract = ({
       ].slice(0, SENDER_DOMAINS_MAX)
     );
     sendSenderIcons(sender.webContentsId);
+  });
+
+  const openClippedLink = async (url: string) => {
+    try {
+      await openLink(url);
+    } catch (error) {
+      log("system-browser-open-failed", { code: scrub.code(error) });
+    }
+  };
+
+  ipc.on(GMAIL_CHANNELS.clippedLink, (sender, payload) => {
+    if (!accepted(sender) || !pages.has(sender.webContentsId)) {
+      refuse(sender, "clipped-link");
+
+      return;
+    }
+
+    // A page told the setting went off may still send once.
+    if (!features().loadClippedMessages) {
+      return;
+    }
+
+    const url = clippedLink(payload);
+
+    if (url === undefined) {
+      // Never what it held, which a sender wrote.
+      log("gmail-message-refused", {
+        message: "clipped-link",
+        reason: "malformed",
+      });
+
+      return;
+    }
+
+    // Never routed as a window open: a sender's link to a Google app,
+    // Gmail's compose or Add another account would otherwise open a tab, a
+    // window or a profile on one click.
+    void openClippedLink(url);
   });
 
   ipc.on(GMAIL_CHANNELS.sent, (sender, payload) => {

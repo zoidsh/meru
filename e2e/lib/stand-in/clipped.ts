@@ -31,7 +31,7 @@ const printLink = (id: string) =>
  * The links a sender put in the long email, by their names, each of which
  * Meru would answer with something of its own were it asked as a window: a
  * site elsewhere, a tab of Drive, a profile, a Gmail window for compose, and
- * a frame of the print view of another message.
+ * a frame of the print view of another message, and an address to write to.
  */
 export const clippedLinks = (origins: Origins) => ({
   [CLIPPED_PARTS.link]: ELSEWHERE_URL,
@@ -39,6 +39,7 @@ export const clippedLinks = (origins: Origins) => ({
   "Add another account": `${origins.signIn}AddSession?continue=x`,
   "Write in Gmail": `${origins.gmail}mail/u/0/?view=cm&fs=1&tf=1`,
   "Another long email": `${origins.gmail}${printLink(CLIPPED_MESSAGES.served).slice(1)}`,
+  "Write to the sender": "mailto:someone@example.com",
 });
 
 /**
@@ -116,7 +117,9 @@ export const answerClippedPage = (
 /**
  * Opens a thread in the stand-in of one message per id, each as Gmail draws
  * a message it clipped: the start of its body, then Gmail's notice and its
- * link to the message's print view.
+ * link to the message's print view. The page takes a `frame-src` as Gmail's
+ * does, which keeps its frames on its own origin, so a link in a clipped
+ * message's frame that went to the frame itself would be blocked, as live.
  */
 export const openClippedThread = (view: Page, ids: readonly string[]) =>
   view.evaluate(
@@ -132,6 +135,11 @@ export const openClippedThread = (view: Page, ids: readonly string[]) =>
         )
         .join("");
 
+      const policy = document.createElement("meta");
+
+      policy.httpEquiv = "Content-Security-Policy";
+      policy.content = "frame-src 'self'";
+      document.head.append(policy);
       document.querySelector('[gh="tl"]')?.setAttribute("hidden", "");
       document
         .querySelector('[role="main"]')

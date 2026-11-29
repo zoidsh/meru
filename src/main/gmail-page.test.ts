@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SentNotice } from "#contract/gmail-channels.ts";
 import { GMAIL_CHANNELS } from "#contract/gmail.ts";
 import type { GmailFeatures, GmailHealth } from "#contract/gmail.ts";
+import { CLIPPED_LINK_MAX } from "#core/clipped-messages.ts";
 import {
   GMAIL_HASH_MAX_LENGTH,
   SEARCH_QUERY_MAX_LENGTH,
@@ -102,6 +103,7 @@ const setup = (
   let watching = false;
   const waiting = new Set<number>();
   const notices: [number, SentNotice][] = [];
+  const opened: string[] = [];
   const senders = createSenderRegistry();
   /** Views whose main frame is off Gmail's origin and has not shaken hands. */
   const away = new Set<number>();
@@ -160,6 +162,11 @@ const setup = (
         domains.filter((domain) => senderIcons?.known.has(domain)).join(" "),
     },
     watchSent: (webContentsId) => watching || waiting.has(webContentsId),
+    openLink: (url) => {
+      opened.push(url);
+
+      return Promise.resolve();
+    },
     onSent: (webContentsId, notice) => notices.push([webContentsId, notice]),
     onHealth: (key, health) => reports.push({ ...key, ...health }),
     onRefused: (origin) => refused.push(origin),
@@ -188,6 +195,9 @@ const setup = (
       emit(GMAIL_CHANNELS.health, sender, payload),
     reportDomains: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.senderDomains, sender, payload),
+    opened,
+    clickLink: (sender: IpcSender, payload: unknown) =>
+      emit(GMAIL_CHANNELS.clippedLink, sender, payload),
     setFeatures: (next: GmailFeatures) => {
       features = next;
     },
@@ -741,6 +751,75 @@ describe("sender icons", () => {
     contract.page.pushSenderIcons();
 
     expect(contract.sheets()).toStrictEqual([]);
+  });
+});
+
+/** A Gmail tab's page that shook hands while clipped messages load. */
+const clipping = () => {
+  const contract = setup();
+
+  contract.setFeatures({ ...ON, loadClippedMessages: true });
+  contract.shake(from(GMAIL_VIEW));
+
+  return contract;
+};
+
+describe("a link clicked in a clipped message", () => {
+  it("opens in the default browser, a Google app's, Add another account's and Gmail's own alike, whatever its scheme a link leaves Meru by", async () => {
+    const contract = clipping();
+    const links = [
+      "https://example.com/a?b=c",
+      "https://docs.google.com/document/d/1/edit",
+      "https://accounts.google.com/AddSession",
+      `${GMAIL_ORIGIN}/mail/u/0/?view=cm&fs=1`,
+      "http://example.com/",
+      "mailto:someone@example.com",
+    ];
+
+    for (const link of links) {
+      contract.clickLink(from(GMAIL_VIEW), link);
+    }
+    await Promise.resolve();
+
+    expect(contract.opened).toStrictEqual(links);
+  });
+
+  it("opens nothing that is no link of the kind, too long, or from anything but a Gmail tab's page that shook hands, logging none of it", () => {
+    const contract = clipping();
+    const link = "https://example.com/secret";
+
+    contract.clickLink(from(CALENDAR_VIEW), link);
+    contract.clickLink(from(GMAIL_VIEW, { isMainFrame: false }), link);
+    contract.clickLink(
+      from(GMAIL_VIEW, { origin: "https://evil.example" }),
+      link
+    );
+    contract.clickLink(from(CHILD_WINDOW), link);
+    for (const payload of [
+      "chrome://settings/",
+      "file:///etc/passwd",
+      `https://example.com/${"a".repeat(CLIPPED_LINK_MAX)}`,
+      ["https://example.com/"],
+      42,
+      undefined,
+    ]) {
+      contract.clickLink(from(GMAIL_VIEW), payload);
+    }
+
+    expect(contract.opened).toStrictEqual([]);
+    expect(
+      contract.logs.filter((line) => line.startsWith("gmail-message-refused"))
+    ).toHaveLength(10);
+    expect(contract.logs.join("\n")).not.toContain("example.com/secret");
+  });
+
+  it("opens nothing once the setting is off", () => {
+    const contract = clipping();
+
+    contract.setFeatures(ON);
+    contract.clickLink(from(GMAIL_VIEW), "https://example.com/");
+
+    expect(contract.opened).toStrictEqual([]);
   });
 });
 

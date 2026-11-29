@@ -2,10 +2,10 @@
 export const CLIPPED_FRAME_NAME = "meru-clipped-";
 
 /**
- * No scripts, forms, pop-ups or top navigation: the frame's one way out is a
- * click on one of the message's links, once the preload has taken their
- * targets, a navigation of the frame, which main refuses and sends to the
- * default browser.
+ * No scripts, forms, pop-ups or top navigation. A click on one of the
+ * message's links is the preload's, which sends it to main for the default
+ * browser: Gmail's page's `frame-src` would block the frame from going to
+ * most sites before main could see it.
  */
 export const CLIPPED_FRAME_SANDBOX = "allow-same-origin";
 
@@ -70,13 +70,31 @@ export interface FrameNavigation {
 
 const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 
+const isLink = (url: string) =>
+  LINK_SCHEMES.has(URL.parse(url)?.protocol ?? "");
+
+/** The longest link of a clipped message's that main opens. */
+export const CLIPPED_LINK_MAX = 8192;
+
+/**
+ * What the Gmail page sent as a link clicked in a clipped message's frame,
+ * when it is one: a URL no longer than `CLIPPED_LINK_MAX` whose scheme is
+ * one a link leaves Meru by.
+ */
+export const clippedLink = (payload: unknown): string | undefined =>
+  typeof payload === "string" &&
+  payload.length <= CLIPPED_LINK_MAX &&
+  isLink(payload)
+    ? payload
+    : undefined;
+
 /**
  * Answers each navigation of a frame in one tab's page. One of Meru's frames
  * for a clipped message goes once, to a print view on the page's origin, and
  * never again, redirects included. A refused navigation it asked for itself
- * is a click on one of the message's links, answered `link`, for the default
- * browser, when its scheme is one a link leaves Meru by. Any other frame goes
- * anywhere.
+ * is a click on one of the message's links that the preload's own listener
+ * missed, answered `link`, for the default browser, when its scheme is one a
+ * link leaves Meru by. Any other frame goes anywhere.
  */
 export const createClippedFrameGuard = () => {
   const navigated = new Set<number>();
@@ -101,8 +119,6 @@ export const createClippedFrameGuard = () => {
       return "allow";
     }
 
-    return byFrame && LINK_SCHEMES.has(URL.parse(url)?.protocol ?? "")
-      ? "link"
-      : "deny";
+    return byFrame && isLink(url) ? "link" : "deny";
   };
 };

@@ -31,9 +31,13 @@ export interface FrameStyler {
  * What the Gmail page's check calls with the switch: it frames each clipped
  * body the page shows that has no frame yet, or, off, takes every frame
  * away, which shows each body as Gmail left it. A body whose frame failed
- * keeps Gmail's link from then on.
+ * keeps Gmail's link from then on. A click on a link in a frame is
+ * `openLink`'s, never the frame's.
  */
-export const clippedLoader = (styler: FrameStyler) => {
+export const clippedLoader = (
+  styler: FrameStyler,
+  openLink: (href: string) => void
+) => {
   const failed = new WeakSet<Element>();
   let made = 0;
 
@@ -80,8 +84,16 @@ export const clippedLoader = (styler: FrameStyler) => {
         return;
       }
 
-      // Each link, `<base>` included, then navigates the frame, which main
-      // refuses and sends to the default browser.
+      shown.addEventListener("click", (event) => {
+        const link = (event.target as Element).closest?.("[href]");
+
+        if (link) {
+          event.preventDefault();
+          openLink((link as HTMLAnchorElement).href);
+        }
+      });
+      // A click the listener misses, `<base>` included, then navigates the
+      // frame, which main refuses and sends to the default browser.
       for (const each of shown.querySelectorAll("[target]")) {
         each.removeAttribute("target");
       }

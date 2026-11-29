@@ -680,6 +680,7 @@ const start = async () => {
       entitlement,
       background,
       mainWindow: shell.window,
+      linkOpener,
     });
 
   const { livePageUrl, openApp, bookmarks } = wireLauncher({
