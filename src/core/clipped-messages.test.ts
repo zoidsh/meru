@@ -101,6 +101,20 @@ describe(clippedLink, () => {
       ].map(clippedLink)
     ).toStrictEqual(Array.from({ length: 8 }));
   });
+
+  it("gives the URL as parsed, never the payload as sent", () => {
+    expect(
+      [
+        "https://exam\nple.com/pa\tth",
+        "  https://example.com/a b",
+        "mailto:some\tone@example.com",
+      ].map(clippedLink)
+    ).toStrictEqual([
+      "https://example.com/path",
+      "https://example.com/a%20b",
+      "mailto:someone@example.com",
+    ]);
+  });
 });
 
 describe(createClippedFrameGuard, () => {

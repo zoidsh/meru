@@ -79,14 +79,18 @@ export const CLIPPED_LINK_MAX = 8192;
 /**
  * What the Gmail page sent as a link clicked in a clipped message's frame,
  * when it is one: a URL no longer than `CLIPPED_LINK_MAX` whose scheme is
- * one a link leaves Meru by.
+ * one a link leaves Meru by. It is the URL as parsed, so what opens is what
+ * was checked.
  */
-export const clippedLink = (payload: unknown): string | undefined =>
-  typeof payload === "string" &&
-  payload.length <= CLIPPED_LINK_MAX &&
-  isLink(payload)
-    ? payload
-    : undefined;
+export const clippedLink = (payload: unknown): string | undefined => {
+  if (typeof payload !== "string" || payload.length > CLIPPED_LINK_MAX) {
+    return undefined;
+  }
+
+  const url = URL.parse(payload);
+
+  return url && LINK_SCHEMES.has(url.protocol) ? url.href : undefined;
+};
 
 /**
  * Answers each navigation of a frame in one tab's page. One of Meru's frames
