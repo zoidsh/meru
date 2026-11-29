@@ -52,7 +52,7 @@ import {
 } from "./shell-pro.ts";
 import { createShellWindow } from "./shell-window.ts";
 import { createSpellcheck } from "./spellcheck.ts";
-import { createContactSupport } from "./support.ts";
+import { createContactSupport, licenseMailto } from "./support.ts";
 import { createTabViews } from "./tab-views.ts";
 import { followThemeSetting } from "./theme.ts";
 import { revealWindow } from "./windows.ts";
@@ -771,6 +771,13 @@ const start = async () => {
     preload: preloads.get("gmail"),
   });
 
+  const contactSupport = createContactSupport({
+    state: profiles.get,
+    signedOut: (profileId) => mail.mail(profileId).status === "signedOut",
+    compose: composeWindows.open,
+    openExternal: systemBrowser.open,
+    log,
+  });
   const {
     openSettings,
     settingsFocused,
@@ -816,13 +823,7 @@ const start = async () => {
       await showGmail.jumpTo(profileId);
       revealGmail(profileId);
     },
-    contactSupport: createContactSupport({
-      state: profiles.get,
-      signedOut: (profileId) => mail.mail(profileId).status === "signedOut",
-      compose: composeWindows.open,
-      openExternal: systemBrowser.open,
-      log,
-    }),
+    contactSupport: () => contactSupport(licenseMailto()),
   });
 
   const { menu, moveToOwnWindow, moveToMainWindow } = wireMenu({

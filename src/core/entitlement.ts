@@ -1,5 +1,6 @@
 import { z } from "zod/mini";
 
+import { MERU_WEBSITE_URL } from "./support.ts";
 import { nextLocalDay, trialDaysLeft } from "./trial-days.ts";
 
 /**
@@ -44,7 +45,7 @@ export type Tier = (typeof TIERS)[number];
 export const tierCan = (tier: Tier, _capability: Capability) => tier !== "free";
 
 /** Meru Pro's page, where Upgrade leads, as v3's did. */
-export const MERU_PRO_URL = "https://meru.so/#pricing";
+export const MERU_PRO_URL = `${MERU_WEBSITE_URL}#pricing`;
 
 export const DAY = 24 * 60 * 60 * 1000;
 

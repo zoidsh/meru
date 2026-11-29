@@ -12,4 +12,16 @@ describe(supportMailto, () => {
     );
     expect(isMailtoUrl(link)).toBeTruthy();
   });
+
+  it("writes a body encoded after the subject, its line breaks too", () => {
+    const link = supportMailto(
+      "Issue: ",
+      "\n\nMeru 4.0.0 on macOS 27.2 (arm64)"
+    );
+
+    expect(link).toBe(
+      `mailto:${SUPPORT_ADDRESS}?subject=Issue%3A%20&body=%0A%0AMeru%204.0.0%20on%20macOS%2027.2%20(arm64)`
+    );
+    expect(isMailtoUrl(link)).toBeTruthy();
+  });
 });

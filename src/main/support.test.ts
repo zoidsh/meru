@@ -5,7 +5,7 @@ import { newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { supportMailto } from "#core/support.ts";
 
-import { createContactSupport } from "./support.ts";
+import { createContactSupport, licenseMailto } from "./support.ts";
 
 const STATE: State = {
   version: 1,
@@ -37,7 +37,7 @@ describe(createContactSupport, () => {
   it("writes to support from the selected profile's Gmail, asking which profile of none", async () => {
     const { contact, composed, opened } = setup([]);
 
-    await contact();
+    await contact(licenseMailto());
 
     expect(composed).toStrictEqual([["b", supportMailto("Meru Pro license")]]);
     expect(opened).toStrictEqual([]);
@@ -46,7 +46,7 @@ describe(createContactSupport, () => {
   it("hands the link to the system's mail app while the selected profile is signed out", async () => {
     const { contact, composed, opened } = setup(["b"]);
 
-    await contact();
+    await contact(licenseMailto());
 
     expect(composed).toStrictEqual([]);
     expect(opened).toStrictEqual([supportMailto("Meru Pro license")]);

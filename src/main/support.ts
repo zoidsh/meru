@@ -5,12 +5,22 @@ import type { Log } from "#core/log.ts";
 import type { State } from "#core/state.ts";
 import { supportMailto } from "#core/support.ts";
 
+/** The email Contact support on the Meru Pro page starts. */
+export const licenseMailto = () =>
+  supportMailto(
+    t({
+      message: "Meru Pro license",
+      comment:
+        "Subject of the email to Meru's support that Contact support on the Meru Pro page of Settings starts, when the license can't be used",
+    })
+  );
+
 /**
- * Writes to Meru's support about the license, as v3's Help menu writes: a
- * compose window in the selected profile's Gmail, asking no profile. While
- * that profile is known to be signed out its Gmail can compose nothing, so
- * the link goes to the system's mail app instead. It is no link handed to
- * Meru, so it needs no Meru Pro.
+ * Starts the email `mailto` names, to Meru's support, as v3's Help menu
+ * does: a compose window in the selected profile's Gmail, asking no profile.
+ * While that profile is known to be signed out its Gmail can compose
+ * nothing, so the link goes to the system's mail app instead. It is no link
+ * handed to Meru, so it needs no Meru Pro.
  */
 export const createContactSupport =
   ({
@@ -27,14 +37,7 @@ export const createContactSupport =
     openExternal: (url: string) => Promise<void>;
     log: Log;
   }) =>
-  async () => {
-    const mailto = supportMailto(
-      t({
-        message: "Meru Pro license",
-        comment:
-          "Subject of the email to Meru's support that Contact support on the Meru Pro page of Settings starts, when the license can't be used",
-      })
-    );
+  async (mailto: string) => {
     const { selectedProfileId } = state();
 
     if (signedOut(selectedProfileId)) {
