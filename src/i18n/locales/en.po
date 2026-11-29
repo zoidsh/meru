@@ -1425,7 +1425,9 @@ msgstr "Go to Profiles"
 
 #. Accessible name of the list of Google apps, such as Calendar or Drive, in the Always open in your default browser dialog of Settings
 #. Heading of the group of Google's apps in the New tab launcher
+#. Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar and Meet
 #: src/settings/apps-in-browser-dialog.tsx
+#: src/settings/notifications-page.tsx
 #: src/shell/open-app.tsx
 msgid "Google apps"
 msgstr "Google apps"
@@ -2183,6 +2185,11 @@ msgstr "Not signed in"
 #: src/shell/toast.tsx
 msgid "Notifications"
 msgstr "Notifications"
+
+#. Label of the switch in Settings that lets Google apps such as Calendar and Meet show notifications
+#: src/settings/notifications-page.tsx
+msgid "Notifications from Google apps"
+msgstr "Notifications from Google apps"
 
 #. Label of the switch in Settings that shows a system notification when a download finishes or fails
 #: src/settings/general-page.tsx
@@ -3107,6 +3114,11 @@ msgstr "Shows how many unread emails you have on the Dock icon."
 msgid "Shows long emails in full instead of Gmail's \"View entire message\" link."
 msgstr "Shows long emails in full instead of Gmail's \"View entire message\" link."
 
+#. Description of the Notifications from Google apps switch in Settings
+#: src/settings/notifications-page.tsx
+msgid "Shows notifications from Google apps such as Calendar and Meet."
+msgstr "Shows notifications from Google apps such as Calendar and Meet."
+
 #. Description of the Saved searches switch in Settings; the button is in the title bar only while Gmail is the tab in front
 #: src/settings/appearance-page.tsx
 msgid "Shows only when Gmail is open."
@@ -3936,8 +3948,8 @@ msgstr "You need Meru Pro to use this profile."
 
 #. Line under the cards of the Notifications page in Settings while one profile's scope is chosen
 #: src/settings/notifications-page.tsx
-msgid "You set Do Not Disturb under All profiles. It applies to every profile."
-msgstr "You set Do Not Disturb under All profiles. It applies to every profile."
+msgid "You set Do Not Disturb and Notifications from Google apps under All profiles. They apply to every profile."
+msgstr "You set Do Not Disturb and Notifications from Google apps under All profiles. They apply to every profile."
 
 #. Explanation in the dialog that confirms resetting Meru
 #: src/main/reset-meru.ts

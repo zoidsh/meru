@@ -55,6 +55,10 @@ export const GATED_SETTINGS: {
     capability: "notificationSound",
     free: (stored) => (stored === "none" ? "none" : DEFAULT_SOUNDS.other),
   },
+  googleAppNotifications: {
+    capability: "workspaceAppNotifications",
+    free: () => false,
+  },
   blockAds: { capability: "blocker", free: () => false },
   blockTrackers: { capability: "blocker", free: () => false },
   // Links open without asking; the trusted sites stay as stored, unwritten.

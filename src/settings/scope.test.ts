@@ -58,6 +58,7 @@ const APP: PageSettings = {
   inboxCategories: "primary",
   downloadsFolder: null,
   notificationSoundVolume: 1,
+  googleAppNotifications: true,
   hidePromoBanner: true,
   hideUpgradeButton: true,
   hideInboxFooter: true,

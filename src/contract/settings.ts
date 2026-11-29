@@ -174,6 +174,7 @@ const isWritten = <Key extends PageSettingKey>(
 const APP_ONLY_PAGE_KEYS = [
   "otherNotificationSound",
   "notificationSoundVolume",
+  "googleAppNotifications",
   ...GMAIL_PAGE_KEYS,
   ...TABS_APPS_PAGE_KEYS,
   ...GENERAL_PAGE_KEYS,

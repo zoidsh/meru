@@ -158,6 +158,14 @@ export const SETTINGS = {
     default: 1,
   }),
   /**
+   * A Google app's page, Calendar's or Meet's, may show its notifications,
+   * as Meru's own; off, the page is told they are denied.
+   */
+  googleAppNotifications: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
+  /**
    * A new message with a one-time code gets a notification with the code in
    * place of its own, whatever switches new mail's off, and the code is
    * copied.

@@ -352,6 +352,7 @@ describe("the settings contract", () => {
       unreadBadge: true,
       inboxCategories: "primary",
       notificationSoundVolume: 0.5,
+      googleAppNotifications: true,
       hidePromoBanner: true,
       hideUpgradeButton: false,
       hideInboxFooter: true,
