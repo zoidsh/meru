@@ -138,22 +138,28 @@ export const createSenderIcons = ({
 
   /** Removes the oldest files past the limit, and their answers from memory. */
   const prune = async (files: Map<string, number>) => {
-    const oldest = [...files]
-      .toSorted(([, a], [, b]) => a - b)
-      .slice(0, Math.max(0, files.size - limit))
-      .map(([name]) => name);
+    if (files.size <= limit) {
+      return;
+    }
+
+    const oldest = new Set(
+      [...files]
+        .toSorted(([, a], [, b]) => a - b)
+        .slice(0, files.size - limit)
+        .map(([name]) => name)
+    );
 
     for (const name of oldest) {
       files.delete(name);
     }
 
     for (const domain of answers.keys()) {
-      if (oldest.includes(senderIconFileName(domain))) {
+      if (oldest.has(senderIconFileName(domain))) {
         answers.delete(domain);
       }
     }
 
-    await Promise.all(oldest.map((name) => store.remove(name)));
+    await Promise.all([...oldest].map((name) => store.remove(name)));
   };
 
   const load = async (domain: string) => {
