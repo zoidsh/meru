@@ -209,7 +209,7 @@ export const createMailNotifications = ({
     profileId: string | undefined,
     content: NotificationContent,
     events: Omit<NotificationEvents, "onGone">,
-    { role, asked }: { role?: SoundRole; asked?: boolean } = {}
+    { role, asked }: { role: SoundRole; asked?: boolean }
   ) => {
     const held =
       (profileId === undefined ? undefined : shown.get(profileId)) ??
@@ -278,7 +278,8 @@ export const createMailNotifications = ({
             act(profileId, action, messageId);
           }
         },
-      }
+      },
+      { role: "newEmail" }
     );
   };
 
@@ -545,7 +546,7 @@ export const createMailNotifications = ({
         profileId,
         subtitle === undefined ? { title, body } : { title, subtitle, body },
         { onClick: noop },
-        { asked: true }
+        { role: "newEmail", asked: true }
       );
     },
     /**

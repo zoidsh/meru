@@ -12,7 +12,7 @@ import type { SoundOutput } from "./sounds.ts";
 
 export interface SoundOptions {
   /** New mail's sound is `profileId`'s; any other role's is the app's. */
-  role?: SoundRole | undefined;
+  role: SoundRole;
   profileId?: string | undefined;
   /**
    * Asked for by the person, so it always sounds and starts no quiet period:
@@ -25,7 +25,7 @@ export interface SoundingNotifier {
   show: (
     content: Omit<NotificationContent, "silent">,
     events: NotificationEvents,
-    options?: SoundOptions
+    options: SoundOptions
   ) => ShownNotification | undefined;
 }
 
@@ -52,7 +52,7 @@ export const createSoundingNotifier = ({
   let lastSoundAt: number | undefined;
 
   return {
-    show: (content, events, { role = "newEmail", profileId, asked } = {}) => {
+    show: (content, events, { role, profileId, asked }) => {
       const time = now().getTime();
       const sound = decideSound(
         role === "newEmail"
