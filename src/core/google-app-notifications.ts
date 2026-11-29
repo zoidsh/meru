@@ -7,21 +7,20 @@ export const PAGE_TITLE_MAX = 200;
 /** The most of a page's body a notification shows, in characters. */
 export const PAGE_BODY_MAX = 1000;
 
-const CONTROLS = /\p{Cc}+/gu;
+// The line and paragraph separators break a line as a control does.
+const BREAKS = /[\p{Cc}\u2028\u2029]+/gu;
 
-// By which a page could make what shows read as something it is not.
-const REORDERING_MARKS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+// By which a page could make what shows read as something it is not: the
+// marks that reorder text, and the characters that show as nothing.
+const HIDDEN = /[\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/gu;
 
 /**
  * The text as one plain line of at most `max` characters: each run of
- * controls a space, the marks that reorder text gone, trimmed, and an
- * ellipsis where it was cut.
+ * controls and separators a space, the characters that reorder text or show
+ * as nothing gone, trimmed, and an ellipsis where it was cut.
  */
 export const plainLine = (text: string, max: number) => {
-  const line = text
-    .replaceAll(REORDERING_MARKS, "")
-    .replaceAll(CONTROLS, " ")
-    .trim();
+  const line = text.replaceAll(HIDDEN, "").replaceAll(BREAKS, " ").trim();
   const characters = [...line];
 
   return characters.length <= max

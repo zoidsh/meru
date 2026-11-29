@@ -14,6 +14,18 @@ describe(plainLine, () => {
     );
   });
 
+  it("makes the line and paragraph separators spaces too", () => {
+    expect(plainLine("Standup\u2028Room 4\u2029Floor 2", 100)).toBe(
+      "Standup Room 4 Floor 2"
+    );
+  });
+
+  it("drops the characters that show as nothing", () => {
+    expect(plainLine("\uFEFFSt\u200Band\u200C\u200Dup\u2060", 100)).toBe(
+      "Standup"
+    );
+  });
+
   it("drops the marks that would reorder what shows", () => {
     expect(plainLine("Invoice \u202Efdp.exe\u202C", 100)).toBe(
       "Invoice fdp.exe"
