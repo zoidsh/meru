@@ -48,14 +48,16 @@ const gmailUrls = (app: ElectronApplication, standIn: StandIn, id: string) =>
     { partition: `persist:${id}`, gmail: standIn.url }
   );
 
-/** The profile's tabs, by app and address. */
+/** The profile's tabs other than Gmail's, by app and address. */
 const tabsOf = async (userDataDir: string, profileId: string) => {
   const { profiles } = await readState<{
     profiles: { id: string; tabs?: { app: string; url: string }[] }[];
   }>(userDataDir);
   const tabs = profiles.find(({ id }) => id === profileId)?.tabs ?? [];
 
-  return tabs.map(({ app, url }) => `${app} ${url}`);
+  return tabs
+    .filter(({ app }) => app !== "gmail")
+    .map(({ app, url }) => `${app} ${url}`);
 };
 
 /** Home and Work, each signed in to its own address, Home selected. */
