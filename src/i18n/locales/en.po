@@ -3070,6 +3070,11 @@ msgstr "Sleep When Idle"
 msgid "Sleeping tabs free up memory and reload when you open them."
 msgstr "Sleeping tabs free up memory and reload when you open them."
 
+#. Title of the group of Settings on the Notifications page over the menus choosing notification sounds and their volume
+#: src/settings/notifications-page.tsx
+msgid "Sounds"
+msgstr "Sounds"
+
 #. Label of the menu in Settings choosing the languages spelling is checked in as you type
 #: src/settings/language-group.tsx
 msgid "Spelling"

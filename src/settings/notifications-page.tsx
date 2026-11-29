@@ -420,71 +420,6 @@ export const NotificationsPage = () => {
                 }),
                 true
               ),
-              soundRow({
-                key: "notificationSound",
-                label: newEmailSoundLabel,
-                playLabel: t({
-                  message: "Play new email sound",
-                  comment:
-                    "Name of the button in Settings beside the New email sound menu that plays the chosen sound once",
-                }),
-                order: NEW_EMAIL_ORDER,
-                value: values.notificationSound,
-                scope: scopeOf("notificationSound", newEmailSoundLabel),
-                paused,
-                onChange: (value) => {
-                  write("notificationSound", value);
-                },
-              }),
-              ...(profile
-                ? []
-                : [
-                    soundRow({
-                      key: "otherNotificationSound",
-                      label: otherSoundLabel,
-                      playLabel: t({
-                        message: "Play other notifications sound",
-                        comment:
-                          "Name of the button in Settings beside the Other notifications sound menu that plays the chosen sound once",
-                      }),
-                      order: OTHER_ORDER,
-                      value: settings.otherNotificationSound,
-                      scope: {},
-                      paused: otherPaused,
-                      onChange: (value) => {
-                        void calls.update({
-                          key: "otherNotificationSound",
-                          value,
-                        });
-                      },
-                    }),
-                    <SettingRow
-                      key="notificationSoundVolume"
-                      label={volumeLabel}
-                      paused={otherPaused}
-                      scope={{}}
-                      disabled={!volumeHeardIn}
-                    >
-                      {(ids) => (
-                        <VolumeSlider
-                          labelId={ids.label}
-                          describedBy={ids.description || undefined}
-                          volume={settings.notificationSoundVolume}
-                          disabled={!volumeHeardIn}
-                          onCommit={async (volume) => {
-                            await calls.update({
-                              key: "notificationSoundVolume",
-                              value: volume,
-                            });
-
-                            if (volumeHeardIn) {
-                              previewVolume(volumeHeardIn);
-                            }
-                          }}
-                        />
-                      )}
-                    </SettingRow>,
-                  ]),
               <QuietHoursField
                 key="quietHours"
                 label={quietHoursLabel}
@@ -559,6 +494,83 @@ export const NotificationsPage = () => {
                   </Tooltip>
                 )}
               </SettingRow>,
+            ]}
+          </Rows>
+        </SettingGroup>
+        <SettingGroup
+          title={t({
+            message: "Sounds",
+            comment:
+              "Title of the group of Settings on the Notifications page over the menus choosing notification sounds and their volume",
+          })}
+        >
+          <Rows>
+            {[
+              soundRow({
+                key: "notificationSound",
+                label: newEmailSoundLabel,
+                playLabel: t({
+                  message: "Play new email sound",
+                  comment:
+                    "Name of the button in Settings beside the New email sound menu that plays the chosen sound once",
+                }),
+                order: NEW_EMAIL_ORDER,
+                value: values.notificationSound,
+                scope: scopeOf("notificationSound", newEmailSoundLabel),
+                paused,
+                onChange: (value) => {
+                  write("notificationSound", value);
+                },
+              }),
+              ...(profile
+                ? []
+                : [
+                    soundRow({
+                      key: "otherNotificationSound",
+                      label: otherSoundLabel,
+                      playLabel: t({
+                        message: "Play other notifications sound",
+                        comment:
+                          "Name of the button in Settings beside the Other notifications sound menu that plays the chosen sound once",
+                      }),
+                      order: OTHER_ORDER,
+                      value: settings.otherNotificationSound,
+                      scope: {},
+                      paused: otherPaused,
+                      onChange: (value) => {
+                        void calls.update({
+                          key: "otherNotificationSound",
+                          value,
+                        });
+                      },
+                    }),
+                    <SettingRow
+                      key="notificationSoundVolume"
+                      label={volumeLabel}
+                      paused={otherPaused}
+                      scope={{}}
+                      disabled={!volumeHeardIn}
+                    >
+                      {(ids) => (
+                        <VolumeSlider
+                          labelId={ids.label}
+                          describedBy={ids.description || undefined}
+                          volume={settings.notificationSoundVolume}
+                          disabled={!volumeHeardIn}
+                          onCommit={async (volume) => {
+                            await calls.update({
+                              key: "notificationSoundVolume",
+                              value: volume,
+                            });
+
+                            if (volumeHeardIn) {
+                              previewVolume(volumeHeardIn);
+                            }
+                          }}
+                        />
+                      )}
+                    </SettingRow>,
+                  ]),
             ]}
           </Rows>
         </SettingGroup>

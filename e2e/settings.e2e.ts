@@ -190,6 +190,20 @@ test("each titled card is a group its heading names, holding its rows", async ({
         .getByRole("switch", { name: label })
     ).toBeVisible();
   }
+
+  const soundsCard = page.getByRole("group", { name: "Sounds", exact: true });
+  const newMail = page.getByRole("group", { name: "New mail", exact: true });
+
+  for (const [role, name] of [
+    ["combobox", "New email sound"],
+    ["combobox", "Other notifications sound"],
+    ["slider", "Volume"],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- one row after another
+    await expect(soundsCard.getByRole(role, { name })).toBeVisible();
+    // oxlint-disable-next-line no-await-in-loop -- one row after another
+    await expect(newMail.getByRole(role, { name })).toHaveCount(0);
+  }
 });
 
 test("a switch writes the app value, which a restart keeps", async ({
@@ -1155,7 +1169,7 @@ test.describe("shots", () => {
     }
   });
 
-  test("the New mail card with Volume, Play sound and Test notification, and one profile that holds a value of its own, light and dark", async ({
+  test("the Sounds card with Volume and Play sound, Test notification, and one profile that holds a value of its own, light and dark", async ({
     launchApp,
     userDataDir,
     standIn,
@@ -1177,7 +1191,7 @@ test.describe("shots", () => {
         label.scrollIntoView({ block: "center" });
       });
       // oxlint-disable-next-line no-await-in-loop -- one after another
-      await page.screenshot({ path: shotPath("settings-new-mail", theme) });
+      await page.screenshot({ path: shotPath("settings-sounds", theme) });
       // oxlint-disable-next-line no-await-in-loop -- one after another
       await page
         .getByRole("button", { name: "Show test notification" })
