@@ -181,6 +181,10 @@ const setup = ({
       visible = next;
       tray.update();
     },
+    /** As Electron on macOS hides a window another covers: no event. */
+    hideUntold: () => {
+      visible = false;
+    },
     minimize: () => {
       minimized = true;
       tray.update();
@@ -369,6 +373,34 @@ describe(createTray, () => {
     clickLabel(app.icon()?.popped, "Show Meru");
 
     expect(app.calls).toStrictEqual(["hide", "reveal"]);
+  });
+
+  it("offers Show for a window hidden while covered on macOS, which Electron tells nothing of", () => {
+    const app = setup();
+
+    app.tray.update();
+    app.hideUntold();
+    app.icon()?.rightClick?.();
+
+    expect(labels(app.icon()?.popped)).toContain("Show Meru");
+
+    app.icon()?.click?.();
+
+    expect(app.calls).toStrictEqual(["reveal"]);
+  });
+
+  it("still offers Hide for a window merely covered on macOS, which Electron tells as hide", () => {
+    const app = setup();
+
+    // What the wiring does on Electron's occlusion `hide`.
+    app.tray.update();
+    app.icon()?.rightClick?.();
+
+    expect(labels(app.icon()?.popped)).toContain("Hide Meru");
+
+    app.icon()?.click?.();
+
+    expect(app.calls).toStrictEqual(["hide"]);
   });
 
   it("reveals the window as it was on a click, or first jumps to unread mail when asked to", async () => {

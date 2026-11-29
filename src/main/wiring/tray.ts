@@ -116,7 +116,10 @@ export const wireTray = ({
   });
   theme.onChange(tray.update);
   language.onChange(tray.update);
-  // The menu's Show or Hide follows the window.
+  // Linux's menu is set on the icon before it opens, so its Show or Hide is
+  // set again as the window shows or hides. Elsewhere the menu and the click
+  // read `isVisible()` as they happen, since on macOS Electron's `show` and
+  // `hide` follow the window's occlusion and are only a cue to redraw.
   shell.window.on("show", tray.update);
   shell.window.on("hide", tray.update);
   shell.window.on("minimize", tray.update);
