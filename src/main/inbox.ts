@@ -6,6 +6,7 @@ import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { ActionOutcome, MailAction } from "#core/mail-actions.ts";
 import { messageUrl } from "#core/notifications.ts";
+import { senderDomain } from "#core/sender-icons.ts";
 import { enabledProfiles } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 
@@ -36,6 +37,11 @@ export interface InboxDeps {
   };
   /** The entitlement's `can("unifiedInbox")`, asked at each open and change; always when absent. */
   allowed?: () => boolean;
+  /**
+   * The icons of the senders' domains as `data:` URLs, or `null` while Show
+   * sender icons is off; asked each time the inbox is drawn. None when absent.
+   */
+  senderIcons?: (domains: readonly string[]) => Record<string, string> | null;
   now?: () => number;
   log: Log;
 }
@@ -46,6 +52,7 @@ const CLOSED: ShellState["inbox"] = {
   open: false,
   profiles: [],
   rows: [],
+  senderIcons: null,
   notice: null,
 };
 
@@ -69,6 +76,7 @@ export const createInbox = ({
   initial,
   overlay,
   allowed = () => true,
+  senderIcons = () => null,
   now = Date.now,
   log,
 }: InboxDeps) => {
@@ -144,18 +152,24 @@ export const createInbox = ({
         };
       });
 
+      const rows = inboxRows(
+        profiles
+          .filter((profile) => profile.status === "ok")
+          .map((profile) => ({
+            id: profile.id,
+            entries: mail.entries(profile.id),
+          })),
+        new Set(pending.keys())
+      );
+      const domains = new Set(
+        rows.flatMap((row) => senderDomain(row.senderAddress) ?? [])
+      );
+
       return {
         open: true,
         profiles,
-        rows: inboxRows(
-          profiles
-            .filter((profile) => profile.status === "ok")
-            .map((profile) => ({
-              id: profile.id,
-              entries: mail.entries(profile.id),
-            })),
-          new Set(pending.keys())
-        ),
+        rows,
+        senderIcons: senderIcons([...domains]),
         notice,
       };
     },

@@ -8,6 +8,7 @@ import { INBOX_ROW_CAP } from "#core/inbox.ts";
 import { MAIL_ACTIONS } from "#core/mail-actions.ts";
 import { TOAST_MESSAGES } from "#core/overlay.ts";
 import { PANE_DIRECTIONS, PANE_GAP_ENDS } from "#core/pane-tree.ts";
+import { isSenderDomain, isSenderIconUrl } from "#core/sender-icons.ts";
 import { SIDEBAR_STATES } from "#core/sidebar.ts";
 import { UPDATE_CARD_ACTIONS } from "#core/updates.ts";
 
@@ -603,6 +604,16 @@ export const SHELL_STATE = {
         })
       )
       .check(z.maxLength(INBOX_ROW_CAP)),
+    /**
+     * Each listed sender domain's icon, as a `data:` URL, for the domains
+     * that have one; `null` while Show sender icons is off.
+     */
+    senderIcons: z.nullable(
+      z.record(
+        z.string().check(z.refine(isSenderDomain)),
+        z.string().check(z.refine(isSenderIconUrl))
+      )
+    ),
     /** The last action that failed and was put back, until the next or a close. */
     notice: z.nullable(
       z.object({

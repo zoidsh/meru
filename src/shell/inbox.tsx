@@ -15,6 +15,8 @@ import type { ShellState } from "#contract/shell.ts";
 import { inboxKeyCommand } from "#core/inbox-keys.ts";
 import { dateForm, inboxKey } from "#core/inbox.ts";
 import type { MailAction } from "#core/mail-actions.ts";
+import { senderDomain } from "#core/sender-icons.ts";
+import { Avatar, AvatarFallback, AvatarImage } from "#ui/avatar.tsx";
 import { Button } from "#ui/button.tsx";
 import {
   Empty,
@@ -209,6 +211,7 @@ const InboxRow = ({
   row,
   profileName,
   profileColor,
+  senderIcons,
   dates,
   labels,
   selection,
@@ -217,6 +220,7 @@ const InboxRow = ({
   row: Row;
   profileName: string;
   profileColor: string | undefined;
+  senderIcons: InboxState["senderIcons"];
   dates: Dates;
   labels: ActionLabels;
   selection: ListRowProps;
@@ -225,6 +229,7 @@ const InboxRow = ({
   const shortcutTitle = useShortcutTitle();
   const { short, full } = dates(row.issued);
   const sender = row.senderName || row.senderAddress;
+  const domain = senderDomain(row.senderAddress) ?? "";
   // Each cell draws the row's fill, as a table row has no rounded corners,
   // in a selected CommandItem's colour and radius.
   const cell = "h-8 py-0 group-data-selected:bg-muted";
@@ -261,7 +266,18 @@ const InboxRow = ({
         // column, as the subject does.
         className={cn(cell, "truncate pl-3 text-left font-medium")}
       >
-        {sender}
+        {senderIcons ? (
+          <span className="flex items-center gap-2">
+            {/* The name beside it says whose it is. */}
+            <Avatar size="sm" aria-hidden>
+              <AvatarImage src={senderIcons[domain]} alt={domain} />
+              <AvatarFallback />
+            </Avatar>
+            <span className="truncate">{sender}</span>
+          </span>
+        ) : (
+          sender
+        )}
       </td>
       <td className={cn(cell, "pl-3")}>
         <span className="flex min-w-0 gap-1">
@@ -445,6 +461,7 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
                     row={row}
                     profileName={names.get(row.profileId) ?? ""}
                     profileColor={colorOf(row.profileId)}
+                    senderIcons={inbox.senderIcons}
                     dates={dates}
                     labels={labels}
                     selection={rowProps(key, index)}

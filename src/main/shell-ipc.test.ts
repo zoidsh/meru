@@ -113,7 +113,13 @@ const setup = () => {
     windows: [],
     doNotDisturb: { on: false, until: null },
     overlay: { kind: "none" },
-    inbox: { open: false, profiles: [], rows: [], notice: null },
+    inbox: {
+      open: false,
+      profiles: [],
+      rows: [],
+      senderIcons: null,
+      notice: null,
+    },
     downloads: {
       open: false,
       window: null,

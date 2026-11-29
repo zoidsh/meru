@@ -39,7 +39,11 @@ const feedOf = (entries: FeedEntry[]): FeedOutcome => ({
   feed: { unreadCount: entries.length, entries },
 });
 
-const setup = (initial: State = two, allowed = () => true) => {
+const setup = (
+  initial: State = two,
+  allowed = () => true,
+  senderIcons?: (domains: readonly string[]) => Record<string, string> | null
+) => {
   const feeds: Record<string, { status: MailStatus; entries: FeedEntry[] }> = {
     a: { status: "ok", entries: [entry("a1", 30), entry("a2", 10)] },
     b: { status: "ok", entries: [entry("b1", 20)] },
@@ -97,6 +101,7 @@ const setup = (initial: State = two, allowed = () => true) => {
       },
     },
     allowed,
+    ...(senderIcons && { senderIcons }),
     now: () => clock,
     log: recordInto(logs),
   });
@@ -144,12 +149,14 @@ describe(createInbox, () => {
       open: false,
       profiles: [],
       rows: [],
+      senderIcons: null,
       notice: null,
     });
 
     app.inbox.setOpen(true);
 
     expect(app.rows()).toStrictEqual(["a/a1", "b/b1", "a/a2"]);
+    expect(app.inbox.shellSlice().senderIcons).toBeNull();
     expect(app.inbox.shellSlice().profiles).toStrictEqual([
       {
         id: "a",
@@ -160,6 +167,39 @@ describe(createInbox, () => {
       },
       { id: "b", name: "Work", status: "ok", unreadCount: 1, listed: 1 },
     ]);
+  });
+
+  it("asks for the icons of its rows' sender domains once each while open, sends what it is given, and asks for none while closed", () => {
+    const asked: string[][] = [];
+    const icon = "data:image/png;base64,AAAA";
+    const app = setup(
+      two,
+      () => true,
+      (domains) => {
+        asked.push([...domains]);
+
+        return { "a.example": icon };
+      }
+    );
+
+    app.inbox.shellSlice();
+    app.feeds.a = {
+      status: "ok",
+      entries: [
+        { ...entry("a1", 30), senderAddress: "ada@A.Example" },
+        { ...entry("a2", 10), senderAddress: "not an address" },
+      ],
+    };
+    app.feeds.b = {
+      status: "ok",
+      entries: [{ ...entry("b1", 20), senderAddress: "bea@a.example" }],
+    };
+    app.inbox.setOpen(true);
+
+    expect(app.inbox.shellSlice().senderIcons).toStrictEqual({
+      "a.example": icon,
+    });
+    expect(asked).toStrictEqual([["a.example"]]);
   });
 
   it("leaves out the mail of a profile whose own setting keeps it from the inbox, and shows it again once that goes", async () => {

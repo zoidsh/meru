@@ -499,7 +499,13 @@ describe(createShellHandlers, () => {
   });
 });
 
-const CLOSED_INBOX = { open: false, profiles: [], rows: [], notice: null };
+const CLOSED_INBOX = {
+  open: false,
+  profiles: [],
+  rows: [],
+  senderIcons: null,
+  notice: null,
+};
 
 const CHROME = {
   language: "en",

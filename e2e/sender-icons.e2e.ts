@@ -5,9 +5,25 @@ import type { ElectronApplication, Page } from "@playwright/test";
 
 import { DAY } from "#core/entitlement.ts";
 
-import { NO_TRIAL, expect, findPage, test, writeSettings } from "./lib/app.ts";
+import {
+  NO_TRIAL,
+  expect,
+  findOverlayDocument,
+  findPage,
+  test,
+  writeSettings,
+  writeState,
+} from "./lib/app.ts";
 import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
-import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
+import {
+  THEMES,
+  emulateTheme,
+  onlyWithShots,
+  shootWindow,
+  shotPath,
+} from "./lib/shots.ts";
+import type { StandIn, StandInMail } from "./lib/stand-in.ts";
+import { signIn } from "./lib/stand-in.ts";
 import { solidPng, startIconService } from "./lib/stand-in/sender-icons.ts";
 
 const LABEL = "Show sender icons";
@@ -211,8 +227,183 @@ test("the free version shows no icon and asks for none, shows the switch as a Pr
   }
 });
 
+const mail = (
+  id: string,
+  senderName: string,
+  senderAddress: string,
+  issued: string
+): StandInMail => ({
+  id,
+  subject: `Subject ${id}`,
+  summary: `Summary ${id}`,
+  senderName,
+  senderAddress,
+  issued,
+});
+
+const INBOX_MAIL = {
+  "persist:p0": [
+    mail("a1", "Ada", "ada@A.Example", "2026-11-17T10:00:00Z"),
+    mail("a2", "Bea", "bea@b.example", "2026-11-17T08:00:00Z"),
+  ],
+  "persist:p1": [mail("b1", "Cy", "cy@c.example", "2026-11-17T09:00:00Z")],
+};
+
+/**
+ * Home and Work signed in with mail from three domains, the unified inbox
+ * open over the page.
+ */
+const openUnifiedInbox = async (
+  launchApp: (env?: Record<string, string>) => Promise<ElectronApplication>,
+  userDataDir: string,
+  standIn: StandIn,
+  serviceUrl: string
+) => {
+  await writeState(userDataDir, {
+    profiles: [
+      { id: "p0", name: "Home" },
+      { id: "p1", name: "Work" },
+    ],
+    selectedProfileId: "p0",
+  });
+  await writeSettings(userDataDir, { showSenderIcons: true });
+
+  for (const [partition, list] of Object.entries(INBOX_MAIL)) {
+    standIn.setFeed(partition, { unreadCount: list.length, mail: list });
+  }
+
+  const app = await launchApp({ MERU_TEST_SENDER_ICONS_URL: serviceUrl });
+  const shell = await findPage(app, "meru-app:");
+
+  await findPage(app, standIn.url);
+  await signIn(app, standIn, "p0");
+  await signIn(app, standIn, "p1");
+  // Waking polls every profile at once.
+  await app.evaluate(({ powerMonitor }) => {
+    powerMonitor.emit("resume");
+  });
+  await expect(
+    shell
+      .getByRole("group", { name: "Profiles" })
+      .getByRole("button", { name: /^Work/u })
+  ).toHaveAccessibleName("Work, 1 unread message");
+
+  const overlay = await findOverlayDocument(app);
+
+  await shell
+    .getByRole("button", { name: "Unified inbox", exact: true })
+    .click();
+  await expect(
+    overlay.getByRole("grid", { name: "Unread messages" }).getByRole("row")
+  ).toHaveCount(3);
+
+  return { app, shell, overlay };
+};
+
+/** Each row's sender as the inbox draws it: its icon, and where its name starts. */
+const inboxSenders = (overlay: Page) =>
+  overlay.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLTableRowElement>(
+        '[role="grid"] tbody tr'
+      ),
+    ].map((row) => {
+      const cell = row.cells[1] as HTMLTableCellElement;
+      const name = document.createRange();
+
+      name.selectNodeContents(cell.lastElementChild?.lastElementChild ?? cell);
+
+      return {
+        sender: cell.textContent,
+        icon:
+          cell.querySelector("img")?.src.startsWith("data:image/png;base64,") ??
+          false,
+        nameAt: Math.round(name.getBoundingClientRect().left),
+      };
+    })
+  );
+
+test("on, each row of the unified inbox shows its sender's icon before the name, a row without one keeps the name in line, and each domain is fetched once with no cookie", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const service = await startIconService(ICONS);
+
+  try {
+    const { overlay } = await openUnifiedInbox(
+      launchApp,
+      userDataDir,
+      standIn,
+      service.url
+    );
+
+    await expect
+      .poll(() => inboxSenders(overlay))
+      .toMatchObject([
+        { sender: "Ada", icon: true },
+        { sender: "Cy", icon: false },
+        { sender: "Bea", icon: true },
+      ]);
+
+    const rows = await inboxSenders(overlay);
+
+    expect(new Set(rows.map(({ nameAt }) => nameAt)).size).toBe(1);
+    expect(
+      service.requests.toSorted((a, b) =>
+        String(a.domain).localeCompare(String(b.domain))
+      )
+    ).toStrictEqual(
+      ["a.example", "b.example", "c.example"].map((domain) => ({
+        domain,
+        size: "32",
+        cookie: undefined,
+        referer: undefined,
+      }))
+    );
+  } finally {
+    await service.close();
+  }
+});
+
 test.describe("shots", () => {
   test.beforeEach(onlyWithShots);
+
+  test("the unified inbox with sender icons, light and dark", async ({
+    launchApp,
+    userDataDir,
+    standIn,
+  }) => {
+    const service = await startIconService(ICONS);
+
+    try {
+      const { app, shell, overlay } = await openUnifiedInbox(
+        launchApp,
+        userDataDir,
+        standIn,
+        service.url
+      );
+
+      await expect
+        .poll(async () => {
+          const rows = await inboxSenders(overlay);
+
+          return rows.filter(({ icon }) => icon);
+        })
+        .toHaveLength(2);
+      // Away from the rows, so none shows its actions.
+      await overlay.mouse.move(4, 4);
+
+      for (const theme of THEMES) {
+        // oxlint-disable-next-line no-await-in-loop -- one theme at a time
+        await emulateTheme(app, theme);
+        // oxlint-disable-next-line no-await-in-loop -- one after another
+        await shootWindow(app, shell, shotPath("inbox-sender-icons", theme));
+      }
+    } finally {
+      await service.close();
+    }
+  });
 
   test("the Gmail page's Show sender icons row, on, light and dark", async ({
     launchApp,

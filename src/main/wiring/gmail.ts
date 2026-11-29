@@ -301,11 +301,17 @@ export const wireGmail = ({
       },
     },
     allowed: () => entitlement.can("unifiedInbox"),
+    senderIcons: (domains) =>
+      settings.get("showSenderIcons")
+        ? Object.fromEntries(senderIcons.icons(domains))
+        : null,
     log,
   });
 
   mail.onPoll(inbox.polled);
   settings.onChange("unifiedInbox", inbox.refresh);
+  settings.onChange("showSenderIcons", inbox.refresh);
+  senderIcons.onChange(inbox.refresh);
 
   return { showGmail, navigateGmail, mailActions, inbox, sentCompose };
 };

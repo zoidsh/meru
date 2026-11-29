@@ -292,7 +292,13 @@ describe("an end no date holds", () => {
           undefined,
           () => ({ status: "unknown", unreadCount: null }),
           current,
-          { open: false, profiles: [], rows: [], notice: null },
+          {
+            open: false,
+            profiles: [],
+            rows: [],
+            senderIcons: null,
+            notice: null,
+          },
           {
             language: "en",
             pro: {
