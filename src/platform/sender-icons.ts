@@ -10,7 +10,6 @@ import {
 import path from "node:path";
 
 import { session } from "electron";
-import type { Session } from "electron";
 
 /** What the favicon service answered: its status and its body. */
 export interface SenderIconAnswer {
@@ -23,27 +22,18 @@ export interface SenderIconFetcher {
   fetch: (url: string) => Promise<SenderIconAnswer>;
 }
 
-/**
- * No `persist:` prefix, so the session lives in memory alone and holds
- * nothing of any profile's, nor anything across runs.
- */
-const PARTITION = "sender-icons";
-
 const TIMEOUT_MS = 10_000;
 
-let iconSession: Session | undefined;
-
 /**
- * Asks through a session of its own with no cache, and omits credentials,
- * which Chromium takes as no cookie sent or stored and no HTTP
- * authentication: the request carries nothing of the person, a profile or
- * the install beyond what any HTTPS request does.
+ * Asks through the default session, which no profile signs in to: only
+ * Meru's own pages load in it. Credentials are omitted, which Chromium takes
+ * as no cookie sent or stored and no HTTP authentication, and the cache is
+ * neither read nor written, so the request carries nothing of the person, a
+ * profile or the install beyond what any HTTPS request does.
  */
 export const createSenderIconFetcher = (): SenderIconFetcher => ({
   fetch: async (url) => {
-    iconSession ??= session.fromPartition(PARTITION, { cache: false });
-
-    const response = await iconSession.fetch(url, {
+    const response = await session.defaultSession.fetch(url, {
       credentials: "omit",
       referrerPolicy: "no-referrer",
       cache: "no-store",
