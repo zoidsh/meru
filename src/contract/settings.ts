@@ -142,23 +142,13 @@ export const ADVANCED_PAGE_KEYS = [
 
 /**
  * The settings a profile may hold a value of its own for, as the pages show
- * them. `unifiedInbox` and `googleAppNotifications` are a profile's own
- * switches on its page instead, so they never count as a page's overrides.
+ * them. `unifiedInbox` is a profile's own switch on its page instead, so it
+ * never counts as one of a page's overrides.
  */
-export type PageOverridableKey = Exclude<OverridableSettingKey, ProfilePageKey>;
-
-/** A profile's own switches on its page, whose app value no page shows. */
-export const PROFILE_PAGE_KEYS = [
-  "unifiedInbox",
-  "googleAppNotifications",
-] as const;
-
-type ProfilePageKey = (typeof PROFILE_PAGE_KEYS)[number];
-
-const onProfilePage = new Set<string>(PROFILE_PAGE_KEYS);
+export type PageOverridableKey = Exclude<OverridableSettingKey, "unifiedInbox">;
 
 export const PAGE_OVERRIDABLE_KEYS = OVERRIDABLE_SETTING_KEYS.filter(
-  (key): key is PageOverridableKey => !onProfilePage.has(key)
+  (key): key is PageOverridableKey => key !== "unifiedInbox"
 );
 
 const ELSEWHERE = new Set<PageOverridableKey>([
@@ -354,15 +344,6 @@ export const SETTINGS_CALLS = {
    * shows, and none once they are equal.
    */
   setUnifiedInbox: {
-    request: z.object({ profileId, on: z.boolean() }),
-    response: z.undefined(),
-  },
-  /**
-   * Lets a listed profile's Google apps show notifications or not: its own
-   * `googleAppNotifications` while that differs from the app value, which
-   * no page shows, and none once they are equal.
-   */
-  setGoogleAppNotifications: {
     request: z.object({ profileId, on: z.boolean() }),
     response: z.undefined(),
   },
@@ -652,8 +633,6 @@ export const SETTINGS_STATE = {
       checkMail: z.boolean(),
       /** Whether its mail is listed in the Unified inbox: its own value, else the app's. */
       unifiedInbox: z.boolean(),
-      /** Whether its Google apps may notify: its own value, else the app's. */
-      googleAppNotifications: z.boolean(),
       /**
        * Where its feed stands, and the signed-in account's address once a
        * feed has given it, `null` before that and once signed out.

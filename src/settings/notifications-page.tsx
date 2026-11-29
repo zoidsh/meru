@@ -713,6 +713,33 @@ export const NotificationsPage = () => {
             ]}
           </Rows>
         </SettingGroup>
+        <SettingGroup
+          title={t({
+            message: "Google apps",
+            comment:
+              "Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar and Meet",
+          })}
+        >
+          <Rows>
+            {[
+              switchRow(
+                "googleAppNotifications",
+                t({
+                  message: "Notifications from Google apps",
+                  comment:
+                    "Label of the switch in Settings that lets Google apps such as Calendar and Meet show notifications",
+                }),
+                t({
+                  message:
+                    "Shows notifications from Google apps such as Calendar and Meet.",
+                  comment:
+                    "Description of the Notifications from Google apps switch in Settings",
+                }),
+                true
+              ),
+            ]}
+          </Rows>
+        </SettingGroup>
       </SettingGroups>
       {profile && (
         <p className="px-1 text-sm text-muted-foreground">

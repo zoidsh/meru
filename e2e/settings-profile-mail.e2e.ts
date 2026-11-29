@@ -109,49 +109,6 @@ test("Show in Unified inbox off leaves the profile's mail out of the Unified inb
   await expect(notificationsRow).toHaveCount(0);
 });
 
-test("Notifications from Google apps is a profile's own switch on its page, written only while it differs from the app value, and the Notifications page has none", async ({
-  launchApp,
-  userDataDir,
-  standIn,
-}) => {
-  const { app } = await launchWithMail(launchApp, userDataDir, standIn, [
-    { id: "home", name: "Home", feed: listing("a1") },
-    { id: "work", name: "Work", feed: listing("b1") },
-  ]);
-  const page = await openSettings(app);
-  const googleApps = switchNamed(page, "Notifications from Google apps");
-
-  await openProfiles(page);
-  await profileRow(page, "Work").click();
-  await expect(googleApps).toBeChecked();
-  await expect(googleApps).toHaveAccessibleDescription(
-    "Shows notifications from Google apps such as Calendar and Meet."
-  );
-  await googleApps.click();
-
-  await expect(googleApps).not.toBeChecked();
-  await expect
-    .poll(() => storedForProfile(userDataDir, "work"))
-    .toStrictEqual({ googleAppNotifications: false });
-
-  await openProfiles(page);
-  await profileRow(page, "Home").click();
-  await expect(googleApps).toBeChecked();
-
-  await openProfiles(page);
-  await profileRow(page, "Work").click();
-  await googleApps.click();
-
-  await expect(googleApps).toBeChecked();
-  await expect
-    .poll(() => storedForProfile(userDataDir, "work"))
-    .toStrictEqual({});
-
-  await openSection(page, "Notifications");
-  await expect(scopeTab(page, "All profiles")).toBeVisible();
-  await expect(googleApps).toHaveCount(0);
-});
-
 test("Show in Unified inbox is disabled with its reason while Check mail is off and on a disabled profile's page", async ({
   launchApp,
   userDataDir,

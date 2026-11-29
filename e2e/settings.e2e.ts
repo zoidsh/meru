@@ -303,9 +303,10 @@ test("Do Not Disturb from the titlebar turns the row on and pauses the rows it o
   await expect(
     page.getByText("On until you turn it off. Silences all notifications.")
   ).toBeVisible();
-  // Allow notifications, Only important mail, New email sound and Quiet
-  // hours; a verification code still sounds, so its sound and Volume do not.
-  await expect(pausedLines(page)).toHaveCount(4);
+  // Allow notifications, Only important mail, New email sound, Quiet hours
+  // and Notifications from Google apps; a verification code still sounds, so
+  // its sound and Volume do not.
+  await expect(pausedLines(page)).toHaveCount(5);
   await expect(
     page.getByRole("switch", { name: "Allow notifications" })
   ).toBeChecked();
@@ -338,7 +339,7 @@ test("Do Not Disturb pauses Other notifications sound and Volume only while it h
 
   await expect(other).toHaveAccessibleDescription(paused);
   await expect(volume).toHaveAccessibleDescription(paused);
-  await expect(pausedLines(page)).toHaveCount(6);
+  await expect(pausedLines(page)).toHaveCount(7);
 });
 
 test("quiet hours are added, a day changed and removed, each edit writing the whole list", async ({
@@ -669,7 +670,7 @@ test("with two profiles Do Not Disturb holds whatever a profile sets, lives unde
     )
   ).toBeVisible();
   await page.getByRole("switch", { name: "Do Not Disturb" }).click();
-  await expect(offForAll).toHaveCount(4);
+  await expect(offForAll).toHaveCount(5);
 
   await scopeTab(page, "Work").click();
 
@@ -681,7 +682,19 @@ test("with two profiles Do Not Disturb holds whatever a profile sets, lives unde
       "You set Do Not Disturb under All profiles. It applies to every profile."
     )
   ).toBeVisible();
-  await expect(offForAll).toHaveCount(4);
+  await expect(offForAll).toHaveCount(5);
+
+  await page
+    .getByRole("switch", { name: "Notifications from Google apps" })
+    .click();
+  await expect(
+    page.getByText("Set for Work only. For all profiles, it's On.")
+  ).toBeVisible();
+
+  await scopeTab(page, "All profiles").click();
+  await expect(
+    page.getByRole("switch", { name: "Notifications from Google apps" })
+  ).toBeChecked();
 });
 
 test("one profile that holds a value of its own has the switcher until its last one goes, and All profiles changes the app value alone", async ({
@@ -1134,6 +1147,7 @@ test.describe("shots", () => {
           notificationSound: "bloom",
           notificationSender: false,
           quietHours: [{ start: "09:00", end: "17:00", days: [1, 2, 3, 4, 5] }],
+          googleAppNotifications: false,
         },
         travel: { notificationSender: false },
       },
@@ -1167,6 +1181,17 @@ test.describe("shots", () => {
       // oxlint-disable-next-line no-await-in-loop -- one after another
       await page.screenshot({
         path: shotPath("settings-scope-profile", theme),
+      });
+
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await page
+        .getByRole("switch", { name: "Notifications from Google apps" })
+        .evaluate((control) => {
+          control.scrollIntoView({ block: "center" });
+        });
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      await page.screenshot({
+        path: shotPath("settings-scope-profile-google-apps", theme),
       });
     }
 

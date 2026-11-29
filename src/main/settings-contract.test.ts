@@ -533,6 +533,36 @@ describe(settingsHandlers, () => {
     app.dispose();
   });
 
+  it("sets a profile's own Notifications from Google apps over the app value a file from before holds, counted among its overrides and the app value written back as found", async () => {
+    const app = setup(stateOf("Home", "Work"), {
+      version: 1,
+      googleAppNotifications: false,
+    });
+
+    await app.handlers.setOverride({
+      profileId: "work",
+      key: "googleAppNotifications",
+      value: true,
+    });
+
+    const state = app.read();
+
+    expect([
+      state.settings.googleAppNotifications,
+      state.profiles.map((profile) => profile.overrides),
+      app.saved.at(-1),
+    ]).toStrictEqual([
+      false,
+      [{}, { googleAppNotifications: true }],
+      {
+        version: 1,
+        googleAppNotifications: false,
+        profiles: { work: { googleAppNotifications: true } },
+      },
+    ]);
+    app.dispose();
+  });
+
   it("refuses a profile that is not listed, writing nothing", async () => {
     const app = setup(stateOf("Home", "Work"));
 
@@ -671,7 +701,6 @@ describe("the Settings window's profile calls", () => {
         asleep: false,
         checkMail: true,
         unifiedInbox: true,
-        googleAppNotifications: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
@@ -1918,7 +1947,6 @@ describe(readSettingsState, () => {
         asleep: false,
         checkMail: true,
         unifiedInbox: true,
-        googleAppNotifications: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
@@ -1947,7 +1975,6 @@ describe(readSettingsState, () => {
         asleep: false,
         checkMail: true,
         unifiedInbox: true,
-        googleAppNotifications: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
@@ -1962,7 +1989,6 @@ describe(readSettingsState, () => {
         asleep: false,
         checkMail: true,
         unifiedInbox: true,
-        googleAppNotifications: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
@@ -2075,67 +2101,6 @@ describe("the Settings window's Check mail and Sleep", () => {
   });
 });
 
-describe("the Settings window's Notifications from Google apps", () => {
-  it("starts every profile from the app value a file from before holds, writes a profile's own value only while it differs, and writes the app value back as found", async () => {
-    const app = setup(stateOf("Home", "Work"), {
-      version: 1,
-      googleAppNotifications: false,
-    });
-    const values = () =>
-      app.read().profiles.map((profile) => profile.googleAppNotifications);
-    const before = values();
-
-    await app.handlers.setGoogleAppNotifications({
-      profileId: "work",
-      on: true,
-    });
-
-    const on = {
-      values: values(),
-      file: app.saved.at(-1),
-      overrides: app.read().profiles[1]?.overrides,
-    };
-
-    await app.handlers.setGoogleAppNotifications({
-      profileId: "work",
-      on: false,
-    });
-
-    expect([before, on, values(), app.saved.at(-1)]).toStrictEqual([
-      [false, false],
-      {
-        values: [false, true],
-        file: {
-          version: 1,
-          googleAppNotifications: false,
-          profiles: { work: { googleAppNotifications: true } },
-        },
-        overrides: {},
-      },
-      [false, false],
-      { version: 1, googleAppNotifications: false },
-    ]);
-    app.dispose();
-  });
-
-  it("is on for every profile by default, and writes nothing on the free version, which reads it off", async () => {
-    const trial = setup(stateOf("Home", "Work"));
-    const free = setup(stateOf("Work"), undefined, "darwin", ["en"], true);
-
-    await expect(
-      free.handlers.setGoogleAppNotifications({ profileId: "work", on: true })
-    ).rejects.toThrow("needs Meru Pro");
-
-    expect([
-      trial.read().profiles.map((profile) => profile.googleAppNotifications),
-      free.read().profiles.map((profile) => profile.googleAppNotifications),
-      free.saved,
-    ]).toStrictEqual([[true, true], [false], []]);
-    trial.dispose();
-    free.dispose();
-  });
-});
-
 describe("the Settings window's Show in Unified inbox", () => {
   it("writes a profile's own value only while it differs from the app's, and never counts it among the page's overrides", async () => {
     const app = setup(stateOf("Home", "Work"));
@@ -2206,21 +2171,6 @@ describe("the Settings window's Show in Unified inbox", () => {
       [false, false],
       { version: 1, unifiedInbox: false },
     ]);
-    app.dispose();
-  });
-
-  it("sends a lone profile that holds only its own Notifications from Google apps no override, so the page has no scopes", () => {
-    const app = setup(stateOf("Work"), {
-      version: 1,
-      profiles: { work: { googleAppNotifications: false } },
-    });
-
-    expect(
-      app.read().profiles.map(({ googleAppNotifications, overrides }) => ({
-        googleAppNotifications,
-        overrides,
-      }))
-    ).toStrictEqual([{ googleAppNotifications: false, overrides: {} }]);
     app.dispose();
   });
 

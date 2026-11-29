@@ -21,7 +21,6 @@ export const SETTINGS_CALL_NAMES = [
   "removeProfile",
   "setCheckMail",
   "setUnifiedInbox",
-  "setGoogleAppNotifications",
   "setAsleep",
   "addSavedSearch",
   "renameSavedSearch",

@@ -1430,7 +1430,9 @@ msgstr "Go to Profiles"
 
 #. Accessible name of the list of Google apps, such as Calendar or Drive, in the Always open in your default browser dialog of Settings
 #. Heading of the group of Google's apps in the New tab launcher
+#. Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar and Meet
 #: src/settings/apps-in-browser-dialog.tsx
+#: src/settings/notifications-page.tsx
 #: src/shell/open-app.tsx
 msgid "Google apps"
 msgstr "Google apps"
@@ -2194,8 +2196,8 @@ msgstr "Not signed in"
 msgid "Notifications"
 msgstr "Notifications"
 
-#. Label of the switch on a profile's page in Settings that lets its Google apps, such as Calendar and Meet, show notifications
-#: src/settings/profile-page.tsx
+#. Label of the switch in Settings that lets Google apps such as Calendar and Meet show notifications
+#: src/settings/notifications-page.tsx
 msgid "Notifications from Google apps"
 msgstr "Notifications from Google apps"
 
@@ -3148,8 +3150,8 @@ msgstr "Shows how many unread emails you have on the Dock icon."
 msgid "Shows long emails in full instead of Gmail's \"View entire message\" link."
 msgstr "Shows long emails in full instead of Gmail's \"View entire message\" link."
 
-#. Description of Notifications from Google apps on a profile's page in Settings
-#: src/settings/profile-page.tsx
+#. Description of the Notifications from Google apps switch in Settings
+#: src/settings/notifications-page.tsx
 msgid "Shows notifications from Google apps such as Calendar and Meet."
 msgstr "Shows notifications from Google apps such as Calendar and Meet."
 
@@ -3665,7 +3667,6 @@ msgstr "Turn on Ask before opening links first."
 msgid "Turn on Check mail first."
 msgstr "Turn on Check mail first."
 
-#. Description of a switch on a disabled profile's page in Settings, which is disabled until Enabled, the page's first switch, is turned on
 #. Description of a switch on a disabled profile's page in Settings, which is disabled until Enabled, the page's first switch, is turned on
 #. Description of a switch on a disabled profile's page in Settings, which is disabled until Enabled, the page's first switch, is turned on
 #: src/settings/profile-page.tsx
