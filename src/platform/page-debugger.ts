@@ -7,6 +7,10 @@ export type PageEvent =
   | { kind: "navigated"; url: string }
   /** The main frame started, or was redirected on, its way to `url`. */
   | { kind: "leaving"; url: string }
+  /** The main frame's navigation failed, and an error page took its place. */
+  | { kind: "failed" }
+  /** The page stopped loading, whether or not a navigation committed. */
+  | { kind: "stopped" }
   /** The debugger detached without main asking, for `reason`. */
   | { kind: "detached"; reason: string };
 
@@ -23,8 +27,6 @@ export interface PageDebuggers {
     webContentsId: number,
     listener: (event: PageEvent) => void
   ) => (() => void) | undefined;
-  /** Where its main frame is now, if it is still there. */
-  url: (webContentsId: number) => string | undefined;
   /** Throws when it cannot: another debugger is attached, or it is gone. */
   attach: (webContentsId: number) => void;
   /** Rejects when the command fails or the web contents is gone. */
@@ -71,6 +73,21 @@ export const createPageDebuggers = (): PageDebuggers => ({
         listener({ kind: "leaving", url: details.url });
       }
     };
+    // Electron tells of a committed error page by this event alone.
+    const failed = (
+      _event: unknown,
+      _code: number,
+      _description: string,
+      _url: string,
+      isMainFrame: boolean
+    ) => {
+      if (isMainFrame) {
+        listener({ kind: "failed" });
+      }
+    };
+    const stopped = () => {
+      listener({ kind: "stopped" });
+    };
     const detached = (_event: unknown, reason: string) => {
       listener({ kind: "detached", reason });
     };
@@ -78,6 +95,8 @@ export const createPageDebuggers = (): PageDebuggers => ({
     contents.on("did-navigate", navigated);
     contents.on("did-start-navigation", leaving);
     contents.on("did-redirect-navigation", leaving);
+    contents.on("did-fail-provisional-load", failed);
+    contents.on("did-stop-loading", stopped);
     contents.debugger.on("detach", detached);
 
     return () => {
@@ -85,11 +104,12 @@ export const createPageDebuggers = (): PageDebuggers => ({
         contents.off("did-navigate", navigated);
         contents.off("did-start-navigation", leaving);
         contents.off("did-redirect-navigation", leaving);
+        contents.off("did-fail-provisional-load", failed);
+        contents.off("did-stop-loading", stopped);
         contents.debugger.off("detach", detached);
       }
     };
   },
-  url: (webContentsId) => live(webContentsId)?.getURL(),
   attach: (webContentsId) => {
     const contents = live(webContentsId);
 

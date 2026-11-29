@@ -26,6 +26,13 @@ interface Page {
   window: boolean;
   stop: () => void;
   attached: boolean;
+  /** Whether the document last committed is one to darken. */
+  committed: boolean;
+  /**
+   * Whether the page is on such a document and heading nowhere else: false
+   * from the start of a navigation off it until the page settles again.
+   */
+  darkable: boolean;
   /**
    * The key of the stylesheet the document holds, empty while it is being
    * inserted, none before.
@@ -36,13 +43,13 @@ interface Page {
 /**
  * Chromium's auto dark for the mail in Gmail's pages: the debugger of each
  * page of a Gmail tab, and of each window it opens on Gmail's origin, turns
- * it on while the switch is on and the tab's page last said Gmail is Dark,
- * and a stylesheet at each document keeps Gmail's own page out, so only what
- * the layer, or a window's own sheet, opts in is darkened. Chromium keeps the
- * override across the web contents' reloads and processes, so it is sent once
- * an attach. The debugger is let go before a page leaves Gmail's origin, so
- * sign-in never has one, and a window is decided as it loads a document or
- * the switch changes, never as the tab's theme does.
+ * it on while the switch is on and the tab's page last said Gmail is
+ * Dark, and a stylesheet at each document keeps Gmail's own page out, so only
+ * what the layer, or a window's own sheet, opts in is darkened. Chromium keeps
+ * the override across the web contents' reloads and processes, so it is sent
+ * once an attach. The debugger is let go before a page leaves Gmail's origin,
+ * so sign-in never has one, nor does an error page, and a window is decided as
+ * it loads a document or the switch changes, never as the tab's theme does.
  */
 export const createDarkEmails = ({
   debuggers,
@@ -55,12 +62,10 @@ export const createDarkEmails = ({
   /** What each Gmail tab's page last said of Gmail's theme. */
   const dark = new Map<string, boolean>();
 
-  const onGmail = (url: string | undefined) => {
-    try {
-      return url !== undefined && new URL(url).origin === gmailOrigin;
-    } catch {
-      return false;
-    }
+  const parse = (url: string) => {
+    const parsed = URL.parse(url);
+
+    return parsed?.origin === gmailOrigin ? parsed : undefined;
   };
 
   const wanted = (page: Page) =>
@@ -159,9 +164,8 @@ export const createDarkEmails = ({
     }
   };
 
-  /** Darkens a page that is on Gmail's origin and wanted, else lets it go. */
   const settle = (webContentsId: number, page: Page) => {
-    if (onGmail(debuggers.url(webContentsId)) && wanted(page)) {
+    if (page.darkable && wanted(page)) {
       darken(webContentsId, page);
     } else {
       undarken(webContentsId, page);
@@ -178,16 +182,23 @@ export const createDarkEmails = ({
     if (event.kind === "navigated") {
       // A new document holds no sheet of ours.
       page.css = undefined;
-
-      if (onGmail(event.url) && wanted(page)) {
-        darken(webContentsId, page);
-      } else {
-        undarken(webContentsId, page);
-      }
+      page.committed = parse(event.url) !== undefined;
+      page.darkable = page.committed;
+      settle(webContentsId, page);
     } else if (event.kind === "leaving") {
-      if (!onGmail(event.url)) {
+      if (!parse(event.url)) {
+        page.darkable = false;
         undarken(webContentsId, page);
       }
+    } else if (event.kind === "failed") {
+      // Its error page commits with no "navigated", even on Gmail's origin.
+      page.committed = false;
+      page.darkable = false;
+      undarken(webContentsId, page);
+    } else if (event.kind === "stopped") {
+      // A navigation off Gmail that never committed, such as a download.
+      page.darkable = page.committed;
+      settle(webContentsId, page);
     } else if (page.attached) {
       page.attached = false;
       log("dark-emails-detached", {
@@ -217,6 +228,8 @@ export const createDarkEmails = ({
           window: identity.role === "child-window",
           stop,
           attached: false,
+          committed: false,
+          darkable: false,
           css: undefined,
         });
       }

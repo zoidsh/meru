@@ -56,7 +56,6 @@ const fakeDebuggers = () => {
         delete page.listener;
       };
     },
-    url: (id) => (pages.get(id)?.gone ? undefined : pages.get(id)?.url),
     attach: (id) => {
       const page = live(id);
 
@@ -139,6 +138,24 @@ const fakeDebuggers = () => {
       page.sheets.clear();
       page.commits.push({ url, attached: page.attached });
       page.listener?.({ kind: "navigated", url });
+    },
+    /** A navigation of the main frame toward `url` that has not committed. */
+    leave: (id: number, url: string) => {
+      live(id).listener?.({ kind: "leaving", url });
+    },
+    /** The page stopping loading, a navigation committed or not. */
+    stop: (id: number) => {
+      live(id).listener?.({ kind: "stopped" });
+    },
+    /** A navigation toward `url` that fails, and the error page it commits. */
+    fail: (id: number, url: string) => {
+      const page = live(id);
+
+      page.listener?.({ kind: "leaving", url });
+      page.url = url;
+      page.sheets.clear();
+      page.commits.push({ url, attached: page.attached });
+      page.listener?.({ kind: "failed" });
     },
     /** The debugger let go by something else. */
     lose: (id: number) => {
@@ -277,6 +294,65 @@ describe(createDarkEmails, () => {
       { url: INBOX, attached: false },
       { url: SIGN_IN, attached: false },
     ]);
+  });
+
+  it("keeps a page heading off Gmail let go until it commits on Gmail again, whatever asks it to settle meanwhile", async () => {
+    const context = setup();
+    const { fake, darkEmails, setSwitch } = context;
+
+    await darkTab(context);
+    fake.leave(1, SIGN_IN);
+    // The switch, a license recheck and the page's own report, before sign-in commits.
+    setSwitch(true);
+    darkEmails.follow();
+    darkEmails.gmailDark(TAB, true);
+    await settled();
+
+    expect(fake.page(1).attached).toBeFalsy();
+
+    fake.navigate(1, SIGN_IN);
+    fake.stop(1);
+    darkEmails.follow();
+    darkEmails.gmailDark(TAB, true);
+    await settled();
+
+    expect(fake.page(1).attaches).toBe(1);
+  });
+
+  it("attaches again when a navigation off Gmail never commits, as a download's does", async () => {
+    const context = setup();
+    const { fake } = context;
+
+    await darkTab(context);
+    fake.leave(1, "https://example.com/report.pdf");
+    await settled();
+
+    expect(fake.page(1).attached).toBeFalsy();
+
+    fake.stop(1);
+    await settled();
+
+    expect(fake.darkened(1)).toBeTruthy();
+    expect(fake.page(1).attaches).toBe(2);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+  });
+
+  it("lets go on an error page, even one at Gmail's address, and attaches at the next document on Gmail", async () => {
+    const context = setup();
+    const { fake, darkEmails } = context;
+
+    await darkTab(context);
+    fake.fail(1, INBOX);
+    fake.stop(1);
+    darkEmails.follow();
+    await settled();
+
+    expect(fake.page(1).attached).toBeFalsy();
+
+    fake.navigate(1, INBOX);
+    await settled();
+
+    expect(fake.darkened(1)).toBeTruthy();
   });
 
   it("lets go when the page says Gmail is light, and attaches again when it says Dark", async () => {
