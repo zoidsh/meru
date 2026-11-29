@@ -465,6 +465,49 @@ test("in a profile's scope a switch sets the profile's own value, All profiles n
   await expect(page.getByText(/^Set differently for/u)).toHaveCount(0);
 });
 
+test("Categories to monitor says when it applies, and in a profile's scope sets that profile's own choice, which All profiles names", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedProfiles(userDataDir, standIn, ["Home", "Work"]);
+
+  const page = await openSettings(await launchApp());
+  const categories = page.getByRole("combobox", {
+    name: "Categories to monitor",
+  });
+
+  await expect(categories).toContainText("Primary only");
+  await expect(categories).toHaveAccessibleDescription(
+    "Which categories of a tabbed inbox are counted and notified. Any other inbox is counted whole."
+  );
+
+  await scopeTab(page, "Work").click();
+  await expect(page.getByText("Same as All profiles.").first()).toBeVisible();
+  await categories.click();
+  await page.getByRole("option", { name: "All categories" }).click();
+
+  await expect(categories).toContainText("All categories");
+  await expect
+    .poll(() => storedOverrides(userDataDir))
+    .toStrictEqual({ work: { inboxCategories: "all" } });
+  await expect(
+    page.getByText("Set for Work only. For all profiles, it's Primary only.")
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Reset Categories to monitor to All profiles",
+    })
+  ).toBeVisible();
+
+  await scopeTab(page, "All profiles").click();
+  await expect(categories).toContainText("Primary only");
+  await expect(page.getByText("Set differently for 1 profile:")).toBeVisible();
+  expect(
+    await readStoredSetting(userDataDir, "inboxCategories")
+  ).toBeUndefined();
+});
+
 test("a profile's quiet hours are its own whole list, the app's left as it was", async ({
   launchApp,
   userDataDir,

@@ -249,7 +249,10 @@ test("the free version offers no unified inbox, shows its title bar switch as a 
 const DO_NOT_DISTURB = { until: null };
 const QUIET_ALL_DAY = [{ start: "00:00", end: "00:00" }];
 
-test("the free version holds no mail by Do Not Disturb, quiet hours or important only, shows no moon, and keeps all three stored", async ({
+const categories = (page: Page) =>
+  page.getByRole("combobox", { name: "Categories to monitor" });
+
+test("the free version holds no mail by Do Not Disturb, quiet hours or important only, counts Primary alone, shows no moon, and keeps all four stored", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -259,6 +262,7 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
     quietHours: QUIET_ALL_DAY,
     notificationImportantOnly: true,
     titlebarDoNotDisturb: true,
+    inboxCategories: "all",
   });
   standIn.setFeed(ANY_SESSION, listing("1"));
 
@@ -290,11 +294,14 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
   await expect(
     page.getByRole("button", { name: "Add", exact: true })
   ).toBeDisabled();
+  await expect(categories(page)).toBeDisabled();
+  await expect(categories(page)).toContainText("Primary only");
 
   for (const label of [
     "Do Not Disturb",
     "Only important mail",
     "Quiet hours",
+    "Categories to monitor",
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- one row after another
     await expect(badgeOf(page, label)).toBeVisible();
@@ -328,6 +335,7 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
   await expect(
     page.getByRole("group", { name: "Quiet hours 1" })
   ).toBeVisible();
+  await expect(categories(page)).toContainText("All categories");
 });
 
 const CODE = "493021";

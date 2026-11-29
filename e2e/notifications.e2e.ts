@@ -580,6 +580,38 @@ test("on a tabbed inbox, counts and notifies the mail in Primary alone", async (
     .toStrictEqual([expect.objectContaining({ id: "p0", tabbedInbox: true })]);
 });
 
+test("on a tabbed inbox, choosing All categories counts every category at once, notifies none of the mail already there, and notifies new mail in any category", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedProfiles(userDataDir, [
+    { id: "p0", name: "Home", tabbedInbox: true },
+  ]);
+  standIn.setFeed(ANY_SESSION, { ...listing("3", "2", "1"), primary: ["1"] });
+
+  const { app, gmail } = await launchOn(launchApp, standIn);
+  await expect.poll(() => readUnreadTotal(app)).toBe(1);
+
+  const page = await openSettings(app);
+
+  await page.getByRole("combobox", { name: "Categories to monitor" }).click();
+  await page.getByRole("option", { name: "All categories" }).click();
+
+  await expect.poll(() => readUnreadTotal(app)).toBe(3);
+
+  // A promotion: only the whole inbox lists it.
+  standIn.setFeed(ANY_SESSION, {
+    ...listing("4", "3", "2", "1"),
+    primary: ["1"],
+  });
+  await retitle(gmail, "Inbox (2)");
+
+  await expect.poll(() => readUnreadTotal(app)).toBe(4);
+  await expect.poll(() => capturedTitles(app)).toStrictEqual(["Sender 4"]);
+  expect(standIn.feedLabels.at(-1)).not.toBe(PRIMARY);
+});
+
 test("a profile saved as tabbed reads Primary from its first poll, with no page loaded", async ({
   launchApp,
   userDataDir,

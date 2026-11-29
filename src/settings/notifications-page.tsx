@@ -9,6 +9,8 @@ import type {
   PageSettings,
   SettingChange,
 } from "#contract/settings.ts";
+import { INBOX_CATEGORIES } from "#core/feed.ts";
+import type { InboxCategories } from "#core/feed.ts";
 import {
   NEW_EMAIL_SOUNDS,
   OTHER_SOUNDS,
@@ -346,6 +348,25 @@ export const NotificationsPage = () => {
       "Label of the list in Settings of the times when new mail notifications wait",
   });
 
+  const categoriesLabel = t({
+    message: "Categories to monitor",
+    comment:
+      "Label of the menu in Settings choosing which of the categories of Gmail's tabbed inbox (Primary, Promotions, Social…) Meru counts and notifies; categories is Gmail's own word for them",
+  });
+  const categoryNames: Record<InboxCategories, string> = {
+    primary: t({
+      message: "Primary only",
+      comment:
+        "Choice of the Categories to monitor menu in Settings. Primary is Gmail's inbox category of that name, so it follows Gmail's word for it",
+    }),
+    all: t({
+      message: "All categories",
+      comment:
+        "Choice of the Categories to monitor menu in Settings: every category of Gmail's tabbed inbox",
+    }),
+  };
+  const categoriesPro = needsPro.setting("inboxCategories");
+
   const cards = (
     <>
       <SettingGroups>
@@ -640,6 +661,55 @@ export const NotificationsPage = () => {
                         "Description of the Show unread count switch in Settings on Windows and Linux",
                     })
               ),
+              <SettingRow
+                key="inboxCategories"
+                label={categoriesLabel}
+                description={t({
+                  message:
+                    "Which categories of a tabbed inbox are counted and notified. Any other inbox is counted whole.",
+                  comment:
+                    "Description of the Categories to monitor menu in Settings; a tabbed inbox is Gmail's inbox split into categories such as Primary and Promotions",
+                })}
+                scope={rowScope(
+                  "inboxCategories",
+                  categoriesLabel,
+                  () => categoryNames[settings.inboxCategories]
+                )}
+                pro={categoriesPro}
+                disabled={categoriesPro}
+              >
+                {(ids) => (
+                  <Select
+                    items={INBOX_CATEGORIES.map((categories) => ({
+                      value: categories,
+                      label: categoryNames[categories],
+                    }))}
+                    value={values.inboxCategories}
+                    disabled={categoriesPro}
+                    onValueChange={(categories) => {
+                      if (categories !== null) {
+                        write("inboxCategories", categories);
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-labelledby={ids.label}
+                      aria-describedby={ids.description || undefined}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {INBOX_CATEGORIES.map((categories) => (
+                          <SelectItem key={categories} value={categories}>
+                            {categoryNames[categories]}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+              </SettingRow>,
             ]}
           </Rows>
         </SettingGroup>

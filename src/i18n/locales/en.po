@@ -365,6 +365,11 @@ msgstr "Advanced"
 msgid "After copying"
 msgstr "After copying"
 
+#. Choice of the Categories to monitor menu in Settings: every category of Gmail's tabbed inbox
+#: src/settings/notifications-page.tsx
+msgid "All categories"
+msgstr "All categories"
+
 #. A window of quiet hours whose start and end are the same, so it holds the whole day, in the Settings caption naming the value under All profiles; {days} is when, such as every day or weekdays
 #: src/settings/scope.ts
 msgid "all day {days}"
@@ -639,6 +644,11 @@ msgstr "Cancel download"
 #: src/shell/downloads.tsx
 msgid "Canceled · {when}"
 msgstr "Canceled · {when}"
+
+#. Label of the menu in Settings choosing which of the categories of Gmail's tabbed inbox (Primary, Promotions, Social…) Meru counts and notifies; categories is Gmail's own word for them
+#: src/settings/notifications-page.tsx
+msgid "Categories to monitor"
+msgstr "Categories to monitor"
 
 #. Accessible name of the Change… button beside the license key on the Meru Pro page of Settings
 #. Title of the dialog that replaces the license key
@@ -2376,6 +2386,11 @@ msgstr "Plus"
 msgid "Previous match"
 msgstr "Previous match"
 
+#. Choice of the Categories to monitor menu in Settings. Primary is Gmail's inbox category of that name, so it follows Gmail's word for it
+#: src/settings/notifications-page.tsx
+msgid "Primary only"
+msgstr "Primary only"
+
 #. Name of the Settings section for the content blocker and the links that leave Meru, in its list and as its title
 #: src/settings/app.tsx
 msgid "Privacy & Security"
@@ -3727,6 +3742,11 @@ msgstr "When hidden, it still shows while Do Not Disturb is on."
 #: src/settings/gmail-page.tsx
 msgid "When you click Copy"
 msgstr "When you click Copy"
+
+#. Description of the Categories to monitor menu in Settings; a tabbed inbox is Gmail's inbox split into categories such as Primary and Promotions
+#: src/settings/notifications-page.tsx
+msgid "Which categories of a tabbed inbox are counted and notified. Any other inbox is counted whole."
+msgstr "Which categories of a tabbed inbox are counted and notified. Any other inbox is counted whole."
 
 #. Title of the card in the main window that asks which profile opens a new email for an email link clicked outside Meru; the profiles are listed below it
 #: src/shell/profile-question.tsx
