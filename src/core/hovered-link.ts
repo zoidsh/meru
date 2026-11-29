@@ -35,8 +35,6 @@ export const hoveredLinkText = (pageUrl: string, targetUrl: string) => {
 
 export interface HoveredLinkPill {
   text: string;
-  /** Meru's theme as it resolves now, which the page's own may not follow. */
-  dark: boolean;
 }
 
 // Runs in the page's top document, in a world of Meru's own, so the page's
@@ -44,7 +42,8 @@ export interface HoveredLinkPill {
 // Security Policy: text goes in through `textContent` alone and styles through
 // the CSSOM and a constructed sheet, neither of which they block. The host's
 // own declarations are inline and important so no rule of the page's can
-// reach it; inside the shadow root the page's rules do not apply.
+// reach it; inside the shadow root the page's rules do not apply. The page's
+// `prefers-color-scheme` is Meru's theme, which main sets for every page.
 const DRAW = `(pill) => {
   const key = Symbol.for("meru.hoveredLink");
   let drawn = globalThis[key];
@@ -91,15 +90,17 @@ const DRAW = `(pill) => {
         visibility: hidden;
         transition: opacity 120ms, visibility 0s 120ms;
       }
-      div[data-dark] {
-        border-color: #5f6368;
-        background: #303134;
-        color: #e8eaed;
-      }
       div[data-shown] {
         opacity: 1;
         visibility: visible;
         transition: opacity 120ms;
+      }
+      @media (prefers-color-scheme: dark) {
+        div {
+          border-color: #5f6368;
+          background: #303134;
+          color: #e8eaed;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         div, div[data-shown] {
@@ -124,7 +125,6 @@ const DRAW = `(pill) => {
     drawn.box.removeAttribute("data-shown");
   } else {
     drawn.box.textContent = pill.text;
-    drawn.box.toggleAttribute("data-dark", pill.dark);
     drawn.box.setAttribute("data-shown", "");
   }
 }`;

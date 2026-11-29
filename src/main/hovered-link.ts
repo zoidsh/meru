@@ -9,8 +9,6 @@ import type { SenderIdentity } from "./senders.ts";
 export interface HoveredLinkDeps {
   /** What a web contents is, by its id, as the registry has it now. */
   identify: (webContentsId: number) => SenderIdentity | undefined;
-  /** Whether Meru's theme is dark now. */
-  isDark: () => boolean;
 }
 
 /**
@@ -18,7 +16,7 @@ export interface HoveredLinkDeps {
  * as a browser's status bubble does. The URL is never logged or kept: it goes
  * back only into the page it came from.
  */
-export const createHoveredLink = ({ identify, isDark }: HoveredLinkDeps) => ({
+export const createHoveredLink = ({ identify }: HoveredLinkDeps) => ({
   /** Shows or hides the pill for a change of the link under the pointer. */
   follow: ({ webContentsId, pageUrl, targetUrl, draw }: HoveredLink) => {
     if (!isPage(identify(webContentsId))) {
@@ -29,6 +27,6 @@ export const createHoveredLink = ({ identify, isDark }: HoveredLinkDeps) => ({
 
     // A page gone or between documents refuses the script, and there is
     // nothing to show in it then; a line per hover would flood the log.
-    draw(text === undefined ? undefined : { text, dark: isDark() }).catch(noop);
+    draw(text === undefined ? undefined : { text }).catch(noop);
   },
 });

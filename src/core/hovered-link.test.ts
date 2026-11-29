@@ -49,8 +49,8 @@ describe("the script that draws the pill", () => {
   it("carries the text as JSON data, so a quote in it cannot end the string", () => {
     const text = `https://example.com/"),alert(1),("`;
 
-    expect(hoveredLinkScript({ text, dark: true })).toContain(
-      `(${JSON.stringify({ text, dark: true })})`
+    expect(hoveredLinkScript({ text })).toContain(
+      `(${JSON.stringify({ text })})`
     );
     expect(hoveredLinkScript(undefined)).toMatch(/\(null\)$/u);
   });

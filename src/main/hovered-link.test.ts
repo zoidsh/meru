@@ -21,14 +21,12 @@ const IDENTITIES: Record<number, SenderIdentity> = {
 
 const PAGE = "https://mail.google.com/mail/u/0/#inbox";
 const ELSEWHERE = "https://example.com/elsewhere";
+const SHOWN = { text: ELSEWHERE };
 
 /** Meru's feature over pages that record each pill drawn in them. */
-const setUp = ({ dark = false, refuse = false } = {}) => {
+const setUp = ({ refuse = false } = {}) => {
   const drawn: (HoveredLinkPill | undefined)[] = [];
-  const hovered = createHoveredLink({
-    identify: (id) => IDENTITIES[id],
-    isDark: () => dark,
-  });
+  const hovered = createHoveredLink({ identify: (id) => IDENTITIES[id] });
   const hover = (webContentsId: number, targetUrl: string) => {
     const link: HoveredLink = {
       webContentsId,
@@ -56,15 +54,15 @@ describe("a hovered link's URL", () => {
     hover(GMAIL, ELSEWHERE);
     hover(GMAIL, "");
 
-    expect(drawn).toStrictEqual([{ text: ELSEWHERE, dark: false }, undefined]);
+    expect(drawn).toStrictEqual([SHOWN, undefined]);
   });
 
-  it("shows in a window a page opened, in Meru's dark theme", () => {
-    const { drawn, hover } = setUp({ dark: true });
+  it("shows in a window a page opened", () => {
+    const { drawn, hover } = setUp();
 
     hover(POPOUT, ELSEWHERE);
 
-    expect(drawn).toStrictEqual([{ text: ELSEWHERE, dark: true }]);
+    expect(drawn).toStrictEqual([SHOWN]);
   });
 
   it("hides on a link that only moves within the page", () => {
@@ -73,7 +71,7 @@ describe("a hovered link's URL", () => {
     hover(GMAIL, ELSEWHERE);
     hover(GMAIL, "https://mail.google.com/mail/u/0/#sent");
 
-    expect(drawn).toStrictEqual([{ text: ELSEWHERE, dark: false }, undefined]);
+    expect(drawn).toStrictEqual([SHOWN, undefined]);
   });
 
   it.each([10, 11, 12, 99])(
@@ -95,6 +93,6 @@ describe("a hovered link's URL", () => {
     await nextTurn();
     hover(GMAIL, "");
 
-    expect(drawn).toStrictEqual([{ text: ELSEWHERE, dark: false }, undefined]);
+    expect(drawn).toStrictEqual([SHOWN, undefined]);
   });
 });

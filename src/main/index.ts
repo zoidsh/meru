@@ -526,7 +526,7 @@ const start = async () => {
     browser: systemBrowser,
     downloads,
   });
-  wireHoveredLink({ senders, theme });
+  wireHoveredLink({ senders });
 
   const contentBlocker = wireContentBlocker({ settings, signInOrigins });
   // macOS checks spelling with its own, whatever a session is given.

@@ -1,5 +1,4 @@
 import { createHoveredLinks } from "#platform/hovered-link.ts";
-import type { Theme } from "#platform/theme.ts";
 
 import { createHoveredLink } from "../hovered-link.ts";
 import type { SenderRegistry } from "../senders.ts";
@@ -10,15 +9,10 @@ import type { SenderRegistry } from "../senders.ts";
  */
 export const wireHoveredLink = ({
   senders,
-  theme,
 }: {
   senders: Pick<SenderRegistry, "identify">;
-  theme: Pick<Theme, "isDark">;
 }) => {
-  const hovered = createHoveredLink({
-    identify: senders.identify,
-    isDark: theme.isDark,
-  });
+  const hovered = createHoveredLink({ identify: senders.identify });
 
   createHoveredLinks().watch(hovered.follow);
 };
