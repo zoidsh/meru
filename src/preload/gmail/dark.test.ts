@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { isDarkBackground } from "#core/gmail-dark.ts";
 import {
+  AUTO_DARK_ROOT,
   FEATURE_RULES,
   featureStylesheet,
   findHook,
   guardedSelector,
   insertedFeatures,
+  popOutAutoDarkStylesheet,
 } from "#core/gmail-hooks.ts";
 import type { GmailFeatures, HookName } from "#core/gmail-hooks.ts";
 
@@ -272,12 +274,13 @@ describe("the dark theme's rules", () => {
     ).toStrictEqual([]);
   });
 
-  it("give a card Gmail's own white and text colour, and a surface, which may hold mail, colours alone", () => {
+  it("opt a card in to auto dark on the shade that lands on Gmail's surface, with Gmail's own text colour, and give a surface, which may hold mail, colours alone", () => {
     expect(scoped("card")).not.toHaveLength(0);
     expect(
       scoped("card").filter(
         (declarations) =>
-          !declarations.includes("background-color: rgb(255, 255, 255)") ||
+          !declarations.includes("color-scheme: light !important") ||
+          !declarations.includes("background-color: rgb(230, 230, 230)") ||
           !declarations.includes(" color: rgb(34, 34, 34)")
       )
     ).toStrictEqual([]);
@@ -382,5 +385,33 @@ describe("the dark theme's health", () => {
       "absent",
       "absent",
     ]);
+  });
+});
+
+describe(popOutAutoDarkStylesheet, () => {
+  const rules = popOutAutoDarkStylesheet()
+    .split("\n")
+    .map((rule) => ({
+      selector: rule.slice(0, rule.lastIndexOf(" { ")),
+      declarations: rule.slice(rule.lastIndexOf(" { ") + 3, -2),
+    }));
+
+  it("keeps Gmail's own page light and opts in each body's card and the editor's alone, on the card's shade, never mail written in Gmail's classes", () => {
+    const { root } = page(gmail(MIMIC));
+    const [first, ...cards] = rules;
+
+    expect(popOutAutoDarkStylesheet().split("\n")[0]).toBe(AUTO_DARK_ROOT);
+    expect(first?.selector).toBe(":root");
+    expect(cards.map(({ declarations }) => declarations)).toStrictEqual(
+      cards.map(
+        () =>
+          "color-scheme: light !important; background-color: rgb(230, 230, 230) !important;"
+      )
+    );
+    expect(
+      cards
+        .flatMap(({ selector }) => select(root, selector))
+        .map((element) => element.className)
+    ).toStrictEqual(["ii gt", "Ap", "Ap"]);
   });
 });

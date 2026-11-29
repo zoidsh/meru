@@ -66,7 +66,10 @@ const paneBackground = (view: Page) =>
 
 /**
  * What every element in a body or a draft looks like, by the properties a
- * theme could reach.
+ * theme could reach, but `color-scheme`, which a card sets to opt mail in to
+ * Chromium's auto dark, a change of paint that `dark-emails.e2e.ts` looks
+ * at; under it Chromium also resolves a form control's own default colours
+ * dark, so those are left out too.
  */
 const mailFingerprint = (view: Page) =>
   view.evaluate(() => {
@@ -76,7 +79,6 @@ const mailFingerprint = (view: Page) =>
       "border-top-color",
       "fill",
       "caret-color",
-      "color-scheme",
       "filter",
       "opacity",
       "font-size",
@@ -88,16 +90,18 @@ const mailFingerprint = (view: Page) =>
       ...document.querySelectorAll(
         ".a3s, .a3s *, [contenteditable], [contenteditable] *"
       ),
-    ].map((element) => {
-      const computed = getComputedStyle(element);
+    ]
+      .filter((element) => !element.matches("input, textarea, select, button"))
+      .map((element) => {
+        const computed = getComputedStyle(element);
 
-      return properties
-        .map((property) => computed.getPropertyValue(property))
-        .join("|");
-    });
+        return properties
+          .map((property) => computed.getPropertyValue(property))
+          .join("|");
+      });
   });
 
-test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body and a draft on Gmail's own white", async ({
+test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body and a draft on a card of their own", async ({
   app,
   standIn,
 }) => {
@@ -118,8 +122,9 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
         getComputedStyle(dialog.children[1] as Element).backgroundColor
     )
   ).toBe(DARK.surface);
-  expect(await holderStyle(each.editor, "background-color", 1)).toBe(WHITE);
-  expect(await holderStyle(each.body, "background-color", 2)).toBe(WHITE);
+  // The cards' shade, which Chromium's auto dark lands on Gmail's surface.
+  expect(await holderStyle(each.editor, "background-color", 1)).toBe(DARK.card);
+  expect(await holderStyle(each.body, "background-color", 2)).toBe(DARK.card);
   expect(await style(each.body, "color")).toBe(DARK.cardText);
   await expect
     .poll(() => lastHooks(app), { timeout: 15_000 })

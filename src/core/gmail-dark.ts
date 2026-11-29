@@ -44,7 +44,12 @@ export const DARK = {
   outline: "rgba(255, 255, 255, 0.3)",
   hover: "rgba(255, 255, 255, 0.08)",
   link: "#a8c7fa",
-  /** What Gmail paints a message's body and the editor with, kept as a card. */
-  card: "rgb(255, 255, 255)",
+  /**
+   * A body's and the editor's card, which Chromium's auto dark paints
+   * `rgb(46, 46, 46)`, on Gmail's surface; its white would land darker.
+   */
+  card: "rgb(230, 230, 230)",
   cardText: "rgb(34, 34, 34)",
+  /** Gmail's own white, which the reply's sticky Send bar keeps. */
+  white: "rgb(255, 255, 255)",
 } as const;

@@ -592,11 +592,18 @@ const SPRITE = { filter: "invert(1)" };
 const DIVIDER = { "border-color": DARK.divider };
 
 /**
- * A card keeps Gmail's own white, and Gmail's own text colour for whatever
- * inherits it, so a body or a draft reads exactly as Gmail draws it.
+ * A card is opted in to Chromium's auto dark, which main turns on for the
+ * page with its root opted out, so only mail and the editor's content are
+ * darkened, in paint alone: nothing in the DOM or in what is sent changes.
+ * Under it the card's text keeps Gmail's own colour for whatever inherits it.
  */
-const CARD = {
+const CARD_SCHEME = {
+  "color-scheme": "light",
   "background-color": DARK.card,
+};
+
+const CARD = {
+  ...CARD_SCHEME,
   color: DARK.cardText,
   "border-radius": "8px",
 };
@@ -678,7 +685,7 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       ...TEXT,
     }),
     paint("darkPane", PANE_SURFACE.sendBar, {
-      "background-color": DARK.card,
+      "background-color": DARK.white,
     }),
     {
       ...paint("darkPane", PANE_SURFACE.sendBar, {
@@ -805,6 +812,31 @@ export const featureStylesheet = (feature: GmailFeature) =>
       });
     })
     .join("\n");
+
+/**
+ * What main inserts into each document of a page it turns Chromium's auto
+ * dark on for, so that nothing of Gmail's own page is darkened and only what
+ * the layer opts in is.
+ */
+export const AUTO_DARK_ROOT = ":root { color-scheme: only light !important; }";
+
+/**
+ * The same for a window Gmail's tab opens on Gmail's origin, a pop-out or
+ * Meru's own compose window, where no layer runs: a body's and the editor's
+ * cards opted in by main's sheet itself, on the card's shade.
+ */
+export const popOutAutoDarkStylesheet = () =>
+  [
+    AUTO_DARK_ROOT,
+    ...(["bodyCard", "editorCard"] as const).flatMap((name) => {
+      const hook = findHook(name);
+
+      return hook.anchors.map(
+        (anchor) =>
+          `${guardedSelector(hook, anchor)} { ${paint(name, undefined, CARD_SCHEME).declarations} }`
+      );
+    }),
+  ].join("\n");
 
 export const HOOK_STATUSES = ["matched", "broken", "absent"] as const;
 
