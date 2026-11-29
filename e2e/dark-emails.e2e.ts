@@ -402,5 +402,12 @@ test.describe("pictures", () => {
     await shootWindow(app, shell, shotPath("dark-emails", "light"));
     await show(true);
     await shootWindow(app, shell, shotPath("dark-emails", "dark"));
+    // The rest of the body, its grey rows, and the editor below it.
+    await view.getByText("Light", { exact: true }).scrollIntoViewIfNeeded();
+    await shootWindow(app, shell, shotPath("dark-emails-grey-rows", "dark"));
+    await view
+      .getByRole("textbox", { name: DARK_PARTS.editor })
+      .scrollIntoViewIfNeeded();
+    await shootWindow(app, shell, shotPath("dark-emails-editor", "dark"));
   });
 });
