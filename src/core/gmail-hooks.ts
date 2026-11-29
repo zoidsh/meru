@@ -371,9 +371,13 @@ export const HOOKS: readonly Hook[] = [
     name: "clipped",
     scope: "body",
     // Gmail's "View entire message" below a body it cut, beside the sender's
-    // own top-level elements; the link's message is checked against the
-    // enclosing one before anything loads.
-    anchors: [`${BODY} > div > .iX > ${PRINT_VIEW_LINK}`],
+    // own top-level elements in the body's one wrapper, or, for a body Gmail
+    // keeps in a `dir` wrapper, beside that; the link's message is checked
+    // against the enclosing one before anything loads.
+    anchors: [
+      `${BODY} > div > .iX > ${PRINT_VIEW_LINK}`,
+      `${BODY} > .iX > ${PRINT_VIEW_LINK}`,
+    ],
     requiredIn: [],
     witness: PRINT_VIEW_LINK,
   },

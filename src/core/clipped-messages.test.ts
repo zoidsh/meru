@@ -244,6 +244,16 @@ describe("the clipped hook", () => {
     ).toStrictEqual(["View entire message"]);
   });
 
+  it("finds Gmail's notice beside a body Gmail keeps in a wrapper of its direction, as live", () => {
+    const { document } = parseHTML(
+      `<html><body><div data-message-id="#msg-a:r1"><div class="ii gt"><div class="a3s aiL"><div dir="ltr"><p>Text</p><div><div class="iX"><a href="${LINK}">Deeper</a></div></div></div>${NOTICE}</div></div></div></body></html>`
+    );
+
+    expect(matches(document).map((link) => link.textContent)).toStrictEqual([
+      "View entire message",
+    ]);
+  });
+
   it("finds no print view link the sender put deeper in the body", () => {
     expect(
       matches(clipped(`<blockquote>${NOTICE}</blockquote>`))
