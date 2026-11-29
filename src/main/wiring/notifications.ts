@@ -5,15 +5,14 @@ import type { Log } from "#core/log.ts";
 import { IMPORTANT_LABEL } from "#core/notification-gate.ts";
 import { extractVerificationCode } from "#core/verification-code.ts";
 import type { createClipboard } from "#platform/clipboard.ts";
-import type { Notifier } from "#platform/notifications.ts";
 
 import type { createMailActions } from "../mail-actions.ts";
 import type { MailPoller } from "../mail.ts";
+import type { SoundingNotifier } from "../notification-sounds.ts";
 import { createMailNotifications } from "../notifications.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
 import type { createShowGmail } from "../show-gmail.ts";
-import type { SoundOutput } from "../sounds.ts";
 
 /**
  * A notification for new mail, with its sound and its actions, where there
@@ -21,7 +20,6 @@ import type { SoundOutput } from "../sounds.ts";
  */
 export const wireNotifications = ({
   isMacOS,
-  sound,
   settings,
   profiles,
   mail,
@@ -34,7 +32,6 @@ export const wireNotifications = ({
   log,
 }: {
   isMacOS: boolean;
-  sound: SoundOutput;
   settings: SettingsStore;
   profiles: Profiles;
   mail: MailPoller;
@@ -43,7 +40,7 @@ export const wireNotifications = ({
   showGmail: ReturnType<typeof createShowGmail>;
   revealGmail: (profileId: string) => void;
   clipboard: ReturnType<typeof createClipboard>;
-  notifier: Notifier;
+  notifier: SoundingNotifier;
   log: Log;
 }) => {
   if (!gmail || !mailActions) {
@@ -79,7 +76,6 @@ export const wireNotifications = ({
         ? new Set(outcome.feed.entries.map((entry) => entry.id))
         : null;
     },
-    sound,
     log,
   });
 

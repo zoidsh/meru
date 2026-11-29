@@ -28,7 +28,6 @@ import type {
   SettingValue,
   VerificationCodeAfterCopy,
 } from "#core/settings.ts";
-import { decideSound, sounds } from "#core/sounds.ts";
 import type { SoundRole } from "#core/sounds.ts";
 import { enabledProfiles, mailChecked } from "#core/state.ts";
 import type { DoNotDisturb, Profile, State } from "#core/state.ts";
@@ -36,15 +35,15 @@ import type { Clipboard } from "#platform/clipboard.ts";
 import type {
   NotificationContent,
   NotificationEvents,
-  Notifier,
   ShownNotification,
 } from "#platform/notifications.ts";
 
+import type { SoundingNotifier } from "./notification-sounds.ts";
 import { profileDisplayName } from "./profile-copy.ts";
-import type { SoundOutput } from "./sounds.ts";
 
 export interface MailNotificationsDeps {
-  notifier: Notifier;
+  /** Shared with every other kind, so their sounds keep one quiet period. */
+  notifier: SoundingNotifier;
   /** Written with a verification code's digits and nothing else. */
   clipboard: Clipboard;
   /** The digits of the code `[subject, summary]` carries, if any. */
@@ -71,8 +70,6 @@ export interface MailNotificationsDeps {
   now: () => Date;
   /** The ids the profile's Important feed lists, or `null` if it failed. */
   important: (profileId: string) => Promise<ReadonlySet<string> | null>;
-  /** Where Meru's own sounds play, and whether every notification is silent. */
-  sound: SoundOutput;
   log: Log;
 }
 
@@ -187,7 +184,6 @@ export const createMailNotifications = ({
   doNotDisturb,
   now,
   important,
-  sound: output,
   log,
 }: MailNotificationsDeps) => {
   const seen = new Map<string, Seen>();
@@ -204,40 +200,20 @@ export const createMailNotifications = ({
   const feedLabels = new Map<string, string | undefined>();
   const shown = new Map<string, Set<ShownNotification>>();
   /**
-   * When a notification of any profile and either role last made a sound, so
-   * a code and new mail shown together make one sound.
-   */
-  let lastSoundAt: number | undefined;
-
-  /**
    * Shows it, held by its profile until it is gone or the profile is, with
-   * the sound its role's setting and the quiet period since the last sound
-   * give it: new mail's the profile's `notificationSound`, any other the
-   * app's `otherNotificationSound`. With no profile it has the app's sound,
-   * and no profile's removal closes it. One asked for always sounds and
-   * starts no quiet period, so it neither waits on mail's sound nor silences
-   * the next.
+   * the sound its role gives it: new mail's the profile's, any other the
+   * app's. With no profile it has the app's sound, and no profile's removal
+   * closes it.
    */
   const showFor = (
     profileId: string | undefined,
     content: NotificationContent,
     events: Omit<NotificationEvents, "onGone">,
-    {
-      role = "newEmail",
-      asked = false,
-    }: { role?: SoundRole; asked?: boolean } = {}
+    { role, asked }: { role?: SoundRole; asked?: boolean } = {}
   ) => {
     const held =
       (profileId === undefined ? undefined : shown.get(profileId)) ??
       new Set<ShownNotification>();
-    const time = now().getTime();
-    const sound = decideSound(
-      role === "newEmail"
-        ? setting("notificationSound", profileId)
-        : setting("otherNotificationSound"),
-      time,
-      asked ? undefined : lastSoundAt
-    );
     let notification: ShownNotification | undefined;
 
     if (profileId !== undefined) {
@@ -245,7 +221,7 @@ export const createMailNotifications = ({
     }
 
     notification = notifier.show(
-      { ...content, silent: output.quiet || sound.silent },
+      content,
       {
         ...events,
         onGone: () => {
@@ -255,24 +231,12 @@ export const createMailNotifications = ({
 
           notification = undefined;
         },
-      }
+      },
+      { role, profileId, asked }
     );
 
-    if (!notification) {
-      return;
-    }
-
-    held.add(notification);
-
-    if (sounds(sound) && !asked) {
-      lastSoundAt = time;
-    }
-
-    if (sound.play) {
-      output.play({
-        sound: sound.play,
-        volume: setting("notificationSoundVolume"),
-      });
+    if (notification) {
+      held.add(notification);
     }
   };
 

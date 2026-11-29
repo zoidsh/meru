@@ -37,6 +37,7 @@ import { createFocus } from "./focus.ts";
 import { createKeymap } from "./keymap.ts";
 import { createLanguage } from "./language.ts";
 import { createLogger, LOG_FILE } from "./logger.ts";
+import { createSoundingNotifier } from "./notification-sounds.ts";
 import { createOverlays } from "./overlay.ts";
 import { createProfileQuestion } from "./profile-question.ts";
 import { wipeAfterReset } from "./reset-meru.ts";
@@ -473,8 +474,21 @@ const start = async () => {
     focus,
   });
 
-  // One for every kind, so the suite's build captures them in one list.
-  const notifier = systemNotifier();
+  // One for every kind, so the suite's build captures them in one list, and
+  // one sound output, since the suite's build captures what the last one made.
+  const sound = soundOutput({
+    ipc,
+    shellId: shell.window.webContentsId,
+    shellOrigin,
+    background,
+    log,
+  });
+  const notifier = createSoundingNotifier({
+    notifier: systemNotifier(),
+    setting: settings.get,
+    now: () => new Date(),
+    output: sound,
+  });
   const {
     downloads,
     files: downloadFiles,
@@ -697,19 +711,9 @@ const start = async () => {
     showOwnWindow,
   });
 
-  // One for both, since the suite's build captures what the last one made.
-  const sound = soundOutput({
-    ipc,
-    shellId: shell.window.webContentsId,
-    shellOrigin,
-    background,
-    log,
-  });
-
   const { showTestNotification } = wireNotifications({
     log,
     isMacOS,
-    sound,
     settings,
     profiles,
     mail,

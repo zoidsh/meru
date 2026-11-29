@@ -25,7 +25,9 @@ import type {
   Notifier,
 } from "#platform/notifications.ts";
 
+import { createSoundingNotifier } from "./notification-sounds.ts";
 import { createMailNotifications } from "./notifications.ts";
+import type { MailNotificationsDeps } from "./notifications.ts";
 
 const INBOX = "https://mail.google.com/mail/u/0";
 
@@ -109,8 +111,25 @@ const setup = ({
       };
     },
   };
+  // As the settings store reads them, the free version's included.
+  const setting: MailNotificationsDeps["setting"] = (key, profileId) =>
+    entitledSetting(
+      key,
+      readSetting(settings, key, "darwin", profileId),
+      () => !free
+    );
   const notifications = createMailNotifications({
-    notifier,
+    notifier: createSoundingNotifier({
+      notifier,
+      setting,
+      now: () => clock,
+      output: {
+        quiet,
+        play: (request) => {
+          played.push(request);
+        },
+      },
+    }),
     clipboard: {
       writeText: async (text) => {
         await writing?.promise;
@@ -125,13 +144,7 @@ const setup = ({
     // Fixed, so these tests prove the path and not the extractor.
     extractCode: ([subject, summary]) =>
       subject === CODE_SUBJECT ? /\d{6}/u.exec(summary ?? "")?.[0] : undefined,
-    // As the settings store reads them, the free version's included.
-    setting: (key, profileId) =>
-      entitledSetting(
-        key,
-        readSetting(settings, key, "darwin", profileId),
-        () => !free
-      ),
+    setting,
     state: () => current,
     hasSubtitle,
     inbox: INBOX,
@@ -147,12 +160,6 @@ const setup = ({
       askedImportant.push(profileId);
 
       return important();
-    },
-    sound: {
-      quiet,
-      play: (request) => {
-        played.push(request);
-      },
     },
     log: recordInto(logs, { profiles: () => [{ id: "a", tabs: [] }] }),
   });
