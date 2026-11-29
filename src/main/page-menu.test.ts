@@ -3,6 +3,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 
 import { recordInto } from "#core/log.fake.ts";
+import { messageIdOf, messageLink } from "#core/meru-link.ts";
 import { PAGE_MENU_ITEMS } from "#core/page-menu.ts";
 import type { PageClick } from "#core/page-menu.ts";
 import type { Platform } from "#core/platform.ts";
@@ -66,7 +67,10 @@ const fakeTarget = (url = "https://calendar.google.com/r/week") => {
   };
 };
 
-const setup = (platform: Platform = "darwin") => {
+const setup = (
+  platform: Platform = "darwin",
+  { pro = true, address = "ana@example.com" as string | null } = {}
+) => {
   const logs: string[] = [];
   const copied: string[] = [];
   const opened: string[] = [];
@@ -78,6 +82,14 @@ const setup = (platform: Platform = "darwin") => {
     platform,
     identify: (id) => identities.get(id),
     isGmailTab: (key) => key.tabId === "gmail",
+    messageLinkOf: (_key, url) => {
+      const id = messageIdOf(url);
+
+      return address === null || id === undefined
+        ? undefined
+        : messageLink(address, id);
+    },
+    can: (capability) => pro && capability === "messageLink",
     clipboard: {
       writeText: (text) => {
         copied.push(text);
@@ -334,6 +346,76 @@ describe("choosing an item", () => {
         "page-menu-refused item=copyLinkAddress",
         "page-menu-refused item=copyUrl",
       ],
+    ]);
+  });
+
+  it("copies the Meru link of the message Gmail's tab shows, between the link's items and Inspect Element", async () => {
+    const { menu, copied } = setup();
+    const page = fakeTarget(
+      "https://mail.google.com/mail/u/0/#search/plans/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV"
+    );
+
+    menu.open(GMAIL, click({ linkUrl: "https://example.com/a" }), page.target);
+
+    const [items = []] = page.popups;
+
+    expect(labelsOf(items)).toStrictEqual([
+      "Copy Link Address",
+      "—",
+      "Copy Message Link",
+      "—",
+      "Inspect Element",
+    ]);
+
+    await choose(items, "Copy Message Link");
+
+    expect(copied).toStrictEqual([
+      "meru://ana@example.com/message/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV",
+    ]);
+  });
+
+  it("offers no Copy Message Link off a message, before the address is known, in a pop-out or in another app's tab", () => {
+    const message =
+      "https://mail.google.com/mail/u/0/#inbox/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
+    const shown = [
+      [setup(), GMAIL, "https://mail.google.com/mail/u/0/#inbox"],
+      [setup("darwin", { address: null }), GMAIL, message],
+      [setup(), POPOUT, message],
+      [setup(), CALENDAR, message],
+    ] as const;
+
+    expect(
+      shown.map(([{ menu }, id, url]) => {
+        const page = fakeTarget(url);
+
+        menu.open(id, click(), page.target);
+
+        return labelsOf(page.popups[0])?.includes("Copy Message Link");
+      })
+    ).toStrictEqual([false, false, false, false]);
+  });
+
+  it("shows Copy Message Link disabled and marked Pro on the free version, copying nothing", async () => {
+    const { menu, copied, logs } = setup("darwin", { pro: false });
+    const page = fakeTarget(
+      "https://mail.google.com/mail/u/0/#inbox/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV"
+    );
+
+    menu.open(GMAIL, click(), page.target);
+
+    const [items = []] = page.popups;
+
+    expect(labelsOf(items)).toStrictEqual([
+      "Copy Message Link (Pro) (off)",
+      "—",
+      "Inspect Element",
+    ]);
+
+    await choose(items, "Copy Message Link (Pro)");
+
+    expect([copied, logs]).toStrictEqual([
+      [],
+      ["page-menu-refused item=copyMessageLink"],
     ]);
   });
 

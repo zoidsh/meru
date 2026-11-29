@@ -958,6 +958,11 @@ msgstr "Copy Link"
 msgid "Copy Link Address"
 msgstr "Copy Link Address"
 
+#. Item of the menu of Gmail's page on an open message or conversation that copies a Meru link to it, which opens it in Meru again
+#: src/main/page-menu.ts
+msgid "Copy Message Link"
+msgstr "Copy Message Link"
+
 #. Accessible name of the button on the About page of Settings that copies the operating system's name, version and architecture
 #: src/settings/about-page.tsx
 msgid "Copy operating system"

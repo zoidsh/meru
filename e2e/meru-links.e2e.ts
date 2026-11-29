@@ -12,14 +12,17 @@ import { DAY } from "#core/entitlement.ts";
 
 import {
   NO_TRIAL,
+  chooseContextMenuItem,
   expect,
   findOverlayDocument,
+  findPage,
+  openContextMenu,
   readOpenedExternally,
   readState,
   test,
 } from "./lib/app.ts";
 import { launchWithMail, profileTab } from "./lib/settings.ts";
-import { listing } from "./lib/stand-in.ts";
+import { STAND_IN_TITLE, listing } from "./lib/stand-in.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 
 const HOME_ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
@@ -244,4 +247,53 @@ test("without Meru Pro a Meru link and a web link open nothing, each saying so i
   expect(await tabsOf(userDataDir, "home")).not.toContainEqual(
     expect.stringMatching(/^calendar /u)
   );
+});
+
+test("Copy Message Link in Gmail's page menu copies the message's Meru link, and is not offered off a message", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app } = await launchWithMail(launchApp, userDataDir, standIn, [
+    {
+      id: "home",
+      name: "Home",
+      feed: { ...listing("1"), address: "Home@Example.org" },
+    },
+  ]);
+  const gmail = await findPage(app, standIn.url);
+  const heading = gmail.getByRole("heading", { name: STAND_IN_TITLE });
+  const menuOnHeading = async () => {
+    const { items } = await openContextMenu(app, () =>
+      heading.click({ button: "right" })
+    );
+
+    return items;
+  };
+
+  await gmail.evaluate((id) => {
+    location.hash = `#search/plans/${id}`;
+  }, HOME_ID);
+  // Offered once the feed has named the account.
+  await expect.poll(menuOnHeading).toContain("Copy Message Link");
+  expect(await menuOnHeading()).toStrictEqual([
+    ...(process.platform === "darwin" ? [] : ["Select All", "—"]),
+    "Copy Message Link",
+    "—",
+    "Inspect Element",
+  ]);
+
+  await chooseContextMenuItem(app, "Copy Message Link");
+  await expect
+    .poll(() =>
+      app.evaluate(
+        () => Reflect.get(globalThis, "meruTestClipboard") as string[]
+      )
+    )
+    .toStrictEqual([`meru://home@example.org/message/${HOME_ID}`]);
+
+  await gmail.evaluate(() => {
+    location.hash = "#inbox";
+  });
+  await expect.poll(menuOnHeading).not.toContain("Copy Message Link");
 });

@@ -550,6 +550,8 @@ const start = async () => {
     contextMenus,
     senders,
     isGmailTab,
+    address: mail.address,
+    can: entitlement.can,
     clipboard,
     browser: systemBrowser,
     downloads,

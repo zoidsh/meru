@@ -19,6 +19,7 @@ export const PAGE_MENU_ITEMS = [
   "copyImageAddress",
   "copyEmailAddress",
   "copyLinkAddress",
+  "copyMessageLink",
   "copyUrl",
   "openInBrowser",
   "inspectElement",
@@ -56,8 +57,17 @@ export interface PageClick {
 
 /** Where the page that was clicked is shown. */
 export type PageHost =
-  /** A tab's view, with the URL its page shows now. */
-  | { kind: "tab"; gmail: boolean; url: string }
+  /**
+   * A tab's view, with the URL its page shows now and, for Gmail's on a
+   * message of an account whose address is known, that message's Meru link
+   * and whether Meru Pro lets it be copied.
+   */
+  | {
+      kind: "tab";
+      gmail: boolean;
+      url: string;
+      messageLink?: { link: string; allowed: boolean } | undefined;
+    }
   /** A window a page opened, or the compose window of an email link. */
   | { kind: "child-window" };
 
@@ -169,8 +179,9 @@ const editGroup = (click: PageClick, platform: Platform): Item[] => {
  * A page's context menu, in the design's groups: spelling for a misspelt
  * word in a field, Look Up on macOS and Search with Google for a selection
  * off a link, the edit commands as Chromium enables them, the image's and
- * an email link's items, the link's, a tab's page items for a tab that is
- * not Gmail's, and Inspect Element.
+ * an email link's items, the link's, Copy Message Link on a message in
+ * Gmail's tab, a tab's page items for a tab that is not Gmail's, and
+ * Inspect Element.
  */
 export const pageMenu = (
   click: PageClick,
@@ -199,6 +210,9 @@ export const pageMenu = (
         : [item("copyEmailAddress")]),
     ],
     linked && !image ? [item("copyLinkAddress")] : [],
+    host.kind === "tab" && host.messageLink
+      ? [item("copyMessageLink", host.messageLink.allowed)]
+      : [],
     host.kind === "tab" && !host.gmail
       ? [item("copyUrl"), item("openInBrowser", opensInBrowser(host.url))]
       : [],

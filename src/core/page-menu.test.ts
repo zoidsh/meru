@@ -52,6 +52,26 @@ describe("a page's context menu", () => {
   it.each<[string, Partial<PageClick>, PageHost, Platform, string]>([
     ["plain text in Gmail on macOS", {}, GMAIL, "darwin", "inspectElement"],
     [
+      "a link in a message Gmail shows",
+      { linkUrl: "https://example.com/" },
+      {
+        ...GMAIL,
+        messageLink: { link: "meru://a@b.example/message/x", allowed: true },
+      },
+      "darwin",
+      "copyLinkAddress, |, copyMessageLink, |, inspectElement",
+    ],
+    [
+      "a message Gmail shows, on the free version",
+      {},
+      {
+        ...GMAIL,
+        messageLink: { link: "meru://a@b.example/message/x", allowed: false },
+      },
+      "darwin",
+      "copyMessageLink off, |, inspectElement",
+    ],
+    [
       "plain text in Gmail on Windows",
       {},
       GMAIL,

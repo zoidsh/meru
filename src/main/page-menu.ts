@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 
 import { menuItem } from "#core/context-menu.ts";
+import type { Capability } from "#core/entitlement.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import {
@@ -25,7 +26,7 @@ import type { SystemBrowser } from "#platform/system-browser.ts";
 import { roleLabel } from "./application-menu.ts";
 import { nativeMenu } from "./context-menu.ts";
 import type { Downloads } from "./downloads.ts";
-import { MENU_LABELS } from "./menu-labels.ts";
+import { MENU_LABELS, proMenuItem } from "./menu-labels.ts";
 import type { SenderIdentity } from "./senders.ts";
 
 export interface PageMenuDeps {
@@ -33,6 +34,9 @@ export interface PageMenuDeps {
   /** What a web contents is, by its id, as the registry has it now. */
   identify: (webContentsId: number) => SenderIdentity | undefined;
   isGmailTab: (key: TabKey) => boolean;
+  /** The Meru link of the message a Gmail tab's page at `url` shows, if any. */
+  messageLinkOf: (key: TabKey, url: string) => string | undefined;
+  can: (capability: Capability) => boolean;
   clipboard: Clipboard;
   /** Where Meru's own links open, as Open in Default Browser's do. */
   browser: SystemBrowser;
@@ -106,6 +110,12 @@ const LABELS: Record<FixedId, () => string> = {
       comment:
         "Item of a page's context menu on a link that copies where it goes",
     }),
+  copyMessageLink: () =>
+    t({
+      message: "Copy Message Link",
+      comment:
+        "Item of the menu of Gmail's page on an open message or conversation that copies a Meru link to it, which opens it in Meru again",
+    }),
   copyUrl: MENU_LABELS.copyUrl,
   openInBrowser: MENU_LABELS.openInBrowser,
   inspectElement: () =>
@@ -116,28 +126,48 @@ const LABELS: Record<FixedId, () => string> = {
     }),
 };
 
-/** An item's label: a suggestion as Chromium gives it, Look Up with the selection. */
-export const pageMenuLabel = (click: PageClick) => (id: PageMenuItemId) => {
-  const suggestion = suggestionOf(click, id);
+/**
+ * An item's label: a suggestion as Chromium gives it, Look Up with the
+ * selection, Copy Message Link marked for the Meru Pro it needs.
+ */
+export const pageMenuLabel =
+  (click: PageClick, host?: PageHost) => (id: PageMenuItemId) => {
+    const suggestion = suggestionOf(click, id);
 
-  if (suggestion !== undefined) {
-    return suggestion;
-  }
+    if (suggestion !== undefined) {
+      return suggestion;
+    }
 
-  const fixed = LABELS[id as FixedId]();
+    const fixed = LABELS[id as FixedId]();
 
-  return id === "lookUp"
-    ? fixed.replace(SELECTION, () => lookUpText(click.selection))
-    : fixed;
-};
+    if (id === "lookUp") {
+      return fixed.replace(SELECTION, () => lookUpText(click.selection));
+    }
+
+    return id === "copyMessageLink" &&
+      host?.kind === "tab" &&
+      host.messageLink?.allowed === false
+      ? (proMenuItem(fixed).label ?? fixed)
+      : fixed;
+  };
 
 /** The text a copying item writes. */
 const copied = (
-  item: "copyImageAddress" | "copyEmailAddress" | "copyLinkAddress" | "copyUrl",
+  item:
+    | "copyImageAddress"
+    | "copyEmailAddress"
+    | "copyLinkAddress"
+    | "copyMessageLink"
+    | "copyUrl",
   click: PageClick,
-  target: PageMenuTarget
+  target: PageMenuTarget,
+  host: PageHost
 ) => {
   switch (item) {
+    case "copyMessageLink": {
+      // Offered only with a link.
+      return host.kind === "tab" ? (host.messageLink?.link ?? "") : "";
+    }
     case "copyImageAddress": {
       return click.image?.url ?? "";
     }
@@ -172,15 +202,31 @@ export const isPage = (
 export const pageHostOf = (
   identity: SenderIdentity | undefined,
   url: string,
-  isGmailTab: (key: TabKey) => boolean
+  {
+    isGmailTab,
+    messageLinkOf,
+    can,
+  }: Pick<PageMenuDeps, "isGmailTab" | "messageLinkOf" | "can">
 ): PageHost | undefined => {
   if (!isPage(identity)) {
     return undefined;
   }
 
-  return identity.role === "content-view"
-    ? { kind: "tab", gmail: isGmailTab(identity), url }
-    : { kind: "child-window" };
+  if (identity.role !== "content-view") {
+    return { kind: "child-window" };
+  }
+
+  const gmail = isGmailTab(identity);
+  const link = gmail ? messageLinkOf(identity, url) : undefined;
+
+  return {
+    kind: "tab",
+    gmail,
+    url,
+    ...(link !== undefined && {
+      messageLink: { link, allowed: can("messageLink") },
+    }),
+  };
 };
 
 /**
@@ -193,6 +239,8 @@ export const createPageMenu = ({
   platform,
   identify,
   isGmailTab,
+  messageLinkOf,
+  can,
   clipboard,
   browser,
   downloads,
@@ -212,7 +260,8 @@ export const createPageMenu = ({
   const actFixed = async (
     fixed: FixedId,
     click: PageClick,
-    target: PageMenuTarget
+    target: PageMenuTarget,
+    host: PageHost
   ) => {
     switch (fixed) {
       case "learnSpelling": {
@@ -246,8 +295,9 @@ export const createPageMenu = ({
       case "copyImageAddress":
       case "copyEmailAddress":
       case "copyLinkAddress":
+      case "copyMessageLink":
       case "copyUrl": {
-        await clipboard.writeText(copied(fixed, click, target));
+        await clipboard.writeText(copied(fixed, click, target, host));
         break;
       }
       case "openInBrowser": {
@@ -271,13 +321,14 @@ export const createPageMenu = ({
   const act = async (
     item: PageMenuItemId,
     click: PageClick,
-    target: PageMenuTarget
+    target: PageMenuTarget,
+    host: PageHost
   ) => {
     const suggestion = suggestionOf(click, item);
 
     if (suggestion === undefined) {
       // Every id but a suggestion's is a fixed one.
-      await actFixed(item as FixedId, click, target);
+      await actFixed(item as FixedId, click, target, host);
     } else {
       target.replaceMisspelling(suggestion);
     }
@@ -286,23 +337,28 @@ export const createPageMenu = ({
   return {
     /** Pops up the menu of a right click in the web contents `webContentsId`. */
     open: (webContentsId: number, click: PageClick, target: PageMenuTarget) => {
-      const current = () => {
-        const host = target.isDestroyed()
+      const hostNow = () =>
+        target.isDestroyed()
           ? undefined
-          : pageHostOf(identify(webContentsId), target.url(), isGmailTab);
+          : pageHostOf(identify(webContentsId), target.url(), {
+              isGmailTab,
+              messageLinkOf,
+              can,
+            });
+      const host = hostNow();
 
-        return host && pageMenu(click, host, platform);
-      };
-      const entries = current();
-
-      if (!entries) {
+      if (!host) {
         return;
       }
 
+      const entries = pageMenu(click, host, platform);
+
       const choose = async (item: PageMenuItemId) => {
         try {
-          if (menuItem(current(), item)?.enabled) {
-            await act(item, click, target);
+          const now = hostNow();
+
+          if (now && menuItem(pageMenu(click, now, platform), item)?.enabled) {
+            await act(item, click, target, now);
           } else {
             log("page-menu-refused", { item: scrub.token(item) });
           }
@@ -315,7 +371,7 @@ export const createPageMenu = ({
       };
 
       target.popup(
-        nativeMenu(entries, { label: pageMenuLabel(click), choose })
+        nativeMenu(entries, { label: pageMenuLabel(click, host), choose })
       );
     },
   };
