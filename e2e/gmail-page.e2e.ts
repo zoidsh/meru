@@ -280,7 +280,7 @@ const readPreloads = (app: ElectronApplication) =>
     })
   );
 
-test("gives Gmail's preload to Gmail's view and to Gmail's pop-out, not to another app's view nor to a window on another site", async ({
+test("gives Gmail's preload to Gmail's view and to Gmail's pop-out, the Google apps' to Calendar's view, and none to an app without notifications nor to a window on another site", async ({
   app,
   standIn,
 }) => {
@@ -301,6 +301,8 @@ test("gives Gmail's preload to Gmail's view and to Gmail's pop-out, not to anoth
   ).toBeVisible();
   await view.getByRole("link", { name: "Open Calendar" }).click();
   await findPage(app, standIn.calendarUrl);
+  await view.getByRole("link", { name: "Open Drive" }).click();
+  await findPage(app, standIn.driveUrl);
 
   const preloads = await readPreloads(app);
   const preloadOf = (url: string) =>
@@ -309,7 +311,10 @@ test("gives Gmail's preload to Gmail's view and to Gmail's pop-out, not to anoth
       .map((each) => each.preload);
 
   expect(preloadOf(popoutUrl)).toStrictEqual(["preload-gmail.cjs"]);
-  expect(preloadOf(standIn.calendarUrl)).toStrictEqual([null]);
+  expect(preloadOf(standIn.calendarUrl)).toStrictEqual([
+    "preload-google-app.cjs",
+  ]);
+  expect(preloadOf(standIn.driveUrl)).toStrictEqual([null]);
   expect(preloadOf(standIn.popupUrl)).toStrictEqual([null]);
   expect(
     preloads.filter((each) => each.preload === "preload-gmail.cjs")
