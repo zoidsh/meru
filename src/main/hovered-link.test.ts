@@ -21,7 +21,7 @@ const IDENTITIES: Record<number, SenderIdentity> = {
 
 const PAGE = "https://mail.google.com/mail/u/0/#inbox";
 const ELSEWHERE = "https://example.com/elsewhere";
-const SHOWN = { text: ELSEWHERE };
+const SHOWN = { origin: "https://example.com", rest: "/elsewhere" };
 
 /** Meru's feature over pages that record each pill drawn in them. */
 const setUp = ({ refuse = false } = {}) => {

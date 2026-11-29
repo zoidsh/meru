@@ -23,10 +23,8 @@ export const createHoveredLink = ({ identify }: HoveredLinkDeps) => ({
       return;
     }
 
-    const text = hoveredLinkText(pageUrl, targetUrl);
-
     // A page gone or between documents refuses the script, and there is
     // nothing to show in it then; a line per hover would flood the log.
-    draw(text === undefined ? undefined : { text }).catch(noop);
+    draw(hoveredLinkText(pageUrl, targetUrl)).catch(noop);
   },
 });

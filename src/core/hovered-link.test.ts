@@ -5,8 +5,15 @@ import {
   hoveredLinkScript,
   hoveredLinkText,
 } from "./hovered-link.ts";
+import type { HoveredLinkPill } from "./hovered-link.ts";
 
 const GMAIL = "https://mail.google.com/mail/u/0/#inbox";
+
+const shown = (target: string) => {
+  const pill = hoveredLinkText(GMAIL, target);
+
+  return pill && `${pill.origin}${pill.rest}`;
+};
 
 describe("what a hovered link shows", () => {
   it.each([
@@ -21,37 +28,107 @@ describe("what a hovered link shows", () => {
     expect(hoveredLinkText(GMAIL, target)).toBeUndefined();
   });
 
-  it.each([
-    ["another site", "https://example.com/elsewhere"],
-    ["another Google page", "https://www.google.com/gmail/about/policy/"],
-    ["another path of Gmail", "https://mail.google.com/mail/u/1/#inbox"],
-    ["an email address", "mailto:ada@example.com"],
-  ])("shows %s as it is", (_name, target) => {
-    expect(hoveredLinkText(GMAIL, target)).toBe(target);
+  it.each<[string, string, HoveredLinkPill]>([
+    [
+      "another site",
+      "https://example.com/elsewhere?a=1#b",
+      { origin: "https://example.com", rest: "/elsewhere?a=1#b" },
+    ],
+    [
+      "another Google page",
+      "https://www.google.com/gmail/about/policy/",
+      { origin: "https://www.google.com", rest: "/gmail/about/policy/" },
+    ],
+    [
+      "another path of Gmail",
+      "https://mail.google.com/mail/u/1/#inbox",
+      { origin: "https://mail.google.com", rest: "/mail/u/1/#inbox" },
+    ],
+    [
+      "an email address, which has no host",
+      "mailto:ada@example.com",
+      { origin: "", rest: "mailto:ada@example.com" },
+    ],
+  ])("shows %s as it is", (_name, target, pill) => {
+    expect(hoveredLinkText(GMAIL, target)).toStrictEqual(pill);
   });
 
   it("shows a URL of the longest length whole", () => {
     const target = `https://example.com/${"a".repeat(HOVERED_LINK_MAX_LENGTH - 20)}`;
 
-    expect(hoveredLinkText(GMAIL, target)).toBe(target);
+    expect(shown(target)).toBe(target);
   });
 
-  it("cuts a longer URL in the middle, keeping its host and its end", () => {
-    const target = `https://example.com/${"a".repeat(200)}/end.pdf`;
-    const text = hoveredLinkText(GMAIL, target) ?? "";
+  it("cuts a longer path in the middle, keeping the host whole and the end", () => {
+    const pill = hoveredLinkText(
+      GMAIL,
+      `https://example.com/${"a".repeat(200)}/end.pdf`
+    );
+
+    expect(pill?.origin).toBe("https://example.com");
+    expect([...`${pill?.origin}${pill?.rest}`]).toHaveLength(
+      HOVERED_LINK_MAX_LENGTH
+    );
+    expect(pill?.rest).toMatch(/^\/a+…a+\/end\.pdf$/u);
+  });
+
+  it("cuts a long address with no host in the middle", () => {
+    const text = shown(`mailto:${"a".repeat(200)}@example.com`) ?? "";
 
     expect([...text]).toHaveLength(HOVERED_LINK_MAX_LENGTH);
-    expect(text).toMatch(/^https:\/\/example\.com\/a+…a+\/end\.pdf$/u);
+    expect(text).toMatch(/^mailto:a+…a+@example\.com$/u);
+  });
+
+  it.each([
+    [
+      "a user name that poses as a host",
+      `https://accounts.google.com.signin-session-verification-security@evil.example/${"x".repeat(80)}/done`,
+      "https://evil.example",
+    ],
+    [
+      "a user name and password",
+      "https://google.com:secret@evil.example/login",
+      "https://evil.example",
+    ],
+    [
+      "a short user name",
+      "https://google.com@evil.example/login",
+      "https://evil.example",
+    ],
+    [
+      "a long subdomain, with a long path",
+      `https://accounts.google.com.signin-session-verification-security.evil.example/${"x".repeat(80)}/done`,
+      "https://accounts.google.com.signin-session-verification-security.evil.example",
+    ],
+  ])("shows the real host whole for %s", (_name, target, origin) => {
+    const pill = hoveredLinkText(GMAIL, target);
+
+    expect(pill?.origin).toBe(origin);
+    expect(`${pill?.origin}${pill?.rest}`).not.toContain("@");
+    expect([...`${pill?.origin}${pill?.rest}`].length).toBeLessThanOrEqual(
+      HOVERED_LINK_MAX_LENGTH
+    );
+  });
+
+  it("keeps the end of a host past the pill's length, where its registered name is", () => {
+    const pill = hoveredLinkText(
+      GMAIL,
+      `https://${"a".repeat(60)}.${"b".repeat(60)}.evil.example/login`
+    );
+
+    expect(pill?.origin).toMatch(/^https:\/\/…a+\.b{60}\.evil\.example$/u);
+    expect(pill?.rest).toBe("/…");
+    expect([...`${pill?.origin}${pill?.rest}`]).toHaveLength(
+      HOVERED_LINK_MAX_LENGTH
+    );
   });
 });
 
 describe("the script that draws the pill", () => {
   it("carries the text as JSON data, so a quote in it cannot end the string", () => {
-    const text = `https://example.com/"),alert(1),("`;
+    const pill = { origin: "https://example.com", rest: `/"),alert(1),("` };
 
-    expect(hoveredLinkScript({ text })).toContain(
-      `(${JSON.stringify({ text })})`
-    );
+    expect(hoveredLinkScript(pill)).toContain(`(${JSON.stringify(pill)})`);
     expect(hoveredLinkScript(undefined)).toMatch(/\(null\)$/u);
   });
 });
