@@ -19,7 +19,7 @@ const regString = (value: string) => JSON.stringify(value);
  * `RegisteredApplications`. Importing it again changes nothing, and it holds
  * no web link association.
  */
-export const windowsMailRegistration = (executablePath: string) => {
+export const windowsLinkRegistration = (executablePath: string) => {
   const icon = regString(`${executablePath},0`);
   const openLink = regString(`"${executablePath}" "%1"`);
   const open = regString(`"${executablePath}"`);

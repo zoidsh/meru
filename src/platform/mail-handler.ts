@@ -11,7 +11,7 @@ import type { Platform } from "#core/platform.ts";
 import {
   choseMeruForMail,
   defaultAppsUrl,
-  windowsMailRegistration,
+  windowsLinkRegistration,
 } from "#core/windows-mail-registry.ts";
 
 const run = promisify(execFile);
@@ -78,7 +78,7 @@ export const registerWindowsMailHandler = async (userDataPath: string) => {
 
   await writeFile(
     file,
-    `\uFEFF${windowsMailRegistration(executablePath())}`,
+    `\uFEFF${windowsLinkRegistration(executablePath())}`,
     "utf16le"
   );
   try {

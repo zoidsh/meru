@@ -4,7 +4,7 @@ import {
   choiceProgIds,
   choseMeruForMail,
   defaultAppsUrl,
-  windowsMailRegistration,
+  windowsLinkRegistration,
 } from "./windows-mail-registry.ts";
 
 const INSTALLED = String.raw`C:\Users\Ana\AppData\Local\Programs\Meru\Meru.exe`;
@@ -34,9 +34,9 @@ const latest = (progId: string) =>
     "",
   ].join("\r\n");
 
-describe(windowsMailRegistration, () => {
+describe(windowsLinkRegistration, () => {
   it("registers the installed executable for mailto alone, as Windows text", () => {
-    expect(windowsMailRegistration(INSTALLED)).toBe(
+    expect(windowsLinkRegistration(INSTALLED)).toBe(
       [
         "Windows Registry Editor Version 5.00",
         "",
@@ -72,7 +72,7 @@ describe(windowsMailRegistration, () => {
   });
 
   it("names the portable file itself, its spaces kept inside the quotes", () => {
-    const registration = windowsMailRegistration(PORTABLE);
+    const registration = windowsLinkRegistration(PORTABLE);
 
     expect(registration).toContain(
       String.raw`@="\"D:\\Tools\\Meru 4.0.0.exe\" \"%1\""`
@@ -84,7 +84,7 @@ describe(windowsMailRegistration, () => {
   });
 
   it("claims no web links and ends every line as Windows does", () => {
-    const registration = windowsMailRegistration(INSTALLED);
+    const registration = windowsLinkRegistration(INSTALLED);
 
     expect(registration).not.toMatch(/https?"|StartMenuInternet/u);
     expect(registration.replaceAll("\r\n", "")).not.toContain("\n");
@@ -130,10 +130,10 @@ describe(choiceProgIds, () => {
   });
 });
 
-describe(windowsMailRegistration, () => {
+describe(windowsLinkRegistration, () => {
   it("escapes a quote or backslash in a path the .reg way, keeping other characters as they are", () => {
     expect(
-      windowsMailRegistration(String.raw`C:\Users\Zoë "Z"\Meru.exe`)
+      windowsLinkRegistration(String.raw`C:\Users\Zoë "Z"\Meru.exe`)
     ).toContain(
       String.raw`"ApplicationIcon"="C:\\Users\\Zoë \"Z\"\\Meru.exe,0"`
     );
