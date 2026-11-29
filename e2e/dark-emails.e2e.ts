@@ -138,6 +138,10 @@ const DARK_BELOW = 64;
 
 const WHITE = 255;
 
+// Opaque colours paint exactly, and so does an inversion, whose result is a
+// whole channel value; a translucent colour blended over another lands near
+// a rounding boundary that differs by platform.
+
 /** Gmail's raised surface, `DARK.raised`. */
 const RAISED = 51;
 
@@ -147,13 +151,20 @@ const SURFACE = 44;
 /** A sprite's `rgb(68, 68, 68)` inverted. */
 const INVERTED = 187;
 
+/**
+ * A white at `alpha` over the raised pill, as a channel, within 2.5 of the
+ * blend, which Chromium rounds differently on macOS, Linux and Windows.
+ */
+const overRaised = (alpha: number) =>
+  expect.closeTo(RAISED + alpha * (WHITE - RAISED), -Math.log10(5));
+
 const SECONDARY_TEXT = "rgba(255, 255, 255, 0.7)";
 
-/** An icon in `DARK.secondary` on a raised pill. */
-const ENABLED_ICON = 194;
+/** An icon in `DARK.secondary` on a raised pill, 193.8. */
+const ENABLED_ICON = overRaised(0.7);
 
-/** An icon in `DARK.disabled` on a raised pill. */
-const DISABLED_ICON = 129;
+/** An icon in `DARK.disabled` on a raised pill, 128.5. */
+const DISABLED_ICON = overRaised(0.38);
 
 const CLEAR = "rgba(0, 0, 0, 0)";
 
