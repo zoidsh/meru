@@ -34,6 +34,7 @@ export const HOOK_NAMES = [
   "darkPane",
   "darkPaneText",
   "darkCompose",
+  "darkReply",
   "darkComposeText",
   "darkComposePaint",
   "editorCard",
@@ -156,7 +157,9 @@ const DARK_TEXT = {
 /** What paints over or through what it holds, rather than colouring text. */
 const DARK_PAINT = {
   compose: {
-    sprite: parts(DOCKED, [".btC .aaA", ".btC .og", ".btC .J-JN-M-I-JG"]),
+    sprite: [DOCKED, PANE].flatMap((surface) =>
+      parts(surface, [".btC .aaA", ".btC .og", ".btC .J-JN-M-I-JG"])
+    ),
   },
   menu: {
     hover: parts(MENU, [".J-N-JT"]),
@@ -172,12 +175,15 @@ const PANE_SURFACE = {
   stickyBar: parts(PANE, [".btDi4d"]),
   // The white around a reply's own card.
   bars: parts(PANE, [".nr.wR", ".aC2"]),
-  // The reply's Send bar, once it sticks to the bottom: Gmail draws its white
-  // 8 px wider than the reply's card, as a pseudo-element, and a white strip
-  // below it that hides what scrolls beneath, both unseen on its white pane.
+  // The reply's Send bar, once it sticks to the bottom, opaque as the strip
+  // below it, which hides what scrolls beneath; Gmail draws its white 8 px
+  // wider than the reply's card, as a pseudo-element, unseen on its white pane.
   sendBar: parts(PANE, [".aDj.ahe"]),
   belowSendBar: parts(PANE, [".aC3"]),
 } as const;
+
+/** A reply inline in a thread: its card, its header row and the frame around its editor. */
+const REPLY_SURFACE = parts(PANE, ["td.I5", "table.IG", ".qz"]);
 
 const COMPOSE_SURFACE = {
   window: parts(DOCKED, [".aaZ"]),
@@ -281,6 +287,13 @@ export const HOOKS: readonly Hook[] = [
     requiredIn: [],
     // A reply inline in a thread is compose too, but in no window.
     witness: '[role="dialog"] [data-compose-id]',
+  },
+  {
+    name: "darkReply",
+    scope: "surface",
+    anchors: REPLY_SURFACE,
+    requiredIn: [],
+    witness: `${PANE} [data-compose-id]`,
   },
   {
     name: "darkComposeText",
@@ -685,7 +698,7 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       ...TEXT,
     }),
     paint("darkPane", PANE_SURFACE.sendBar, {
-      "background-color": DARK.white,
+      "background-color": DARK.surface,
     }),
     {
       ...paint("darkPane", PANE_SURFACE.sendBar, {
@@ -707,6 +720,10 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       "border-color": DARK.outline,
     }),
     paint("darkPaneText", DARK_TEXT.pane.icon, ICON),
+    paint("darkReply", undefined, {
+      "background-color": "transparent",
+      ...TEXT,
+    }),
     paint("darkCompose", COMPOSE_SURFACE.window, {
       "background-color": DARK.surface,
       ...TEXT,

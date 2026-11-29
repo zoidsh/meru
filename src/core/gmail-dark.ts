@@ -50,6 +50,4 @@ export const DARK = {
    */
   card: "rgb(230, 230, 230)",
   cardText: "rgb(34, 34, 34)",
-  /** Gmail's own white, which the reply's sticky Send bar keeps. */
-  white: "rgb(255, 255, 255)",
 } as const;

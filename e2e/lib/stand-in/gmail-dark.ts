@@ -11,6 +11,8 @@ export const DARK_PARTS = {
   compose: "New Message",
   to: "To recipients",
   editor: "Message Body",
+  replyHeader: "Reply header",
+  replyEditor: "Reply body",
 } as const;
 
 /** The colour of Gmail Dark's page, which says Gmail is Dark. */
@@ -27,16 +29,17 @@ const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><sp
           <table bgcolor="#ffeecc"><tr><td>Cell</td></tr></table>`;
 
 /**
- * A thread in Gmail's conversation pane and a docked compose, in the classes
- * the dark theme takes and with the white Gmail Dark itself leaves on them.
- * Gmail sets its text colour on the body's `.ii` and on the compose window,
+ * A thread in Gmail's conversation pane with a reply inline, and a docked
+ * compose, in the classes the dark theme takes and with the white Gmail Dark
+ * itself leaves on them. Gmail sets its text colour on the body's `.ii`, on
+ * the reply's card and on the compose window,
  * and here, unlike Gmail, on nothing inside the editor's cell, so the
  * editor's colour is the card's to keep.
  */
 const darkPane = (mail: string) => `<style>
-      .iY, .AD .aaZ, td.Ap { background-color: rgb(255, 255, 255); }
+      .iY, .AD .aaZ, td.Ap, td.I5, table.IG, .qz, .aDj.ahe { background-color: rgb(255, 255, 255); }
       .hP, .gD, .a3I { color: rgb(31, 31, 31); }
-      .ii, .aoI { color: rgb(34, 34, 34); }
+      .ii, .aoI, td.I5 { color: rgb(34, 34, 34); }
     </style>
     <div class="nH a98 iY" role="region" aria-label="${DARK_PARTS.pane}">
       <h2 class="hP" data-legacy-thread-id="t1">${DARK_PARTS.subject}</h2>
@@ -48,6 +51,10 @@ const darkPane = (mail: string) => `<style>
         </div></div></div>
       </div></div></div>
       <span class="ams" role="link" tabindex="0">${DARK_PARTS.reply}</span>
+      <div data-compose-id="r1"><table><tr><td class="I5">
+        <table class="IG" role="group" aria-label="${DARK_PARTS.replyHeader}"><tr><td style="width: 240px; height: 32px"></td></tr></table>
+        <div class="qz aiL"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true" role="textbox" aria-label="${DARK_PARTS.replyEditor}"><p>Reply text</p></div></td></tr></table></div>
+      </td></tr></table><div class="aDj ahe"><div class="aC3"></div></div></div>
     </div>`;
 
 const DARK_COMPOSE = `<div class="AD"><div class="aoI" role="dialog" aria-label="${DARK_PARTS.compose}">

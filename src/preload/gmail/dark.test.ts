@@ -43,7 +43,10 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
     </div></div></div>
     <span class="ams" role="link">Reply</span><svg class="aoH"></svg>
     <div class="btDi4d"><div class="nr wR"></div><div class="aC2"></div>
-      <div data-compose-id="r1"><table><tr><td class="I5"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table></td></tr></table><div class="aDj ahe"><div class="aC3"></div></div></div>
+      <div data-compose-id="r1"><table><tr><td class="I5">
+        <table class="IG"><tr><td><span>To</span></td></tr></table>
+        <div class="qz aiL"><table><tr><td class="Ap"><div g_editable="true" contenteditable="true">${mail}</div></td></tr></table></div>
+      </td></tr></table><div class="aDj ahe"><table><tr class="btC"><td><div class="aaA"></div><div class="og"></div><div class="J-JN-M-I-JG"></div></td></tr></table><div class="aC3"></div></div></div>
     </div>
   </div></div>
   <div class="${docked}"><div role="dialog">
@@ -364,6 +367,17 @@ describe("the dark theme's health", () => {
 
   it("calls the docked compose broken when Gmail renames its window", () => {
     expect(hooksOf(gmail("", undefined, "renamed")).darkCompose).toBe("broken");
+  });
+
+  it("calls the inline reply broken when Gmail renames its frame", () => {
+    expect(
+      hooksOf(
+        gmail("")
+          .replace('class="I5"', 'class="renamed"')
+          .replace('class="IG"', 'class="renamed"')
+          .replace('class="qz aiL"', 'class="renamed"')
+      ).darkReply
+    ).toBe("broken");
   });
 
   it("calls a body's card broken when the body shows outside every card", () => {

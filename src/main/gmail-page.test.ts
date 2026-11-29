@@ -55,6 +55,7 @@ const HEALTH: GmailHealth = {
     darkPane: "matched",
     darkPaneText: "matched",
     darkCompose: "matched",
+    darkReply: "matched",
     darkComposeText: "matched",
     darkComposePaint: "matched",
     editorCard: "matched",

@@ -257,6 +257,34 @@ test("lets the debugger go on an error page at Gmail's address and attaches agai
     .toBeLessThan(DARK_BELOW);
 });
 
+test("darkens the inline reply's frame around its darkened editor, as the docked compose is, and gives it back with the switch off", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const frame = view.getByRole("group", { name: DARK_PARTS.replyHeader });
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await view
+    .getByRole("textbox", { name: DARK_PARTS.replyEditor })
+    .evaluate((editor, html) => {
+      editor.insertAdjacentHTML("afterbegin", html);
+    }, swatch(SWATCH.editor));
+
+  await expect
+    .poll(() => paintedGrey(app, view, frame))
+    .toBeLessThan(DARK_BELOW);
+  await expect
+    .poll(() =>
+      paintedGrey(app, view, view.getByRole("img", { name: SWATCH.editor }))
+    )
+    .toBeLessThan(DARK_BELOW);
+
+  await setDarkTheme(app, false);
+  await expect.poll(() => paintedGrey(app, view, frame)).toBe(WHITE);
+});
+
 test("attaches nothing while Gmail is light, the switch on", async ({
   app,
   standIn,
@@ -413,5 +441,9 @@ test.describe("pictures", () => {
       .getByRole("textbox", { name: DARK_PARTS.editor })
       .scrollIntoViewIfNeeded();
     await shootWindow(app, shell, shotPath("dark-emails-editor", "dark"));
+    await view
+      .getByRole("textbox", { name: DARK_PARTS.replyEditor })
+      .scrollIntoViewIfNeeded();
+    await shootWindow(app, shell, shotPath("dark-emails-reply", "dark"));
   });
 });
