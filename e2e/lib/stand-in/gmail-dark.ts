@@ -33,7 +33,7 @@ const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><sp
  * and here, unlike Gmail, on nothing inside the editor's cell, so the
  * editor's colour is the card's to keep.
  */
-const DARK_PANE = `<style>
+const darkPane = (mail: string) => `<style>
       .iY, .AD .aaZ, td.Ap { background-color: rgb(255, 255, 255); }
       .hP, .gD, .a3I { color: rgb(31, 31, 31); }
       .ii, .aoI { color: rgb(34, 34, 34); }
@@ -44,7 +44,7 @@ const DARK_PANE = `<style>
         <span class="gD">${DARK_PARTS.sender}</span>
         <div class="gs"><div class="ii gt"><div class="a3s">
           <p>${DARK_PARTS.body}</p>
-          ${HOSTILE_MAIL}
+          ${mail}
         </div></div></div>
       </div></div></div>
       <span class="ams" role="link" tabindex="0">${DARK_PARTS.reply}</span>
@@ -59,10 +59,34 @@ const DARK_COMPOSE = `<div class="AD"><div class="aoI" role="dialog" aria-label=
     </div></div>`;
 
 /**
- * Moves the stand-in to an open thread with a compose docked over it, in
- * Gmail's Dark theme or its Default one.
+ * A newsletter as senders write one: tables with their own backgrounds, a
+ * section the sender made dark, brand buttons, a pale notice and a grey
+ * table, the kind of mail Chromium's auto dark has to take.
  */
-export const openDarkThread = (view: Page, dark: boolean) =>
+export const RICH_MAIL = {
+  heading: "Stand-in weekly",
+  html: `<table width="100%" cellpadding="16" style="background-color: #ffffff; font-family: Arial, sans-serif">
+          <tr><td style="background-color: #1a73e8; color: #ffffff"><h1 style="margin: 0">Stand-in weekly</h1></td></tr>
+          <tr><td style="color: #202124">Plain text on the sender's white, with <a href="https://example.com/">a link</a>.</td></tr>
+          <tr><td style="background-color: #fff8e1; color: #5f4b00">A pale notice the sender set on light yellow.</td></tr>
+          <tr><td style="background-color: #202124; color: #e8eaed">A section the sender made dark.</td></tr>
+          <tr><td><span style="background-color: #e91e63; color: #ffffff; padding: 8px 16px; border-radius: 4px">Pink button</span>
+            <span style="background-color: #ffd600; color: #000000; padding: 8px 16px; border-radius: 4px">Yellow button</span>
+            <span style="background-color: #34a853; color: #ffffff; padding: 8px 16px; border-radius: 4px">Green button</span></td></tr>
+          <tr><td><table cellpadding="6" style="border-collapse: collapse"><tr style="background-color: #cccccc"><td>Grey</td><td>table</td></tr><tr style="background-color: #eeeeee"><td>Light</td><td>grey</td></tr></table></td></tr>
+        </table>`,
+} as const;
+
+/**
+ * Moves the stand-in to an open thread with a compose docked over it, in
+ * Gmail's Dark theme or its Default one, its body holding `mail` after its
+ * own line of text.
+ */
+export const openDarkThread = (
+  view: Page,
+  dark: boolean,
+  mail: string = HOSTILE_MAIL
+) =>
   view.evaluate(
     ([pane, compose, page]) => {
       document.body.style.backgroundColor = page;
@@ -73,7 +97,7 @@ export const openDarkThread = (view: Page, dark: boolean) =>
       document.body.insertAdjacentHTML("beforeend", compose);
       location.hash = "#inbox/t1";
     },
-    [DARK_PANE, DARK_COMPOSE, dark ? GMAIL_DARK_PAGE : ""] as const
+    [darkPane(mail), DARK_COMPOSE, dark ? GMAIL_DARK_PAGE : ""] as const
   );
 
 /** Turns Gmail's theme Dark or back, then moves within the page, as Gmail would. */

@@ -49,6 +49,8 @@ export interface GmailPageDeps {
    * Gmail's origin, before it is told whether to watch.
    */
   onComposeDocument?: (webContentsId: number) => void;
+  /** Told of each word of the tab's page on whether Gmail's theme is Dark. */
+  onGmailDark?: (key: TabKey, dark: boolean) => void;
   /** Told of each report that differs from the tab's last. */
   onHealth?: (key: TabKey, health: GmailHealth) => void;
   /** Told of each message refused, by the sender's origin alone. */
@@ -82,6 +84,7 @@ export const serveGmailContract = ({
   openLink,
   onSent,
   onComposeDocument,
+  onGmailDark,
   onHealth,
   onRefused,
   log,
@@ -158,6 +161,7 @@ export const serveGmailContract = ({
     what:
       | "handshake"
       | "health-report"
+      | "theme"
       | "sent-notice"
       | "sender-domains"
       | "clipped-link"
@@ -351,6 +355,24 @@ export const serveGmailContract = ({
       ms: health.data.ms,
     });
     onHealth?.(key, health.data);
+  });
+
+  ipc.on(GMAIL_CHANNELS.dark, (sender, payload) => {
+    const key = accepted(sender);
+
+    if (!key || !pages.has(sender.webContentsId)) {
+      refuse(sender, "theme");
+
+      return;
+    }
+
+    if (typeof payload !== "boolean") {
+      log("gmail-message-refused", { message: "theme", reason: "malformed" });
+
+      return;
+    }
+
+    onGmailDark?.(key, payload);
   });
 
   ipc.on(GMAIL_CHANNELS.senderDomains, (sender, payload) => {

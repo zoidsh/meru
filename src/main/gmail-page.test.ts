@@ -100,6 +100,7 @@ const setup = (
   }[] = [];
   const logs: string[] = [];
   const reports: (TabKey & GmailHealth)[] = [];
+  const themes: (TabKey & { dark: boolean })[] = [];
   const refused: (string | undefined)[] = [];
   let features = ON;
   let watching = false;
@@ -177,6 +178,7 @@ const setup = (
       waiting.delete(webContentsId);
     },
     onHealth: (key, health) => reports.push({ ...key, ...health }),
+    onGmailDark: (key, dark) => themes.push({ ...key, dark }),
     onRefused: (origin) => refused.push(origin),
     log: recordInto(logs, {
       profiles: () => [
@@ -194,6 +196,7 @@ const setup = (
     sent,
     logs,
     reports,
+    themes,
     refused,
     senders,
     dropGmailView,
@@ -201,6 +204,8 @@ const setup = (
     shake: (sender: IpcSender) => emit(GMAIL_CHANNELS.sync, sender),
     report: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.health, sender, payload),
+    tellDark: (sender: IpcSender, payload: unknown) =>
+      emit(GMAIL_CHANNELS.dark, sender, payload),
     reportDomains: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.senderDomains, sender, payload),
     opened,
@@ -402,6 +407,33 @@ describe(serveGmailContract, () => {
     ).toStrictEqual([
       "gmail-message-refused message=health-report reason=malformed",
       "gmail-message-refused message=health-report reason=malformed",
+    ]);
+  });
+
+  it("tells on what a Gmail tab's page that shook hands says of Gmail's theme, and refuses it from anything else or malformed", () => {
+    const contract = setup();
+
+    contract.tellDark(from(GMAIL_VIEW), true);
+    contract.shake(from(GMAIL_VIEW));
+    contract.tellDark(from(GMAIL_VIEW), true);
+    contract.tellDark(from(GMAIL_VIEW), false);
+    contract.tellDark(from(CALENDAR_VIEW), true);
+    contract.tellDark(from(CHILD_WINDOW), true);
+    contract.tellDark(from(GMAIL_VIEW, { isMainFrame: false }), true);
+    contract.tellDark(from(GMAIL_VIEW), "dark");
+
+    expect(contract.themes).toStrictEqual([
+      { profileId: "a", tabId: "gmail", dark: true },
+      { profileId: "a", tabId: "gmail", dark: false },
+    ]);
+    expect(
+      contract.logs.filter((line) => line.startsWith("gmail-message-refused"))
+    ).toStrictEqual([
+      "gmail-message-refused message=theme webContents=11 frame=main origin=mail.google.com",
+      "gmail-message-refused message=theme webContents=12 frame=main origin=mail.google.com",
+      "gmail-message-refused message=theme webContents=13 frame=main origin=mail.google.com",
+      "gmail-message-refused message=theme webContents=11 frame=sub origin=mail.google.com",
+      "gmail-message-refused message=theme reason=malformed",
     ]);
   });
 

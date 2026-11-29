@@ -18,6 +18,13 @@ export const GMAIL_CHANNELS = {
   /** Page to main: a `GmailHealth`, when it differs from the last one sent. */
   health: "gmail:health",
   /**
+   * Page to main: whether Gmail's own theme is Dark, a boolean, told at once
+   * when it reads Dark and otherwise only from a settled check, so a
+   * document's early light reading says nothing; first from each document's
+   * first settled check, then on each change.
+   */
+  dark: "gmail:dark",
+  /**
    * Main to page, with no payload: show what changed in the mailbox, by
    * Gmail's own Refresh, never a reload.
    */

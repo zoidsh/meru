@@ -40,6 +40,9 @@ let switches: GmailFeatures | undefined;
 /** Whether Gmail's own theme is Dark, which the dark theme's layer needs. */
 let gmailDark = false;
 
+/** What main was last told of Gmail's theme, nothing yet in this document. */
+let toldDark: boolean | undefined;
+
 /** Whether the last settled check found a body or the editor outside its card. */
 let cardsBroken = false;
 
@@ -81,6 +84,17 @@ const applyAll = () => {
 };
 
 /**
+ * Gmail sets its theme after `DOMContentLoaded`, so a light reading is told
+ * only from a settled check, which keeps main from undoing a reload's dark.
+ */
+const tellDark = (dark: boolean) => {
+  if (dark !== toldDark) {
+    toldDark = dark;
+    ipcRenderer.send(GMAIL_CHANNELS.dark, dark);
+  }
+};
+
+/**
  * Reads Gmail's theme once the page is ready, at each move between views, at
  * each health check and after each press, with no observer: a theme changed
  * with neither shows at the next.
@@ -93,6 +107,10 @@ const readTheme = () => {
   if (dark !== gmailDark) {
     gmailDark = dark;
     applyAll();
+  }
+
+  if (dark) {
+    tellDark(true);
   }
 };
 
@@ -137,6 +155,7 @@ const check = (): number | undefined => {
 
   lastRun = performance.now();
   readTheme();
+  tellDark(gmailDark);
   reportSenders();
   loadClipped(switches?.loadClippedMessages === true);
 

@@ -41,6 +41,7 @@ import {
   createUserStyles,
 } from "../user-styles.ts";
 import { revealWindow } from "../windows.ts";
+import { wireDarkEmails } from "./dark-emails.ts";
 import { wireSenderIcons } from "./sender-icons.ts";
 import { exposeSettingsToSuite, gmailPageCapture } from "./test-build.ts";
 
@@ -103,10 +104,19 @@ const serveGmailPage = ({
     },
   });
   const capture = gmailPageCapture();
+  const isGmailTab = (key: TabKey) =>
+    findTab(profiles.get(), key)?.app === "gmail";
+  const darkEmails = wireDarkEmails({
+    senders,
+    settings,
+    gmailOrigin,
+    isGmailTab,
+    log,
+  });
   const gmailPage = serveGmailContract({
     ipc: createIpc(),
     senders,
-    isGmailTab: (key) => findTab(profiles.get(), key)?.app === "gmail",
+    isGmailTab,
     gmailOrigin,
     features: () => gmailFeatures(settings.get),
     userStyles,
@@ -133,6 +143,7 @@ const serveGmailPage = ({
       sentCompose.notice(webContentsId, notice);
     },
     onComposeDocument: sentCompose.newDocument,
+    onGmailDark: darkEmails.gmailDark,
     log,
   });
 
