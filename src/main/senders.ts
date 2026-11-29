@@ -23,11 +23,18 @@ export type SenderIdentity =
 export const createSenderRegistry = () => {
   const identities = new Map<number, SenderIdentity>();
   const dropListeners = new Set<(webContentsId: number) => void>();
+  const registerListeners = new Set<
+    (webContentsId: number, identity: SenderIdentity) => void
+  >();
 
   return {
     /** Returns what drops it again. */
     register: (webContentsId: number, identity: SenderIdentity) => {
       identities.set(webContentsId, identity);
+
+      for (const listener of registerListeners) {
+        listener(webContentsId, identity);
+      }
 
       return () => {
         identities.delete(webContentsId);
@@ -38,6 +45,12 @@ export const createSenderRegistry = () => {
       };
     },
     identify: (webContentsId: number) => identities.get(webContentsId),
+    /** Tells the listener of each webContents entered, by id, with what it is. */
+    onRegistered: (
+      listener: (webContentsId: number, identity: SenderIdentity) => void
+    ) => {
+      registerListeners.add(listener);
+    },
     /** Tells the listener of each webContents dropped, by id. */
     onDropped: (listener: (webContentsId: number) => void) => {
       dropListeners.add(listener);
