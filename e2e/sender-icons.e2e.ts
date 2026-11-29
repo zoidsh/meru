@@ -97,6 +97,11 @@ test("on, each row of Gmail's list shows its first sender's icon, fetched once a
     const gmail = await findPage(app, standIn.url);
 
     await showRows(gmail);
+    // A cookie of the profile's session on the service's host, ports aside,
+    // which any request sent with the profile's cookies would carry.
+    await gmail.evaluate(() =>
+      cookieStore.set({ name: "profile", value: "signed-in", path: "/" })
+    );
 
     const off = await drawn(gmail);
 
@@ -122,9 +127,8 @@ test("on, each row of Gmail's list shows its first sender's icon, fetched once a
         { row: "bea", icon: true, room: "16px", nameAt },
         { row: "cy", icon: false, room: "16px", nameAt },
       ]);
-    // Each domain once, b.example in lower case, carrying nothing of the
-    // profile's session, whose stand-in cookies are this host's too, nor the
-    // cookie the service set.
+    // Each domain once, b.example in lower case, carrying neither the
+    // profile's cookie nor any the service set.
     expect(
       service.requests.toSorted((a, b) =>
         String(a.domain).localeCompare(String(b.domain))
@@ -137,7 +141,13 @@ test("on, each row of Gmail's list shows its first sender's icon, fetched once a
         referer: undefined,
       }))
     );
-    expect(await gmail.evaluate(() => document.cookie)).toContain("stand-in");
+    expect(
+      await gmail.evaluate(async () => {
+        const cookie = await cookieStore.get("profile");
+
+        return cookie?.value;
+      })
+    ).toBe("signed-in");
 
     await switchNamed(page, LABEL).click();
     await expect.poll(() => drawn(gmail)).toStrictEqual(off);
