@@ -16,6 +16,7 @@ import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 import { pressRefresh } from "./catch-up.ts";
 import { clippedLoader } from "./clipped.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
+import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 
 // Gmail draws a view some time after it moves to it, so a check waits for it
@@ -233,6 +234,7 @@ ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
   // Main forgets a page's domains while the icons are off.
   reportSenders();
   loadClipped(message.loadClippedMessages);
+  dockReplies(message.replyForwardInPopOut);
   startChecking();
 });
 ipcRenderer.on(GMAIL_CHANNELS.catchUp, () => {

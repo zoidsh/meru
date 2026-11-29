@@ -82,6 +82,7 @@ export const GATED_SETTINGS: {
   showTrimmedContent: { capability: "gmailPageSettings", free: () => false },
   showSenderIcons: { capability: "gmailPageSettings", free: () => false },
   loadClippedMessages: { capability: "gmailPageSettings", free: () => false },
+  replyForwardInPopOut: { capability: "gmailPageSettings", free: () => false },
   closeComposeWindowAfterSend: {
     capability: "gmailPageSettings",
     free: () => false,

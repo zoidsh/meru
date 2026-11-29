@@ -16,6 +16,7 @@ const FEATURES = {
   extendDarkTheme: true,
   showSenderIcons: true,
   loadClippedMessages: false,
+  replyForwardInPopOut: false,
 };
 
 describe(isGmailFeatures, () => {
@@ -70,6 +71,7 @@ describe("the health report's schema", () => {
       sentUndo: "absent",
       sender: "matched",
       clipped: "absent",
+      replyRow: "absent",
     },
     ms: 2,
   };

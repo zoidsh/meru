@@ -33,9 +33,12 @@ describe("the registry", () => {
   it("names each hook once, and every feature's rules name hooks it holds", () => {
     expect(HOOKS.map((hook) => hook.name)).toStrictEqual([...HOOK_NAMES]);
 
-    for (const feature of GMAIL_FEATURES) {
-      expect(FEATURE_RULES[feature].length).toBeGreaterThan(0);
+    // Docking a reply is a click listener, with no stylesheet.
+    expect(
+      GMAIL_FEATURES.filter((feature) => FEATURE_RULES[feature].length === 0)
+    ).toStrictEqual(["replyForwardInPopOut"]);
 
+    for (const feature of GMAIL_FEATURES) {
       for (const { hook, only = [] } of FEATURE_RULES[feature]) {
         expect(findHook(hook).name).toBe(hook);
 
@@ -98,6 +101,7 @@ describe("the registry", () => {
       extendDarkTheme: false,
       showSenderIcons: false,
       loadClippedMessages: false,
+      replyForwardInPopOut: false,
     });
   });
 });
@@ -116,6 +120,7 @@ describe(gmailFeatures, () => {
       extendDarkTheme: true,
       showSenderIcons: true,
       loadClippedMessages: true,
+      replyForwardInPopOut: true,
     });
   });
 });
@@ -149,7 +154,8 @@ describe(featureStylesheet, () => {
               : `${guardedSelector(findHook(hook), anchor)} { ${declarations} }`
           )
       );
-      const rules = featureStylesheet(feature).split("\n");
+      const sheet = featureStylesheet(feature);
+      const rules = sheet === "" ? [] : sheet.split("\n");
 
       expect(rules).toHaveLength(expected.length);
 

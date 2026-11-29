@@ -50,6 +50,19 @@ const clippedStatus = (end: string) =>
     )
   ).hooks.clipped;
 
+/** The reply row hook's status on a thread whose newest item ends with `end`. */
+const replyRowStatus = (end: string) =>
+  checkHealth(
+    page(
+      `<div role="main"><h2 data-legacy-thread-id="t1"></h2><div role="list"><div role="listitem"><div data-message-id="#msg-a:r1"><div class="a3s">Text</div></div>${end}</div></div></div>`,
+      "#inbox/t1"
+    )
+  ).hooks.replyRow;
+
+/** Gmail's Reply and Forward below a thread, each link with `role`. */
+const replyRow = (role: string) =>
+  `<div class="amn"><span class="ams bkH" ${role}>Reply</span><span class="ams bkG" ${role}>Forward</span></div>`;
+
 describe(checkHealth, () => {
   it("looks again 3 s later before calling a hook broken in a release", () => {
     expect(RECHECK_MS).toBe(3000);
@@ -85,6 +98,7 @@ describe(checkHealth, () => {
         sentUndo: "absent",
         sender: "matched",
         clipped: "absent",
+        replyRow: "absent",
       },
     });
   });
@@ -96,6 +110,17 @@ describe(checkHealth, () => {
     expect(clippedStatus(`<div class="iX">${link}</div>`)).toBe("matched");
     expect(clippedStatus(`<div class="iY">${link}</div>`)).toBe("broken");
     expect(clippedStatus("")).toBe("absent");
+  });
+
+  it("matches the reply row below a thread, calls it broken when its links lose their role, and absent on a thread with no row, or one only in mail", () => {
+    expect(replyRowStatus(replyRow('role="link"'))).toBe("matched");
+    expect(replyRowStatus(replyRow(""))).toBe("broken");
+    expect(replyRowStatus("")).toBe("absent");
+    expect(
+      replyRowStatus(
+        `<div data-message-id="#msg-a:r2">${replyRow('role="link"')}</div>`
+      )
+    ).toBe("absent");
   });
 
   it("calls the sender hook broken where a row's sender is in a cell it no longer reads, and only absent in an empty list", () => {

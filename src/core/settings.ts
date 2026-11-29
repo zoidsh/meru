@@ -426,6 +426,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: false,
   }),
+  /**
+   * A click on Reply, Reply to all or Forward below a conversation opens the
+   * reply in Gmail's compose docked at the bottom of the page, not inline.
+   */
+  replyForwardInPopOut: setting<boolean>({
+    schema: z.boolean(),
+    default: false,
+  }),
   /** Google's ad hosts, in every profile's pages. */
   blockAds: setting<boolean>({
     schema: z.boolean(),

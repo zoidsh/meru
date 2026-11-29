@@ -109,6 +109,65 @@ export const openThread = (view: Page, count: number) =>
     location.hash = "#inbox/t1";
   }, threadMarkup(count));
 
+/** The links below a thread, by the name a person reads, as Gmail's live page has them. */
+export const REPLY_LINKS = {
+  reply: "Reply",
+  replyAll: "Reply all",
+  forward: "Forward",
+} as const;
+
+export const REPLIES_OPENED = "Replies opened";
+
+/** What the stand-in says it opened for a click on a reply link. */
+export const replyOpened = (name: string, docked: boolean) =>
+  `${name}, ${docked ? "docked" : "inline"}`;
+
+/**
+ * Puts Gmail's row of reply links below the open thread's newest message,
+ * two links or, for a thread of several recipients, three, unless `links` is
+ * 0, as on a thread holding a draft; and a Reply in the message's header,
+ * which no setting takes. Each opens a reply as Gmail does, docked with Shift
+ * held and inline without, and says so in a list the test reads.
+ */
+export const showReplyRow = (view: Page, links: 0 | 2 | 3) =>
+  view.evaluate(
+    ([count, names, listName]) => {
+      const kinds = [
+        ["bkH", names.reply],
+        ["bkI", names.replyAll],
+        ["bkG", names.forward],
+      ].filter((_kind, index) => count === 3 || index !== 1);
+      const row =
+        count === 0
+          ? ""
+          : `<div class="amn">${kinds.map(([kind, name]) => `<span class="ams ${kind}" role="link" tabindex="0">${name}</span>`).join("")}<div>React</div></div>`;
+      const items = document.querySelectorAll(
+        '[role="list"] > [role="listitem"]'
+      );
+
+      [...items]
+        .at(-1)
+        ?.insertAdjacentHTML(
+          "beforeend",
+          `${row}<span class="header-reply" role="link" tabindex="0" aria-label="${names.reply} from the header">Reply</span><ol aria-label="${listName}"></ol>`
+        );
+      document.addEventListener("click", (event) => {
+        const link =
+          event.target instanceof Element
+            ? event.target.closest('span[role="link"]')
+            : null;
+
+        if (link) {
+          const item = document.createElement("li");
+
+          item.textContent = `${link.getAttribute("aria-label") ?? link.textContent}, ${event.shiftKey ? "docked" : "inline"}`;
+          document.querySelector(`[aria-label="${listName}"]`)?.append(item);
+        }
+      });
+    },
+    [links, REPLY_LINKS, REPLIES_OPENED] as const
+  );
+
 /**
  * Gmail's bar after a send, as its live page has it: the notice, then its
  * Undo and View message links, in the bar at the top of the window.

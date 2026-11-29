@@ -47,6 +47,7 @@ export const HOOK_NAMES = [
   "sentUndo",
   "sender",
   "clipped",
+  "replyRow",
 ] as const;
 
 export type HookName = (typeof HOOK_NAMES)[number];
@@ -381,6 +382,15 @@ export const HOOKS: readonly Hook[] = [
     requiredIn: [],
     witness: PRINT_VIEW_LINK,
   },
+  {
+    name: "replyRow",
+    scope: "chrome",
+    // Reply and Forward below a conversation, with Reply to all between them
+    // when it has several recipients. Gone while the thread holds a draft.
+    anchors: ['.amn > span[role="link"]'],
+    requiredIn: [],
+    witness: ".amn",
+  },
 ];
 
 /** What no hide may ever take, nor anything holding it. */
@@ -530,6 +540,7 @@ export const GMAIL_FEATURES = [
   "extendDarkTheme",
   "showSenderIcons",
   "loadClippedMessages",
+  "replyForwardInPopOut",
 ] as const satisfies readonly SettingKey[];
 
 export type GmailFeature = (typeof GMAIL_FEATURES)[number];
@@ -657,6 +668,8 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       declarations: "display: none !important;",
     },
   ],
+  // A click listener in the preload, with nothing to insert.
+  replyForwardInPopOut: [],
   // Inserted only while Gmail itself is Dark. Inherited colour is set on the
   // surfaces above mail and set back to Gmail's own at each card.
   extendDarkTheme: [

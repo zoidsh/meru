@@ -36,6 +36,7 @@ const SWITCHES = [
   ["Show attachments first", "moveAttachmentsToTop"],
   ["Show trimmed content", "showTrimmedContent"],
   ["Load clipped messages", "loadClippedMessages"],
+  ["Reply and forward in a floating window", "replyForwardInPopOut"],
   ["Close compose window after sending", "closeComposeWindowAfterSend"],
   ["Find verification codes", "verificationCodes"],
   ["Show during Do Not Disturb", "verificationCodesDuringDoNotDisturb"],
@@ -104,6 +105,13 @@ test("each card is a group its heading names, holding its rows", async ({
   ).toHaveAccessibleDescription(
     "Compose windows close after you send. You can still undo."
   );
+  await expect(
+    page
+      .getByRole("group", { name: "Compose" })
+      .getByRole("switch", { name: "Reply and forward in a floating window" })
+  ).toHaveAccessibleDescription(
+    "Opens replies and forwards at the bottom of Gmail, like a new email, instead of below the conversation."
+  );
 });
 
 test("each switch shows the stored value and writes the one it is turned to", async ({
@@ -127,6 +135,7 @@ test("each switch shows the stored value and writes the one it is turned to", as
     moveAttachmentsToTop: false,
     showTrimmedContent: false,
     loadClippedMessages: false,
+    replyForwardInPopOut: false,
     closeComposeWindowAfterSend: false,
     verificationCodes: true,
     verificationCodesDuringDoNotDisturb: true,

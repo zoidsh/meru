@@ -160,10 +160,15 @@ describe(entitledSetting, () => {
       extendDarkTheme: false,
       showSenderIcons: false,
       loadClippedMessages: false,
+      replyForwardInPopOut: false,
     });
-    expect(settingWritable("showSenderIcons", free)).toBeFalsy();
-    expect(settingWritable("loadClippedMessages", free)).toBeFalsy();
-    expect(settingWritable("loadClippedMessages", pro)).toBeTruthy();
+    expect([
+      settingWritable("showSenderIcons", free),
+      settingWritable("loadClippedMessages", free),
+      settingWritable("loadClippedMessages", pro),
+      settingWritable("replyForwardInPopOut", free),
+      settingWritable("replyForwardInPopOut", pro),
+    ]).toStrictEqual([false, false, true, false, true]);
     expect(
       gmailFeatures((feature) => entitledSetting(feature, true, pro))
     ).toStrictEqual(gmailFeatures(() => true));

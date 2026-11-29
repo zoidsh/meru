@@ -170,6 +170,7 @@ const switches = (extendDarkTheme: boolean): GmailFeatures => ({
   extendDarkTheme,
   showSenderIcons: false,
   loadClippedMessages: false,
+  replyForwardInPopOut: false,
 });
 
 describe(insertedFeatures, () => {

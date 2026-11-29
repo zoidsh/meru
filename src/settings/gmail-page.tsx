@@ -81,7 +81,9 @@ export const GmailPage = () => {
             aria-labelledby={ids.label}
             aria-describedby={ids.description || undefined}
             onCheckedChange={(checked) => {
-              write({ key, value: checked });
+              // TypeScript no longer splits a key of this many switches into
+              // one change apiece; every one of them takes a boolean.
+              write({ key, value: checked } as SettingChange);
             }}
           />
         )}
@@ -333,6 +335,20 @@ export const GmailPage = () => {
       >
         <Rows>
           {[
+            switchRow(
+              "replyForwardInPopOut",
+              t({
+                message: "Reply and forward in a floating window",
+                comment:
+                  "Label of the switch in Settings that opens a reply or forward in Gmail's floating compose box docked at the bottom of its page, the one a new email opens in, instead of inline below the conversation; it is not a separate window",
+              }),
+              t({
+                message:
+                  "Opens replies and forwards at the bottom of Gmail, like a new email, instead of below the conversation.",
+                comment:
+                  "Description of the Reply and forward in a floating window switch in Settings; it applies to Gmail's Reply, Reply all and Forward buttons below a conversation; the reply opens docked at the bottom of Gmail's page where a new email opens, not in a separate window",
+              })
+            ),
             switchRow(
               "closeComposeWindowAfterSend",
               t({

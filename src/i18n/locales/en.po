@@ -2385,6 +2385,11 @@ msgstr "Opening links sent to Meru needs Meru Pro."
 msgid "Opening Meru links needs Meru Pro."
 msgstr "Opening Meru links needs Meru Pro."
 
+#. Description of the Reply and forward in a floating window switch in Settings; it applies to Gmail's Reply, Reply all and Forward buttons below a conversation; the reply opens docked at the bottom of Gmail's page where a new email opens, not in a separate window
+#: src/settings/gmail-page.tsx
+msgid "Opens replies and forwards at the bottom of Gmail, like a new email, instead of below the conversation."
+msgstr "Opens replies and forwards at the bottom of Gmail, like a new email, instead of below the conversation."
+
 #. Description of the Settings file row in Settings; settings.json is the file's name
 #: src/settings/advanced-page.tsx
 msgid "Opens settings.json in your text editor."
@@ -2649,6 +2654,11 @@ msgstr "Rename"
 #: src/settings/saved-searches-card.tsx
 msgid "Rename {shown}"
 msgstr "Rename {shown}"
+
+#. Label of the switch in Settings that opens a reply or forward in Gmail's floating compose box docked at the bottom of its page, the one a new email opens in, instead of inline below the conversation; it is not a separate window
+#: src/settings/gmail-page.tsx
+msgid "Reply and forward in a floating window"
+msgstr "Reply and forward in a floating window"
 
 #. Menu item in the Help menu that starts an email to Meru's support about a problem, with Meru's version and the system's below
 #: src/main/commands.ts
