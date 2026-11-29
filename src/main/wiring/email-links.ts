@@ -1,6 +1,9 @@
+import type { App } from "#core/apps.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { incomingUrlsOf } from "#core/mailto.ts";
+import { readIncomingLink } from "#core/meru-link.ts";
+import type { MeruLinkTarget } from "#core/meru-link.ts";
 import type { Platform } from "#core/platform.ts";
 import type { AppLifecycle } from "#platform/app.ts";
 import { openSessionWindow } from "#platform/content-view.ts";
@@ -107,9 +110,11 @@ export const wireComposeWindows = ({
 };
 
 /**
- * Answers email links once the main window's overlay can show, the ones held
- * first: a compose window in the profile the person picks in the main
- * window, shown for the question, or, without Meru Pro, a toast there.
+ * Answers the links the system hands Meru once the main window's overlay
+ * can show, the ones held first: an email link with a compose window in the
+ * profile the person picks in the main window, shown for the question; a
+ * Meru link or web link with what `open` does; or, without Meru Pro, a
+ * toast there.
  */
 export const answerLinks = ({
   incoming,
@@ -120,6 +125,8 @@ export const answerLinks = ({
   overlays,
   composeWindows,
   question,
+  apps,
+  open,
   log,
 }: {
   incoming: ReturnType<typeof receiveLinks>;
@@ -130,10 +137,14 @@ export const answerLinks = ({
   overlays: Pick<Overlays, "open" | "hasView" | "onChange">;
   composeWindows: Pick<ReturnType<typeof wireComposeWindows>, "open">;
   question: Pick<ProfileQuestion, "ask">;
+  /** The apps a link may open a tab of, as they are now. */
+  apps: () => readonly App[];
+  open: (link: MeruLinkTarget) => Promise<unknown>;
   log: Log;
 }) => {
   const answer = answerIncomingLink({
     can: entitlement.can,
+    read: (url) => readIncomingLink(url, apps()),
     state: profiles.get,
     ask: (profileIds) => {
       revealWindow(shell.window, background);
@@ -141,9 +152,10 @@ export const answerLinks = ({
       return question.ask(profileIds);
     },
     compose: composeWindows.open,
-    refuse: () => {
+    open,
+    refuse: (message) => {
       revealWindow(shell.window, background);
-      overlays.open({ kind: "toast", message: "email-links-pro" });
+      overlays.open({ kind: "toast", message });
     },
     log,
   });

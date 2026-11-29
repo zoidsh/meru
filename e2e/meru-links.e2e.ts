@@ -1,0 +1,245 @@
+// Meru links and web links handed to Meru, through the stand-in for macOS's
+// `open-url` and through a real second launch's arguments, as the email
+// links' suite hands them; no build under test claims a scheme. Each
+// profile's feed names its address, as Gmail's title does.
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import type { ElectronApplication } from "@playwright/test";
+import { delay } from "es-toolkit";
+
+import { DAY } from "#core/entitlement.ts";
+
+import {
+  NO_TRIAL,
+  expect,
+  findOverlayDocument,
+  readOpenedExternally,
+  readState,
+  test,
+} from "./lib/app.ts";
+import { launchWithMail, profileTab } from "./lib/settings.ts";
+import { listing } from "./lib/stand-in.ts";
+import type { StandIn } from "./lib/stand-in.ts";
+
+const HOME_ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
+const WORK_ID = "18c2f0a9b4d7e6f1";
+
+/** Hands `url` in as macOS's `open-url` does. */
+const openUrl = (app: ElectronApplication, url: string) =>
+  app.evaluate(({ app: electron }, link) => {
+    electron.emit("open-url", { preventDefault: () => false }, link);
+  }, url);
+
+const openLink = (url: string) => `meru://open?url=${encodeURIComponent(url)}`;
+
+/** The address of each Gmail page in the profile's session. */
+const gmailUrls = (app: ElectronApplication, standIn: StandIn, id: string) =>
+  app.evaluate(
+    ({ session, webContents }, { partition, gmail }) =>
+      webContents
+        .getAllWebContents()
+        .filter(
+          (contents) =>
+            contents.session === session.fromPartition(partition) &&
+            contents.getURL().startsWith(gmail)
+        )
+        .map((contents) => contents.getURL()),
+    { partition: `persist:${id}`, gmail: standIn.url }
+  );
+
+/** The profile's tabs, by app and address. */
+const tabsOf = async (userDataDir: string, profileId: string) => {
+  const { profiles } = await readState<{
+    profiles: { id: string; tabs?: { app: string; url: string }[] }[];
+  }>(userDataDir);
+  const tabs = profiles.find(({ id }) => id === profileId)?.tabs ?? [];
+
+  return tabs.map(({ app, url }) => `${app} ${url}`);
+};
+
+/** Home and Work, each signed in to its own address, Home selected. */
+const launchSignedIn = async (
+  launchApp: () => Promise<ElectronApplication>,
+  userDataDir: string,
+  standIn: StandIn
+) => {
+  const { app, shell } = await launchWithMail(launchApp, userDataDir, standIn, [
+    {
+      id: "home",
+      name: "Home",
+      feed: { ...listing("1"), address: "home@example.org" },
+    },
+    {
+      id: "work",
+      name: "Work",
+      feed: { ...listing("2"), address: "work@example.com" },
+    },
+  ]);
+
+  // The addresses are read with the counts.
+  await expect(profileTab(shell, "Work")).toHaveAccessibleName(
+    "Work, 1 unread message"
+  );
+  await expect(profileTab(shell, "Home")).toHaveAccessibleName(
+    "Home, 1 unread message"
+  );
+
+  return { app, shell, overlay: await findOverlayDocument(app) };
+};
+
+test("a Meru link to a message shows it in the Gmail of the profile signed in to its address, from open-url and from a second launch", async ({
+  launchApp,
+  spawnApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, shell } = await launchSignedIn(launchApp, userDataDir, standIn);
+
+  // As v3's Copy Message Link wrote it, the address in any case.
+  await openUrl(app, `meru://Work@Example.com/message/${WORK_ID}`);
+
+  await expect
+    .poll(() => gmailUrls(app, standIn, "work"))
+    .toStrictEqual([`${standIn.url}#inbox/${WORK_ID}`]);
+  await expect(profileTab(shell, "Work")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+
+  expect(
+    await spawnApp([`meru://home@example.org/message/${HOME_ID}`]).exited
+  ).toBe(0);
+  await expect
+    .poll(() => gmailUrls(app, standIn, "home"))
+    .toStrictEqual([`${standIn.url}#inbox/${HOME_ID}`]);
+  await expect(profileTab(shell, "Home")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  expect(await gmailUrls(app, standIn, "work")).toStrictEqual([
+    `${standIn.url}#inbox/${WORK_ID}`,
+  ]);
+});
+
+test("a Meru link for an account no profile is signed in to opens nothing and says so", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, overlay } = await launchSignedIn(
+    launchApp,
+    userDataDir,
+    standIn
+  );
+
+  await openUrl(app, `meru://someone@else.example/message/${HOME_ID}`);
+
+  await expect(
+    overlay.getByText("That link is for an account that isn't in Meru.", {
+      exact: true,
+    })
+  ).toBeVisible();
+  expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
+});
+
+test("an open link and a web link to Calendar each open a Calendar tab in the profile, and a link Meru does not show opens nothing anywhere", async ({
+  launchApp,
+  spawnApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app } = await launchSignedIn(launchApp, userDataDir, standIn);
+  const week = `${standIn.calendarUrl}r/week`;
+  const before = await tabsOf(userDataDir, "home");
+  const workBefore = await tabsOf(userDataDir, "work");
+  const windows = app.windows().length;
+
+  // Google's Add another account, a site Meru does not show, a link inside
+  // a link and a Gmail page's command: none is a page of an app.
+  for (const hostile of [
+    openLink(new URL("/AddSession", standIn.signInUrl).href),
+    openLink("https://example.com/"),
+    openLink(openLink(week)),
+    `meru://work@example.com/open?url=${encodeURIComponent(week)}&then=settings`,
+    "meru://work@example.com/settings",
+    "https://example.com/",
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one link after another, as they come
+    await openUrl(app, hostile);
+  }
+
+  await delay(500);
+  expect(await tabsOf(userDataDir, "home")).toStrictEqual(before);
+  expect(await tabsOf(userDataDir, "work")).toStrictEqual(workBefore);
+  expect(app.windows()).toHaveLength(windows);
+  expect(await readOpenedExternally(app)).toStrictEqual([]);
+
+  await openUrl(
+    app,
+    `meru://work@example.com/open?url=${encodeURIComponent(week)}`
+  );
+  await expect
+    .poll(() => tabsOf(userDataDir, "work"))
+    .toContain(`calendar ${week}`);
+
+  // A second launch's web link, as the system sends one to its browser, in
+  // the profile selected now.
+  const next = `${standIn.calendarUrl}r/day`;
+
+  expect(await spawnApp([next]).exited).toBe(0);
+  await expect
+    .poll(() => tabsOf(userDataDir, "work"))
+    .toContain(`calendar ${next}`);
+  expect(await tabsOf(userDataDir, "home")).toStrictEqual(before);
+  expect(await readOpenedExternally(app)).toStrictEqual([]);
+});
+
+test("without Meru Pro a Meru link and a web link open nothing, each saying so in a toast with Upgrade", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeFile(
+    path.join(userDataDir, "entitlement-stub.json"),
+    JSON.stringify({ licenses: {}, trialStartedAt: Date.now() - 15 * DAY })
+  );
+
+  // One profile, as the free version keeps; Meru Pro is asked before any
+  // feed is read.
+  const { app } = await launchWithMail(
+    () => launchApp(NO_TRIAL),
+    userDataDir,
+    standIn,
+    [
+      {
+        id: "home",
+        name: "Home",
+        feed: { ...listing("1"), address: "home@example.org" },
+      },
+    ]
+  );
+  const overlay = await findOverlayDocument(app);
+
+  await expect.poll(() => gmailUrls(app, standIn, "home")).toHaveLength(1);
+
+  const notices = overlay.getByRole("region", { name: "Notifications" });
+
+  await openUrl(app, `meru://home@example.org/message/${HOME_ID}`);
+  await expect(
+    notices.getByText("Opening Meru links needs Meru Pro.", { exact: true })
+  ).toBeVisible();
+  await expect(notices.getByRole("button", { name: "Upgrade" })).toBeVisible();
+
+  await openUrl(app, `${standIn.calendarUrl}r/week`);
+  await expect(
+    notices.getByText("Opening links sent to Meru needs Meru Pro.", {
+      exact: true,
+    })
+  ).toBeVisible();
+
+  expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
+  expect(await tabsOf(userDataDir, "home")).not.toContainEqual(
+    expect.stringMatching(/^calendar /u)
+  );
+});

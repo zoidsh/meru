@@ -82,6 +82,7 @@ import { wireLauncher } from "./wiring/launcher.ts";
 import { wireLinks } from "./wiring/links.ts";
 import { wireMailFeed } from "./wiring/mail-feed.ts";
 import { wireMenu } from "./wiring/menu.ts";
+import { wireMeruLinks } from "./wiring/meru-links.ts";
 import { wireNotifications } from "./wiring/notifications.ts";
 import { wireOwnWindows } from "./wiring/own-windows.ts";
 import { wirePageMenu } from "./wiring/page-menu.ts";
@@ -587,6 +588,7 @@ const start = async () => {
     openAppsInMeru: settings.get("openAppsInMeru", profileId),
     appsInDefaultBrowser: settings.get("appsInDefaultBrowser", profileId),
   });
+  const tabApps = () => entitledApps(apps, entitlement.can("workspaceApps"));
   const allowsInSession = sessionPermissions(apps, () =>
     settings.get("googleAppNotifications")
   );
@@ -605,7 +607,7 @@ const start = async () => {
     window: shell.window,
     ownWindows,
     apps,
-    tabApps: () => entitledApps(apps, entitlement.can("workspaceApps")),
+    tabApps,
     appOpening,
     signInOrigins,
     background,
@@ -1004,6 +1006,23 @@ const start = async () => {
     overlays,
     composeWindows,
     question: profileQuestion,
+    apps: tabApps,
+    open: wireMeruLinks({
+      log,
+      background,
+      shell,
+      profiles,
+      mail,
+      views,
+      inbox,
+      overlays,
+      apps: tabApps,
+      signInOrigins,
+      appOpening,
+      systemBrowser,
+      navigateGmail,
+      showOwnWindow,
+    }),
   });
 
   updates.start();

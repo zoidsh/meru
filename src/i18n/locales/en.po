@@ -2358,6 +2358,16 @@ msgstr "Opening email links in Meru needs Meru Pro."
 msgid "Opening Google apps"
 msgstr "Opening Google apps"
 
+#. Short notice at the foot of the window when a web link the system sent to Meru, as the default browser, is not opened, as the free version opens none; at most two lines of a narrow notice
+#: src/shell/toast.tsx
+msgid "Opening links sent to Meru needs Meru Pro."
+msgstr "Opening links sent to Meru needs Meru Pro."
+
+#. Short notice at the foot of the window when a Meru link (one that opens a message or a Google app in Meru, as Copy Message Link makes) is clicked outside Meru and not opened, as the free version opens none; at most two lines of a narrow notice
+#: src/shell/toast.tsx
+msgid "Opening Meru links needs Meru Pro."
+msgstr "Opening Meru links needs Meru Pro."
+
 #. Description of the Settings file row in Settings; settings.json is the file's name
 #: src/settings/advanced-page.tsx
 msgid "Opens settings.json in your text editor."
@@ -3392,6 +3402,11 @@ msgstr "Test notification"
 #: src/settings/label-colors-card.tsx
 msgid "Text color of {shown}"
 msgstr "Text color of {shown}"
+
+#. Short notice at the foot of the window when a Meru link clicked outside Meru names an email account that no profile is signed in to, so nothing opens; at most two lines of a narrow notice
+#: src/shell/toast.tsx
+msgid "That link is for an account that isn't in Meru."
+msgstr "That link is for an account that isn't in Meru."
 
 #. On the screen sharing card when the window or screen chosen to share closed before Share was clicked, so nothing is shared
 #. Short notice at the foot of the window when the window or screen chosen to share in a meeting closed before Share was clicked, so nothing is shared

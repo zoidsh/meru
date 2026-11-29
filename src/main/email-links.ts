@@ -1,7 +1,8 @@
 import type { Capability } from "#core/entitlement.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
-import { composeUrl, isMailtoUrl } from "#core/mailto.ts";
+import { composeUrl } from "#core/mailto.ts";
+import type { IncomingLink, MeruLinkTarget } from "#core/meru-link.ts";
 import {
   enabledProfiles,
   GMAIL_TAB_ID,
@@ -104,38 +105,64 @@ export const createIncomingLinks = ({ log }: { log: Log }) => {
   };
 };
 
+/** Which of Meru Pro's toasts refuses a link of its kind. */
+export type ProRefusal = "email-links-pro" | "meru-links-pro" | "web-links-pro";
+
 /**
- * What answers an incoming link. Only a `mailto:` link is acted on: without
- * the capability it is refused, which the person is told of, and otherwise
- * it opens a compose window in the profile they pick. No part of a link is
+ * What answers an incoming link, as `read` reads it: a `mailto:` link opens
+ * a compose window in the profile the person picks, a `meru://` or web link
+ * goes to `open`, and anything else is dropped with a log line naming its
+ * scheme or site and why. Without the Meru Pro each kind needs, as in v3,
+ * it is refused, which the person is told of. No other part of a link is
  * logged or kept.
  */
 export const answerIncomingLink =
   ({
     can,
+    read,
     state,
     ask,
     compose,
+    open,
     refuse,
     log,
   }: {
     can: (capability: Capability) => boolean;
+    read: (url: string) => IncomingLink;
     state: () => State;
     ask: AskProfile;
     compose: (profileId: string, mailto: string) => void;
+    open: (link: MeruLinkTarget) => Promise<unknown>;
     /** Tells the person the link needs Meru Pro. */
-    refuse: () => void;
+    refuse: (toast: ProRefusal) => void;
     log: Log;
   }) =>
   async (url: string) => {
-    if (!isMailtoUrl(url)) {
-      log("email-link-ignored", { url: scrub.host(url) });
+    const link = read(url);
+
+    if (link.kind === "refused") {
+      log("incoming-link-refused", {
+        url: scrub.host(url),
+        reason: scrub.token(link.reason),
+      });
+
+      return;
+    }
+
+    if (link.kind !== "mailto") {
+      const web = link.kind === "open" && link.web;
+
+      if (can(web ? "incomingLinks" : "messageLink")) {
+        await open(link);
+      } else {
+        refuse(web ? "web-links-pro" : "meru-links-pro");
+      }
 
       return;
     }
 
     if (!can("incomingLinks")) {
-      refuse();
+      refuse("email-links-pro");
 
       return;
     }

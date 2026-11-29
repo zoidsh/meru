@@ -22,6 +22,9 @@ export const TOAST_MESSAGES = [
   "downloads-folder-missing",
   "one-profile",
   "email-links-pro",
+  "meru-links-pro",
+  "web-links-pro",
+  "link-account-missing",
   "screen-source-gone",
   ...DOWNGRADE_TOASTS,
   "license-refused",
@@ -35,6 +38,8 @@ export type ToastMessage = (typeof TOAST_MESSAGES)[number];
 export const UPGRADE_TOASTS = [
   "one-profile",
   "email-links-pro",
+  "meru-links-pro",
+  "web-links-pro",
 ] as const satisfies readonly ToastMessage[];
 
 /** Whether the toast carries Upgrade. */

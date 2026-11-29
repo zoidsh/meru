@@ -1,8 +1,11 @@
 import { delay } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
+import { APPS } from "#core/apps.ts";
 import type { Capability } from "#core/entitlement.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
+import { readIncomingLink } from "#core/meru-link.ts";
+import type { MeruLinkTarget } from "#core/meru-link.ts";
 import { newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
@@ -11,7 +14,7 @@ import type {
   SessionWindowOptions,
 } from "#platform/content-view.ts";
 
-import type { AskProfile } from "./email-links.ts";
+import type { AskProfile, ProRefusal } from "./email-links.ts";
 import {
   answerIncomingLink,
   chooseProfile,
@@ -89,31 +92,50 @@ describe(chooseProfile, () => {
 const answering = ({
   state = THREE,
   answer = 0,
-  pro = true,
+  pro = ["incomingLinks", "messageLink"],
 }: {
   state?: State;
   answer?: number | "cancel";
-  pro?: boolean;
+  pro?: readonly Capability[];
 } = {}) => {
   const composed: [string, string][] = [];
+  const opened: MeruLinkTarget[] = [];
   const logs: string[] = [];
-  let refused = 0;
+  const toasts: ProRefusal[] = [];
   const { question, asked } = fakeQuestion(answer);
   const answer_ = answerIncomingLink({
-    can: (capability: Capability) => pro && capability === "incomingLinks",
+    can: (capability: Capability) => pro.includes(capability),
+    read: (url) => readIncomingLink(url, APPS),
     state: () => state,
     ask: question,
     compose: (profileId, mailto) => {
       composed.push([profileId, mailto]);
     },
-    refuse: () => {
-      refused += 1;
+    open: (link) => {
+      opened.push(link);
+
+      return Promise.resolve();
+    },
+    refuse: (toast) => {
+      toasts.push(toast);
     },
     log: recordInto(logs),
   });
 
-  return { answer: answer_, composed, logs, asked, refused: () => refused };
+  return {
+    answer: answer_,
+    composed,
+    opened,
+    logs,
+    asked,
+    toasts,
+    refused: () => toasts.length,
+  };
 };
+
+const MESSAGE =
+  "meru://ana@example.com/message/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
+const CALENDAR = "https://calendar.google.com/calendar/r/week";
 
 describe(answerIncomingLink, () => {
   it("composes the link, whole, in the profile chosen", async () => {
@@ -133,28 +155,72 @@ describe(answerIncomingLink, () => {
   });
 
   it("refuses without Meru Pro, once per link, asking nothing", async () => {
-    const { answer, composed, asked, refused } = answering({ pro: false });
+    const { answer, composed, asked, toasts } = answering({ pro: [] });
 
     await answer(LINK);
     await answer(LINK);
 
-    expect(refused()).toBe(2);
+    expect(toasts).toStrictEqual(["email-links-pro", "email-links-pro"]);
     expect(composed).toStrictEqual([]);
     expect(asked).toStrictEqual([]);
   });
 
-  it("ignores any other link, logging its scheme alone", async () => {
-    const { answer, composed, logs, refused } = answering({ pro: false });
+  it("drops any link it cannot act on, logging its scheme or site and why alone", async () => {
+    const { answer, composed, opened, logs, refused } = answering({ pro: [] });
 
     await answer("https://example.com/private?token=1");
     await answer(`mailto:a@example.com\nbcc:b@example.com`);
+    await answer("meru://ana@example.com/settings");
+    await answer("ftp://example.com/");
 
     expect(composed).toStrictEqual([]);
+    expect(opened).toStrictEqual([]);
     expect(refused()).toBe(0);
     expect(logs).toStrictEqual([
-      'email-link-ignored url="another site"',
-      "email-link-ignored url=mailto:",
+      'incoming-link-refused url="another site" reason=not-google-app',
+      "incoming-link-refused url=mailto: reason=malformed",
+      "incoming-link-refused url=meru: reason=route",
+      "incoming-link-refused url=ftp: reason=scheme",
     ]);
+  });
+
+  it("hands a Meru link and a web link on, as read, asking nothing", async () => {
+    const { answer, opened, asked } = answering();
+
+    await answer(MESSAGE);
+    await answer(CALENDAR);
+
+    expect(opened).toStrictEqual([
+      {
+        kind: "message",
+        address: "ana@example.com",
+        messageId: "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV",
+      },
+      { kind: "open", url: CALENDAR, web: true },
+    ]);
+    expect(asked).toStrictEqual([]);
+  });
+
+  it("refuses a Meru link without messageLink and a web link without incomingLinks, each with its own toast", async () => {
+    const onlyIncoming = answering({ pro: ["incomingLinks"] });
+
+    await onlyIncoming.answer(MESSAGE);
+    await onlyIncoming.answer(CALENDAR);
+
+    expect(onlyIncoming.toasts).toStrictEqual(["meru-links-pro"]);
+    expect(onlyIncoming.opened).toMatchObject([{ kind: "open", web: true }]);
+
+    const onlyMessage = answering({ pro: ["messageLink"] });
+
+    await onlyMessage.answer(MESSAGE);
+    await onlyMessage.answer(CALENDAR);
+    await onlyMessage.answer(LINK);
+
+    expect(onlyMessage.toasts).toStrictEqual([
+      "web-links-pro",
+      "email-links-pro",
+    ]);
+    expect(onlyMessage.opened).toMatchObject([{ kind: "message" }]);
   });
 });
 

@@ -353,9 +353,14 @@ describe(isShellDocument, () => {
 });
 
 describe(offersUpgrade, () => {
-  it("is the two toasts saying what needs Meru Pro, and no other", () => {
+  it("is the toasts saying what needs Meru Pro, and no other", () => {
     expect(
       TOAST_MESSAGES.filter((message) => offersUpgrade(message))
-    ).toStrictEqual(["one-profile", "email-links-pro"]);
+    ).toStrictEqual([
+      "one-profile",
+      "email-links-pro",
+      "meru-links-pro",
+      "web-links-pro",
+    ]);
   });
 });

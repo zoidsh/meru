@@ -95,6 +95,21 @@ export const Toast = ({
       comment:
         "Short notice at the foot of the window when an email link clicked outside Meru is not opened, as the free version opens none; at most two lines of a narrow notice",
     }),
+    "meru-links-pro": t({
+      message: "Opening Meru links needs Meru Pro.",
+      comment:
+        "Short notice at the foot of the window when a Meru link (one that opens a message or a Google app in Meru, as Copy Message Link makes) is clicked outside Meru and not opened, as the free version opens none; at most two lines of a narrow notice",
+    }),
+    "web-links-pro": t({
+      message: "Opening links sent to Meru needs Meru Pro.",
+      comment:
+        "Short notice at the foot of the window when a web link the system sent to Meru, as the default browser, is not opened, as the free version opens none; at most two lines of a narrow notice",
+    }),
+    "link-account-missing": t({
+      message: "That link is for an account that isn't in Meru.",
+      comment:
+        "Short notice at the foot of the window when a Meru link clicked outside Meru names an email account that no profile is signed in to, so nothing opens; at most two lines of a narrow notice",
+    }),
     "screen-source-gone": t({
       message: "That window is no longer open.",
       comment:
