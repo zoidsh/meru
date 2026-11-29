@@ -260,11 +260,9 @@ export const filterSavedSearches = <
   searches: readonly Listed[],
   typed: string
 ): Listed[] => {
-  const wanted = typed.trim().toLocaleLowerCase();
+  const wanted = typed.trim().toLowerCase();
 
   return searches.filter(({ label, query }) =>
-    [label ?? "", query].some((text) =>
-      text.toLocaleLowerCase().includes(wanted)
-    )
+    [label ?? "", query].some((text) => text.toLowerCase().includes(wanted))
   );
 };

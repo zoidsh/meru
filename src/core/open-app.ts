@@ -42,14 +42,14 @@ export const splittableApps = <
 };
 
 const holds = (text: string, typed: string) =>
-  text.toLocaleLowerCase().includes(typed);
+  text.toLowerCase().includes(typed);
 
 /** Those whose name holds what was typed, in any case; all for nothing typed. */
 export const filterApps = <Listed extends Pick<App, "name">>(
   apps: readonly Listed[],
   query: string
 ): Listed[] => {
-  const typed = query.trim().toLocaleLowerCase();
+  const typed = query.trim().toLowerCase();
 
   return apps.filter((app) => holds(app.name, typed));
 };
@@ -96,7 +96,7 @@ export const launcherItems = <
   bookmarks: readonly ListedBookmark[],
   query: string
 ) => {
-  const typed = query.trim().toLocaleLowerCase();
+  const typed = query.trim().toLowerCase();
 
   return {
     apps: filterApps(apps, query),

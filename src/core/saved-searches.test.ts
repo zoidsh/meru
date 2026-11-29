@@ -365,6 +365,15 @@ describe(filterSavedSearches, () => {
     ]).toStrictEqual([["a"], ["a"], ["b"], ["c"]]);
   });
 
+  it("matches a capital I as an i whatever the system's language, Turkish's dotless ı included", () => {
+    const invoices = [{ id: "i", label: "Invoices", query: "label:INBOX" }];
+
+    expect([
+      filterSavedSearches(invoices, "invoices").length,
+      filterSavedSearches(invoices, "inbox").length,
+    ]).toStrictEqual([1, 1]);
+  });
+
   it("keeps none when nothing holds it", () => {
     expect(kept("zz")).toStrictEqual([]);
   });

@@ -105,6 +105,19 @@ describe(filterApps, () => {
 });
 
 describe(launcherItems, () => {
+  it("matches a capital I as an i whatever the system's language, Turkish's dotless ı included", () => {
+    const listed = launcherItems(
+      [],
+      [{ id: "i", title: "Invoices", appName: "Sheets" }],
+      "invoices"
+    );
+
+    expect([
+      listed.bookmarks.map(({ id }) => id),
+      filterApps([{ name: "INBOX TIPS" }], "inbox tips").length,
+    ]).toStrictEqual([["i"], 1]);
+  });
+
   const apps = [
     { id: "calendar", name: "Calendar" },
     { id: "docs", name: "Docs" },
