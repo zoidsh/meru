@@ -470,9 +470,10 @@ export const SavedSearchesCard = ({ profile }: { profile: ListedProfile }) => {
           "Title of the card on a profile's page in Settings that lists its saved Gmail searches",
       })}
       description={t({
-        message: "Open these from Saved Searches in the Mail menu.",
+        message:
+          "Open these from the title bar or from Saved Searches in the Mail menu.",
         comment:
-          "Description of the Saved searches card on a profile's page in Settings; Saved Searches and Mail name the menus as the app's menu bar shows them",
+          "Description of the Saved searches card on a profile's page in Settings; the title bar is the strip across the top of the main window, with a Saved searches button; Saved Searches and Mail name the menus as the app's menu bar shows them",
       })}
     >
       <div className="flex flex-col gap-4">

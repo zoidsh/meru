@@ -188,7 +188,7 @@ test("with no saved searches it says how to save one, its field off and its list
   await expect(overlay.getByText("No saved searches yet")).toBeVisible();
   await expect(list).toBeFocused();
   await expect(list).toHaveAccessibleDescription(
-    "No saved searches yet Save a search from the Gmail menu to run it from here."
+    "No saved searches yet Save a search from the Mail menu to run it from here."
   );
   await expect(field(overlay)).toBeDisabled();
   await expect(overlay.getByRole("option")).toHaveCount(0);

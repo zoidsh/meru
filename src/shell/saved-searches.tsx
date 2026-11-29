@@ -126,8 +126,8 @@ export const SavedSearchesOverlay = ({ searches }: Listed) => {
                 </Trans>
               </EmptyTitle>
               <EmptyDescription>
-                <Trans comment="Shown in the Saved searches card while the profile has no saved search; the Gmail menu is the Mail menu's Saved Searches, where Save Current Search is">
-                  Save a search from the Gmail menu to run it from here.
+                <Trans comment="Shown in the Saved searches card while the profile has no saved search; the Mail menu is the app's menu of that name, whose Saved Searches holds Save Current Search">
+                  Save a search from the Mail menu to run it from here.
                 </Trans>
               </EmptyDescription>
             </EmptyHeader>
