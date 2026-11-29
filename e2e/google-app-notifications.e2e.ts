@@ -98,6 +98,16 @@ test("a Google app's notification shows as Meru's own, named by its app, Calenda
   );
 
   await expect.poll(() => permission(calendar)).toBe("granted");
+  // An older page's way of asking, which is told too.
+  await expect(
+    calendar.evaluate(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- the callback is what is proved
+        new Promise((resolve) => {
+          void Notification.requestPermission(resolve);
+        })
+    )
+  ).resolves.toBe("granted");
 
   await calendar.evaluate(() => {
     // oxlint-disable-next-line no-new -- the page shows it by constructing it

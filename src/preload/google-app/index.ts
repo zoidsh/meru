@@ -40,9 +40,18 @@ const takeOver = (
       return native.permission;
     }
 
-    // Meru shows it unasked; the answer is whatever main's check gave.
-    static requestPermission() {
-      return Promise.resolve(native.permission);
+    // Meru shows it unasked; the answer is whatever main's check gave, also
+    // to the callback older pages pass.
+    static requestPermission(answered?: NotificationPermissionCallback) {
+      const { permission } = native;
+
+      if (typeof answered === "function") {
+        queueMicrotask(() => {
+          answered(permission);
+        });
+      }
+
+      return Promise.resolve(permission);
     }
 
     readonly title: string;
