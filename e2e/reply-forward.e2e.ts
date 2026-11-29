@@ -37,7 +37,7 @@ const rowMatched = (app: ElectronApplication) =>
     ).health.some(({ hooks }) => hooks.replyRow === "matched")
   );
 
-test("Reply and Forward below a thread open inline while the setting is off and docked once it is on, a person's Shift click passes once, and the header's Reply is left alone", async ({
+test("Reply and Forward below a thread open inline while the setting is off and docked once it is on, a person's Shift click passes once, a Control or Command click is left alone, and the header's Reply is left alone", async ({
   app,
   standIn,
 }) => {
@@ -72,11 +72,14 @@ test("Reply and Forward below a thread open inline while the setting is off and 
   await link(view, REPLY_LINKS.reply).click();
   await link(view, REPLY_LINKS.forward).click();
   await link(view, REPLY_LINKS.forward).click({ modifiers: ["Shift"] });
+  // Held for a modifier of its own, Gmail's to answer, so it is not docked.
+  await link(view, REPLY_LINKS.forward).click({ modifiers: ["ControlOrMeta"] });
   await link(view, HEADER_REPLY).click();
   await expect(opened(view)).toHaveText([
     replyOpened(REPLY_LINKS.reply, true),
     replyOpened(REPLY_LINKS.forward, true),
     replyOpened(REPLY_LINKS.forward, true),
+    replyOpened(REPLY_LINKS.forward, false),
     replyOpened(HEADER_REPLY, false),
   ]);
 
