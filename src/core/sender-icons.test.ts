@@ -228,11 +228,13 @@ describe("the feature's own rule", () => {
     const document = list(
       row("a", "ada@example.com"),
       row("b", "linus@other.example", "ada@example.com"),
-      sharedRow("c", "linus@other.example", "ada@example.com")
+      sharedRow("c", "linus@other.example", "ada@example.com"),
+      // A row that is only a draft: Gmail's label, with no address.
+      `<tr role="row" id="d"><td><div class="yW"><span class="bA4"><span class="yP boq">Draft</span></span></div></td></tr>`
     );
 
     expect(drawn(document, featureStylesheet("showSenderIcons"))).toStrictEqual(
-      ["a", "b", "c"]
+      ["a", "b", "c", "d"]
     );
   });
 });

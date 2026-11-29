@@ -352,12 +352,12 @@ export const HOOKS: readonly Hook[] = [
   {
     name: "sender",
     scope: "list",
-    // A row's first sender, whose address Gmail keeps in `email`; a thread's
-    // other senders follow it in the same cell, in a `.bA4` of their own or,
+    // What a row's sender cell shows first: its first sender, whose address
+    // Gmail keeps in `email`, or, in a row that is only a draft, Gmail's
+    // label with no address, which keeps the icon's room so it lines up with
+    // the names. A thread's other senders follow, in a `.bA4` of their own or,
     // live, in the first one beside it.
-    anchors: [
-      'tr[role="row"] .yW > .bA4:not(.bA4 ~ .bA4) > [email]:not([email] ~ [email])',
-    ],
+    anchors: ['tr[role="row"] .yW > .bA4:not(.bA4 ~ .bA4) > :first-child'],
     // An empty list has no row, so only a row with a sender the anchor
     // misses says it broke.
     requiredIn: [],
