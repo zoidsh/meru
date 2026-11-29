@@ -83,7 +83,7 @@ export interface PlainWindow {
   onFocus: (listener: () => void) => void;
   /** Told when keys stop going to it. */
   onBlur: (listener: () => void) => void;
-  /** Told when it is hidden, as closing the main window hides it. */
+  /** Told when `hide` hides it, as closing the main window does. */
   onHide: (listener: () => void) => void;
   /** Windows alone: the session ends, for a shutdown, restart or sign-out. */
   onSessionEnd: (listener: () => void) => void;
@@ -97,59 +97,72 @@ export interface PlainWindow {
 export const plainWindow = (
   window: BaseWindow,
   menus: ContextMenus
-): PlainWindow => ({
-  host: viewHost(window),
-  show: () => window.show(),
-  showInactive: () => window.showInactive(),
-  hide: () => window.hide(),
-  focus: () => window.focus(),
-  isFocused: () => window.isFocused(),
-  isVisible: () => window.isVisible(),
-  isMinimized: () => window.isMinimized(),
-  minimize: () => window.minimize(),
-  restore: () => window.restore(),
-  setTitle: (title) => window.setTitle(title),
-  setBackgroundColor: (color) => window.setBackgroundColor(color),
-  getBounds: () => window.getBounds(),
-  // The root view rather than the window's content size, which on Windows
-  // changes after a hidden window is first shown with no `resize`.
-  getContentAreaSize: () => {
-    const { width, height } = window.contentView.getBounds();
+): PlainWindow => {
+  // Electron's own `hide` event on macOS follows the window's occlusion: it
+  // fires when another window covers it whole, and not at all when a window
+  // already covered is hidden.
+  const hidden: (() => void)[] = [];
 
-    return { width, height };
-  },
-  onContentAreaResize: (listener) => {
-    window.contentView.on("bounds-changed", listener);
-  },
-  onBoundsChange: (listener) => {
-    window.on("resize", listener);
-    window.on("move", listener);
-  },
-  onClose: (listener) => {
-    window.on("close", listener);
-  },
-  onClosed: (listener) => {
-    window.on("closed", listener);
-  },
-  onFocus: (listener) => {
-    window.on("focus", listener);
-  },
-  onBlur: (listener) => {
-    window.on("blur", listener);
-  },
-  onHide: (listener) => {
-    window.on("hide", listener);
-  },
-  onSessionEnd: (listener) => {
-    window.on("session-end", listener);
-  },
-  destroy: () => {
-    if (!window.isDestroyed()) {
-      window.destroy();
-    }
-  },
-  isDestroyed: () => window.isDestroyed(),
-  showContextMenu: (items, at) => {
-    menus.popup(window, items, at);
-  },
-});
+  return {
+    host: viewHost(window),
+    show: () => window.show(),
+    showInactive: () => window.showInactive(),
+    hide: () => {
+      window.hide();
+
+      for (const listener of hidden) {
+        listener();
+      }
+    },
+    focus: () => window.focus(),
+    isFocused: () => window.isFocused(),
+    isVisible: () => window.isVisible(),
+    isMinimized: () => window.isMinimized(),
+    minimize: () => window.minimize(),
+    restore: () => window.restore(),
+    setTitle: (title) => window.setTitle(title),
+    setBackgroundColor: (color) => window.setBackgroundColor(color),
+    getBounds: () => window.getBounds(),
+    // The root view rather than the window's content size, which on Windows
+    // changes after a hidden window is first shown with no `resize`.
+    getContentAreaSize: () => {
+      const { width, height } = window.contentView.getBounds();
+
+      return { width, height };
+    },
+    onContentAreaResize: (listener) => {
+      window.contentView.on("bounds-changed", listener);
+    },
+    onBoundsChange: (listener) => {
+      window.on("resize", listener);
+      window.on("move", listener);
+    },
+    onClose: (listener) => {
+      window.on("close", listener);
+    },
+    onClosed: (listener) => {
+      window.on("closed", listener);
+    },
+    onFocus: (listener) => {
+      window.on("focus", listener);
+    },
+    onBlur: (listener) => {
+      window.on("blur", listener);
+    },
+    onHide: (listener) => {
+      hidden.push(listener);
+    },
+    onSessionEnd: (listener) => {
+      window.on("session-end", listener);
+    },
+    destroy: () => {
+      if (!window.isDestroyed()) {
+        window.destroy();
+      }
+    },
+    isDestroyed: () => window.isDestroyed(),
+    showContextMenu: (items, at) => {
+      menus.popup(window, items, at);
+    },
+  };
+};
