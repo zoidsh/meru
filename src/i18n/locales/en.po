@@ -1060,10 +1060,10 @@ msgstr "Cyan"
 msgid "Dark"
 msgstr "Dark"
 
-#. Description of the Extend Gmail's dark theme switch in Settings; Dark is the name of the theme chosen in Gmail's own settings, as Gmail writes it
+#. Description of the Extend Gmail's dark theme switch in Settings; Dark is the name of the theme chosen in Gmail's own settings, as Gmail writes it. Emails are shown dark by adjusting their colors, which only changes how they look on screen
 #: src/settings/gmail-page.tsx
-msgid "Darkens the conversation view, the compose window, menus and dialogs that Gmail leaves white. Only works when Gmail itself is set to Dark."
-msgstr "Darkens the conversation view, the compose window, menus and dialogs that Gmail leaves white. Only works when Gmail itself is set to Dark."
+msgid "Darkens emails, the conversation view, the compose window, menus and dialogs that Gmail leaves white. Colors in emails are adjusted automatically, so some may look different from how the sender made them. Only works when Gmail itself is set to Dark."
+msgstr "Darkens emails, the conversation view, the compose window, menus and dialogs that Gmail leaves white. Colors in emails are adjusted automatically, so some may look different from how the sender made them. Only works when Gmail itself is set to Dark."
 
 #. Name of a notification sound, picked in Settings
 #: src/settings/notifications-page.tsx
@@ -1323,7 +1323,7 @@ msgstr "Export logs"
 msgid "Export…"
 msgstr "Export…"
 
-#. Label of the switch in Settings that darkens the parts of Gmail its own dark theme leaves white, such as the conversation view and the compose window
+#. Label of the switch in Settings that darkens the parts of Gmail its own dark theme leaves white, such as emails, the conversation view and the compose window
 #: src/settings/gmail-page.tsx
 msgid "Extend Gmail's dark theme"
 msgstr "Extend Gmail's dark theme"

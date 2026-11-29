@@ -230,13 +230,13 @@ export const GmailPage = () => {
               t({
                 message: "Extend Gmail's dark theme",
                 comment:
-                  "Label of the switch in Settings that darkens the parts of Gmail its own dark theme leaves white, such as the conversation view and the compose window",
+                  "Label of the switch in Settings that darkens the parts of Gmail its own dark theme leaves white, such as emails, the conversation view and the compose window",
               }),
               t({
                 message:
-                  "Darkens the conversation view, the compose window, menus and dialogs that Gmail leaves white. Only works when Gmail itself is set to Dark.",
+                  "Darkens emails, the conversation view, the compose window, menus and dialogs that Gmail leaves white. Colors in emails are adjusted automatically, so some may look different from how the sender made them. Only works when Gmail itself is set to Dark.",
                 comment:
-                  "Description of the Extend Gmail's dark theme switch in Settings; Dark is the name of the theme chosen in Gmail's own settings, as Gmail writes it",
+                  "Description of the Extend Gmail's dark theme switch in Settings; Dark is the name of the theme chosen in Gmail's own settings, as Gmail writes it. Emails are shown dark by adjusting their colors, which only changes how they look on screen",
               })
             ),
             switchRow(
