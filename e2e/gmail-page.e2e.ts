@@ -227,6 +227,7 @@ test("reports a hook broken when the markup it anchors on goes, and absent when 
       darkDialogText: "absent",
       sentNotice: "absent",
       sentUndo: "absent",
+      sender: "absent",
     });
   // A broken hook does nothing: the policy link it no longer reaches shows.
   await expect(parts(view).hideInboxFooter).toBeVisible();
