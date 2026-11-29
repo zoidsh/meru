@@ -159,10 +159,9 @@ describe(buildMenuTemplate, () => {
     expect(submenuOf("darwin", () => true)?.enabled).toBeUndefined();
   });
 
-  it("on macOS keeps the roles' own keys and has Help", () => {
+  it("on macOS keeps the roles' own keys", () => {
     const menus = template("darwin");
 
-    expect(labels(menus)).toContain("Help");
     // Command+Q and Command+W.
     expect(
       ["quit", "close"].map((role) => itemOf(menus, role)?.accelerator)
@@ -233,17 +232,44 @@ describe(buildMenuTemplate, () => {
   );
 
   it.each(["win32", "linux"] as const)(
-    "on %s has no Help, Quit on Ctrl+Q and a Close with no key, so Ctrl+W in a page cannot quit",
+    "on %s has Quit on Ctrl+Q and a Close with no key, so Ctrl+W in a page cannot quit",
     (platform) => {
       const menus = template(platform);
       const close = itemOf(menus, "window.close");
 
-      expect(labels(menus)).not.toContain("Help");
       expect(itemOf(menus, "quit")?.accelerator).toBe("CommandOrControl+Q");
       expect(close).toBeDefined();
       expect([close?.role, close?.accelerator]).toStrictEqual([
         undefined,
         undefined,
+      ]);
+    }
+  );
+
+  it.each(["darwin", "win32", "linux"] as const)(
+    "on %s ends with Help: the website and Gmail's shortcuts, then the three emails to support, each with no key, the system's Help role on macOS alone",
+    (platform) => {
+      const help = template(platform).at(-1) ?? {};
+
+      expect([
+        help.label,
+        help.role,
+        submenu(help).map((item) =>
+          item.type === "separator"
+            ? "-"
+            : [item.id, item.label, item.accelerator, item.enabled]
+        ),
+      ]).toStrictEqual([
+        "Help",
+        platform === "darwin" ? "help" : undefined,
+        [
+          ["help.website", "Meru Website", undefined, true],
+          ["help.gmailShortcuts", "Gmail Keyboard Shortcuts", undefined, true],
+          "-",
+          ["help.askQuestion", "Ask a Question…", undefined, true],
+          ["help.requestFeature", "Request a Feature…", undefined, true],
+          ["help.reportIssue", "Report an Issue…", undefined, true],
+        ],
       ]);
     }
   );

@@ -46,6 +46,7 @@ import {
   selectedProfile,
 } from "#core/state.ts";
 import type { DoNotDisturb, State } from "#core/state.ts";
+import { GMAIL_SHORTCUTS_URL, MERU_WEBSITE_URL } from "#core/support.ts";
 import {
   adjacentTab,
   canCloseTab,
@@ -57,6 +58,7 @@ import { i18n } from "#i18n/index.ts";
 import type { Navigation } from "#platform/content-view.ts";
 
 import { MENU_LABELS } from "./menu-labels.ts";
+import type { SupportTopic } from "./support.ts";
 
 /** What a command decides from: main's state as it is now. */
 export interface CommandContext {
@@ -171,6 +173,10 @@ export interface CommandActions {
   openSettings: () => void;
   /** Opens the Settings window on About and checks for a new version there. */
   checkForUpdates: () => void;
+  /** Opens one of Meru's own links in the default browser, asking nothing. */
+  openInBrowser: (url: string) => void;
+  /** Starts an email to Meru's support about the topic. */
+  writeToSupport: (topic: SupportTopic) => void;
 }
 
 export interface Command {
@@ -1094,4 +1100,84 @@ export const COMMANDS: readonly Command[] = [
     title: () => durationTitle(duration),
     run: (_context, { switchDoNotDisturb }) => switchDoNotDisturb(duration),
   })),
+  {
+    id: "help.website",
+    inOwnWindow: true,
+    title: () =>
+      t({
+        message: "Meru Website",
+        comment:
+          "Menu item in the Help menu that opens Meru's website in the default browser",
+      }),
+    once: true,
+    run: (_context, { openInBrowser }) => {
+      openInBrowser(MERU_WEBSITE_URL);
+
+      return Promise.resolve();
+    },
+  },
+  {
+    id: "help.gmailShortcuts",
+    inOwnWindow: true,
+    title: () =>
+      t({
+        message: "Gmail Keyboard Shortcuts",
+        comment:
+          "Menu item in the Help menu that opens Google's list of Gmail's keyboard shortcuts in the default browser",
+      }),
+    once: true,
+    run: (_context, { openInBrowser }) => {
+      openInBrowser(GMAIL_SHORTCUTS_URL);
+
+      return Promise.resolve();
+    },
+  },
+  {
+    id: "help.askQuestion",
+    inOwnWindow: true,
+    title: () =>
+      t({
+        message: "Ask a Question…",
+        comment:
+          "Menu item in the Help menu that starts an email to Meru's support with a question",
+      }),
+    once: true,
+    run: (_context, { writeToSupport }) => {
+      writeToSupport("question");
+
+      return Promise.resolve();
+    },
+  },
+  {
+    id: "help.requestFeature",
+    inOwnWindow: true,
+    title: () =>
+      t({
+        message: "Request a Feature…",
+        comment:
+          "Menu item in the Help menu that starts an email to Meru's support asking for a feature",
+      }),
+    once: true,
+    run: (_context, { writeToSupport }) => {
+      writeToSupport("feature");
+
+      return Promise.resolve();
+    },
+  },
+  {
+    id: "help.reportIssue",
+    inOwnWindow: true,
+    title: () =>
+      t({
+        message: "Report an Issue…",
+        comment:
+          "Menu item in the Help menu that starts an email to Meru's support about a problem, with Meru's version and the system's below",
+      }),
+    once: true,
+    run: (_context, { writeToSupport }) => {
+      writeToSupport("issue");
+
+      return Promise.resolve();
+    },
+  },
 ];

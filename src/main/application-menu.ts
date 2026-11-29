@@ -451,7 +451,7 @@ export const buildMenuTemplate = ({
         ]
       : [
           ...item("app.settings"),
-          // No Help menu here to hold it, and no About to stand beside.
+          // No About here to stand beside.
           ...item("app.checkForUpdates"),
           separator,
           doNotDisturb,
@@ -648,17 +648,19 @@ export const buildMenuTemplate = ({
       : [windowItems.minimize, windowItems.close, separator, ...profileItems],
   };
 
-  // On macOS the role gives the menu its search field; elsewhere a Help
-  // menu would be empty.
-  const helpMenu: MenuItemConstructorOptions[] = isMacOS
-    ? [
-        {
-          label: t({ message: "Help", comment: "Name of the Help menu" }),
-          role: "help",
-          submenu: [],
-        },
-      ]
-    : [];
+  // On macOS the role gives the menu its search field.
+  const helpMenu: MenuItemConstructorOptions = {
+    label: t({ message: "Help", comment: "Name of the Help menu" }),
+    ...(isMacOS ? { role: "help" as const } : {}),
+    submenu: [
+      ...item("help.website"),
+      ...item("help.gmailShortcuts"),
+      separator,
+      ...item("help.askQuestion"),
+      ...item("help.requestFeature"),
+      ...item("help.reportIssue"),
+    ],
+  };
 
   return [
     appMenu,
@@ -667,7 +669,7 @@ export const buildMenuTemplate = ({
     mailMenu,
     tabsMenu,
     windowMenu,
-    ...helpMenu,
+    helpMenu,
   ];
 };
 

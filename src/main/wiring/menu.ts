@@ -11,6 +11,7 @@ import { zoomFocused } from "#platform/zoom.ts";
 import { createApplicationMenu } from "../application-menu.ts";
 import type { Bookmarks } from "../bookmarks.ts";
 import { NO_PAGE } from "../commands.ts";
+import type { CommandActions } from "../commands.ts";
 import type { createDoNotDisturb } from "../do-not-disturb.ts";
 import type { Downloads } from "../downloads.ts";
 import type { Entitlement } from "../entitlement.ts";
@@ -66,6 +67,8 @@ export const wireMenu = ({
   entitlement,
   canUpdate,
   checkForUpdates,
+  openInBrowser,
+  writeToSupport,
   keymap,
   log,
 }: {
@@ -75,6 +78,9 @@ export const wireMenu = ({
   canUpdate: () => boolean;
   /** Opens Settings on About and checks there. */
   checkForUpdates: () => void;
+  /** The Help menu's links and emails to support. */
+  openInBrowser: CommandActions["openInBrowser"];
+  writeToSupport: CommandActions["writeToSupport"];
   /** What the commands may do, which an activation raises at once. */
   entitlement: Pick<Entitlement, "can" | "onChange">;
   platform: Platform;
@@ -247,6 +253,8 @@ export const wireMenu = ({
       toggleBookmark: bookmarks.toggle,
       openSettings,
       checkForUpdates,
+      openInBrowser,
+      writeToSupport,
     },
     locale: () => i18n.locale,
     setMenu: setApplicationMenu,

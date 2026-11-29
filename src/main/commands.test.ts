@@ -84,7 +84,14 @@ const setup = (initial: State = twoProfiles) => {
   let settingsOpened = 0;
   let canUpdate = true;
   let updateChecks = 0;
+  const helped: string[] = [];
   const actions: CommandActions = {
+    openInBrowser: (url) => {
+      helped.push(url);
+    },
+    writeToSupport: (topic) => {
+      helped.push(topic);
+    },
     openSettings: () => {
       settingsOpened += 1;
     },
@@ -227,6 +234,7 @@ const setup = (initial: State = twoProfiles) => {
     openAppOpen: () => openAppOpen,
     settingsOpened: () => settingsOpened,
     updateChecks: () => updateChecks,
+    helped,
     setCanUpdate: (next: boolean) => {
       canUpdate = next;
     },
@@ -812,6 +820,50 @@ describe("the command registry", () => {
       app.isAvailable("app.checkForUpdates"),
       command?.shortcut,
     ]).toStrictEqual([1, true, true, true, false, undefined]);
+  });
+
+  it("opens Meru's website and Gmail's shortcuts and writes to support from Help, in any window, with no key", async () => {
+    const app = setup();
+    const ids = [
+      "help.website",
+      "help.gmailShortcuts",
+      "help.askQuestion",
+      "help.requestFeature",
+      "help.reportIssue",
+    ];
+    const commands = ids.map((id) =>
+      COMMANDS.find((candidate) => candidate.id === id)
+    );
+
+    for (const id of ids) {
+      // oxlint-disable-next-line no-await-in-loop -- one command after another
+      await app.run(id);
+    }
+
+    const inMain = ids.map(app.isAvailable);
+
+    app.setOwnWindow({ profileId: "a", tabId: "a1" });
+
+    const inOwnWindow = ids.map(app.isAvailable);
+
+    app.setOwnWindow(undefined);
+    app.setSettingsFocused(true);
+
+    expect([
+      app.helped,
+      [...inMain, ...inOwnWindow, ...ids.map(app.isAvailable)].every(Boolean),
+      commands.map((command) => [command?.shortcut, command?.capability]),
+    ]).toStrictEqual([
+      [
+        "https://meru.so/",
+        "https://support.google.com/mail/answer/6594",
+        "question",
+        "feature",
+        "issue",
+      ],
+      true,
+      ids.map(() => [undefined, undefined]),
+    ]);
   });
 
   it("opens and closes the unified inbox, offered only with another profile or while it is open", async () => {

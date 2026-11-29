@@ -6,6 +6,7 @@ import { once, pick } from "es-toolkit";
 import { SHELL_ENTITLEMENT_CALL_NAMES } from "#contract/entitlement-channels.ts";
 import { entitledApps } from "#core/apps.ts";
 import { launchWindow } from "#core/launch-window.ts";
+import { scrub } from "#core/log.ts";
 import { coversPage, overlayRectangle } from "#core/overlay.ts";
 import { allowsPermission } from "#core/permissions.ts";
 import type { Platform } from "#core/platform.ts";
@@ -52,7 +53,11 @@ import {
 } from "./shell-pro.ts";
 import { createShellWindow } from "./shell-window.ts";
 import { createSpellcheck } from "./spellcheck.ts";
-import { createContactSupport, licenseMailto } from "./support.ts";
+import {
+  createContactSupport,
+  licenseMailto,
+  supportTopicMailto,
+} from "./support.ts";
 import { createTabViews } from "./tab-views.ts";
 import { followThemeSetting } from "./theme.ts";
 import { revealWindow } from "./windows.ts";
@@ -783,6 +788,7 @@ const start = async () => {
     settingsFocused,
     onSettingsFocusChange,
     settingsPages,
+    about,
   } = wireSettingsWindow({
     log,
     logs: logger,
@@ -857,6 +863,18 @@ const start = async () => {
       openSettings();
       settingsPages.open({ section: "about", profileId: null });
       updates.check();
+    },
+    openInBrowser: async (url) => {
+      try {
+        await systemBrowser.open(url);
+      } catch (error) {
+        log("help-link-failed", { code: scrub.code(error) });
+      }
+    },
+    writeToSupport: (topic) => {
+      void contactSupport(
+        supportTopicMailto(topic, { appName: lifecycle.name, ...about() })
+      );
     },
     keymap,
   });

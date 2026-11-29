@@ -318,6 +318,7 @@ test("sits first in Privacy & Security's group, a card per menu in the menu bar'
     "Mail",
     "Tabs",
     "Window",
+    "Help",
     "Built-in shortcuts",
   ];
   const tops: number[] = [];

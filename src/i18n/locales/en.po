@@ -13,6 +13,11 @@ msgstr ""
 msgid "{0, plural, one {# message} other {# messages}}"
 msgstr "{0, plural, one {# message} other {# messages}}"
 
+#. Last line of the email to Meru's support that Help > Report an Issue… starts, below a blank line for the person's text; {appName} is the app's name, such as Meru, {version} its version, such as 4.0.0, and {operatingSystem} the system's name and version, such as macOS 27.2 (arm64)
+#: src/main/support.ts
+msgid "{appName} {version} on {operatingSystem}"
+msgstr "{appName} {version} on {operatingSystem}"
+
 #. Accessible name of a profile's button in the title bar, read by screen readers, while its inbox has unread mail; {name} is the profile's name, # how many messages are unread
 #: src/shell/titlebar.tsx
 msgid "{count, plural, one {{name}, # unread message} other {{name}, # unread messages}}"
@@ -445,6 +450,11 @@ msgstr "Archive"
 #: src/settings/gmail-page.tsx
 msgid "As soon as it arrives"
 msgstr "As soon as it arrives"
+
+#. Menu item in the Help menu that starts an email to Meru's support with a question
+#: src/main/commands.ts
+msgid "Ask a Question…"
+msgstr "Ask a Question…"
 
 #. Label of the switch in Settings that has Meru ask before a link from a page opens in the default browser
 #: src/settings/privacy-page.tsx
@@ -1313,6 +1323,11 @@ msgstr "Export…"
 msgid "Extend Gmail's dark theme"
 msgstr "Extend Gmail's dark theme"
 
+#. Start of the subject of the email to Meru's support that Help > Request a Feature… starts; the person writes the rest after it
+#: src/main/support.ts
+msgid "Feature request: "
+msgstr "Feature request: "
+
 #. Shown in the Downloads card when nothing is listed
 #: src/shell/downloads.tsx
 msgid "Files you download appear here for 30 days."
@@ -1387,6 +1402,11 @@ msgstr "Gmail appearance"
 #: src/settings/appearance-page.tsx
 msgid "Gmail has its own theme, which you set in Gmail."
 msgstr "Gmail has its own theme, which you set in Gmail."
+
+#. Menu item in the Help menu that opens Google's list of Gmail's keyboard shortcuts in the default browser
+#: src/main/commands.ts
+msgid "Gmail Keyboard Shortcuts"
+msgstr "Gmail Keyboard Shortcuts"
 
 #. Menu item in the Mail menu that opens Gmail's own settings in the selected profile's Gmail tab
 #: src/main/commands.ts
@@ -1519,6 +1539,11 @@ msgstr "In split view, maximized"
 #: src/main/page-menu.ts
 msgid "Inspect Element"
 msgstr "Inspect Element"
+
+#. Start of the subject of the email to Meru's support that Help > Report an Issue… starts; the person writes the rest after it
+#: src/main/support.ts
+msgid "Issue: "
+msgstr "Issue: "
 
 #. Second sentence after an action in the unified inbox failed: the message shows in the list again
 #: src/shell/inbox.tsx
@@ -1917,6 +1942,11 @@ msgstr "Meru still checks its mail."
 #: src/settings/profile-page.tsx
 msgid "Meru uses it for the profile dot and to color the title bar, sidebar and menus."
 msgstr "Meru uses it for the profile dot and to color the title bar, sidebar and menus."
+
+#. Menu item in the Help menu that opens Meru's website in the default browser
+#: src/main/commands.ts
+msgid "Meru Website"
+msgstr "Meru Website"
 
 #. Placeholder of the license key field, showing a key's shape; MERU stays as it is and each X stands for a letter or digit
 #: src/shared/license-dialog.tsx
@@ -2437,6 +2467,11 @@ msgstr "Profile {n}"
 msgid "Profiles"
 msgstr "Profiles"
 
+#. Start of the subject of the email to Meru's support that Help > Ask a Question… starts; the person writes the rest after it
+#: src/main/support.ts
+msgid "Question: "
+msgstr "Question: "
+
 #. Label of the list in Settings of the times when new mail notifications wait
 #: src/settings/notifications-page.tsx
 msgid "Quiet hours"
@@ -2571,11 +2606,21 @@ msgstr "Rename"
 msgid "Rename {shown}"
 msgstr "Rename {shown}"
 
+#. Menu item in the Help menu that starts an email to Meru's support about a problem, with Meru's version and the system's below
+#: src/main/commands.ts
+msgid "Report an Issue…"
+msgstr "Report an Issue…"
+
 #. Button on a message in the unified inbox that reports it as spam. Gmail's own words for the action
 #: src/shell/inbox.tsx
 msgctxt "inbox action"
 msgid "Report spam"
 msgstr "Report spam"
+
+#. Menu item in the Help menu that starts an email to Meru's support asking for a feature
+#: src/main/commands.ts
+msgid "Request a Feature…"
+msgstr "Request a Feature…"
 
 #. Title of the popover a Meru Pro badge opens in Settings on the free version
 #: src/settings/pro-badge.tsx

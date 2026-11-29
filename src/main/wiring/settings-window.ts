@@ -403,5 +403,7 @@ export const wireSettingsWindow = ({
     settingsFocused: settingsWindow.isFocused,
     onSettingsFocusChange: settingsWindow.onFocusChange,
     settingsPages: pages,
+    /** The version and operating system the About page shows. */
+    about: about.read,
   };
 };

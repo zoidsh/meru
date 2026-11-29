@@ -78,9 +78,20 @@ describe(readShortcuts, () => {
         "Mail",
         "Tabs",
         "Window",
+        "Help",
       ]);
     }
   );
+
+  it("lists the Help menu's commands in a card of their own, each with no key", () => {
+    expect(card("darwin", "Help")?.rows.map(shown)).toStrictEqual([
+      ["Meru Website", "None"],
+      ["Gmail Keyboard Shortcuts", "None"],
+      ["Ask a Question…", "None"],
+      ["Request a Feature…", "None"],
+      ["Report an Issue…", "None"],
+    ]);
+  });
 
   it("lists each menu's commands in its order, with macOS's keys", () => {
     expect(
