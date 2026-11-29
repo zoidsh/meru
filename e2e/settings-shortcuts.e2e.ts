@@ -110,7 +110,10 @@ const checkRows = async (page: Page, name: string, changeable: boolean) => {
   });
   await sample("View", "Back", {
     mac: ["⌃⌘[", "Control Command Left Bracket"],
-    other: ["CtrlAltLeft", "Control Alt Left Arrow"],
+    other:
+      process.platform === "linux"
+        ? ["CtrlAltShift[", "Control Alt Shift Left Bracket"]
+        : ["CtrlAltLeft", "Control Alt Left Arrow"],
   });
 
   const stop = row(card(page, "View"), "Stop");
