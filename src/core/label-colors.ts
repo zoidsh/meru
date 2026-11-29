@@ -168,7 +168,7 @@ export interface LabelColorChange {
  * A name as typed, without control characters and trimmed; nothing when it
  * is too long or not well formed.
  */
-const cleanName = (name: string) => {
+export const cleanLabelName = (name: string) => {
   const cleaned = name.replaceAll(/\p{Cc}/gu, "").trim();
 
   return cleaned.length <= LABEL_NAME_MAX_LENGTH && cleaned.isWellFormed()
@@ -245,7 +245,7 @@ export const updateLabelColor = (
     (entry) => entry.id === id
   );
   const label =
-    change.label === undefined ? undefined : cleanName(change.label);
+    change.label === undefined ? undefined : cleanLabelName(change.label);
 
   if (
     !current ||

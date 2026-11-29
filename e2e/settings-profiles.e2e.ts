@@ -177,6 +177,46 @@ test("a typed name is saved when the page is left without leaving the field, by 
     .toStrictEqual(["Family", "Office"]);
 });
 
+test("a label color's typed name is saved when the page is left without leaving the field, by the menu's Back or by closing the window", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedProfiles(userDataDir, standIn, ["Home", "Work"]);
+
+  const app = await launchApp();
+  const page = await openSettings(app);
+  const labelNames = async () => {
+    const { profiles } = await readState<{
+      profiles: { labelColors?: { label: string }[] }[];
+    }>(userDataDir);
+
+    return profiles[0]?.labelColors?.map((entry) => entry.label);
+  };
+
+  await openProfiles(page);
+  await profileRow(page, "Home").click();
+  await page.getByRole("button", { name: "Add label color" }).click();
+  await page.getByRole("textbox", { name: "Name of New label" }).fill("Work");
+  await emitSettingsFocus(app, "focus");
+  await clickMenuItem(app, "tab.back");
+
+  await expect(settingsTitle(page)).toHaveText("Profiles");
+  await expect.poll(labelNames).toStrictEqual(["Work"]);
+
+  await profileRow(page, "Home").click();
+  await page.getByRole("textbox", { name: "Name of Work" }).fill("Receipts");
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.webContents.getURL().startsWith("meru-app://settings")) {
+        window.close();
+      }
+    }
+  });
+
+  await expect.poll(labelNames).toStrictEqual(["Receipts"]);
+});
+
 test("a color chosen changes the titlebar's dot, and a restart keeps it", async ({
   launchApp,
   userDataDir,

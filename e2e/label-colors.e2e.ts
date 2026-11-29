@@ -92,12 +92,16 @@ test("a color added in Settings colors the label's chips and navigation icon at 
   const name = page.getByRole("textbox", { name: "Name of New label" });
 
   await expect(name).toBeFocused();
-  await name.fill(LABEL);
+  await name.fill(`  ${LABEL} `);
   await name.press("Enter");
 
   const row = page.getByRole("group", { name: LABEL, exact: true });
 
   await expect(row).toBeVisible();
+  // The name as stored, trimmed, while the field still has focus.
+  await expect(
+    row.getByRole("textbox", { name: `Name of ${LABEL}` })
+  ).toHaveValue(LABEL);
   // An unchanged default, Gmail's blue, already colors it.
   await expect
     .poll(() => labelPart(gmail, LABEL, "listChip"))
@@ -141,7 +145,7 @@ test("a color added in Settings colors the label's chips and navigation icon at 
   expect(await notReloaded(gmail)).toBe(true);
 });
 
-test("an unnamed color colors nothing, and a new document of the page gets the colors at its load", async ({
+test("a stored color without a name lists as New label beside a named one, and a new document of the page gets the colors at its load", async ({
   launchApp,
   userDataDir,
   standIn,

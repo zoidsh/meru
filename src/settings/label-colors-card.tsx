@@ -1,11 +1,19 @@
 import { useLingui } from "@lingui/react/macro";
 import { debounce, noop } from "es-toolkit";
 import { PlusIcon, XIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { RefObject } from "react";
 
 import type { SettingsState } from "#contract/settings.ts";
 import {
+  cleanLabelName,
   LABEL_COLORS_MAX,
   LABEL_NAME_MAX_LENGTH,
   LABEL_TEXT_COLORS,
@@ -50,9 +58,9 @@ const update = (
 };
 
 /**
- * The label's name as typed, saved on Enter or on leaving the field; Escape
- * puts back the saved one. A name saved elsewhere shows unless the field has
- * focus.
+ * The label's name as typed, saved, and then shown as stored, on Enter, on
+ * leaving the field or on leaving the page; Escape puts back the saved one. A
+ * name saved elsewhere shows unless the field has focus.
  */
 const NameInput = ({
   profileId,
@@ -76,10 +84,35 @@ const NameInput = ({
   }, [entry.label]);
 
   const save = () => {
-    if (text.trim() !== entry.label) {
-      update(profileId, entry.id, { label: text });
+    const name = cleanLabelName(text);
+
+    if (name === undefined) {
+      return;
+    }
+
+    setText(name);
+
+    if (name !== entry.label) {
+      update(profileId, entry.id, { label: name });
     }
   };
+
+  // Leaving the page by the menu's Back or by closing the window blurs
+  // nothing, so what is typed is saved as the field or the document goes.
+  const saveOnLeaving = useEffectEvent(save);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      saveOnLeaving();
+    };
+
+    window.addEventListener("pagehide", onPageHide);
+
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      saveOnLeaving();
+    };
+  }, []);
 
   return (
     <Input
@@ -149,12 +182,18 @@ const ColorInput = ({
     setValue(entry.color);
   }
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const flush = () => {
       write.flush();
-    },
-    [write]
-  );
+    };
+
+    window.addEventListener("pagehide", flush);
+
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [write]);
 
   return (
     <Input
