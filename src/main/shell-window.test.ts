@@ -115,6 +115,7 @@ const createFakeWindow = () => {
       audible: () => false,
       evaluate: () => Promise.resolve(),
       setVisible: () => false,
+      setBackgroundThrottling: () => false,
       close: () => false,
       focus: () => false,
       findInPage: () => 0,

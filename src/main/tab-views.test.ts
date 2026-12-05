@@ -70,6 +70,8 @@ interface FakeView {
   /** Whether its page plays sound, as the test says. */
   audible: boolean;
   webContentsId: number;
+  /** Each `setBackgroundThrottling` asked of it, in order. */
+  throttling: boolean[];
 }
 
 /** The main window's host. */
@@ -192,6 +194,7 @@ const setup = async ({
           host: MAIN_HOST,
           webContentsId: 0,
           audible: false,
+          throttling: [],
         };
 
         webContentsIds += 1;
@@ -227,6 +230,9 @@ const setup = async ({
           },
           setVisible: (visible) => {
             view.visible = visible;
+          },
+          setBackgroundThrottling: (throttled) => {
+            view.throttling.push(throttled);
           },
           close: () => {
             view.closed = true;
@@ -902,6 +908,94 @@ describe(createTabViews, () => {
     await window.profiles.selectTab({ profileId: "a", tabId: "gmail" });
 
     expect(gmail?.loaded).toHaveLength(2);
+  });
+
+  describe("background throttling", () => {
+    it("loads every tab's view unthrottled and throttles it once, when its first load ends live, not on a later reload", async () => {
+      const window = await setup();
+      const gmail = window.viewOf("persist:a");
+
+      expect(gmail?.throttling).toStrictEqual([]);
+
+      window.emit(gmail, { kind: "loaded" });
+      window.tabs.reload({ profileId: "a", tabId: "gmail" });
+      window.emit(gmail, { kind: "loaded" });
+      await window.tabs.select({ profileId: "a", tabId: "c1" });
+      const calendar = window.viewOf("persist:a", 1);
+
+      expect([
+        gmail?.options.backgroundThrottling,
+        calendar?.options.backgroundThrottling,
+        gmail?.reloads,
+        gmail?.throttling,
+        calendar?.throttling,
+      ]).toStrictEqual([false, false, 1, [true], []]);
+    });
+
+    it("throttles a view whose first load failed before its retries, and not again when a retry goes live", async () => {
+      const window = await setup();
+      const gmail = window.viewOf("persist:a");
+
+      window.emit(gmail, REFUSED);
+
+      expect(gmail?.throttling).toStrictEqual([true]);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      window.emit(gmail, REFUSED);
+      window.goOnline();
+      window.emit(gmail, { kind: "loaded" });
+
+      expect([gmail?.loaded.length, gmail?.throttling]).toStrictEqual([
+        3,
+        [true],
+      ]);
+    });
+
+    it("throttles a view whose page crashed during its first load", async () => {
+      const window = await setup();
+      const gmail = window.viewOf("persist:a");
+
+      window.emit(gmail, { kind: "crashed", reason: "oom" });
+
+      expect(gmail?.throttling).toStrictEqual([true]);
+    });
+
+    it("closes a view put to sleep while loading with throttling still off, and its woken view starts unthrottled again", async () => {
+      const window = await setup();
+
+      await window.tabs.select({ profileId: "a", tabId: "c1" });
+      const calendar = window.viewOf("persist:a", 1);
+
+      window.tabs.sleep({ profileId: "a", tabId: "c1" });
+      await window.tabs.select({ profileId: "a", tabId: "c1" });
+      const woken = window.views.at(-1);
+
+      expect([
+        calendar?.closed,
+        calendar?.throttling,
+        woken === calendar,
+        woken?.options.backgroundThrottling,
+        woken?.throttling,
+      ]).toStrictEqual([true, [], false, false, []]);
+    });
+
+    it("creates the next profile's Open at Launch view, opened hidden in its launch turn, unthrottled", async () => {
+      const window = await setup();
+
+      window.emit(window.viewOf("persist:a"), { kind: "loaded" });
+      await vi.advanceTimersByTimeAsync(0);
+      const other = window.viewOf("persist:b");
+
+      expect([
+        other?.visible,
+        other?.options.backgroundThrottling,
+        other?.throttling,
+      ]).toStrictEqual([false, false, []]);
+
+      window.emit(other, { kind: "loaded" });
+
+      expect(other?.throttling).toStrictEqual([true]);
+    });
   });
 
   it("sends a link to another Google app to the system browser while the run may open Gmail's tab alone, and still opens Gmail's own pop-out", async () => {

@@ -158,11 +158,25 @@ export type LoadedPage = Pick<ContentView, "url" | "evaluate">;
 const isWhereTabIs = (status: TabStatus) =>
   status.kind !== "crashed" && !(status.kind === "failed" && !status.retrying);
 
+/** The statuses a load ends in, the launch turn no longer counting it as loading. */
+const FIRST_LOAD_ENDED: ReadonlySet<TabStatus["kind"]> = new Set([
+  "live",
+  "failed",
+  "crashed",
+]);
+
 interface TabView {
   key: TabKey;
   view: ContentView;
   status: TabStatus;
   retry: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Whether the view's first load has ended, after which Chromium slows its
+   * timers while hidden. Until then it loads at full speed, since Open at
+   * Launch loads every profile's but the selected one's hidden, and the next
+   * profile's turn waits on it.
+   */
+  throttled: boolean;
   /** What the page is called now, once it has said since its document began. */
   title?: string;
 }
@@ -453,6 +467,11 @@ export const createTabViews = ({
     tab.status = next.status;
     launch.settle(key);
 
+    if (!tab.throttled && FIRST_LOAD_ENDED.has(next.status.kind)) {
+      tab.throttled = true;
+      tab.view.setBackgroundThrottling(true);
+    }
+
     for (const effect of next.effects) {
       run(key, tab, effect, from, () => {
         dispatch(key, { kind: "retry-due" });
@@ -617,6 +636,7 @@ export const createTabViews = ({
     const view = window.addContentView({
       partition,
       muted: findApp(apps, app)?.pageMuted === true,
+      backgroundThrottling: false,
       ...(preload !== undefined && {
         preload,
         childPreload: (url: string) =>
@@ -933,6 +953,7 @@ export const createTabViews = ({
           view: create(key, tabKeyed),
           status: { kind: "unloaded" },
           retry: undefined,
+          throttled: false,
         });
       }
     }

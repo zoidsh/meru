@@ -511,3 +511,60 @@ test("the selected profile's Open at Launch tabs load at launch and then another
       ["persist:a", standIn.url],
     ]);
 });
+
+test("each profile's Gmail view, the second's loaded hidden in its launch turn, slows its timers while hidden once its first load has ended", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "a",
+        name: "Default",
+        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
+        selectedTabId: "gmail",
+      },
+      {
+        id: "b",
+        name: "Work",
+        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "a",
+  });
+
+  const app = await launchApp();
+
+  await expect.poll(() => standIn.requests().gmail).toBe(2);
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ webContents }, gmailUrl) =>
+          webContents
+            .getAllWebContents()
+            .filter((contents) => contents.getURL().startsWith(gmailUrl))
+            .map((contents) => [
+              contents.session.storagePath?.split(/[/\\]/u).at(-1) ?? "",
+              contents.getBackgroundThrottling(),
+            ])
+            .toSorted(([first], [second]) =>
+              String(first).localeCompare(String(second))
+            ),
+        standIn.url
+      )
+    )
+    .toStrictEqual([
+      ["a", true],
+      ["b", true],
+    ]);
+  const views = await readTabViews(app);
+
+  expect(
+    views.map(({ partition, visible }) => [partition, visible])
+  ).toStrictEqual([
+    ["persist:a", true],
+    ["persist:b", false],
+  ]);
+});

@@ -35,6 +35,11 @@ export interface ContentViewOptions {
   /** The page plays no sound, from creation, whatever it loads. */
   muted?: boolean;
   /**
+   * Whether Chromium slows the page's timers while it is hidden. Off, the
+   * whole window keeps drawing frames while the view is in it.
+   */
+  backgroundThrottling: boolean;
+  /**
    * The preload of a window the page, or a window it opened, opens at `url`,
    * if any: Electron gives a child only the security preferences it inherits
    * and the options its open handler names, so none of the view's own.
@@ -136,6 +141,8 @@ export interface ContentView {
   evaluate: (expression: string) => Promise<unknown>;
   /** Hidden, the page stays loaded. */
   setVisible: (visible: boolean) => void;
+  /** Whether Chromium slows the page's timers while it is hidden, from now on. */
+  setBackgroundThrottling: (throttled: boolean) => void;
   /**
    * Gives the page keyboard focus. Electron brings the window forward and
    * activates the app with it on macOS and Linux, so only once it is focused.
@@ -448,12 +455,13 @@ export const addContentView = (
   window: BaseWindow,
   options: ContentViewOptions
 ): ContentView => {
-  const { partition, preload, onWebContents } = options;
+  const { partition, preload, backgroundThrottling, onWebContents } = options;
   const children = new Set<BrowserWindow>();
   const view = new WebContentsView({
     webPreferences: {
       partition,
       ...(preload !== undefined && { preload }),
+      backgroundThrottling,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -538,6 +546,9 @@ export const addContentView = (
     audible: () => webContents.isCurrentlyAudible(),
     evaluate: (expression) => webContents.executeJavaScript(expression),
     setVisible: (visible) => view.setVisible(visible),
+    setBackgroundThrottling: (throttled) => {
+      webContents.setBackgroundThrottling(throttled);
+    },
     focus: () => webContents.focus(),
     findInPage: (term, { findNext, forward }) =>
       webContents.findInPage(term, { findNext, forward }),
