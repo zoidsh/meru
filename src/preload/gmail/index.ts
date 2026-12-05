@@ -4,17 +4,12 @@ import { GMAIL_CHANNELS, isGmailFeatures } from "#contract/gmail-channels.ts";
 import type { GmailHealth } from "#contract/gmail-channels.ts";
 import { isDarkBackground } from "#core/gmail-dark.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
-import {
-  GMAIL_FEATURES,
-  findHook,
-  insertedFeatures,
-} from "#core/gmail-hooks.ts";
-import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
-import { featureStylesheet } from "#core/gmail-stylesheets.ts";
+import { findHook } from "#core/gmail-hooks.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { clippedLoader } from "./clipped.ts";
+import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
@@ -29,13 +24,11 @@ const HIDDEN_CHECK_MS = 100;
 const UNDONE_SETTLE_MS = 500;
 const MIN_GAP_MS = 2000;
 
-const inserted = new Map<GmailFeature, string>();
+const sheets = createFeatureSheets(webFrame);
 
 const loadClipped = clippedLoader(webFrame, (href) => {
   ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
 });
-
-let switches: GmailFeatures | undefined;
 
 /** Whether Gmail's own theme is Dark, which the dark theme's layer needs. */
 let gmailDark = false;
@@ -61,30 +54,8 @@ let rechecked = false;
 let lastSent = "";
 let lastDomains = "";
 
-const insert = (feature: GmailFeature, on: boolean) => {
-  const key = inserted.get(feature);
-
-  if (on && key === undefined) {
-    inserted.set(feature, webFrame.insertCSS(featureStylesheet(feature)));
-  } else if (!on && key !== undefined) {
-    webFrame.removeInsertedCSS(key);
-    inserted.delete(feature);
-  }
-};
-
 const applyAll = () => {
-  if (!switches) {
-    return;
-  }
-
-  const inserting = insertedFeatures(switches, {
-    dark: gmailDark,
-    cardsBroken,
-  });
-
-  for (const feature of GMAIL_FEATURES) {
-    insert(feature, inserting[feature]);
-  }
+  sheets.page({ dark: gmailDark, cardsBroken });
 };
 
 /**
@@ -94,7 +65,7 @@ const applyAll = () => {
  * to a Gmail view's own page on Gmail's origin.
  */
 const tellDark = (dark: boolean) => {
-  if (switches && dark !== toldDark) {
+  if (sheets.current() && dark !== toldDark) {
     toldDark = dark;
     ipcRenderer.send(GMAIL_CHANNELS.dark, dark);
   }
@@ -126,7 +97,7 @@ const readTheme = () => {
  * else of a row leaves the page.
  */
 const reportSenders = () => {
-  if (!switches?.showSenderIcons) {
+  if (!sheets.current()?.showSenderIcons) {
     lastDomains = "";
 
     return;
@@ -164,7 +135,7 @@ const check = (): number | undefined => {
   tellDark(gmailDark);
   themeChecked = true;
   reportSenders();
-  loadClipped(switches?.loadClippedMessages === true);
+  loadClipped(sheets.current()?.loadClippedMessages === true);
 
   const found = checkHealth({
     root: document,
@@ -268,14 +239,15 @@ const startChecking = () => {
 
 // Main answers only a Gmail view's own page on Gmail's origin, so on any
 // other document this view shows, nothing below ever runs.
+ipcRenderer.on(GMAIL_CHANNELS.setup, (_event, message: unknown) => {
+  sheets.setup(message);
+});
 ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
-  if (!isGmailFeatures(message)) {
+  if (!isGmailFeatures(message) || !sheets.switches(message)) {
     return;
   }
 
-  switches = message;
   readTheme();
-  applyAll();
   // Main forgets a page's domains while the icons are off.
   reportSenders();
   loadClipped(message.loadClippedMessages);
@@ -286,6 +258,8 @@ ipcRenderer.on(GMAIL_CHANNELS.catchUp, () => {
   pressRefresh(document);
 
   // The rows and messages Gmail's Refresh brings come with no move to hear.
+  const switches = sheets.current();
+
   if (switches?.showSenderIcons || switches?.loadClippedMessages) {
     schedule(SETTLE_MS);
   }

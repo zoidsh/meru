@@ -86,6 +86,15 @@ const checkPreload = (name: string, budget: number) => {
   };
 };
 
+/**
+ * What only a module that main alone imports writes, so Gmail's preload
+ * holding it means that module was imported by accident.
+ */
+const MAIN_ONLY_IN_GMAIL_PRELOAD = [
+  // The sprite declaration, which only `gmail-stylesheets.ts` writes.
+  { marker: "invert(1)", holds: "the Gmail stylesheets" },
+] as const;
+
 const gmail = checkPreload(GMAIL_PRELOAD, GMAIL_PRELOAD_BUDGET);
 const googleApp = checkPreload(GOOGLE_APP_PRELOAD, GOOGLE_APP_PRELOAD_BUDGET);
 const preloadProblems = [
@@ -95,6 +104,9 @@ const preloadProblems = [
   ...(gmail.preload?.contents.includes("contextBridge")
     ? [`${GMAIL_PRELOAD} reaches contextBridge`]
     : []),
+  ...MAIN_ONLY_IN_GMAIL_PRELOAD.filter(({ marker }) =>
+    gmail.preload?.contents.includes(marker)
+  ).map(({ holds }) => `${GMAIL_PRELOAD} holds ${holds}, which main sends`),
 ];
 
 const holdsMarkdown = (file: { contents: string }) =>
@@ -148,5 +160,5 @@ for (const preload of [gmail, googleApp]) {
 }
 
 console.log(
-  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold, for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder} and ${GMAIL_PRELOAD} for contextBridge`
+  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold, for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder} and ${GMAIL_PRELOAD} for contextBridge and ${MAIN_ONLY_IN_GMAIL_PRELOAD.map(({ holds }) => holds).join(" and ")}`
 );

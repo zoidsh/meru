@@ -4,6 +4,7 @@ import {
   GMAIL_FEATURES_SCHEMA,
   GMAIL_HEALTH_SCHEMA,
   isGmailFeatures,
+  isGmailSetup,
 } from "./gmail.ts";
 
 const FEATURES = {
@@ -40,6 +41,38 @@ describe(isGmailFeatures, () => {
     }
 
     expect(isGmailFeatures(FEATURES)).toBeTruthy();
+  });
+});
+
+describe(isGmailSetup, () => {
+  const stylesheets = Object.fromEntries(
+    Object.keys(FEATURES).map((feature) => [feature, `/* ${feature} */`])
+  );
+
+  it("holds a stylesheet for every feature and nothing else", () => {
+    expect(isGmailSetup({ stylesheets })).toBeTruthy();
+    expect(
+      isGmailSetup({
+        stylesheets: { ...stylesheets, replyForwardInPopOut: "" },
+      })
+    ).toBeTruthy();
+  });
+
+  it("refuses a missing or extra sheet, a sheet that is no string, null and an array", () => {
+    const { hideInboxFooter: _missing, ...short } = stylesheets;
+
+    for (const sample of [
+      { stylesheets: short },
+      { stylesheets: { ...stylesheets, extra: "" } },
+      { stylesheets: { ...stylesheets, hidePromoBanner: 1 } },
+      { stylesheets: null },
+      { stylesheets: [] },
+      {},
+      null,
+      [],
+    ]) {
+      expect(isGmailSetup(sample)).toBeFalsy();
+    }
   });
 });
 

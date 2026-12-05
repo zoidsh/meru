@@ -7,8 +7,16 @@ import {
   HOOK_STATUSES,
 } from "#core/gmail-hooks.ts";
 
-export { GMAIL_CHANNELS, isGmailFeatures } from "./gmail-channels.ts";
-export type { GmailFeatures, GmailHealth } from "./gmail-channels.ts";
+export {
+  GMAIL_CHANNELS,
+  isGmailFeatures,
+  isGmailSetup,
+} from "./gmail-channels.ts";
+export type {
+  GmailFeatures,
+  GmailHealth,
+  GmailSetup,
+} from "./gmail-channels.ts";
 
 /** Main to page: which of the page's features are on. */
 export const GMAIL_FEATURES_SCHEMA = z.strictObject(

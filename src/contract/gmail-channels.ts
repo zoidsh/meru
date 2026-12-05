@@ -2,6 +2,7 @@
 
 import { GMAIL_FEATURES } from "#core/gmail-hooks.ts";
 import type {
+  GmailFeature,
   GmailFeatures,
   GmailView,
   HookName,
@@ -13,6 +14,11 @@ export type { GmailFeatures } from "#core/gmail-hooks.ts";
 export const GMAIL_CHANNELS = {
   /** Page to main: the handshake, with no payload. */
   sync: "gmail:sync",
+  /**
+   * Main to page: a `GmailSetup`, once per document, on its handshake and
+   * before its first switches, which the page acts on only once it has one.
+   */
+  setup: "gmail:setup",
   /** Main to page: `GmailFeatures`, after the handshake and on every change. */
   features: "gmail:features",
   /** Page to main: a `GmailHealth`, when it differs from the last one sent. */
@@ -89,20 +95,27 @@ export interface GmailHealth {
   ms: number;
 }
 
-/** The page's check of a features message, the same as main's schema. */
-export const isGmailFeatures = (value: unknown): value is GmailFeatures => {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
+/** What a page needs of main before its switches: every feature's stylesheet. */
+export interface GmailSetup {
+  stylesheets: Record<GmailFeature, string>;
+}
 
-  const keys = Object.keys(value);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-  return (
-    keys.length === GMAIL_FEATURES.length &&
-    GMAIL_FEATURES.every(
-      (feature) =>
-        Object.hasOwn(value, feature) &&
-        typeof (value as Record<string, unknown>)[feature] === "boolean"
-    )
+/** Whether `value` holds exactly one entry per feature, each passing `check`. */
+const isPerFeature = (value: unknown, check: (entry: unknown) => boolean) =>
+  isRecord(value) &&
+  Object.keys(value).length === GMAIL_FEATURES.length &&
+  GMAIL_FEATURES.every(
+    (feature) => Object.hasOwn(value, feature) && check(value[feature])
   );
-};
+
+/** The page's check of a setup message, which only main sends. */
+export const isGmailSetup = (value: unknown): value is GmailSetup =>
+  isRecord(value) &&
+  isPerFeature(value.stylesheets, (sheet) => typeof sheet === "string");
+
+/** The page's check of a features message, the same as main's schema. */
+export const isGmailFeatures = (value: unknown): value is GmailFeatures =>
+  isPerFeature(value, (on) => typeof on === "boolean");

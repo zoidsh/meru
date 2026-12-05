@@ -1,11 +1,16 @@
 import { isSentNotice } from "#contract/gmail-channels.ts";
 import type { SentNotice } from "#contract/gmail-channels.ts";
 import { GMAIL_CHANNELS, GMAIL_HEALTH_SCHEMA } from "#contract/gmail.ts";
-import type { GmailFeatures, GmailHealth } from "#contract/gmail.ts";
+import type {
+  GmailFeatures,
+  GmailHealth,
+  GmailSetup,
+} from "#contract/gmail.ts";
 import { clippedLink } from "#core/clipped-messages.ts";
 import { opensCompose } from "#core/compose-window.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
 import { HOOK_NAMES } from "#core/gmail-hooks.ts";
+import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { SENDER_DOMAINS_MAX, isSenderDomain } from "#core/sender-icons.ts";
@@ -89,6 +94,8 @@ export const serveGmailContract = ({
   onRefused,
   log,
 }: GmailPageDeps) => {
+  /** The same for every page, so built once. */
+  const setup: GmailSetup = { stylesheets: gmailStylesheets() };
   /** Each page that shook hands, by webContents, with its tab. */
   const pages = new Map<number, TabKey>();
   /** The last report heard from each, as it was logged. */
@@ -311,6 +318,10 @@ export const serveGmailContract = ({
     colored.delete(sender.webContentsId);
     domains.delete(sender.webContentsId);
     iconSheets.delete(sender.webContentsId);
+    // The page acts on no switches before its setup, so this goes first.
+    ipc.send(sender.webContentsId, GMAIL_CHANNELS.setup, setup, {
+      mainFrameOrigin: gmailOrigin,
+    });
     send(sender.webContentsId);
     sendLabelColors(sender.webContentsId, key.profileId);
     void sendUserStyles(sender.webContentsId);

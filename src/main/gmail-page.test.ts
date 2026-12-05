@@ -9,6 +9,7 @@ import {
   SEARCH_QUERY_MAX_LENGTH,
   searchHash,
 } from "#core/gmail-hash.ts";
+import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { newProfile } from "#core/state.ts";
@@ -243,10 +244,33 @@ describe(serveGmailContract, () => {
     expect(contract.sent).toStrictEqual([
       {
         to: GMAIL_VIEW,
+        channel: GMAIL_CHANNELS.setup,
+        message: { stylesheets: gmailStylesheets() },
+        options: { mainFrameOrigin: GMAIL_ORIGIN },
+      },
+      {
+        to: GMAIL_VIEW,
         channel: GMAIL_CHANNELS.features,
         message: ON,
         options: { mainFrameOrigin: GMAIL_ORIGIN },
       },
+    ]);
+  });
+
+  it("sends each document that shakes hands its setup before its switches, and a change of the switches without one", () => {
+    const contract = setup();
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.shake(from(GMAIL_VIEW));
+    contract.setFeatures({ ...ON, hideInboxFooter: false });
+    contract.page.push();
+
+    expect(contract.sent.map(({ channel }) => channel)).toStrictEqual([
+      GMAIL_CHANNELS.setup,
+      GMAIL_CHANNELS.features,
+      GMAIL_CHANNELS.setup,
+      GMAIL_CHANNELS.features,
+      GMAIL_CHANNELS.features,
     ]);
   });
 
@@ -296,12 +320,14 @@ describe(serveGmailContract, () => {
     contract.setFeatures({ ...ON, hideInboxFooter: false });
     contract.page.push();
 
-    expect(contract.sent.map(({ to, message }) => [to, message])).toStrictEqual(
-      [
-        [GMAIL_VIEW, ON],
-        [GMAIL_VIEW, { ...ON, hideInboxFooter: false }],
-      ]
-    );
+    expect(
+      contract.sent
+        .filter(({ channel }) => channel === GMAIL_CHANNELS.features)
+        .map(({ to, message }) => [to, message])
+    ).toStrictEqual([
+      [GMAIL_VIEW, ON],
+      [GMAIL_VIEW, { ...ON, hideInboxFooter: false }],
+    ]);
   });
 
   it("stops pushing to a view whose next document is off Gmail", () => {
@@ -311,7 +337,7 @@ describe(serveGmailContract, () => {
     contract.shake(from(GMAIL_VIEW, { origin: "https://accounts.google.com" }));
     contract.page.push();
 
-    expect(contract.sent).toHaveLength(1);
+    expect(contract.sent).toHaveLength(2);
   });
 
   it("stops pushing to a view that is gone", () => {
@@ -327,7 +353,7 @@ describe(serveGmailContract, () => {
     });
     contract.page.push();
 
-    expect(contract.sent).toHaveLength(1);
+    expect(contract.sent).toHaveLength(2);
   });
 
   it("tells the profile's page that shook hands to catch up, its main frame on Gmail's origin alone", () => {
@@ -342,7 +368,7 @@ describe(serveGmailContract, () => {
     contract.page.catchUp("b");
     contract.page.catchUp("a");
 
-    expect(contract.sent.slice(1)).toStrictEqual([
+    expect(contract.sent.slice(2)).toStrictEqual([
       {
         to: GMAIL_VIEW,
         channel: GMAIL_CHANNELS.catchUp,
@@ -359,7 +385,7 @@ describe(serveGmailContract, () => {
     left.shake(from(GMAIL_VIEW, { origin: "https://accounts.google.com" }));
     left.page.catchUp("a");
 
-    expect(left.sent).toHaveLength(1);
+    expect(left.sent).toHaveLength(2);
 
     const gone = setup();
 
@@ -367,7 +393,7 @@ describe(serveGmailContract, () => {
     gone.dropGmailView();
     gone.page.catchUp("a");
 
-    expect(gone.sent).toHaveLength(1);
+    expect(gone.sent).toHaveLength(2);
   });
 
   it("logs a page's health by hook names once per change, and tells it on", () => {
@@ -450,7 +476,7 @@ describe(serveGmailContract, () => {
 
     expect(contract.page.navigate("b", "#settings")).toBeFalsy();
     expect(contract.page.navigate("a", "#search/%22x%22")).toBeTruthy();
-    expect(contract.sent.slice(1)).toStrictEqual([
+    expect(contract.sent.slice(2)).toStrictEqual([
       {
         to: GMAIL_VIEW,
         channel: GMAIL_CHANNELS.navigate,
@@ -480,7 +506,7 @@ describe(serveGmailContract, () => {
     gone.dropGmailView();
 
     expect(gone.page.navigate("a", "#settings")).toBeFalsy();
-    expect([contract.sent.length, gone.sent.length]).toStrictEqual([1, 1]);
+    expect([contract.sent.length, gone.sent.length]).toStrictEqual([2, 2]);
   });
 
   it("says no page took it when the page's frame left Gmail without shaking hands again", () => {
@@ -491,7 +517,7 @@ describe(serveGmailContract, () => {
     contract.leave(GMAIL_VIEW);
 
     expect(contract.page.navigate("a", "#settings")).toBeFalsy();
-    expect(contract.sent).toHaveLength(1);
+    expect(contract.sent).toHaveLength(2);
   });
 
   it.each([
@@ -516,10 +542,14 @@ describe(serveGmailContract, () => {
     contract.shake(from(GMAIL_VIEW));
     await expect
       .poll(() => contract.sent.map(({ channel }) => channel))
-      .toStrictEqual([GMAIL_CHANNELS.features, GMAIL_CHANNELS.userStyles]);
+      .toStrictEqual([
+        GMAIL_CHANNELS.setup,
+        GMAIL_CHANNELS.features,
+        GMAIL_CHANNELS.userStyles,
+      ]);
 
     contract.shake(from(GMAIL_VIEW));
-    await expect.poll(() => contract.sent).toHaveLength(4);
+    await expect.poll(() => contract.sent).toHaveLength(6);
 
     expect(
       contract.sent
@@ -544,7 +574,7 @@ describe(serveGmailContract, () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(contract.sent).toHaveLength(1);
+    expect(contract.sent).toHaveLength(2);
 
     const failing = setup(() => Promise.reject(new Error("EACCES /secret")));
 
@@ -552,7 +582,7 @@ describe(serveGmailContract, () => {
     await expect
       .poll(() => failing.logs)
       .toStrictEqual(["user-styles-read-failed"]);
-    expect(failing.sent).toHaveLength(1);
+    expect(failing.sent).toHaveLength(2);
   });
 });
 
