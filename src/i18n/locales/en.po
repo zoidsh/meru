@@ -13,6 +13,11 @@ msgstr ""
 msgid "{0, plural, one {# message} other {# messages}}"
 msgstr "{0, plural, one {# message} other {# messages}}"
 
+#. Read by screen readers after a Google app is moved in the Google app buttons card; {place} is its new place from 1 and {count} how many apps the list has
+#: src/settings/titlebar-apps-card.tsx
+msgid "{app} is now {place} of {count}."
+msgstr "{app} is now {place} of {count}."
+
 #. Last line of the email to Meru's support that Help > Report an Issue… starts, below a blank line for the person's text; {appName} is the app's name, such as Meru, {version} its version, such as 4.0.0, and {operatingSystem} the system's name and version, such as macOS 27.2 (arm64)
 #: src/main/support.ts
 msgid "{appName} {version} on {operatingSystem}"
@@ -340,6 +345,16 @@ msgstr "Actual Size"
 msgid "Add"
 msgstr "Add"
 
+#. Accessible name of the button that adds a Google app to the profile's Google app buttons in Settings; {app} is the app's name
+#: src/settings/titlebar-apps-card.tsx
+msgid "Add {app}"
+msgstr "Add {app}"
+
+#. Heading over the Google apps that can be added to the profile's Google app buttons in Settings
+#: src/settings/titlebar-apps-card.tsx
+msgid "Add a Google app"
+msgstr "Add a Google app"
+
 #. Button on a profile's page in Settings that adds a row for a Gmail label's color
 #: src/settings/label-colors-card.tsx
 msgid "Add label color"
@@ -487,6 +502,28 @@ msgstr "At least one profile has to stay on."
 #: src/settings/notifications-page.tsx
 msgid "Aurora"
 msgstr "Aurora"
+
+#. Option of the Display menu: one to three Google apps show as buttons, more behind one button
+#: src/settings/appearance-page.tsx
+msgctxt "Google app buttons display"
+msgid "Auto"
+msgstr "Auto"
+
+#. Option of the Placement menu: in the sidebar while it shows, else in the title bar
+#: src/settings/appearance-page.tsx
+msgctxt "Google app buttons placement"
+msgid "Auto"
+msgstr "Auto"
+
+#. Description of the Placement menu on Settings' Appearance page; Auto and Sidebar quote its options
+#: src/settings/appearance-page.tsx
+msgid "Auto puts the buttons in the sidebar while it shows and in the title bar while it's hidden. Sidebar keeps the sidebar open even with one tab."
+msgstr "Auto puts the buttons in the sidebar while it shows and in the title bar while it's hidden. Sidebar keeps the sidebar open even with one tab."
+
+#. Description of the Display menu on Settings' Appearance page; Auto quotes its option
+#: src/settings/appearance-page.tsx
+msgid "Auto shows up to three Google apps as their own buttons and puts more behind one button."
+msgstr "Auto shows up to three Google apps as their own buttons and puts more behind one button."
 
 #. Choice of a label color's text color in Settings: white or black, whichever reads better on the color
 #: src/settings/label-colors-card.tsx
@@ -734,6 +771,11 @@ msgstr "Choose a profile"
 msgid "Choose more languages to check as you type."
 msgstr "Choose more languages to check as you type."
 
+#. Description of the Google app buttons card on a profile's page in Settings
+#: src/settings/titlebar-apps-card.tsx
+msgid "Choose the Google apps you want to open with one click."
+msgstr "Choose the Google apps you want to open with one click."
+
 #. Title of the card Meru shows when a meeting asks to share the screen, listing the windows and screens to choose from
 #: src/shell/screen-picker.tsx
 msgid "Choose what to share"
@@ -819,6 +861,11 @@ msgstr "Closes its pages to save memory until you select it again."
 #: src/shell/tab-strip.tsx
 msgid "Collapse sidebar"
 msgstr "Collapse sidebar"
+
+#. Option of the Display menu: every chosen Google app is behind one button
+#: src/settings/appearance-page.tsx
+msgid "Collapsed"
+msgstr "Collapsed"
 
 #. Label of a profile's color on its page in Settings
 #: src/settings/profile-page.tsx
@@ -1131,6 +1178,11 @@ msgstr "Dew"
 msgid "Disabled"
 msgstr "Disabled"
 
+#. Label of the menu on Settings' Appearance page choosing whether the profile's Google app buttons show one by one or behind one button
+#: src/settings/appearance-page.tsx
+msgid "Display"
+msgstr "Display"
+
 #. Accessible name of the moon button in the title bar that holds new mail notifications, read by screen readers with whether it is pressed
 #. Command that turns Do Not Disturb on until turned off, or off, checked while it holds new mail notifications
 #. Label of the switch in Settings that holds every notification until turned off
@@ -1242,6 +1294,12 @@ msgstr "Downloads"
 msgid "Drag to reorder."
 msgstr "Drag to reorder."
 
+#. Line under the list of Google app buttons in Settings; each row has a handle to drag, which the up and down arrow keys also move
+#: src/settings/titlebar-apps-card.tsx
+msgctxt "Google app buttons"
+msgid "Drag to reorder."
+msgstr "Drag to reorder."
+
 #. Name of a notification sound, picked in Settings
 #: src/settings/notifications-page.tsx
 msgid "Drop"
@@ -1312,6 +1370,11 @@ msgstr "Exit"
 #: src/shell/tab-strip.tsx
 msgid "Expand sidebar"
 msgstr "Expand sidebar"
+
+#. Option of the Display menu: every chosen Google app is a button of its own
+#: src/settings/appearance-page.tsx
+msgid "Expanded"
+msgstr "Expanded"
 
 #. Accessible name of the Export button of the Logs row in Settings, which saves a copy of the app's logs
 #: src/settings/advanced-page.tsx
@@ -1427,6 +1490,13 @@ msgstr "Go online and try again."
 #: src/settings/privacy-page.tsx
 msgid "Go to Profiles"
 msgstr "Go to Profiles"
+
+#. Title of the card on a profile's page in Settings listing the Google apps that open with one click from the title bar or the sidebar, and of the group on the Appearance page that sets how they show
+#. Title of the card on a profile's page in Settings listing the Google apps that open with one click from the title bar or the sidebar, and of the group on the Appearance page that sets how they show
+#: src/settings/appearance-page.tsx
+#: src/settings/titlebar-apps-card.tsx
+msgid "Google app buttons"
+msgstr "Google app buttons"
 
 #. Accessible name of the list of Google apps, such as Calendar or Drive, in the Always open in your default browser dialog of Settings
 #. Heading of the group of Google's apps in the New tab launcher
@@ -1990,6 +2060,11 @@ msgstr "Minus"
 msgid "More options"
 msgstr "More options"
 
+#. Accessible name of the handle before a Google app in the Google app buttons card in Settings, which moves it by dragging or the up and down arrows; {app} is the app's name
+#: src/settings/titlebar-apps-card.tsx
+msgid "Move {app}"
+msgstr "Move {app}"
+
 #. Accessible name of the handle before a profile in Settings' list, which moves it by dragging or the up and down arrows; {name} is the profile's name
 #: src/settings/profiles-page.tsx
 msgid "Move {name}"
@@ -2460,6 +2535,11 @@ msgstr "Pin Tab"
 msgid "Pink"
 msgstr "Pink"
 
+#. Label of the menu on Settings' Appearance page choosing whether the Google app buttons sit in the title bar or at the foot of the sidebar
+#: src/settings/appearance-page.tsx
+msgid "Placement"
+msgstr "Placement"
+
 #. Name of the button in Settings beside the New email sound menu that plays the chosen sound once
 #: src/settings/notifications-page.tsx
 msgid "Play new email sound"
@@ -2584,6 +2664,11 @@ msgstr "Reload"
 #: src/settings/trusted-sites-dialog.tsx
 msgid "Remove"
 msgstr "Remove"
+
+#. Tooltip and accessible name of the button that takes a Google app out of the profile's Google app buttons in Settings; {app} is the app's name
+#: src/settings/titlebar-apps-card.tsx
+msgid "Remove {app}"
+msgstr "Remove {app}"
 
 #. Accessible name of the button in the Trusted sites dialog of Settings that stops trusting the site; {name} is the site, such as example.com
 #: src/settings/trusted-sites-dialog.tsx
@@ -3200,6 +3285,12 @@ msgstr "Shows the quoted text that Gmail hides behind the ••• button."
 msgid "Shows unread counts and notifies you about new mail for this profile."
 msgstr "Shows unread counts and notifies you about new mail for this profile."
 
+#. Option of the Placement menu: always at the foot of the sidebar, which then stays open
+#: src/settings/appearance-page.tsx
+msgctxt "Google app buttons placement"
+msgid "Sidebar"
+msgstr "Sidebar"
+
 #. Title of the group of Settings for what the main window's sidebar lists
 #: src/settings/tabs-apps-page.tsx
 msgctxt "settings group"
@@ -3588,6 +3679,12 @@ msgstr "Tint with profile color"
 #: src/settings/app.tsx
 #: src/shell/own-window.tsx
 #: src/shell/titlebar.tsx
+msgid "Title bar"
+msgstr "Title bar"
+
+#. Option of the Placement menu: always in the title bar
+#: src/settings/appearance-page.tsx
+msgctxt "Google app buttons placement"
 msgid "Title bar"
 msgstr "Title bar"
 
@@ -3981,6 +4078,11 @@ msgstr "You can't remove your only profile."
 #: src/shared/license-status.ts
 msgid "You have every feature, and you can use Meru for work. Thanks for your support."
 msgstr "You have every feature, and you can use Meru for work. Thanks for your support."
+
+#. Shown in the Google app buttons card on a profile's page in Settings while it has none
+#: src/settings/titlebar-apps-card.tsx
+msgid "You haven't added any Google apps yet."
+msgstr "You haven't added any Google apps yet."
 
 #. Shown in the Label colors card on a profile's page in Settings while it has none
 #: src/settings/label-colors-card.tsx

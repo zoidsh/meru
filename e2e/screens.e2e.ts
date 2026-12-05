@@ -3,10 +3,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
+import { DAY } from "#core/entitlement.ts";
+
 import {
+  NO_TRIAL,
   chooseContextMenuItem,
   clickMenuItem,
   expect,
@@ -24,7 +27,13 @@ import {
   findWindowFind,
   readOwnWindows,
 } from "./lib/own-window.ts";
-import { pollAll } from "./lib/settings.ts";
+import {
+  openProfiles,
+  openSection,
+  openSettings,
+  pollAll,
+  profileRow,
+} from "./lib/settings.ts";
 import {
   THEMES,
   emulateTheme,
@@ -1657,4 +1666,106 @@ test("the smallest window: eight profiles in the titlebar, and a split of two wi
   await shootEachWay(app, shell, "smallest-split-titlebar");
   await findInPage(app, FIND_WORD, `1/${FIND_MATCHES}`);
   await shootEachWay(app, shell, "smallest-find-split");
+});
+
+/** Home with Calendar, Drive and Meet as its Google app buttons, and Work with none. */
+const withTitlebarApps = (standIn: StandIn) => ({
+  profiles: [
+    {
+      id: "home",
+      name: "Home",
+      tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
+      selectedTabId: "gmail",
+      titlebarApps: ["calendar", "drive", "meet"],
+    },
+    {
+      id: "work",
+      name: "Work",
+      tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
+      selectedTabId: "gmail",
+    },
+  ],
+  selectedProfileId: "home",
+});
+
+/** Shoots the Settings window's page as `surface` in each theme, `shown` in view. */
+const shootSettings = async (
+  app: ElectronApplication,
+  page: Page,
+  shown: Locator,
+  surface: string
+) => {
+  await shown.scrollIntoViewIfNeeded();
+
+  for (const theme of THEMES) {
+    // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
+    await emulateTheme(app, theme);
+    // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
+    await page.screenshot({ path: shotPath(surface, theme) });
+  }
+};
+
+const appsCard = (page: Page) =>
+  page.getByRole("group", { name: "Google app buttons", exact: true });
+
+test("the Google app buttons card with apps and empty, and the Appearance page's Google app buttons group", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, withTitlebarApps(standIn));
+
+  const { app } = await launch(launchApp, userDataDir);
+  const page = await openSettings(app);
+
+  await openProfiles(page);
+  await profileRow(page, "Home").click();
+  await expect(appsCard(page).getByRole("listitem")).toHaveCount(3);
+  await shootSettings(app, page, appsCard(page), "settings-titlebar-apps");
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await profileRow(page, "Work").click();
+  await expect(
+    appsCard(page).getByText("You haven't added any Google apps yet.")
+  ).toBeVisible();
+  await shootSettings(
+    app,
+    page,
+    appsCard(page),
+    "settings-titlebar-apps-empty"
+  );
+
+  await openSection(page, "Appearance");
+  await shootSettings(
+    app,
+    page,
+    appsCard(page),
+    "settings-appearance-titlebar-apps"
+  );
+});
+
+test("the Google app buttons card on the free version, with apps stored", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, withTitlebarApps(standIn));
+  // A trial the entitlement's stand-in remembers as ended.
+  await writeFile(
+    path.join(userDataDir, "entitlement-stub.json"),
+    JSON.stringify({ trialStartedAt: Date.now() - 15 * DAY, licenses: {} })
+  );
+
+  const app = await launchApp(NO_TRIAL);
+  const page = await openSettings(app);
+
+  await openProfiles(page);
+  await profileRow(page, "Home").click();
+  await expect(
+    appsCard(page).getByRole("button", {
+      name: "Meru Pro Add a Google app",
+      exact: true,
+    })
+  ).toBeVisible();
+  await shootSettings(app, page, appsCard(page), "settings-titlebar-apps-free");
 });

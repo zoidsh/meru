@@ -35,6 +35,7 @@ import { ProfileDot } from "./scope-tabs.tsx";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
 import { AccountLine, accountShown } from "./signed-in.tsx";
 import { settingsCalls } from "./sync.ts";
+import { TitlebarAppsCard } from "./titlebar-apps-card.tsx";
 
 type ListedProfile = SettingsState["profiles"][number];
 
@@ -517,6 +518,7 @@ export const ProfilePage = ({
         </SettingGroup>
         <SavedSearchesCard profile={profile} />
         <LabelColorsCard profile={profile} />
+        <TitlebarAppsCard profile={profile} />
         <SettingGroup>
           <FieldGroup>
             <Row

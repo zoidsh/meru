@@ -25,7 +25,12 @@ import {
   writeState,
 } from "./lib/app.ts";
 import { KEYS } from "./lib/keys.ts";
-import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
+import {
+  openSection,
+  openSettings,
+  profileRow,
+  switchNamed,
+} from "./lib/settings.ts";
 import {
   THEMES,
   emulateTheme,
@@ -45,11 +50,13 @@ interface StoredProfile {
   selectedTabId: string;
   splits?: unknown[];
   bookmarks?: unknown[];
+  titlebarApps?: unknown;
 }
 
 /**
  * One profile as a trial left it: Gmail and Calendar pinned, two Drive tabs
- * in a split, the first selected, and a bookmark.
+ * in a split, the first selected, a bookmark, and Calendar and v3's Chat as
+ * its Google app buttons, Expanded in the sidebar.
  */
 const seed = async (userDataDir: string, standIn: StandIn) => {
   await writeState(userDataDir, {
@@ -96,11 +103,16 @@ const seed = async (userDataDir: string, standIn: StandIn) => {
         bookmarks: [
           { id: "b", url: standIn.driveUrl, title: "Drive", app: "drive" },
         ],
+        titlebarApps: ["calendar", "chat"],
       },
     ],
     selectedProfileId: "p",
   });
-  await writeSettings(userDataDir, { titlebarNewTab: true });
+  await writeSettings(userDataDir, {
+    titlebarNewTab: true,
+    titlebarAppsDisplay: "expanded",
+    titlebarAppsPlacement: "sidebar",
+  });
 };
 
 /** What the free version must keep of the seed, as `state.json` holds it. */
@@ -114,6 +126,7 @@ const kept = async (userDataDir: string) => {
     selectedTabId: profile?.selectedTabId,
     splits: profile?.splits?.length,
     bookmarks: profile?.bookmarks?.length,
+    titlebarApps: profile?.titlebarApps,
   };
 };
 
@@ -127,6 +140,7 @@ const SEEDED = {
   selectedTabId: "d1",
   splits: 1,
   bookmarks: 1,
+  titlebarApps: ["calendar", "chat"],
 };
 
 const snapshot = (app: ElectronApplication) =>
@@ -338,7 +352,7 @@ test("the free version refuses each way to open, move, split or bookmark a tab, 
   await expect(kept(userDataDir)).resolves.toStrictEqual(SEEDED);
 });
 
-test("New tab's title bar switch is a Pro row on the free version, its value kept, and a license brings back the sidebar, the tabs, the split and the bookmark at once", async ({
+test("New tab's title bar switch, Display, Placement and the Google app buttons card are Pro on the free version, their values kept, and a license brings back the sidebar, the tabs, the split, the bookmark and the Google app buttons at once", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -353,6 +367,38 @@ test("New tab's title bar switch is a Pro row on the free version, its value kep
   await expect(switchNamed(page, "New tab")).not.toBeChecked();
   await expect(
     page.getByRole("button", { name: "Meru Pro New tab", exact: true })
+  ).toBeVisible();
+
+  const display = page.getByRole("combobox", { name: "Display" });
+  const placement = page.getByRole("combobox", { name: "Placement" });
+
+  await expect(display).toBeDisabled();
+  await expect(display).toContainText("Expanded");
+  await expect(placement).toBeDisabled();
+  await expect(placement).toContainText("Sidebar");
+  await expect(
+    page.getByRole("button", { name: "Meru Pro Placement", exact: true })
+  ).toBeVisible();
+
+  const appsCard = page.getByRole("group", {
+    name: "Google app buttons",
+    exact: true,
+  });
+
+  await openSection(page, "Profiles");
+  await profileRow(page, "Personal").click();
+  await expect(
+    appsCard.getByText("You haven't added any Google apps yet.")
+  ).toBeVisible();
+  await expect(appsCard.getByRole("listitem")).toHaveCount(0);
+  await expect(
+    appsCard.getByRole("button", { name: "Add Calendar", exact: true })
+  ).toBeDisabled();
+  await expect(
+    appsCard.getByRole("button", {
+      name: "Meru Pro Add a Google app",
+      exact: true,
+    })
   ).toBeVisible();
 
   await openSection(page, "Meru Pro");
@@ -386,6 +432,14 @@ test("New tab's title bar switch is a Pro row on the free version, its value kep
   await openSection(page, "Appearance");
   await expect(switchNamed(page, "New tab")).toBeChecked();
   await expect(switchNamed(page, "New tab")).toBeEnabled();
+  await expect(display).toBeEnabled();
+
+  await openSection(page, "Profiles");
+  await profileRow(page, "Personal").click();
+  await expect(appsCard.getByRole("listitem")).toHaveText(["Calendar"]);
+  await expect(
+    appsCard.getByRole("button", { name: "Add Drive", exact: true })
+  ).toBeEnabled();
 
   const overlay = await findOverlayDocument(app);
 
