@@ -1,5 +1,6 @@
 import { BODY, MESSAGE } from "./gmail-views.ts";
 import type { GmailView, HookName, PageHook } from "./gmail-views.ts";
+import { INBOX_ROW } from "./unread-count.ts";
 
 /**
  * Where in Gmail's page a hook's part lives, which decides what its guard
@@ -400,6 +401,15 @@ export const HOOKS: readonly Hook[] = [
     anchors: ['.amn > span[role="link"]'],
     requiredIn: [],
     witness: ".amn",
+  },
+  {
+    name: "unreadCount",
+    scope: "chrome",
+    // Gmail's count beside Inbox in the navigation, "1 : 2" under Important
+    // first. Gmail draws none at 0, and nothing else carries the number but
+    // translated text, so it has no witness and is never required.
+    anchors: [`${INBOX_ROW} .bsU`],
+    requiredIn: [],
   },
 ];
 

@@ -150,6 +150,7 @@ describe("the health report's schema", () => {
       sender: "matched",
       clipped: "absent",
       replyRow: "absent",
+      unreadCount: "absent",
     },
     ms: 2,
   };

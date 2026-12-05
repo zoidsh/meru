@@ -30,6 +30,7 @@ import {
   GMAIL_MARKUP,
   GMAIL_PARTS,
   STAND_IN_TITLE,
+  inboxRowMarkup,
   refreshMarkup,
 } from "./gmail-page.ts";
 import { PAGE_MENU_PAGE, PAGE_MENU_PATH } from "./page-menu.ts";
@@ -147,6 +148,11 @@ export interface StandIn {
    */
   setInboxType: (expression: string | undefined) => void;
   /**
+   * Has the Gmail stand-in's page, from its next load, draw this count
+   * beside Inbox; none, as at first, draws none.
+   */
+  setInboxCount: (count: string | undefined) => void;
+  /**
    * Has the Gmail stand-in's page, from its next load, have its Refresh
    * under another action code, which still counts its presses.
    */
@@ -191,6 +197,7 @@ export const startStandIn = async (): Promise<StandIn> => {
   const failing = new Set<string>();
   const feedLabels: string[] = [];
   let inboxType: string | undefined;
+  let inboxCount: string | undefined;
   let refreshAct = "20";
   let held: (() => void)[] | undefined;
   let heldFeeds: (() => void)[] | undefined;
@@ -352,6 +359,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     <a href="${links.calendar}" target="_blank">Open Calendar</a>
     <a href="${links.drive}" target="_blank">Open Drive</a>
     <textarea aria-label="${DRAFT_LABEL}"></textarea>
+    ${inboxRowMarkup(inboxCount)}
     ${GMAIL_MARKUP.replace("REFRESH_CONTROL", refreshMarkup(refreshAct))}
     ${inboxType === undefined ? "" : `<script>Object.defineProperty(window, "GM_INBOX_TYPE", { get: () => (${inboxType}) });</script>`}`
       );
@@ -467,6 +475,9 @@ export const startStandIn = async (): Promise<StandIn> => {
     },
     setInboxType: (expression) => {
       inboxType = expression;
+    },
+    setInboxCount: (count) => {
+      inboxCount = count;
     },
     renameRefresh: () => {
       refreshAct = "19";

@@ -233,6 +233,7 @@ test("reports a hook broken when the markup it anchors on goes, and absent when 
       sender: "absent",
       clipped: "absent",
       replyRow: "absent",
+      unreadCount: "absent",
     });
   // A broken hook does nothing: the policy link it no longer reaches shows.
   await expect(parts(view).hideInboxFooter).toBeVisible();

@@ -27,6 +27,9 @@ const SENDERS = senderRow(
   '<div class="yW"><span class="bA4"><span email="a@example.com">A</span></span></div>'
 );
 const REFRESH = '<div act="20"></div>';
+/** Inbox's row in the navigation, as the live page draws it, with `count` beside it. */
+const inboxRow = (count: string) =>
+  `<div role="navigation"><div class="aio"><span class="nU"><a href="https://mail.google.com/mail/u/0/#inbox">Inbox</a></span>${count}</div></div>`;
 
 const page = (body: string, hash = "#inbox") => {
   const { document } = parseHTML(`<html><body>${body}</body></html>`);
@@ -116,8 +119,17 @@ describe(checkHealth, () => {
         sender: "matched",
         clipped: "absent",
         replyRow: "absent",
+        unreadCount: "absent",
       },
     });
+  });
+
+  it("matches Gmail's count beside Inbox in the navigation, and leaves it absent, never broken, at 0, where Gmail draws none", () => {
+    expect([
+      checkHealth(inbox(inboxRow('<div class="bsU">1 : 2</div>'))).hooks
+        .unreadCount,
+      checkHealth(inbox(inboxRow(""))).hooks.unreadCount,
+    ]).toStrictEqual(["matched", "absent"]);
   });
 
   it("matches Gmail's notice on a clipped body, and calls the hook broken when the link shows outside it", () => {

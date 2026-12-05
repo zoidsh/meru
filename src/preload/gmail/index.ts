@@ -13,6 +13,7 @@ import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { keepHooks, keptHooks, pageHook } from "./hooks.ts";
 import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
+import { watchUnreadCount } from "./unread-count.ts";
 
 // Gmail draws a view some time after it moves to it, so a check waits for it
 // to settle and looks once more before calling a required hook broken.
@@ -25,6 +26,10 @@ const UNDONE_SETTLE_MS = 500;
 const MIN_GAP_MS = 2000;
 
 const sheets = createFeatureSheets(webFrame);
+
+const unreadCount = watchUnreadCount(document, (text) => {
+  ipcRenderer.send(GMAIL_CHANNELS.unreadCount, text);
+});
 
 const loadClipped = clippedLoader(webFrame, (href) => {
   ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
@@ -146,6 +151,13 @@ const check = (): number | undefined => {
     hooks: keptHooks(),
   });
   const ms = Math.round(performance.now() - lastRun);
+
+  // A page that shows no view yet has drawn no navigation either, and its
+  // empty count would replace what main holds from the last document.
+  if (found.views.length > 0) {
+    unreadCount.check();
+  }
+
   const settled =
     found.views.length > 0 && !Object.values(found.hooks).includes("broken");
 

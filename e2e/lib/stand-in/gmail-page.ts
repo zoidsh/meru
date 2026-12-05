@@ -29,6 +29,26 @@ export const GMAIL_MARKUP = `<header>
       <div role="contentinfo"><a href="https://www.google.com/gmail/about/policy/">${GMAIL_PARTS.policy}</a></div>
     </div>`;
 
+/**
+ * Gmail's count beside Inbox, as its live page draws it: `text` as Gmail
+ * writes it, "1 : 2" under Important first, or none, as at 0.
+ */
+const inboxCount = (text: string | undefined) =>
+  text === undefined ? "" : `<div class="bsU">${text}</div>`;
+
+/** Inbox's row in Gmail's navigation, its count beside it. */
+export const inboxRowMarkup = (count: string | undefined) =>
+  `<div role="navigation"><div class="aio"><span class="nU"><a href="#inbox">Inbox</a></span>${inboxCount(count)}</div></div>`;
+
+/** Sets the count beside Inbox in the page, as Gmail redraws it; none for undefined. */
+export const setInboxCount = (view: Page, count: string | undefined) =>
+  view.evaluate((markup) => {
+    const row = document.querySelector(".aio");
+
+    row?.querySelector(".bsU")?.remove();
+    row?.insertAdjacentHTML("beforeend", markup);
+  }, inboxCount(count));
+
 /** What the stand-in's Refresh says once pressed `n` times. */
 export const refreshedTimes = (n: number) => `Refreshed ${n} times`;
 

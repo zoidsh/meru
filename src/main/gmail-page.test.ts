@@ -74,6 +74,7 @@ const HEALTH: GmailHealth = {
     sender: "matched",
     clipped: "matched",
     replyRow: "matched",
+    unreadCount: "matched",
   },
   ms: 2,
 };
@@ -105,6 +106,7 @@ const setup = (
   }[] = [];
   const logs: string[] = [];
   const reports: (TabKey & GmailHealth)[] = [];
+  const counts: (TabKey & { webContentsId: number; text: string })[] = [];
   const themes: (TabKey & { dark: boolean })[] = [];
   const refused: (string | undefined)[] = [];
   let features = ON;
@@ -183,6 +185,8 @@ const setup = (
       waiting.delete(webContentsId);
     },
     onHealth: (key, health) => reports.push({ ...key, ...health }),
+    onUnreadCount: (webContentsId, key, text) =>
+      counts.push({ webContentsId, ...key, text }),
     onGmailDark: (key, dark) => themes.push({ ...key, dark }),
     onRefused: (origin) => refused.push(origin),
     log: recordInto(logs, {
@@ -201,6 +205,9 @@ const setup = (
     sent,
     logs,
     reports,
+    counts,
+    reportCount: (sender: IpcSender, payload: unknown) =>
+      emit(GMAIL_CHANNELS.unreadCount, sender, payload),
     themes,
     refused,
     senders,
@@ -437,6 +444,55 @@ describe(serveGmailContract, () => {
     ).toStrictEqual([
       "gmail-message-refused message=health-report reason=malformed",
       "gmail-message-refused message=health-report reason=malformed",
+    ]);
+  });
+
+  it("takes Gmail's count beside Inbox from a Gmail tab's main frame on Gmail's origin alone, up to 32 characters, logging none of what was refused", () => {
+    const contract = setup();
+    const long = "1".repeat(33);
+
+    contract.reportCount(from(GMAIL_VIEW), "1 : 2");
+    contract.shake(from(GMAIL_VIEW));
+    contract.reportCount(from(GMAIL_VIEW), "1 : 2");
+    contract.reportCount(from(GMAIL_VIEW), "");
+    contract.reportCount(from(GMAIL_VIEW), "1".repeat(32));
+    contract.reportCount(from(GMAIL_VIEW, { isMainFrame: false }), "3 : 4");
+    contract.reportCount(
+      from(GMAIL_VIEW, { origin: "https://example.com" }),
+      "3 : 4"
+    );
+    contract.reportCount(from(CALENDAR_VIEW), "3 : 4");
+    contract.reportCount(from(CHILD_WINDOW), "3 : 4");
+    contract.reportCount(from(CONVERSATION_WINDOW), "3 : 4");
+    contract.reportCount(from(GMAIL_VIEW), long);
+    contract.reportCount(from(GMAIL_VIEW), 3);
+
+    expect(contract.counts).toStrictEqual([
+      {
+        webContentsId: GMAIL_VIEW,
+        profileId: "a",
+        tabId: "gmail",
+        text: "1 : 2",
+      },
+      { webContentsId: GMAIL_VIEW, profileId: "a", tabId: "gmail", text: "" },
+      {
+        webContentsId: GMAIL_VIEW,
+        profileId: "a",
+        tabId: "gmail",
+        text: "1".repeat(32),
+      },
+    ]);
+    expect(
+      contract.logs.filter((line) => line.startsWith("gmail-message-refused"))
+    ).toStrictEqual([
+      "gmail-message-refused message=unread-count webContents=11 frame=main origin=mail.google.com",
+      "gmail-message-refused message=unread-count webContents=11 frame=sub origin=mail.google.com",
+      'gmail-message-refused message=unread-count webContents=11 frame=main origin="another site"',
+      "gmail-message-refused message=unread-count webContents=12 frame=main origin=mail.google.com",
+      "gmail-message-refused message=unread-count webContents=13 frame=main origin=mail.google.com",
+      "gmail-message-refused message=unread-count webContents=14 frame=main origin=mail.google.com",
+      "gmail-message-refused message=unread-count reason=malformed",
+      "gmail-message-refused message=unread-count reason=malformed",
     ]);
   });
 

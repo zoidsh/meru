@@ -1,6 +1,12 @@
 import type { MailStatus } from "./feed.ts";
 import type { UnreadCountSection } from "./settings.ts";
 
+/**
+ * The row of Inbox in Gmail's navigation, where its count changes; the
+ * `unreadCount` hook's anchor is its count.
+ */
+export const INBOX_ROW = 'div:has(> span > a[href*="#inbox"])';
+
 /** Gmail's two counts beside Inbox, as Important first draws them. */
 export interface NavSplit {
   first: number;

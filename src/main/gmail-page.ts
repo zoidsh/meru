@@ -1,6 +1,10 @@
 import { isSentNotice } from "#contract/gmail-channels.ts";
 import type { SentNotice } from "#contract/gmail-channels.ts";
-import { GMAIL_CHANNELS, GMAIL_HEALTH_SCHEMA } from "#contract/gmail.ts";
+import {
+  GMAIL_CHANNELS,
+  GMAIL_HEALTH_SCHEMA,
+  GMAIL_UNREAD_COUNT_SCHEMA,
+} from "#contract/gmail.ts";
 import type {
   GmailFeatures,
   GmailHealth,
@@ -59,6 +63,8 @@ export interface GmailPageDeps {
   onGmailDark?: (key: TabKey, dark: boolean) => void;
   /** Told of each report that differs from the tab's last. */
   onHealth?: (key: TabKey, health: GmailHealth) => void;
+  /** Told of each text of Gmail's count beside Inbox the tab's page reports. */
+  onUnreadCount?: (webContentsId: number, key: TabKey, text: string) => void;
   /** Told of each message refused, by the sender's origin alone. */
   onRefused?: (origin: string | undefined) => void;
   log: Log;
@@ -72,10 +78,12 @@ const hooksThat = (health: GmailHealth, status: "broken" | "absent") =>
  * Serves Gmail's page contract: the switches, to a page that shakes hands and
  * again on every change, and its health reports, each only from the main
  * frame of a Gmail tab's view on Gmail's origin. What the page says is a hint
- * for the log, never something main acts on. A window of a profile's session,
- * Gmail's pop-out or one Meru opened, gets none of that: only, while the
- * setting holds it, the word to watch for Gmail's sent notice, whose reports
- * are heard from such a window alone.
+ * for the log, never something main acts on, but for its count beside Inbox,
+ * which can change only its own profile's count shown, and only to a number
+ * it parsed, and only under First section only. A window of a profile's
+ * session, Gmail's pop-out or one Meru opened, gets none of that: only, while
+ * the setting holds it, the word to watch for Gmail's sent notice, whose
+ * reports are heard from such a window alone.
  */
 export const serveGmailContract = ({
   ipc,
@@ -92,6 +100,7 @@ export const serveGmailContract = ({
   onComposeDocument,
   onGmailDark,
   onHealth,
+  onUnreadCount,
   onRefused,
   log,
 }: GmailPageDeps) => {
@@ -172,6 +181,7 @@ export const serveGmailContract = ({
     what:
       | "handshake"
       | "health-report"
+      | "unread-count"
       | "theme"
       | "sent-notice"
       | "sender-domains"
@@ -376,6 +386,29 @@ export const serveGmailContract = ({
       ms: health.data.ms,
     });
     onHealth?.(key, health.data);
+  });
+
+  ipc.on(GMAIL_CHANNELS.unreadCount, (sender, payload) => {
+    const key = accepted(sender);
+
+    if (!key || !pages.has(sender.webContentsId)) {
+      refuse(sender, "unread-count");
+
+      return;
+    }
+
+    const text = GMAIL_UNREAD_COUNT_SCHEMA.safeParse(payload);
+
+    if (!text.success) {
+      log("gmail-message-refused", {
+        message: "unread-count",
+        reason: "malformed",
+      });
+
+      return;
+    }
+
+    onUnreadCount?.(sender.webContentsId, key, text.data);
   });
 
   ipc.on(GMAIL_CHANNELS.dark, (sender, payload) => {

@@ -2,12 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   HOOKS,
+  findHook,
   guardedSelector,
   labelAnchors,
   pageHooks,
   witnessSelector,
 } from "./gmail-hooks.ts";
-import { GMAIL_FEATURES, HOOK_NAMES, VIEW_ANCHORS } from "./gmail-views.ts";
+import {
+  GMAIL_FEATURES,
+  GMAIL_VIEWS,
+  HOOK_NAMES,
+  VIEW_ANCHORS,
+  decideHook,
+} from "./gmail-views.ts";
 import { SETTINGS } from "./settings.ts";
 
 /** Every selector the page is read by, as the rules and the check use it. */
@@ -80,6 +87,29 @@ describe("the registry", () => {
       loadClippedMessages: false,
       replyForwardInPopOut: false,
     });
+  });
+});
+
+describe("the unread count's hook", () => {
+  const hook = findHook("unreadCount");
+
+  it("reads Gmail's count beside Inbox, required nowhere and with no witness", () => {
+    expect(hook).toStrictEqual({
+      name: "unreadCount",
+      scope: "chrome",
+      anchors: ['div:has(> span > a[href*="#inbox"]) .bsU'],
+      requiredIn: [],
+    });
+  });
+
+  it("is never broken, in any view, matched or not", () => {
+    const statuses = GMAIL_VIEWS.flatMap((view) =>
+      [true, false].map((matched) =>
+        decideHook(hook.requiredIn, [view], matched, "none")
+      )
+    );
+
+    expect(new Set(statuses)).toStrictEqual(new Set(["matched", "absent"]));
   });
 });
 

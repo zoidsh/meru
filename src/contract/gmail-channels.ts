@@ -27,6 +27,11 @@ export const GMAIL_CHANNELS = {
   /** Page to main: a `GmailHealth`, when it differs from the last one sent. */
   health: "gmail:health",
   /**
+   * Page to main: the text of Gmail's count beside Inbox, `""` for none, when
+   * it differs from the last the document sent.
+   */
+  unreadCount: "gmail:unread-count",
+  /**
    * Page to main: whether Gmail's own theme is Dark, a boolean, told at once
    * when it reads Dark and otherwise only from a settled check, so a
    * document's early light reading says nothing; first from each document's

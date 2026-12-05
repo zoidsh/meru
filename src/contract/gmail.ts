@@ -25,6 +25,9 @@ export const GMAIL_FEATURES_SCHEMA = z.strictObject(
   ) as Record<(typeof GMAIL_FEATURES)[number], z.ZodMiniBoolean>
 );
 
+/** Page to main: the text of Gmail's count beside Inbox, such as "10 : 11". */
+export const GMAIL_UNREAD_COUNT_SCHEMA = z.string().check(z.maxLength(32));
+
 /** Page to main: what the health check found. Main takes it as a hint. */
 export const GMAIL_HEALTH_SCHEMA = z.strictObject({
   views: z.array(z.enum(GMAIL_VIEWS)).check(z.maxLength(GMAIL_VIEWS.length)),

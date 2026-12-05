@@ -49,6 +49,7 @@ export const HOOK_NAMES = [
   "sender",
   "clipped",
   "replyRow",
+  "unreadCount",
 ] as const;
 
 export type HookName = (typeof HOOK_NAMES)[number];
