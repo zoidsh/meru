@@ -8,6 +8,7 @@ import {
   readState,
   readViews,
   test,
+  writeSettings,
   writeState,
 } from "./lib/app.ts";
 import {
@@ -512,49 +513,100 @@ test("the selected profile's Open at Launch tabs load at launch and then another
     ]);
 });
 
-test("each profile's Gmail view, the second's loaded hidden in its launch turn, slows its timers while hidden once its first load has ended", async ({
+/** Two profiles, each with Gmail's tab alone, which opens at launch. */
+const writeTwoGmailProfiles = (userDataDir: string, gmailUrl: string) =>
+  writeState(userDataDir, {
+    profiles: ["a", "b"].map((id) => ({
+      id,
+      name: id === "a" ? "Default" : "Work",
+      tabs: [{ id: "gmail", app: "gmail", url: gmailUrl, title: "" }],
+      selectedTabId: "gmail",
+    })),
+    selectedProfileId: "a",
+  });
+
+/** Each Gmail page's profile and whether it slows its timers while hidden. */
+const gmailThrottling = (app: ElectronApplication, gmailUrl: string) =>
+  app.evaluate(
+    ({ webContents }, url) =>
+      webContents
+        .getAllWebContents()
+        .filter((contents) => contents.getURL().startsWith(url))
+        .map((contents) => [
+          contents.session.storagePath?.split(/[/\\]/u).at(-1) ?? "",
+          contents.getBackgroundThrottling(),
+        ])
+        .toSorted(([first], [second]) =>
+          String(first).localeCompare(String(second))
+        ),
+    gmailUrl
+  );
+
+/**
+ * Whether the profile's Gmail view shows and draws: a capture of it that is
+ * neither empty nor one color, and an animation frame in its page within a
+ * second. A view whose throttling was turned on while its window was hidden
+ * came up blank when shown in v3 (v3-lessons.md, lesson 11).
+ */
+const gmailPaints = (
+  app: ElectronApplication,
+  gmailUrl: string,
+  profileId: string
+) =>
+  app.evaluate(
+    async ({ BrowserWindow }, { url, profile }) => {
+      const view = BrowserWindow.getAllWindows()
+        .flatMap((window) => window.contentView.children)
+        .map((child) => child as Electron.WebContentsView)
+        .find(
+          (child) =>
+            child.webContents?.getURL().startsWith(url) &&
+            child.webContents.session.storagePath?.split(/[/\\]/u).at(-1) ===
+              profile
+        );
+
+      if (!view?.getVisible()) {
+        return { shown: false, drawn: false, frame: false };
+      }
+
+      const image = await view.webContents.capturePage();
+      const pixels = image.toBitmap();
+      const first = pixels.length >= 4 ? pixels.readUInt32LE(0) : 0;
+      let drawn = false;
+
+      for (let offset = 4; offset + 4 <= pixels.length; offset += 4) {
+        if (pixels.readUInt32LE(offset) !== first) {
+          drawn = true;
+          break;
+        }
+      }
+
+      const frame: unknown = await view.webContents.executeJavaScript(
+        `new Promise((resolve) => {
+          requestAnimationFrame(() => resolve(true));
+          setTimeout(() => resolve(false), 1000);
+        })`
+      );
+
+      return { shown: true, drawn, frame: frame === true };
+    },
+    { url: gmailUrl, profile: profileId }
+  );
+
+const PAINTS = { shown: true, drawn: true, frame: true };
+
+test("each tab view is throttled once its first load has ended", async ({
   launchApp,
   standIn,
   userDataDir,
 }) => {
-  await writeState(userDataDir, {
-    profiles: [
-      {
-        id: "a",
-        name: "Default",
-        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
-        selectedTabId: "gmail",
-      },
-      {
-        id: "b",
-        name: "Work",
-        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
-        selectedTabId: "gmail",
-      },
-    ],
-    selectedProfileId: "a",
-  });
+  await writeTwoGmailProfiles(userDataDir, standIn.url);
 
   const app = await launchApp();
 
   await expect.poll(() => standIn.requests().gmail).toBe(2);
   await expect
-    .poll(() =>
-      app.evaluate(
-        ({ webContents }, gmailUrl) =>
-          webContents
-            .getAllWebContents()
-            .filter((contents) => contents.getURL().startsWith(gmailUrl))
-            .map((contents) => [
-              contents.session.storagePath?.split(/[/\\]/u).at(-1) ?? "",
-              contents.getBackgroundThrottling(),
-            ])
-            .toSorted(([first], [second]) =>
-              String(first).localeCompare(String(second))
-            ),
-        standIn.url
-      )
-    )
+    .poll(() => gmailThrottling(app, standIn.url))
     .toStrictEqual([
       ["a", true],
       ["b", true],
@@ -567,4 +619,64 @@ test("each profile's Gmail view, the second's loaded hidden in its launch turn, 
     ["persist:a", true],
     ["persist:b", false],
   ]);
+});
+
+test("a profile's Gmail view loaded hidden and throttled after draws once its profile is selected", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeTwoGmailProfiles(userDataDir, standIn.url);
+
+  const app = await launchApp();
+
+  await expect
+    .poll(() => gmailThrottling(app, standIn.url))
+    .toStrictEqual([
+      ["a", true],
+      ["b", true],
+    ]);
+  await clickMenuItem(app, "profile.next");
+  await expect
+    .poll(() => gmailPaints(app, standIn.url, "b"))
+    .toStrictEqual(PAINTS);
+});
+
+test("with Open in the background, each profile's Gmail view draws once the hidden window is shown and its profile selected", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeTwoGmailProfiles(userDataDir, standIn.url);
+  await writeSettings(userDataDir, { openInBackground: true });
+
+  const app = await launchApp();
+  const windowShown = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().some(
+        (window) => window.contentView.children.length > 0 && window.isVisible()
+      )
+    );
+
+  await expect
+    .poll(() => gmailThrottling(app, standIn.url))
+    .toStrictEqual([
+      ["a", true],
+      ["b", true],
+    ]);
+  expect(await windowShown()).toBe(false);
+
+  // As a second launch, or a click on the Dock icon, would.
+  await app.evaluate(({ app: electron }) => {
+    electron.emit("second-instance", {}, [process.execPath], process.cwd());
+  });
+  await expect.poll(windowShown).toBe(true);
+  await expect
+    .poll(() => gmailPaints(app, standIn.url, "a"))
+    .toStrictEqual(PAINTS);
+
+  await clickMenuItem(app, "profile.next");
+  await expect
+    .poll(() => gmailPaints(app, standIn.url, "b"))
+    .toStrictEqual(PAINTS);
 });
