@@ -1,0 +1,157 @@
+import { APP_IDS } from "./apps.ts";
+import type { State } from "./state.ts";
+
+/** The Google apps a profile's list may show, in `APPS` order: every one but Gmail. */
+export const TITLEBAR_APP_IDS = APP_IDS.filter(
+  (id): id is Exclude<(typeof APP_IDS)[number], "gmail"> => id !== "gmail"
+);
+
+export type TitlebarAppId = (typeof TITLEBAR_APP_IDS)[number];
+
+const isTitlebarAppId = (entry: unknown): entry is TitlebarAppId =>
+  (TITLEBAR_APP_IDS as readonly unknown[]).includes(entry);
+
+/**
+ * The indexes of a stored list's shown entries: each app's first, Gmail,
+ * ids this build does not know, non-strings and repeats left out.
+ */
+const shownIndexes = (entries: readonly unknown[]) => {
+  const seen = new Set<unknown>();
+
+  return entries.flatMap((entry, index) => {
+    if (!isTitlebarAppId(entry) || seen.has(entry)) {
+      return [];
+    }
+
+    seen.add(entry);
+
+    return [index];
+  });
+};
+
+/** A stored list's shown apps, in its order; anything but a list shows none. */
+export const readTitlebarApps = (entries: unknown): TitlebarAppId[] =>
+  Array.isArray(entries)
+    ? shownIndexes(entries).map((index) => entries[index] as TitlebarAppId)
+    : [];
+
+const stored = (state: State, profileId: string) =>
+  state.profiles.find((profile) => profile.id === profileId)?.titlebarApps;
+
+/** The profile's shown apps, in its list's order. */
+export const titlebarApps = (state: State, profileId: string) =>
+  readTitlebarApps(stored(state, profileId));
+
+const withEntries = (
+  state: State,
+  profileId: string,
+  entries: unknown[]
+): State => ({
+  ...state,
+  profiles: state.profiles.map((profile) =>
+    profile.id === profileId ? { ...profile, titlebarApps: entries } : profile
+  ),
+});
+
+/**
+ * The profile's list with the app last; a stored value that is no list is
+ * replaced by the app alone. Nothing when the profile is unknown, the app is
+ * not one a list shows, or it shows already.
+ */
+export const addTitlebarApp = (
+  state: State,
+  profileId: string,
+  appId: string
+): State | undefined => {
+  if (
+    !state.profiles.some((profile) => profile.id === profileId) ||
+    !isTitlebarAppId(appId) ||
+    titlebarApps(state, profileId).includes(appId)
+  ) {
+    return undefined;
+  }
+
+  const entries = stored(state, profileId);
+
+  return withEntries(state, profileId, [
+    ...(Array.isArray(entries) ? entries : []),
+    appId,
+  ]);
+};
+
+/**
+ * The profile's list without any entry of the app, every other kept in its
+ * order; nothing when the app does not show.
+ */
+export const removeTitlebarApp = (
+  state: State,
+  profileId: string,
+  appId: string
+): State | undefined => {
+  const entries = stored(state, profileId);
+
+  if (
+    !Array.isArray(entries) ||
+    !titlebarApps(state, profileId).includes(appId as TitlebarAppId)
+  ) {
+    return undefined;
+  }
+
+  return withEntries(
+    state,
+    profileId,
+    entries.filter((entry) => entry !== appId)
+  );
+};
+
+/**
+ * The profile's list with the app at `toIndex` of its shown apps, counted
+ * from 0, and the app's repeats dropped. The shown apps trade places among
+ * the indexes they held, so an entry that does not show stays at its index
+ * past the dropped repeats. Nothing when the app does not show, `toIndex`
+ * is out of range, or the app is there already and has no repeat.
+ */
+export const moveTitlebarApp = (
+  state: State,
+  profileId: string,
+  appId: string,
+  toIndex: number
+): State | undefined => {
+  const entries = stored(state, profileId);
+  const shown = titlebarApps(state, profileId);
+  const from = shown.indexOf(appId as TitlebarAppId);
+
+  if (
+    !Array.isArray(entries) ||
+    from === -1 ||
+    !Number.isInteger(toIndex) ||
+    toIndex < 0 ||
+    toIndex >= shown.length
+  ) {
+    return undefined;
+  }
+
+  const first = entries.indexOf(appId);
+  const kept = entries.filter(
+    (entry, index) => entry !== appId || index === first
+  );
+
+  if (from === toIndex && kept.length === entries.length) {
+    return undefined;
+  }
+
+  const order = shown
+    .toSpliced(from, 1)
+    .toSpliced(toIndex, 0, appId as TitlebarAppId);
+  const slots = shownIndexes(kept);
+
+  return withEntries(
+    state,
+    profileId,
+    kept.map((entry, index) => {
+      const slot = slots.indexOf(index);
+
+      return slot === -1 ? entry : order[slot];
+    })
+  );
+};

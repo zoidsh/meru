@@ -173,6 +173,7 @@ describe("the settings contract", () => {
       mail: { status: "ok", address: "work@example.org" },
       savedSearches: [],
       labelColors: [],
+      titlebarApps: [],
       overrides: { notificationSound: "bloom" },
     };
 
@@ -208,6 +209,7 @@ describe("the settings contract", () => {
         mail: { status: "notChecked", address: null },
         savedSearches: [],
         labelColors: [],
+        titlebarApps: [],
         overrides: {},
       },
     ]);
@@ -288,6 +290,7 @@ describe("the settings contract", () => {
           mail: { status: "ok", address: null },
           savedSearches,
           labelColors: [],
+          titlebarApps: [],
           overrides: {},
         },
       ]).success;
@@ -383,6 +386,8 @@ describe("the settings contract", () => {
       titlebarSavedSearches: false,
       titlebarDownloads: true,
       titlebarDoNotDisturb: false,
+      titlebarAppsDisplay: "collapsed",
+      titlebarAppsPlacement: "titlebar",
       dockIcon: false,
       tray: true,
       trayUnreadCount: true,

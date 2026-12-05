@@ -73,6 +73,11 @@ import {
   updatePages,
 } from "#core/tabs.ts";
 import type { OpenedTab, OpenHow, PageUpdate, TabKey } from "#core/tabs.ts";
+import {
+  addTitlebarApp,
+  moveTitlebarApp,
+  removeTitlebarApp,
+} from "#core/titlebar-apps.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 
 export interface ProfilesDeps {
@@ -262,6 +267,13 @@ export const createProfiles = ({
   const assertLabelColors = () => {
     if (!grants.labelColors) {
       throw new Error("Label colors need Meru Pro");
+    }
+  };
+
+  /** Throws while the run holds no Google app buttons, which stay stored. */
+  const assertTitlebarApps = () => {
+    if (!grants.workspaceApps) {
+      throw new Error("Google app buttons need Meru Pro");
     }
   };
 
@@ -593,6 +605,25 @@ export const createProfiles = ({
         assertLabelColors();
 
         return commit(removeLabelColor(state, profileId, labelColorId));
+      }),
+    addTitlebarApp: (profileId: string, appId: string) =>
+      exclusive(() => {
+        assertTitlebarApps();
+
+        return commit(addTitlebarApp(state, profileId, appId));
+      }),
+    removeTitlebarApp: (profileId: string, appId: string) =>
+      exclusive(() => {
+        assertTitlebarApps();
+
+        return commit(removeTitlebarApp(state, profileId, appId));
+      }),
+    /** To a place among the profile's shown apps, counted from 0. */
+    moveTitlebarApp: (profileId: string, appId: string, toIndex: number) =>
+      exclusive(() => {
+        assertTitlebarApps();
+
+        return commit(moveTitlebarApp(state, profileId, appId, toIndex));
       }),
     /**
      * Bookmarks the page in the profile, or removes its bookmark; says

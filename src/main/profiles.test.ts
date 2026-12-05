@@ -499,6 +499,78 @@ describe("label colors without Meru Pro", () => {
   });
 });
 
+/** `two` with the first profile's Google app buttons stored as `list`. */
+const listed = (list: unknown): State => ({
+  ...two,
+  profiles: two.profiles.map((profile) =>
+    profile.id === "a" ? { ...profile, titlebarApps: list } : profile
+  ),
+});
+
+describe("Google app buttons", () => {
+  it("writes each add, move and remove, keeping Gmail and ids it does not know where they are, and writes nothing that changes nothing", async () => {
+    const { profiles, saved } = setup({
+      initial: listed(["calendar", "chat", "gmail"]),
+    });
+
+    const results = [
+      await profiles.addTitlebarApp("a", "drive"),
+      await profiles.addTitlebarApp("a", "drive"),
+      await profiles.moveTitlebarApp("a", "drive", 0),
+      await profiles.removeTitlebarApp("a", "calendar"),
+      await profiles.removeTitlebarApp("a", "gmail"),
+      await profiles.addTitlebarApp("b", "meet"),
+    ];
+
+    expect([
+      results,
+      saved.map((state) =>
+        state.profiles.map((profile) => profile.titlebarApps)
+      ),
+    ]).toStrictEqual([
+      [true, false, true, true, false, true],
+      [
+        [["calendar", "chat", "gmail", "drive"], undefined],
+        [["drive", "chat", "gmail", "calendar"], undefined],
+        [["drive", "chat", "gmail"], undefined],
+        [["drive", "chat", "gmail"], ["meet"]],
+      ],
+    ]);
+  });
+
+  it("lists none without Meru Pro, changes none, writes each stored list back as found, and brings them back with a license", async () => {
+    const stored = listed(["calendar", "chat"]);
+    const { profiles, saved, heard, license } = setupGated(
+      stored,
+      "workspaceApps"
+    );
+
+    const read = profiles.get().profiles.map((profile) => profile.titlebarApps);
+    const changed = await Promise.allSettled([
+      profiles.addTitlebarApp("a", "drive"),
+      profiles.moveTitlebarApp("a", "calendar", 0),
+      profiles.removeTitlebarApp("a", "calendar"),
+    ]);
+
+    await profiles.select("a");
+    license();
+
+    expect([
+      read,
+      changed.map((result) => result.status),
+      saved.map((state) => state.profiles.map((p) => p.titlebarApps)),
+      profiles.get().profiles.map((profile) => profile.titlebarApps),
+      heard.length,
+    ]).toStrictEqual([
+      [[], undefined],
+      ["rejected", "rejected", "rejected"],
+      [[["calendar", "chat"], undefined]],
+      [["calendar", "chat"], undefined],
+      2,
+    ]);
+  });
+});
+
 describe("saved searches without Meru Pro", () => {
   const withSearches: State = {
     ...two,

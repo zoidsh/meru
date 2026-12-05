@@ -35,9 +35,9 @@ export const stateGrants = (
 });
 
 /**
- * What a profile's splits, bookmarks, saved searches or label colors read as while
- * hidden, in their key's place, so the stored ones go back where they were
- * found.
+ * What a profile's splits, bookmarks, saved searches, label colors or Google
+ * app buttons read as while hidden, in their key's place, so the stored ones
+ * go back where they were found.
  */
 const HIDDEN: never[] = Object.freeze([]) as never[];
 
@@ -56,9 +56,9 @@ const gmailOf = (profile: Profile): Tab => {
 
 /**
  * Each profile as `grants` let a run use it: without `workspaceApps` its
- * Gmail tab alone, selected; without that or `splitView` no split; without
- * `bookmarks` none, without `savedSearches` no saved search, and without
- * `labelColors` no label color.
+ * Gmail tab alone, selected, and no Google app button; without that or
+ * `splitView` no split; without `bookmarks` none, without `savedSearches`
+ * no saved search, and without `labelColors` no label color.
  */
 const profileView = (profile: Profile, grants: StateGrants): Profile => {
   let view = profile;
@@ -67,6 +67,10 @@ const profileView = (profile: Profile, grants: StateGrants): Profile => {
     const gmail = gmailOf(profile);
 
     view = { ...view, tabs: [gmail], selectedTabId: gmail.id };
+
+    if (Object.hasOwn(view, "titlebarApps")) {
+      view = { ...view, titlebarApps: HIDDEN };
+    }
   }
 
   if (
@@ -102,9 +106,9 @@ const withChangesOf = (stored: Tab, changed: Tab): Tab => {
  * The profile after `next`, a change made to `profileView` of `stored`,
  * with what the view left out as `stored` holds it: its tabs but the Gmail
  * tab, which takes the change but keeps where its window was stored, the
- * selection, the splits, the bookmarks, the saved searches and the label
- * colors. A Gmail tab
- * the view made for a profile with none is never written.
+ * selection, the splits, the bookmarks, the saved searches, the label
+ * colors and the Google app buttons. A Gmail tab the view made for a
+ * profile with none is never written.
  */
 const profileAfterView = (
   stored: Profile,
@@ -144,6 +148,10 @@ const profileAfterView = (
 
   if (written.labelColors === HIDDEN) {
     written = { ...written, labelColors: stored.labelColors };
+  }
+
+  if (written.titlebarApps === HIDDEN) {
+    written = { ...written, titlebarApps: stored.titlebarApps };
   }
 
   return written;

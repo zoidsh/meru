@@ -34,6 +34,7 @@ import {
   isDisabled,
 } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
+import { titlebarApps } from "#core/titlebar-apps.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
 import type { AboutPage } from "./about-page.ts";
@@ -81,6 +82,9 @@ export interface SettingsContractDeps {
     | "addLabelColor"
     | "updateLabelColor"
     | "removeLabelColor"
+    | "addTitlebarApp"
+    | "removeTitlebarApp"
+    | "moveTitlebarApp"
     | "setEnabled"
   > & {
     get: () => State;
@@ -453,6 +457,18 @@ export const settingsHandlers = ({
       assertLabelColor(profiles, profileId, labelColorId);
       await profiles.removeLabelColor(profileId, labelColorId);
     },
+    addTitlebarApp: async ({ profileId, appId }) => {
+      assertListed(profiles, profileId);
+      await profiles.addTitlebarApp(profileId, appId);
+    },
+    removeTitlebarApp: async ({ profileId, appId }) => {
+      assertListed(profiles, profileId);
+      await profiles.removeTitlebarApp(profileId, appId);
+    },
+    moveTitlebarApp: async ({ profileId, appId, toIndex }) => {
+      assertListed(profiles, profileId);
+      await profiles.moveTitlebarApp(profileId, appId, toIndex);
+    },
     setProfileEnabled: async ({ profileId, enabled }) => {
       assertListed(profiles, profileId);
 
@@ -658,6 +674,7 @@ export const readSettingsState = ({
       labelColors: labelColors(state, profile.id).map(
         ({ id, label, color, textColor }) => ({ id, label, color, textColor })
       ),
+      titlebarApps: titlebarApps(state, profile.id),
       overrides: Object.fromEntries(
         PAGE_OVERRIDABLE_KEYS.filter((key) =>
           overriding.get(key)?.includes(profile.id)

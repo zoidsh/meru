@@ -10,6 +10,7 @@ import { SETTINGS_SECTIONS } from "#core/settings-pages.ts";
 import { OVERRIDABLE_SETTING_KEYS, SETTINGS } from "#core/settings.ts";
 import type { OverridableSettingKey, SettingValue } from "#core/settings.ts";
 import { NOTIFICATION_SOUNDS } from "#core/sounds.ts";
+import { TITLEBAR_APP_IDS } from "#core/titlebar-apps.ts";
 import { UPDATE_STATUSES } from "#core/updates.ts";
 
 import type {
@@ -65,6 +66,8 @@ export const APPEARANCE_PAGE_KEYS = [
   "titlebarSavedSearches",
   "titlebarDownloads",
   "titlebarDoNotDisturb",
+  "titlebarAppsDisplay",
+  "titlebarAppsPlacement",
 ] as const;
 
 /**
@@ -228,6 +231,8 @@ const none = z.object({});
 const searchId = z.string().check(z.minLength(1));
 
 const labelColorId = z.string().check(z.minLength(1));
+
+const titlebarAppId = z.enum(TITLEBAR_APP_IDS);
 
 const page = z.object({
   section: z.enum(SETTINGS_SECTIONS),
@@ -399,6 +404,25 @@ export const SETTINGS_CALLS = {
   /** At once, asking nothing. */
   removeLabelColor: {
     request: z.object({ profileId, labelColorId }),
+    response: z.undefined(),
+  },
+  /** Adds a Google app last in a listed profile's Google app buttons. */
+  addTitlebarApp: {
+    request: z.object({ profileId, appId: titlebarAppId }),
+    response: z.undefined(),
+  },
+  /** Takes every entry of a Google app it shows out, asking nothing. */
+  removeTitlebarApp: {
+    request: z.object({ profileId, appId: titlebarAppId }),
+    response: z.undefined(),
+  },
+  /** To a place among the Google apps it shows, counted from 0. */
+  moveTitlebarApp: {
+    request: z.object({
+      profileId,
+      appId: titlebarAppId,
+      toIndex: z.int().check(z.gte(0)),
+    }),
     response: z.undefined(),
   },
   /**
@@ -659,6 +683,8 @@ export const SETTINGS_STATE = {
           textColor: z.enum(LABEL_TEXT_COLORS),
         })
       ),
+      /** Its Google app buttons that show, in their order. */
+      titlebarApps: z.array(titlebarAppId),
       overrides: pageOverrides,
     })
   ),

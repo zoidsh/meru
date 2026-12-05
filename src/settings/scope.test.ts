@@ -35,6 +35,7 @@ const profile = (
   mail: { status: "unknown", address: null },
   savedSearches: [],
   labelColors: [],
+  titlebarApps: [],
   overrides,
 });
 
@@ -88,6 +89,8 @@ const APP: PageSettings = {
   titlebarSavedSearches: true,
   titlebarDownloads: true,
   titlebarDoNotDisturb: true,
+  titlebarAppsDisplay: "auto",
+  titlebarAppsPlacement: "auto",
   dockIcon: true,
   tray: false,
   trayUnreadCount: true,

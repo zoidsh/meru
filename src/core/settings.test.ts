@@ -188,6 +188,33 @@ describe(readSetting, () => {
     ]);
   });
 
+  it("shows the Google app buttons on Auto in both by default, reads a choice the file holds, and reads one it cannot as Auto, keeping it in the file", () => {
+    const defaults = read({ version: 1 });
+    const chosen = read({
+      version: 1,
+      titlebarAppsDisplay: "expanded",
+      titlebarAppsPlacement: "sidebar",
+    });
+    const broken = read({
+      version: 1,
+      titlebarAppsDisplay: "grid",
+      titlebarAppsPlacement: 2,
+    });
+
+    expect([
+      ...[defaults, chosen, broken].map((settings) => [
+        readSetting(settings, "titlebarAppsDisplay", "darwin"),
+        readSetting(settings, "titlebarAppsPlacement", "darwin"),
+      ]),
+      [broken.titlebarAppsDisplay, broken.titlebarAppsPlacement],
+    ]).toStrictEqual([
+      ["auto", "auto"],
+      ["expanded", "sidebar"],
+      ["auto", "auto"],
+      ["grid", 2],
+    ]);
+  });
+
   it("shows notifications with the sender, subject and summary by default", () => {
     for (const key of [
       "notifications",

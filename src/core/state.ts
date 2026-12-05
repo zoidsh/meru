@@ -127,6 +127,8 @@ export interface Profile {
   labelColors?: unknown;
   /** The profile's bookmarks; read through `bookmarks`. */
   bookmarks?: unknown;
+  /** The Google apps that open with one click; read through `titlebarApps`. */
+  titlebarApps?: unknown;
   /** `true` while the profile is put to sleep; read through `isAsleep`. */
   asleep?: unknown;
   /** The name of one of the palette's colours; read through `profileColor`. */

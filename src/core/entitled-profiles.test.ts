@@ -25,6 +25,7 @@ import {
 } from "./state.ts";
 import type { State } from "./state.ts";
 import { openTab, updatePages } from "./tabs.ts";
+import { titlebarApps } from "./titlebar-apps.ts";
 
 const stored = (): State => {
   const decoded = decodeState({
@@ -451,6 +452,39 @@ describe(entitledView, () => {
     ]).toStrictEqual([
       [],
       ["c"],
+      renamedStored && JSON.stringify(encodeState(renamedStored)),
+    ]);
+  });
+
+  it("holds no Google app buttons without workspaceApps, and writes each profile's back as found, in its place", () => {
+    const grants = { ...ALL, workspaceApps: false };
+    const list = ["calendar", "chat", "gmail", "drive"];
+    const decoded = decodeState({
+      version: 1,
+      profiles: [
+        { id: "a", name: "A", titlebarApps: list },
+        { id: "b", name: "B", titlebarApps: "not a list" },
+        { id: "c", name: "C" },
+      ],
+      selectedProfileId: "a",
+    });
+
+    if (decoded.kind !== "read") {
+      throw new Error("The fixture does not decode");
+    }
+
+    const state = decoded.value;
+    const view = entitledView(state, grants);
+    const next = renameProfile(view, "a", "Mine");
+    const renamedStored = renameProfile(state, "a", "Mine");
+
+    expect([
+      ["a", "b", "c"].map((id) => titlebarApps(view, id)),
+      titlebarApps(entitledView(state, ALL), "a"),
+      next && JSON.stringify(encodeState(storedAfterView(state, grants, next))),
+    ]).toStrictEqual([
+      [[], [], []],
+      ["calendar", "drive"],
       renamedStored && JSON.stringify(encodeState(renamedStored)),
     ]);
   });

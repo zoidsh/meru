@@ -704,6 +704,7 @@ describe("the Settings window's profile calls", () => {
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
+        titlebarApps: [],
         overrides: {},
       },
       {
@@ -1678,6 +1679,8 @@ describe("the Settings window's Appearance page", () => {
       titlebarSavedSearches: true,
       titlebarDownloads: true,
       titlebarDoNotDisturb: true,
+      titlebarAppsDisplay: "auto",
+      titlebarAppsPlacement: "auto",
     });
     app.dispose();
   });
@@ -1951,6 +1954,7 @@ describe(readSettingsState, () => {
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
+        titlebarApps: [],
         overrides: {},
       },
     ]);
@@ -1979,6 +1983,7 @@ describe(readSettingsState, () => {
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
+        titlebarApps: [],
         overrides: {},
       },
       {
@@ -1993,6 +1998,7 @@ describe(readSettingsState, () => {
         mail: { status: "unknown", address: null },
         savedSearches: [],
         labelColors: [],
+        titlebarApps: [],
         overrides: { notificationSound: "bloom" },
       },
     ]);
@@ -2397,6 +2403,112 @@ describe("the Settings window's label colors", () => {
       "No label color of home has the id gone",
       "No listed profile has the id gone",
       "done",
+      [],
+    ]);
+    app.dispose();
+  });
+});
+
+const withTitlebarApps = (titlebarApps: unknown): State => {
+  const state = stateOf("Home", "Work");
+
+  return {
+    ...state,
+    profiles: state.profiles.map((profile) =>
+      profile.id === "home" ? { ...profile, titlebarApps } : profile
+    ),
+  };
+};
+
+describe("the Settings window's Google app buttons", () => {
+  it("adds, moves and removes a profile's apps, and sends those that show, in order", async () => {
+    const app = setup(withTitlebarApps(["drive", "chat", "gmail", "drive"]));
+    const sent = () =>
+      app.read().profiles.map((profile) => profile.titlebarApps);
+    const before = sent();
+
+    await app.handlers.addTitlebarApp({ profileId: "home", appId: "meet" });
+    await app.handlers.addTitlebarApp({ profileId: "home", appId: "calendar" });
+
+    const added = sent();
+
+    await app.handlers.moveTitlebarApp({
+      profileId: "home",
+      appId: "calendar",
+      toIndex: 0,
+    });
+
+    const moved = sent();
+
+    await app.handlers.removeTitlebarApp({ profileId: "home", appId: "drive" });
+    await app.handlers.addTitlebarApp({ profileId: "work", appId: "docs" });
+
+    expect([before, added, moved, sent()]).toStrictEqual([
+      [["drive"], []],
+      [["drive", "meet", "calendar"], []],
+      [["calendar", "drive", "meet"], []],
+      [["calendar", "meet"], ["docs"]],
+    ]);
+    app.dispose();
+  });
+
+  it("refuses an unlisted profile", async () => {
+    const app = setup(withTitlebarApps(["drive"]));
+
+    await expect(
+      app.handlers.addTitlebarApp({ profileId: "gone", appId: "docs" })
+    ).rejects.toThrow("No listed profile has the id gone");
+    app.dispose();
+  });
+
+  it("sends none on the free version and refuses every change, with Display and Placement read as stored and unwritten", async () => {
+    const app = setup(
+      withTitlebarApps(["drive"]),
+      {
+        version: 1,
+        titlebarAppsDisplay: "expanded",
+        titlebarAppsPlacement: "sidebar",
+      },
+      "darwin",
+      ["en"],
+      true
+    );
+
+    expect([
+      app.read().profiles.map((profile) => profile.titlebarApps),
+      await refusal(
+        app.handlers.addTitlebarApp({ profileId: "home", appId: "docs" })
+      ),
+      await refusal(
+        app.handlers.removeTitlebarApp({ profileId: "home", appId: "drive" })
+      ),
+      await refusal(
+        app.handlers.moveTitlebarApp({
+          profileId: "home",
+          appId: "drive",
+          toIndex: 0,
+        })
+      ),
+      await refusal(
+        app.handlers.update({ key: "titlebarAppsDisplay", value: "auto" })
+      ),
+      await refusal(
+        app.handlers.update({ key: "titlebarAppsPlacement", value: "auto" })
+      ),
+      app.read().settings.titlebarAppsDisplay,
+      app.read().settings.titlebarAppsPlacement,
+      app.read().proRequired.includes("workspaceApps"),
+      app.saved,
+    ]).toStrictEqual([
+      [[]],
+      "Google app buttons need Meru Pro",
+      "Google app buttons need Meru Pro",
+      "Google app buttons need Meru Pro",
+      expect.stringContaining("Meru Pro"),
+      expect.stringContaining("Meru Pro"),
+      "expanded",
+      "sidebar",
+      true,
       [],
     ]);
     app.dispose();

@@ -63,6 +63,24 @@ export const THEMES = ["system", "light", "dark"] as const;
 
 export type ThemeChoice = (typeof THEMES)[number];
 
+/** How a profile's Google app buttons show in the title bar, the default first. */
+export const TITLEBAR_APPS_DISPLAYS = [
+  "auto",
+  "collapsed",
+  "expanded",
+] as const;
+
+export type TitlebarAppsDisplay = (typeof TITLEBAR_APPS_DISPLAYS)[number];
+
+/** Where a profile's Google app buttons sit, the default first. */
+export const TITLEBAR_APPS_PLACEMENTS = [
+  "auto",
+  "sidebar",
+  "titlebar",
+] as const;
+
+export type TitlebarAppsPlacement = (typeof TITLEBAR_APPS_PLACEMENTS)[number];
+
 /** Which tabs sleep once idle, the default first. */
 export const SLEEP_IDLE_TABS = ["unpinned", "chosen", "all"] as const;
 
@@ -309,6 +327,24 @@ export const SETTINGS = {
   titlebarDoNotDisturb: setting<boolean>({
     schema: z.boolean(),
     default: true,
+  }),
+  /**
+   * Whether the title bar shows a button for each of the profile's Google
+   * app buttons or one button opening them all, `auto` the buttons for up to
+   * three: v3's `workspaceApps.launcherDisplay`.
+   */
+  titlebarAppsDisplay: setting<TitlebarAppsDisplay>({
+    schema: z.enum(TITLEBAR_APPS_DISPLAYS),
+    default: "auto",
+  }),
+  /**
+   * Whether the profile's Google app buttons sit in the title bar or at the
+   * sidebar's foot, `auto` the sidebar while it shows: v3's
+   * `workspaceApps.launcherAndBookmarksPlacement`.
+   */
+  titlebarAppsPlacement: setting<TitlebarAppsPlacement>({
+    schema: z.enum(TITLEBAR_APPS_PLACEMENTS),
+    default: "auto",
   }),
   /**
    * The tray or menu bar icon. Off on macOS, where the Dock already shows the

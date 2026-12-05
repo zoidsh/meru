@@ -18,6 +18,7 @@ const profile = (
   mail: { status: "unknown", address: null },
   savedSearches: [],
   labelColors: [],
+  titlebarApps: [],
   overrides,
 });
 

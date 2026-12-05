@@ -147,6 +147,26 @@ describe(entitledSetting, () => {
     ]).toStrictEqual(["tabs", "windows", false, false, false]);
   });
 
+  it("reads the Google app buttons' Display and Placement as stored without Meru Pro, writing neither", () => {
+    expect([
+      entitledSetting("titlebarAppsDisplay", "expanded", free),
+      entitledSetting("titlebarAppsPlacement", "sidebar", free),
+      settingCapability("titlebarAppsDisplay"),
+      settingCapability("titlebarAppsPlacement"),
+      settingWritable("titlebarAppsDisplay", free),
+      settingWritable("titlebarAppsPlacement", free),
+      settingWritable("titlebarAppsPlacement", pro),
+    ]).toStrictEqual([
+      "expanded",
+      "sidebar",
+      "workspaceApps",
+      "workspaceApps",
+      false,
+      false,
+      true,
+    ]);
+  });
+
   it("applies none of Gmail's page settings without Meru Pro but the inbox footer's hide, which was never Pro", () => {
     expect(
       gmailFeatures((feature) => entitledSetting(feature, true, free))
