@@ -3,10 +3,10 @@ import path from "node:path";
 import { noop } from "es-toolkit";
 
 import type { App } from "#core/apps.ts";
+import { senderIconsStylesheet } from "#core/gmail-stylesheets.ts";
 import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-views.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import type { Log } from "#core/log.ts";
-import { senderIconsStylesheet } from "#core/sender-icons.ts";
 import { gmailOwnWindow, profilePartition } from "#core/state.ts";
 import { findTab } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";

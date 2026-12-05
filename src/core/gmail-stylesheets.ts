@@ -1,4 +1,5 @@
 import { CLIPPED_FRAME_NAME, CLIPPED_FRAME_SHOWN } from "./clipped-messages.ts";
+import { cssString } from "./css-string.ts";
 import { DARK } from "./gmail-dark.ts";
 import {
   COMPOSE_SURFACE,
@@ -11,6 +12,7 @@ import {
 } from "./gmail-hooks.ts";
 import { BODY, GMAIL_FEATURES } from "./gmail-views.ts";
 import type { GmailFeature, HookName } from "./gmail-views.ts";
+import { isSenderDomain, isSenderIconUrl } from "./sender-icons.ts";
 
 /**
  * One rule of a feature's stylesheet: one per anchor of its hook, taking each
@@ -295,3 +297,28 @@ export const popOutAutoDarkStylesheet = () =>
       );
     }),
   ].join("\n");
+
+/**
+ * The stylesheet that draws each domain's icon before the first sender of
+ * every row of Gmail's list from that domain, in the room the feature's own
+ * rule keeps. A domain or an icon that is not as main writes them is left
+ * out, and the domain is a CSS string, so nothing can end the selector.
+ */
+export const senderIconsStylesheet = (icons: ReadonlyMap<string, string>) => {
+  const hook = findHook("sender");
+  const rules: string[] = [];
+
+  for (const [domain, url] of icons) {
+    if (!isSenderDomain(domain) || !isSenderIconUrl(url)) {
+      continue;
+    }
+
+    for (const anchor of hook.anchors) {
+      rules.push(
+        `${guardedSelector(hook, anchor)}[email$=${cssString(`@${domain}`)} i]::before { background-image: url("${url}") !important; }`
+      );
+    }
+  }
+
+  return rules.join("\n");
+};

@@ -1,6 +1,3 @@
-import { cssString } from "./css-string.ts";
-import { findHook, guardedSelector } from "./gmail-hooks.ts";
-
 /** Google's favicon service, which main asks with nothing of the account. */
 export const SENDER_ICON_SERVICE = "https://www.google.com/s2/favicons";
 
@@ -80,28 +77,3 @@ const DATA_URL =
 /** Whether `url` is an icon as main writes one, which no quote or bracket can be in. */
 export const isSenderIconUrl = (value: unknown): value is string =>
   typeof value === "string" && DATA_URL.test(value);
-
-/**
- * The stylesheet that draws each domain's icon before the first sender of
- * every row of Gmail's list from that domain, in the room the feature's own
- * rule keeps. A domain or an icon that is not as main writes them is left
- * out, and the domain is a CSS string, so nothing can end the selector.
- */
-export const senderIconsStylesheet = (icons: ReadonlyMap<string, string>) => {
-  const hook = findHook("sender");
-  const rules: string[] = [];
-
-  for (const [domain, url] of icons) {
-    if (!isSenderDomain(domain) || !isSenderIconUrl(url)) {
-      continue;
-    }
-
-    for (const anchor of hook.anchors) {
-      rules.push(
-        `${guardedSelector(hook, anchor)}[email$=${cssString(`@${domain}`)} i]::before { background-image: url("${url}") !important; }`
-      );
-    }
-  }
-
-  return rules.join("\n");
-};

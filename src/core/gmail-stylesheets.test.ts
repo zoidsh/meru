@@ -1,3 +1,4 @@
+import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
 import { HOOK_GUARD, findHook, guardedSelector } from "./gmail-hooks.ts";
@@ -5,8 +6,51 @@ import {
   FEATURE_RULES,
   featureStylesheet,
   gmailStylesheets,
+  senderIconsStylesheet,
 } from "./gmail-stylesheets.ts";
 import { GMAIL_FEATURES } from "./gmail-views.ts";
+
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+const GIF = "data:image/gif;base64,R0lGODlh";
+
+/** Gmail's list as its live page draws a row's senders, cut to what the hook reads. */
+const row = (id: string, ...addresses: string[]) =>
+  `<tr role="row" id="${id}"><td><div class="yW">${addresses
+    .map(
+      (address) =>
+        `<span class="bA4"><span class="yP" email="${address}">Name</span></span>`
+    )
+    .join(", ")}<span class="bx0">3</span></div></td></tr>`;
+
+/**
+ * A row whose senders share one `.bA4`, as Gmail also draws them, a span with
+ * no address between each.
+ */
+const sharedRow = (id: string, ...addresses: string[]) =>
+  `<tr role="row" id="${id}"><td><div class="yW"><span class="bA4">${addresses
+    .map((address) => `<span class="yP" email="${address}">Name</span>`)
+    .join('<span class="yP">, </span>')}</span></div></td></tr>`;
+
+const list = (...rows: string[]) =>
+  parseHTML(
+    `<html><body><div gh="tl"><table><tbody>${rows.join("")}</tbody></table></div></body></html>`
+  ).document;
+
+/** The rows whose icon a stylesheet's rule draws, by the sender each rule takes. */
+const drawn = (
+  document: ReturnType<typeof parseHTML>["document"],
+  stylesheet: string
+) =>
+  stylesheet
+    .split("\n")
+    .filter((rule) => rule !== "")
+    .flatMap((rule) => {
+      const selector = rule.slice(0, rule.indexOf("::before {"));
+
+      return [...document.querySelectorAll(selector)].map(
+        (sender) => sender.closest("tr")?.id
+      );
+    });
 
 describe("the feature rules", () => {
   it("name hooks the registry holds, with anchors of theirs", () => {
@@ -81,5 +125,77 @@ describe(gmailStylesheets, () => {
     for (const feature of GMAIL_FEATURES) {
       expect(sheets[feature]).toBe(featureStylesheet(feature));
     }
+  });
+});
+
+describe(senderIconsStylesheet, () => {
+  it("draws a domain's icon before the first sender of each of its rows alone, its domain's case aside", () => {
+    const document = list(
+      row("a1", "ada@example.com"),
+      row("a2", "GRACE@EXAMPLE.COM", "linus@other.example"),
+      row("b", "linus@other.example", "ada@example.com"),
+      row("c", "ada@sub.example.com"),
+      row("d", "ada@notexample.com"),
+      sharedRow("e", "linus@other.example", "ada@example.com")
+    );
+    const stylesheet = senderIconsStylesheet(
+      new Map([
+        ["example.com", PNG],
+        ["other.example", GIF],
+      ])
+    );
+
+    expect(drawn(document, stylesheet)).toStrictEqual(["a1", "a2", "b", "e"]);
+    expect(stylesheet).toContain(`url("${PNG}")`);
+    expect(stylesheet).toContain(`url("${GIF}")`);
+  });
+
+  it("is empty for no icon, and leaves out a hostile domain or icon whole", () => {
+    expect(senderIconsStylesheet(new Map())).toBe("");
+    expect(
+      senderIconsStylesheet(
+        new Map([
+          ['example.com"] *, body', PNG],
+          ["example.com) } body { color: red } x(", PNG],
+          ["example.org", 'data:image/png;base64,AA") } body { color: red'],
+          ["example.org", "data:image/svg+xml;base64,PHN2Zz4="],
+        ])
+      )
+    ).toBe("");
+  });
+
+  it("selects through the hook's guard, outside Gmail's list nothing", () => {
+    const outside = parseHTML(
+      `<html><body><table>${row("x", "ada@example.com")}</table></body></html>`
+    ).document;
+
+    expect(
+      drawn(outside, senderIconsStylesheet(new Map([["example.com", PNG]])))
+    ).toStrictEqual([]);
+  });
+
+  it("is one rule per domain, each on the hook's guarded anchor", () => {
+    const [anchor] = findHook("sender").anchors;
+    const stylesheet = senderIconsStylesheet(new Map([["example.com", PNG]]));
+
+    expect(stylesheet).toBe(
+      `${guardedSelector(findHook("sender"), anchor ?? "")}[email$="\\40 example.com" i]::before { background-image: url("${PNG}") !important; }`
+    );
+  });
+});
+
+describe("the feature's own rule", () => {
+  it("keeps room before every row's first sender, whether or not it has an icon", () => {
+    const document = list(
+      row("a", "ada@example.com"),
+      row("b", "linus@other.example", "ada@example.com"),
+      sharedRow("c", "linus@other.example", "ada@example.com"),
+      // A row that is only a draft: Gmail's label, with no address.
+      `<tr role="row" id="d"><td><div class="yW"><span class="bA4"><span class="yP boq">Draft</span></span></div></td></tr>`
+    );
+
+    expect(drawn(document, featureStylesheet("showSenderIcons"))).toStrictEqual(
+      ["a", "b", "c", "d"]
+    );
   });
 });
