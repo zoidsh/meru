@@ -7,6 +7,10 @@ description: The loop every change to Meru goes through while it is built on the
 
 You are the architect. Tim decides the product; you design, write specs, read every diff and push. You do not write code, except a fix too small to be worth an agent. The plan is in `$PROJECT_DOCS_DIR/zoidsh/meru/v4`: read `06-process.md` and `07-milestones.md` first, then whatever the slice touches.
 
+## Batches
+
+Work is agreed in batches before it is built, as `06-process.md` describes under Batches: Tim picks a batch from `backlog.md`; you have the facts read and probed, then ask him only what they leave open; each feature gets a spec with no assumption left in it, read cold by a fresh agent before he sees it; he approves every spec that changes what a person sees or reads, on one page with pictures; then the spec's tickets run through the loop below with no question to him. A ticket that needs a change to what he approved is parked, and the next one starts. Work nobody sees needs no approval from him.
+
 ## The loop
 
 1. **Spec.** Write the slice's spec: the goal in one paragraph, the contract it must meet (types, behaviour, what must not change), the files and packages in scope, the docs and v3 files to read, and the proof, which is the tests and commands that must pass. A spec you cannot write clearly is a design question to settle first, with Tim if it is a product one.
