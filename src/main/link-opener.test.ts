@@ -19,6 +19,8 @@ const setup = (
 ) => {
   const asked: LinkQuestion[] = [];
   const opened: string[] = [];
+  /** What each open told the browser of coming forward. */
+  const activations: (boolean | undefined)[] = [];
   const copied: string[] = [];
   const saved: Settings[] = [];
   let answer: LinkAnswer = { choice: "open", trust: false };
@@ -58,8 +60,9 @@ const setup = (
       },
     },
     systemBrowser: {
-      open: (url) => {
+      open: (url, options) => {
         opened.push(url);
+        activations.push(options?.activate);
 
         return Promise.resolve();
       },
@@ -74,6 +77,7 @@ const setup = (
     trustedSites,
     asked,
     opened,
+    activations,
     copied,
     saved,
     settings,
@@ -256,6 +260,43 @@ describe(createLinkOpener, () => {
       1,
       [LINK],
     ]);
+  });
+});
+
+describe("the link opener asked not to bring the browser forward", () => {
+  it("asks as before and passes it on with the link once Open Link is chosen", async () => {
+    const { opener, asked, opened, activations } = setup();
+
+    await opener.open(LINK, { activate: false });
+    await opener.open("https://example.net/");
+
+    expect([asked.length, opened, activations]).toStrictEqual([
+      2,
+      [LINK, "https://example.net/"],
+      [false, undefined],
+    ]);
+  });
+
+  it("passes it on without asking for a trusted site", async () => {
+    const { opener, asked, activations } = setup({
+      version: 1,
+      trustedSites: ["https://example.org"],
+    });
+
+    await opener.open(LINK, { activate: false });
+
+    expect([asked, activations]).toStrictEqual([[], [false]]);
+  });
+
+  it("opens nothing on Cancel, or while Meru is the default browser, showing the guard's alert", async () => {
+    const { opener, system, opened, answer } = setup();
+
+    answer({ choice: "cancel", trust: false });
+    await opener.open(LINK, { activate: false });
+    system.isDefault = true;
+    await opener.open(LINK, { activate: false });
+
+    expect([system.asked.length, opened]).toStrictEqual([1, []]);
   });
 });
 

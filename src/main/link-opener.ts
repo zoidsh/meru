@@ -53,7 +53,8 @@ const question = (url: string, site: string | undefined): LinkQuestion => ({
  * as Ask before opening links says, unless its site is trusted. Meru's own
  * links, such as a tab's Open in Browser, go to the browser directly. While
  * Meru is the default browser nothing is asked: the guard's alert says why
- * the link stays.
+ * the link stays. `activate` reaches the browser as given, once any
+ * question is answered.
  */
 export const createLinkOpener = ({
   settings,
@@ -72,7 +73,7 @@ export const createLinkOpener = ({
   clipboard: Clipboard;
   log: Log;
 }): SystemBrowser => ({
-  open: async (url) => {
+  open: async (url, options) => {
     if (await defaultBrowser.holds(url)) {
       return;
     }
@@ -105,6 +106,6 @@ export const createLinkOpener = ({
       }
     }
 
-    await systemBrowser.open(url);
+    await systemBrowser.open(url, options);
   },
 });

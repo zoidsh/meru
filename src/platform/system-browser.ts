@@ -1,11 +1,19 @@
 import { shell } from "electron";
 
+export interface SystemBrowserOptions {
+  /**
+   * Whether the browser comes forward, `true` unless said otherwise. Only
+   * macOS can open a URL without it.
+   */
+  activate?: boolean;
+}
+
 export interface SystemBrowser {
-  open: (url: string) => Promise<void>;
+  open: (url: string, options?: SystemBrowserOptions) => Promise<void>;
 }
 
 export const createSystemBrowser = (): SystemBrowser => ({
-  open: (url) => shell.openExternal(url),
+  open: (url, options) => shell.openExternal(url, options),
 });
 
 /**
