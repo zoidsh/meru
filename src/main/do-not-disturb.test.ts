@@ -7,7 +7,11 @@ import type { State } from "#core/state.ts";
 
 import { COMMANDS } from "./commands.ts";
 import type { CommandContext } from "./commands.ts";
-import { createDoNotDisturb, doNotDisturbItems } from "./do-not-disturb.ts";
+import {
+  DO_NOT_DISTURB_CHECK_MS,
+  createDoNotDisturb,
+  doNotDisturbItems,
+} from "./do-not-disturb.ts";
 import { createProfiles } from "./profiles.ts";
 import { shellState } from "./shell-handlers.ts";
 
@@ -162,6 +166,94 @@ describe(createDoNotDisturb, () => {
     expect(profiles.get().doNotDisturb).toStrictEqual({
       until: START + 5 * MINUTE - 1 + 15 * MINUTE,
     });
+    doNotDisturb.dispose();
+  });
+
+  it("switches itself off, saved, within a minute of the clock set forward past its end", async () => {
+    const { profiles, doNotDisturb, saved } = setup();
+
+    await doNotDisturb.switchOn(duration("1h"));
+    vi.setSystemTime(START + 61 * MINUTE);
+
+    expect(profiles.get().doNotDisturb).toStrictEqual({
+      until: START + 60 * MINUTE,
+    });
+
+    await vi.advanceTimersByTimeAsync(DO_NOT_DISTURB_CHECK_MS);
+
+    expect(profiles.get()).not.toHaveProperty("doNotDisturb");
+    expect(saved.at(-1)).not.toHaveProperty("doNotDisturb");
+    doNotDisturb.dispose();
+  });
+
+  it("holds until the same instant after the clock is set back, checking each minute meanwhile", async () => {
+    const { profiles, doNotDisturb } = setup();
+
+    await doNotDisturb.switchOn(duration("1h"));
+    vi.setSystemTime(START - 60 * MINUTE);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+
+    expect(profiles.get().doNotDisturb).toStrictEqual({
+      until: START + 60 * MINUTE,
+    });
+    expect(vi.getTimerCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+
+    expect(profiles.get()).not.toHaveProperty("doNotDisturb");
+    expect(vi.getTimerCount()).toBe(0);
+    doNotDisturb.dispose();
+  });
+
+  it("never ends early across the minutes before its end, writing nothing", async () => {
+    const { profiles, doNotDisturb, saved } = setup();
+
+    await doNotDisturb.switchOn(duration("15m"));
+
+    const writes = saved.length;
+
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+
+    expect(profiles.get().doNotDisturb).toStrictEqual({
+      until: START + 15 * MINUTE,
+    });
+    expect(saved).toHaveLength(writes);
+    doNotDisturb.dispose();
+  });
+
+  it("keeps a switch the person makes as a minute's check comes", async () => {
+    const { profiles, doNotDisturb, holdSaves } = setup();
+
+    await doNotDisturb.switchOn(duration("1h"));
+    await vi.advanceTimersByTimeAsync(DO_NOT_DISTURB_CHECK_MS - 1);
+
+    const release = holdSaves();
+    const switching = doNotDisturb.switchOn(duration("untilOff"));
+
+    await vi.advanceTimersByTimeAsync(1);
+    release();
+    await switching;
+    await vi.advanceTimersByTimeAsync(2 * 60 * MINUTE);
+
+    expect(profiles.get().doNotDisturb).toStrictEqual({ until: null });
+    doNotDisturb.dispose();
+  });
+
+  it("sets no timer while off, ended or until turned off", async () => {
+    const { doNotDisturb } = setup({
+      ...one,
+      doNotDisturb: { until: START - MINUTE },
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+
+    await doNotDisturb.switchOn(duration("untilOff"));
+
+    expect(vi.getTimerCount()).toBe(0);
+
+    await doNotDisturb.switchOff();
+
+    expect(vi.getTimerCount()).toBe(0);
     doNotDisturb.dispose();
   });
 

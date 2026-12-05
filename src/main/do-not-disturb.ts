@@ -16,8 +16,12 @@ import { doNotDisturbCommandId, isCommandAvailable } from "./commands.ts";
 import type { Command, CommandContext } from "./commands.ts";
 import type { Profiles } from "./profiles.ts";
 
-/** The longest `setTimeout` waits before it fires at once instead. */
-const LONGEST_TIMER = 2_147_483_647;
+/**
+ * The longest the timer waits before reading the clock again, since
+ * `setTimeout` follows elapsed time and a clock set forward past the end
+ * would otherwise show it on until the whole wait ran out.
+ */
+export const DO_NOT_DISTURB_CHECK_MS = 60_000;
 
 export interface DoNotDisturbDeps {
   profiles: Pick<
@@ -30,9 +34,10 @@ export interface DoNotDisturbDeps {
 
 /**
  * Do Not Disturb, kept in the state so a restart keeps it. Whether it holds
- * is read from its end at every decision; the timer at its end only switches
- * it off, so the menu and the shell's button follow. One that ended while
- * Meru was closed reads as off and goes with the next write.
+ * is read from its end at every decision; the timer, at its end or each
+ * minute, whichever is sooner, only switches it off, so the menu and the
+ * shell's button follow. One that ended while Meru was closed reads as off
+ * and goes with the next write.
  */
 export const createDoNotDisturb = ({
   profiles,
@@ -85,9 +90,14 @@ export const createDoNotDisturb = ({
     timer = setTimeout(
       () => {
         timer = undefined;
-        void forgetIfEnded();
+
+        if (until <= now().getTime()) {
+          void forgetIfEnded();
+        } else {
+          arm(profiles.get());
+        }
       },
-      Math.min(until - now().getTime(), LONGEST_TIMER)
+      Math.min(until - now().getTime(), DO_NOT_DISTURB_CHECK_MS)
     );
   };
 
