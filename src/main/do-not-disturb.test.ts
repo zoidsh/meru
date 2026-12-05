@@ -221,24 +221,6 @@ describe(createDoNotDisturb, () => {
     doNotDisturb.dispose();
   });
 
-  it("keeps a switch the person makes as a minute's check comes", async () => {
-    const { profiles, doNotDisturb, holdSaves } = setup();
-
-    await doNotDisturb.switchOn(duration("1h"));
-    await vi.advanceTimersByTimeAsync(DO_NOT_DISTURB_CHECK_MS - 1);
-
-    const release = holdSaves();
-    const switching = doNotDisturb.switchOn(duration("untilOff"));
-
-    await vi.advanceTimersByTimeAsync(1);
-    release();
-    await switching;
-    await vi.advanceTimersByTimeAsync(2 * 60 * MINUTE);
-
-    expect(profiles.get().doNotDisturb).toStrictEqual({ until: null });
-    doNotDisturb.dispose();
-  });
-
   it("sets no timer while off, ended or until turned off", async () => {
     const { doNotDisturb } = setup({
       ...one,

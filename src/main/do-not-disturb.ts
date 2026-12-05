@@ -90,12 +90,7 @@ export const createDoNotDisturb = ({
     timer = setTimeout(
       () => {
         timer = undefined;
-
-        if (until <= now().getTime()) {
-          void forgetIfEnded();
-        } else {
-          arm(profiles.get());
-        }
+        void forgetIfEnded();
       },
       Math.min(until - now().getTime(), DO_NOT_DISTURB_CHECK_MS)
     );
