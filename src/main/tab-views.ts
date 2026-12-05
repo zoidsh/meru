@@ -896,15 +896,10 @@ export const createTabViews = ({
     }
   };
 
-  /**
-   * A tab opened in the background loads as its view is made, hidden; one
-   * in its own window loads as it is placed there.
-   */
-  const openBehind = (next: ViewPlan, created: ReadonlySet<string>) => {
-    const windows = new Set(next.windows.map(tabKey));
-
+  /** A tab opened in the background loads as its view is made, hidden. */
+  const openBehind = (created: ReadonlySet<string>) => {
     for (const key of behind) {
-      if (created.has(key) && !shownKeys.has(key) && !windows.has(key)) {
+      if (created.has(key)) {
         dispatch(key, { kind: "open" });
       }
     }
@@ -1019,7 +1014,7 @@ export const createTabViews = ({
     }
 
     openPanes(created);
-    openBehind(next, created);
+    openBehind(created);
 
     const windowsChanged = placeWindows(next, created);
 
