@@ -172,9 +172,10 @@ interface TabView {
   retry: ReturnType<typeof setTimeout> | undefined;
   /**
    * Whether the view's first load has ended, after which Chromium slows its
-   * timers while hidden. Until then it loads at full speed, since Open at
-   * Launch loads every profile's but the selected one's hidden, and the next
-   * profile's turn waits on it.
+   * timers while hidden. Until then its timers run faster while hidden,
+   * though far slower than shown, and its page reads itself as visible. Open
+   * at Launch loads every profile's but the selected one's hidden, and the
+   * next profile's turn waits on them.
    */
   throttled: boolean;
   /** What the page is called now, once it has said since its document began. */
