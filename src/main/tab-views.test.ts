@@ -1094,6 +1094,147 @@ describe(createTabViews, () => {
     expect(window.opened).toStrictEqual([]);
   });
 
+  it("opens a tab in the background with its view made and loading at once, hidden, while Gmail stays in front, and shows it as loaded once selected", async () => {
+    const window = await setup();
+    const drive = APPS.find((app) => app.id === "drive") as App;
+    const link = "https://drive.google.com/drive/my-drive";
+    const gmail = window.viewOf("persist:a");
+
+    await window.tabs.open(
+      "a",
+      drive,
+      link,
+      undefined,
+      undefined,
+      "background"
+    );
+
+    const [profile] = window.profiles.get().profiles;
+    const opened = { profileId: "a", tabId: "new-1" };
+    const view = window.viewOf("persist:a", 1);
+
+    expect([
+      profile && knownTabs(profile).map((tab) => tab.id),
+      profile?.selectedTabId,
+      window.live(),
+      window.tabs.status(opened),
+      view?.options.backgroundThrottling,
+      gmail?.focuses,
+    ]).toStrictEqual([
+      ["gmail", "c1", "new-1"],
+      "gmail",
+      [
+        ["persist:a", GMAIL, true],
+        ["persist:a", link, false],
+      ],
+      { kind: "loading" },
+      false,
+      0,
+    ]);
+
+    window.emit(view, { kind: "loaded" });
+    await window.tabs.select(opened);
+
+    expect([window.live(), view?.loaded]).toStrictEqual([
+      [
+        ["persist:a", GMAIL, false],
+        ["persist:a", link, true],
+      ],
+      [link],
+    ]);
+  });
+
+  it("sends a single-instance app's tab with no page a link in the background, loading it at once, hidden and unselected, whether never loaded or asleep", async () => {
+    const window = await setup({
+      state: {
+        ...initial,
+        profiles: [
+          {
+            ...newProfile("a", "Default"),
+            tabs: [
+              {
+                ...gmailTab(),
+                url: `${GMAIL}/#inbox/kept`,
+                openAtLaunch: false,
+              },
+              { id: "c1", app: "calendar", url: CALENDAR, title: "Week" },
+            ],
+            selectedTabId: "c1",
+          },
+        ],
+      },
+    });
+    const gmailApp = APPS.find((app) => app.id === "gmail") as App;
+    const gmail = { profileId: "a", tabId: "gmail" };
+    const first = `${GMAIL}/#inbox/abc`;
+    const second = `${GMAIL}/#inbox/def`;
+
+    await window.tabs.open(
+      "a",
+      gmailApp,
+      first,
+      undefined,
+      undefined,
+      "background"
+    );
+
+    const neverLoaded = [
+      window.profiles.get().profiles[0]?.selectedTabId,
+      window.live(),
+    ];
+
+    window.tabs.sleep(gmail);
+    await window.tabs.open(
+      "a",
+      gmailApp,
+      second,
+      undefined,
+      undefined,
+      "background"
+    );
+
+    expect([
+      neverLoaded,
+      window.profiles.get().profiles[0]?.selectedTabId,
+      window.live(),
+    ]).toStrictEqual([
+      [
+        "c1",
+        [
+          ["persist:a", CALENDAR, true],
+          ["persist:a", first, false],
+        ],
+      ],
+      "c1",
+      [
+        ["persist:a", CALENDAR, true],
+        ["persist:a", second, false],
+      ],
+    ]);
+  });
+
+  it("starts a tab asked for in a window of its own there, loading, the main window's front kept", async () => {
+    const window = await setup();
+    const drive = APPS.find((app) => app.id === "drive") as App;
+    const link = "https://drive.google.com/drive/my-drive";
+
+    await window.tabs.open("a", drive, link, undefined, undefined, "window");
+
+    expect([
+      window.profiles.get().profiles[0]?.selectedTabId,
+      window.windowEvents,
+      window.viewOf("persist:a", 1)?.host,
+      window.viewOf("persist:a", 1)?.loaded,
+      window.tabs.status({ profileId: "a", tabId: "new-1" }),
+    ]).toStrictEqual([
+      "gmail",
+      ["open a/new-1", "moved a/new-1"],
+      2,
+      [link],
+      { kind: "loading" },
+    ]);
+  });
+
   it("lets Gmail's own pop-outs open as windows", async () => {
     const window = await setup();
     const { onWindowOpen } = window.viewOf("persist:a")?.options ?? {};

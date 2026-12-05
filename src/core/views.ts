@@ -101,20 +101,23 @@ export const onScreen = (
 
 /**
  * A tab gets its view when it is first on screen, or opened as its profile's
- * Open at Launch tabs are, and keeps it, hidden, while another is on screen,
- * until it is closed or put to sleep, or its profile is removed or put to
- * sleep: a sleeping profile has no view at all. `existing` is the keys of
- * the tabs that have a view now, `launched` the profiles whose Open
- * at Launch tabs were opened this session, `sleeping` the tabs put to
- * sleep, which stay without a view even on screen, and `waiting` whether
- * Open at Launch tabs opened before are still loading.
+ * Open at Launch tabs are, or opened in the background, and keeps it,
+ * hidden, while another is on screen, until it is closed or put to sleep,
+ * or its profile is removed or put to sleep: a sleeping profile has no view
+ * at all. `existing` is the keys of the tabs that have a view now,
+ * `launched` the profiles whose Open at Launch tabs were opened this
+ * session, `sleeping` the tabs put to sleep, which stay without a view even
+ * on screen, `waiting` whether Open at Launch tabs opened before are still
+ * loading, and `background` the tabs being opened in the background, which
+ * load now without showing.
  */
 export const planViews = (
   state: State,
   existing: readonly string[],
   launched: ReadonlySet<string>,
   sleeping: ReadonlySet<string> = new Set(),
-  waiting = false
+  waiting = false,
+  background: ReadonlySet<string> = new Set()
 ): ViewPlan => {
   const { front, shown, panes } = onScreen(state);
   const next = nextLaunch(state, launched, waiting);
@@ -134,9 +137,12 @@ export const planViews = (
       : []
   );
   const kept = new Set([
-    ...[...existing, ...opening.map(tabKey), ...shown.map(tabKey)].filter(
-      (key) => !sleeping.has(key)
-    ),
+    ...[
+      ...existing,
+      ...opening.map(tabKey),
+      ...shown.map(tabKey),
+      ...background,
+    ].filter((key) => !sleeping.has(key)),
     ...windows.map(tabKey),
   ]);
 

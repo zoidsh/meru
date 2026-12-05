@@ -81,20 +81,24 @@ const openedAfter = (name: string) =>
   );
 
 describe(startsInOwnWindow, () => {
-  it("sends a new tab to a window of its own only under New window, for any app but Gmail, not asked for as a split", () => {
+  it("sends a new tab to a window of its own under New window, for any app but Gmail, or when asked for one, never as a split", () => {
     const table = [
-      ["calendar", false, "windows", true],
-      ["drive", false, "windows", true],
-      ["calendar", false, "tabs", false],
-      ["gmail", false, "windows", false],
-      ["calendar", true, "windows", false],
+      ["calendar", false, "windows", "foreground", true],
+      ["drive", false, "windows", "background", true],
+      ["calendar", false, "tabs", "foreground", false],
+      ["calendar", false, "tabs", "background", false],
+      ["gmail", false, "windows", "foreground", false],
+      ["calendar", true, "windows", "foreground", false],
+      ["calendar", false, "tabs", "window", true],
+      ["gmail", false, "windows", "window", true],
+      ["calendar", true, "tabs", "window", false],
     ] as const;
 
     expect(
-      table.map(([appId, split, openAppsIn]) =>
-        startsInOwnWindow({ app: app(appId), split, openAppsIn })
+      table.map(([appId, split, openAppsIn, how]) =>
+        startsInOwnWindow({ app: app(appId), split, openAppsIn, how })
       )
-    ).toStrictEqual(table.map((row) => row[3]));
+    ).toStrictEqual(table.map((row) => row[4]));
   });
 });
 
@@ -172,6 +176,159 @@ describe("openTab under New window", () => {
       tabs: [tab("c1", "calendar"), tab("d1", "drive")],
       singleInstance: true,
     });
+
+    expect([next?.tabId, next?.ownWindow, ids(next?.state)]).toStrictEqual([
+      "d1",
+      undefined,
+      [["gmail", "c1", "d1"], "d1"],
+    ]);
+    expect(tabsOf(next?.state)?.tabs[2]).not.toHaveProperty("ownWindow");
+  });
+});
+
+/** Calendar and Docs side by side, Docs' pane focused. */
+const sideBySide = () =>
+  splitTab(
+    state([tab("c1", "calendar"), tab("o1", "docs")], "c1"),
+    { profileId: "p", tabId: "o1" },
+    "row"
+  ) as State;
+
+const inBackground = (
+  from: State,
+  appId: string,
+  options: { openAppsIn?: "tabs" | "windows"; singleInstance?: boolean } = {}
+) =>
+  openTab(
+    from,
+    "p",
+    { ...app(appId), ...(options.singleInstance && { singleInstance: true }) },
+    `https://${appId}.google.com/new`,
+    () => "new",
+    undefined,
+    undefined,
+    options.openAppsIn ?? "tabs",
+    "background"
+  );
+
+const inWindow = (
+  from: State,
+  appId: string,
+  openAppsIn: "tabs" | "windows" = "tabs",
+  singleInstance = false
+) =>
+  openTab(
+    from,
+    "p",
+    { ...app(appId), ...(singleInstance && { singleInstance: true }) },
+    `https://${appId}.google.com/new`,
+    () => "new",
+    undefined,
+    undefined,
+    openAppsIn,
+    "window"
+  );
+
+describe("openTab in the background", () => {
+  it("appends the tab, leaving the selection, the splits and the focused pane as they were", () => {
+    const before = sideBySide();
+    const next = inBackground(before, "drive");
+    const profile = tabsOf(next?.state);
+
+    expect([next?.tabId, next?.ownWindow, ids(next?.state)]).toStrictEqual([
+      "new",
+      undefined,
+      [["gmail", "c1", "o1", "new"], "o1"],
+    ]);
+    expect(profile?.splits).toStrictEqual(tabsOf(before)?.splits);
+    expect(profile?.tabs[3]).toStrictEqual({
+      id: "new",
+      app: "drive",
+      url: "https://drive.google.com/new",
+      title: "",
+    });
+  });
+
+  it("goes after the last tab even when the selected one is earlier", () => {
+    const next = inBackground(
+      state([tab("c1", "calendar"), tab("d1", "drive")], "c1"),
+      "calendar"
+    );
+
+    expect(ids(next?.state)).toStrictEqual([
+      ["gmail", "c1", "d1", "new"],
+      "c1",
+    ]);
+  });
+
+  it("sends a single-instance app's tab the URL and leaves it unselected", () => {
+    const next = inBackground(
+      state([tab("c1", "calendar"), tab("d1", "drive")], "c1"),
+      "drive",
+      { singleInstance: true }
+    );
+
+    expect([next?.tabId, ids(next?.state)]).toStrictEqual([
+      "d1",
+      [["gmail", "c1", "d1"], "c1"],
+    ]);
+    expect(tabsOf(next?.state)?.tabs[2]?.url).toBe(
+      "https://drive.google.com/new"
+    );
+  });
+
+  it("opens in a window of its own under New window, as a plain open does there", () => {
+    const next = inBackground(state([tab("c1", "calendar")], "c1"), "drive", {
+      openAppsIn: "windows",
+    });
+
+    expect([next?.ownWindow, ids(next?.state)]).toStrictEqual([
+      true,
+      [["gmail", "c1", "new"], "c1"],
+    ]);
+  });
+});
+
+describe("openTab asked for a window", () => {
+  it("starts the tab in a window of its own under Tabs, the main window's selection kept", () => {
+    const next = inWindow(state([tab("c1", "calendar")], "c1"), "drive");
+
+    expect([
+      next?.ownWindow,
+      ids(next?.state),
+      tabsOf(next?.state)?.tabs[2]?.ownWindow,
+    ]).toStrictEqual([true, [["gmail", "c1", "new"], "c1"], true]);
+  });
+
+  it("starts Gmail, opened again after it was closed, in a window of its own", () => {
+    const next = inWindow(
+      {
+        ...state([]),
+        profiles: [
+          {
+            ...newProfile("p", "Default"),
+            tabs: [tab("c1", "calendar")],
+            selectedTabId: "c1",
+          },
+        ],
+      },
+      "gmail",
+      "windows"
+    );
+
+    expect([next?.ownWindow, ids(next?.state)]).toStrictEqual([
+      true,
+      [["c1", "gmail"], "c1"],
+    ]);
+  });
+
+  it("sends a single-instance app's existing tab the URL and selects it, as a plain open, opening no window", () => {
+    const next = inWindow(
+      state([tab("c1", "calendar"), tab("d1", "drive")], "c1"),
+      "drive",
+      "tabs",
+      true
+    );
 
     expect([next?.tabId, next?.ownWindow, ids(next?.state)]).toStrictEqual([
       "d1",

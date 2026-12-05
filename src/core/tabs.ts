@@ -71,27 +71,39 @@ export const newTabId = (app: App, newId: () => string) =>
   app.id === "gmail" ? GMAIL_TAB_ID : newId();
 
 /**
+ * How a tab is asked to open: selected, as a plain click opens it; in the
+ * background, unselected, the profile's selection and panes left as they
+ * were; or in a window of its own, whatever Open Google apps in says.
+ */
+export type OpenHow = "foreground" | "background" | "window";
+
+/**
  * Whether a new tab starts in a window of its own, as Move to New Window
- * would put it: under New window, for the profile it opens in, any app but
- * Gmail, unless it was asked for as a split. A new tab is never pinned.
+ * would put it: asked for so, or under New window, for the profile it opens
+ * in, any app but Gmail; never when asked for as a split. A new tab is never
+ * pinned.
  */
 export const startsInOwnWindow = ({
   app,
   split,
   openAppsIn,
+  how = "foreground",
 }: {
   app: App;
   split: boolean;
   openAppsIn: OpenAppsIn;
-}) => openAppsIn === "windows" && app.id !== "gmail" && !split;
+  how?: OpenHow;
+}) =>
+  !split &&
+  (how === "window" || (openAppsIn === "windows" && app.id !== "gmail"));
 
 /**
- * Opens `url` as a tab of `app` in the profile, selected: appended, or put
- * right after the tab `after` names, or for a single-instance app with a tab
- * already, that tab, given the URL. With `split`, it goes in a new pane that
- * way of the focused one, as Split right and Split down put it. A new tab
- * `startsInOwnWindow` sends to a window of its own leaves the main window's
- * selection as it was.
+ * Opens `url` as a tab of `app` in the profile, selected unless `how` asks
+ * for the background: appended, or put right after the tab `after` names,
+ * or for a single-instance app with a tab already, that tab, given the URL.
+ * With `split`, it goes in a new pane that way of the focused one, as Split
+ * right and Split down put it. A new tab `startsInOwnWindow` sends to a
+ * window of its own leaves the main window's selection as it was.
  */
 export const openTab = (
   state: State,
@@ -101,8 +113,10 @@ export const openTab = (
   newId: () => string,
   after?: string,
   split?: PaneDirection,
-  openAppsIn: OpenAppsIn = "tabs"
+  openAppsIn: OpenAppsIn = "tabs",
+  how: OpenHow = "foreground"
 ): OpenedTab | undefined => {
+  const background = how === "background";
   let opened: Omit<OpenedTab, "state"> | undefined;
 
   const openInProfile = (profile: Profile): Profile | undefined => {
@@ -119,9 +133,10 @@ export const openTab = (
           tab === existing ? { ...tab, url } : tab
         ),
         // One in its own window opens the URL there.
-        selectedTabId: inOwnWindow(existing)
-          ? profile.selectedTabId
-          : existing.id,
+        selectedTabId:
+          inOwnWindow(existing) || background
+            ? profile.selectedTabId
+            : existing.id,
       };
     }
 
@@ -129,6 +144,7 @@ export const openTab = (
       app,
       split: split !== undefined,
       openAppsIn,
+      how,
     });
     const tab: Tab = {
       id: newTabId(app, newId),
@@ -150,7 +166,7 @@ export const openTab = (
     return {
       ...profile,
       tabs: profile.tabs.toSpliced(at, 0, tab),
-      selectedTabId: ownWindow ? profile.selectedTabId : tab.id,
+      selectedTabId: ownWindow || background ? profile.selectedTabId : tab.id,
     };
   };
 

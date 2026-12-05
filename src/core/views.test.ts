@@ -55,6 +55,32 @@ const plan = (
   planViews(current, existing, new Set(launched), new Set(sleeping), waiting);
 
 describe(planViews, () => {
+  it("gives a tab opened in the background its view at once, hidden, the front kept, and keeps it once it has one", () => {
+    const opened = planViews(
+      state,
+      ["a/gmail", "a/a1"],
+      new Set(["a"]),
+      new Set(),
+      true,
+      new Set(["a/a3"])
+    );
+    const after = plan(state, keys(opened.views), ["a"]);
+
+    expect([
+      keys(opened.views),
+      opened.front,
+      keys(opened.shown),
+      keys(opened.opening),
+      keys(after.views),
+    ]).toStrictEqual([
+      ["a/gmail", "a/a1", "a/a3"],
+      { profileId: "a", tabId: "a1" },
+      ["a/a1"],
+      [],
+      ["a/gmail", "a/a1", "a/a3"],
+    ]);
+  });
+
   it("at first gives the selected tab a view and opens the selected profile's Open at Launch tabs alone", () => {
     const first = plan(state);
 

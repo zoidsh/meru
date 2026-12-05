@@ -8,7 +8,7 @@ import type { PaneDirection } from "#core/pane-tree.ts";
 import { splitFits, splitTarget } from "#core/split.ts";
 import { knownTabs, selectedProfile } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
-import type { TabKey } from "#core/tabs.ts";
+import type { OpenHow, TabKey } from "#core/tabs.ts";
 import type { Size } from "#core/window-bounds.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
@@ -27,15 +27,17 @@ export interface OpenAppDeps {
   state: () => State;
   overlays: Pick<Overlays, "open" | "close" | "current">;
   /**
-   * Opens `url` as a tab of `app` in the profile, selected, with `split` in
-   * a new pane that way of the focused one.
+   * Opens `url` as a tab of `app` in the profile, selected unless `how` asks
+   * for the background or a window, with `split` in a new pane that way of
+   * the focused one.
    */
   openTab: (
     profileId: string,
     app: App,
     url: string,
     after?: string,
-    split?: PaneDirection
+    split?: PaneDirection,
+    how?: OpenHow
   ) => Promise<unknown>;
   /** Puts a tab the profile has in a new pane that way of the focused one. */
   splitTab: (key: TabKey, direction: PaneDirection) => Promise<unknown>;
@@ -87,9 +89,10 @@ export const createOpenApp = ({
     return open?.kind === "open-app" ? open : undefined;
   };
 
-  const openInSystemBrowser = async (url: string) => {
+  const openInSystemBrowser = async (url: string, how: OpenHow) => {
     try {
-      await systemBrowser.open(url);
+      // A background open leaves the browser behind too, where macOS can.
+      await systemBrowser.open(url, { activate: how !== "background" });
     } catch (error) {
       log("system-browser-open-failed", { code: scrub.code(error) });
     }
@@ -99,14 +102,31 @@ export const createOpenApp = ({
    * Sends `url` to the default browser if a new tab of `app` may not open in
    * Meru for the profile.
    */
-  const leaves = (profileId: string, app: App, url: string) => {
+  const leaves = (
+    profileId: string,
+    app: App,
+    url: string,
+    how: OpenHow = "foreground"
+  ) => {
     if (opensInMeru(app, profileId)) {
       return false;
     }
 
-    void openInSystemBrowser(url);
+    void openInSystemBrowser(url, how);
 
     return true;
+  };
+
+  /**
+   * Opens the app's home for the profile as `how` asks, always as a new tab
+   * unless the app is single-instance, or in the default browser where the
+   * profile sends the app there. Whether a tab starts in a window of its
+   * own is `openTab`'s to decide.
+   */
+  const openHome = async (profileId: string, app: App, how: OpenHow) => {
+    if (!leaves(profileId, app, app.home, how)) {
+      await openTab(profileId, app, app.home, undefined, undefined, how);
+    }
   };
 
   const fits = (profile: Profile, direction: PaneDirection) => {
@@ -152,6 +172,7 @@ export const createOpenApp = ({
 
   return {
     isOpen: () => current() !== undefined,
+    openHome,
     /** Opens it over the selected profile, replacing any other, or closes it. */
     setOpen: (open: boolean) => {
       if (open) {
@@ -213,10 +234,7 @@ export const createOpenApp = ({
       }
 
       overlays.close();
-
-      if (!leaves(profile.id, app, app.home)) {
-        await openTab(open.profileId, app, app.home);
-      }
+      await openHome(open.profileId, app, "foreground");
     },
     /** Opens a bookmark the open launcher lists, and closes it. */
     chooseBookmark: async (id: string) => {

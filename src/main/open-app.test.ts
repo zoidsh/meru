@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { APPS } from "#core/apps.ts";
+import type { App } from "#core/apps.ts";
 import { bookmarks } from "#core/bookmarks.ts";
 import { silentLog } from "#core/log.fake.ts";
 import type { Overlay } from "#core/overlay.ts";
+import type { OpenAppsIn } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
-import type { State } from "#core/state.ts";
+import type { State, Tab } from "#core/state.ts";
 import type { Size } from "#core/window-bounds.ts";
 
 import { createOpenApp } from "./open-app.ts";
+import { createProfiles } from "./profiles.ts";
 
 const two: State = {
   version: 1,
@@ -428,5 +431,186 @@ describe(createOpenApp, () => {
       bookmarks(closed.state(), "a").map(({ id }) => id),
       closed.events,
     ]).toStrictEqual([true, ["w", "s"], [], ["w", "p", "s"], []]);
+  });
+});
+
+describe("opening an app's home as asked", () => {
+  const calendar = APPS.find(({ id }) => id === "calendar") as App;
+
+  /** Profile `b`, Calendar in front. */
+  const onCalendar: State = {
+    ...two,
+    profiles: [
+      newProfile("a", "Default"),
+      {
+        ...newProfile("b", "Work"),
+        tabs: [
+          gmailTab(),
+          { id: "c1", app: "calendar", url: WEEK, title: "Week" },
+        ],
+        selectedTabId: "c1",
+      },
+    ],
+  };
+
+  /** Over the real profiles service, which decides where a tab starts. */
+  const run = (
+    openAppsIn: OpenAppsIn = "tabs",
+    inBrowser: readonly string[] = []
+  ) => {
+    let ids = 0;
+    const open: Overlay | undefined = undefined;
+    const pages: Partial<Record<string, string>> = {};
+    const browser: unknown[] = [];
+    const profiles = createProfiles({
+      initial: onCalendar,
+      save: () => Promise.resolve(),
+      newId: () => "unused",
+      profileName: (n) => `Profile ${n}`,
+      clearSession: () => Promise.resolve(),
+      now: () => 0,
+      log: silentLog,
+      openAppsIn: () => openAppsIn,
+    });
+    const openApp = createOpenApp({
+      apps: APPS,
+      opensInMeru: (app) => !inBrowser.includes(app.id),
+      systemBrowser: {
+        open: (url, options) => {
+          browser.push([url, options]);
+
+          return Promise.resolve();
+        },
+      },
+      state: profiles.get,
+      overlays: {
+        open: () => false,
+        close: () => false,
+        current: () => open,
+      },
+      openTab: (profileId, app, url, after, split, how) => {
+        ids += 1;
+
+        return profiles.openTab(
+          profileId,
+          app,
+          url,
+          `new-${ids}`,
+          after,
+          split,
+          how
+        );
+      },
+      splitTab: () => Promise.resolve(),
+      selectTab: () => Promise.resolve(),
+      showOwnWindow: () => false,
+      removeBookmark: () => Promise.resolve(),
+      pageUrl: (key) => pages[key.tabId],
+      pageSize: () => ({ width: 1000, height: 700 }),
+      log: silentLog,
+    });
+
+    /** Each tab of `b`, whether it is in its own window, and the selected one. */
+    const tabs = () => {
+      const [, profile] = profiles.get().profiles;
+
+      return [
+        profile?.tabs.map((tab) => [
+          (tab as Tab).id,
+          (tab as Tab).ownWindow ?? false,
+        ]),
+        profile?.selectedTabId,
+      ];
+    };
+
+    return { openApp, browser, tabs };
+  };
+
+  it("opens a plain open as New tab does, a new tab beside one of the same app, selected", async () => {
+    const { openApp, tabs } = run();
+
+    await openApp.openHome("b", calendar, "foreground");
+
+    expect(tabs()).toStrictEqual([
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["new-1", false],
+      ],
+      "new-1",
+    ]);
+  });
+
+  it("opens a background open after the last tab, leaving the selection as it was", async () => {
+    const { openApp, tabs, browser } = run();
+
+    await openApp.openHome("b", calendar, "background");
+
+    expect([tabs(), browser]).toStrictEqual([
+      [
+        [
+          ["gmail", false],
+          ["c1", false],
+          ["new-1", false],
+        ],
+        "c1",
+      ],
+      [],
+    ]);
+  });
+
+  it("starts a window request in a window of its own under Tabs", async () => {
+    const { openApp, tabs } = run("tabs");
+
+    await openApp.openHome("b", calendar, "window");
+
+    expect(tabs()).toStrictEqual([
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["new-1", true],
+      ],
+      "c1",
+    ]);
+  });
+
+  it("opens a background request under New window in a window of its own, as a plain open does there", async () => {
+    const { openApp, tabs } = run("windows");
+
+    await openApp.openHome("b", calendar, "background");
+    await openApp.openHome("b", calendar, "foreground");
+
+    expect(tabs()).toStrictEqual([
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["new-1", true],
+        ["new-2", true],
+      ],
+      "c1",
+    ]);
+  });
+
+  it("sends an app the profile sends out to the default browser, bringing the browser forward except in the background, opening no tab", async () => {
+    const { openApp, tabs, browser } = run("tabs", ["calendar"]);
+
+    await openApp.openHome("b", calendar, "foreground");
+    await openApp.openHome("b", calendar, "background");
+    await openApp.openHome("b", calendar, "window");
+
+    expect([browser, tabs()]).toStrictEqual([
+      [
+        [calendar.home, { activate: true }],
+        [calendar.home, { activate: false }],
+        [calendar.home, { activate: true }],
+      ],
+      [
+        [
+          ["gmail", false],
+          ["c1", false],
+        ],
+        "c1",
+      ],
+    ]);
   });
 });

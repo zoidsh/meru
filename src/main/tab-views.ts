@@ -23,7 +23,7 @@ import type { State } from "#core/state.ts";
 import { showsView, transition } from "#core/tab-machine.ts";
 import type { TabEffect, TabEvent, TabStatus } from "#core/tab-machine.ts";
 import { findTab, newTabId, tabKey } from "#core/tabs.ts";
-import type { OpenedTab, PageUpdate, TabKey } from "#core/tabs.ts";
+import type { OpenedTab, OpenHow, PageUpdate, TabKey } from "#core/tabs.ts";
 import { placeShown, planViews } from "#core/views.ts";
 import type { ViewPlan } from "#core/views.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
@@ -81,14 +81,18 @@ export interface TabViewsDeps {
   frame: () => ShellFrame;
   /** Where the narrow sidebar's width comes from. */
   platform: Platform;
-  /** Opens the tab, under `tabId` when it is a new one, after the tab `after` names. */
+  /**
+   * Opens the tab as `how` asks, under `tabId` when it is a new one, after
+   * the tab `after` names.
+   */
   openTab: (
     profileId: string,
     app: App,
     url: string,
     tabId: string,
     after?: string,
-    split?: PaneDirection
+    split?: PaneDirection,
+    how?: OpenHow
   ) => Promise<OpenedTab | undefined>;
   /** Makes the tab its profile's selected one. */
   selectTab: (key: TabKey) => Promise<unknown>;
@@ -242,6 +246,8 @@ export const createTabViews = ({
    * until woken. Not kept across launches.
    */
   const sleeping = new Set<string>();
+  /** The tabs being opened in the background, whose pages load at once, hidden. */
+  const behind = new Set<string>();
   let front: string | undefined;
   /** The tabs on screen and the split that places them, as last planned. */
   let onScreen: Pick<ViewPlan, "shown" | "panes"> = { shown: [] };
@@ -571,8 +577,8 @@ export const createTabViews = ({
 
   /**
    * The URL waits for the tab's next load. Committing the tab makes it the
-   * front one, whose first load takes the URL; a tab that was loaded already
-   * is sent to it after.
+   * front one, or in the background gives it a hidden view, whose first load
+   * takes the URL; a tab that was loaded already is sent to it after.
    */
   const openAsTab = async (
     profileId: string,
@@ -580,6 +586,7 @@ export const createTabViews = ({
     url: string,
     after?: string,
     split?: PaneDirection,
+    how: OpenHow = "foreground",
     from?: TabKey
   ) => {
     const profile = state().profiles.find(
@@ -600,8 +607,20 @@ export const createTabViews = ({
     // oxlint-disable-next-line no-use-before-define -- the link wakes the tab it opens in
     wake(key);
 
+    if (how === "background") {
+      behind.add(key);
+    }
+
     try {
-      const opened = await openTab(profileId, app, url, tabId, after, split);
+      const opened = await openTab(
+        profileId,
+        app,
+        url,
+        tabId,
+        after,
+        split,
+        how
+      );
 
       if (!opened) {
         pendingUrls.delete(key);
@@ -611,6 +630,9 @@ export const createTabViews = ({
     } catch (error) {
       pendingUrls.delete(key);
       log("tab-open-failed", { code: scrub.code(error) });
+    } finally {
+      // Committing the tab gave it its view, which it keeps from now on.
+      behind.delete(key);
     }
   };
 
@@ -621,7 +643,15 @@ export const createTabViews = ({
     systemBrowser,
     openerApp: (key) => findTab(state(), key)?.app ?? "",
     openAsTab: (from, app, url) =>
-      openAsTab(from.profileId, app, url, undefined, undefined, from),
+      openAsTab(
+        from.profileId,
+        app,
+        url,
+        undefined,
+        undefined,
+        undefined,
+        from
+      ),
     addProfile,
     log,
   });
@@ -797,19 +827,22 @@ export const createTabViews = ({
     }
 
     const waiting = launch.waiting();
-    const planned = planViews(
-      current,
-      [...tabs.keys()],
-      launch.launched,
-      sleeping,
-      waiting
-    );
+    const planOnce = () =>
+      planViews(
+        current,
+        [...tabs.keys()],
+        launch.launched,
+        sleeping,
+        waiting,
+        behind
+      );
+    const planned = planOnce();
     const selected = planned.front && tabKey(planned.front);
 
     return selected !== front &&
       selected !== undefined &&
       sleeping.delete(selected)
-      ? planViews(current, [...tabs.keys()], launch.launched, sleeping, waiting)
+      ? planOnce()
       : planned;
   };
 
@@ -858,6 +891,20 @@ export const createTabViews = ({
   const openPanes = (created: ReadonlySet<string>) => {
     for (const key of shownKeys) {
       if (key !== front && created.has(key)) {
+        dispatch(key, { kind: "open" });
+      }
+    }
+  };
+
+  /**
+   * A tab opened in the background loads as its view is made, hidden; one
+   * in its own window loads as it is placed there.
+   */
+  const openBehind = (next: ViewPlan, created: ReadonlySet<string>) => {
+    const windows = new Set(next.windows.map(tabKey));
+
+    for (const key of behind) {
+      if (created.has(key) && !shownKeys.has(key) && !windows.has(key)) {
         dispatch(key, { kind: "open" });
       }
     }
@@ -972,6 +1019,7 @@ export const createTabViews = ({
     }
 
     openPanes(created);
+    openBehind(next, created);
 
     const windowsChanged = placeWindows(next, created);
 
@@ -1086,9 +1134,10 @@ export const createTabViews = ({
       })();
     },
     /**
-     * Opens `url` as a tab of `app` in the profile, selected there, or sends
-     * a single-instance app's one tab to it, loading it in the view now or
-     * as the view is first made.
+     * Opens `url` as a tab of `app` in the profile, selected there unless
+     * `how` asks for the background, or sends a single-instance app's one
+     * tab to it, loading it in the view now or as the view is first made; in
+     * the background the view is made at once, hidden.
      */
     open: openAsTab,
     /** What the machine has to hear from the tab's controls. */

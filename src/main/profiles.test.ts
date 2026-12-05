@@ -5,7 +5,7 @@ import type { Capability } from "#core/entitlement.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { createInitialSettings } from "#core/settings.ts";
 import { decodeState, newProfile } from "#core/state.ts";
-import type { State } from "#core/state.ts";
+import type { State, Tab } from "#core/state.ts";
 
 import { createProfiles } from "./profiles.ts";
 import { createSettingsStore, openAppsInOf } from "./settings.ts";
@@ -856,6 +856,68 @@ describe("one profile alone, on the free version", () => {
 });
 
 describe("opening a tab under Open Google apps in", () => {
+  it("writes a background tab unselected and a window request in its own window under Tabs", async () => {
+    const saved: State[] = [];
+    const profiles = createProfiles({
+      initial: two,
+      save: (written) => {
+        saved.push(written);
+
+        return Promise.resolve();
+      },
+      newId: () => "unused",
+      profileName: (n) => `Profile ${n}`,
+      clearSession: () => Promise.resolve(),
+      now: () => 0,
+      log: silentLog,
+      openAppsIn: () => "tabs",
+    });
+    const calendar = APPS.find((app) => app.id === "calendar");
+
+    if (!calendar) {
+      throw new Error("The registry lacks Calendar");
+    }
+
+    const behind = await profiles.openTab(
+      "b",
+      calendar,
+      calendar.home,
+      "c1",
+      undefined,
+      undefined,
+      "background"
+    );
+    const apart = await profiles.openTab(
+      "b",
+      calendar,
+      calendar.home,
+      "c2",
+      undefined,
+      undefined,
+      "window"
+    );
+    const written = saved.at(-1)?.profiles[1];
+
+    expect([
+      behind?.ownWindow,
+      apart?.ownWindow,
+      written?.selectedTabId,
+      written?.tabs.map((tab) => [
+        (tab as Tab).id,
+        (tab as Tab).ownWindow ?? false,
+      ]),
+    ]).toStrictEqual([
+      undefined,
+      true,
+      "gmail",
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["c2", true],
+      ],
+    ]);
+  });
+
   it("reads the setting of the profile the tab opens in, at each open", async () => {
     const asked: string[] = [];
     let inWindows = new Set(["a"]);

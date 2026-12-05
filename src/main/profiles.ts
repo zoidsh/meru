@@ -72,7 +72,7 @@ import {
   splitTab,
   updatePages,
 } from "#core/tabs.ts";
-import type { OpenedTab, PageUpdate, TabKey } from "#core/tabs.ts";
+import type { OpenedTab, OpenHow, PageUpdate, TabKey } from "#core/tabs.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 
 export interface ProfilesDeps {
@@ -389,9 +389,10 @@ export const createProfiles = ({
     rename: (profileId: string, name: string) =>
       exclusive(() => commit(renameProfile(state, profileId, name))),
     /**
-     * Opens `url` as a tab of `app`, selected, or in a window of its own as
-     * `openAppsIn` says for the profile; a new tab gets `tabId`, and goes
-     * after the tab `after` names, if any.
+     * Opens `url` as a tab of `app`, selected unless `how` asks for the
+     * background, or in a window of its own as `how` or `openAppsIn` says
+     * for the profile; a new tab gets `tabId`, and goes after the tab
+     * `after` names, if any.
      */
     openTab: (
       profileId: string,
@@ -399,7 +400,8 @@ export const createProfiles = ({
       url: string,
       tabId: string,
       after?: string,
-      split?: PaneDirection
+      split?: PaneDirection,
+      how?: OpenHow
     ) =>
       exclusive(async (): Promise<OpenedTab | undefined> => {
         const profile = state.profiles.find(({ id }) => id === profileId);
@@ -424,7 +426,8 @@ export const createProfiles = ({
           () => tabId,
           after,
           split,
-          openAppsIn(profileId)
+          openAppsIn(profileId),
+          how
         );
 
         return opened && (await commit(opened.state)) ? opened : undefined;
