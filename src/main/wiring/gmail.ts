@@ -3,7 +3,7 @@ import path from "node:path";
 import { noop } from "es-toolkit";
 
 import type { App } from "#core/apps.ts";
-import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-hooks.ts";
+import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-views.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import type { Log } from "#core/log.ts";
 import { senderIconsStylesheet } from "#core/sender-icons.ts";

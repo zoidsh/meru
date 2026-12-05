@@ -8,7 +8,7 @@ import {
   settingWritable,
 } from "./entitled-settings.ts";
 import type { Capability } from "./entitlement.ts";
-import { gmailFeatures } from "./gmail-hooks.ts";
+import { gmailFeatures } from "./gmail-views.ts";
 import type { SettingKey } from "./settings.ts";
 
 const free = () => false;

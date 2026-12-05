@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { GMAIL_FEATURES } from "#core/gmail-hooks.ts";
-import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
+import { GMAIL_FEATURES } from "#core/gmail-views.ts";
+import type { GmailFeature, GmailFeatures } from "#core/gmail-views.ts";
 
 import { createFeatureSheets } from "./features.ts";
 import type { FeatureFrame } from "./features.ts";

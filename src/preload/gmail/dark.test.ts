@@ -2,18 +2,15 @@ import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
 import { isDarkBackground } from "#core/gmail-dark.ts";
-import {
-  findHook,
-  guardedSelector,
-  insertedFeatures,
-} from "#core/gmail-hooks.ts";
-import type { GmailFeatures, HookName } from "#core/gmail-hooks.ts";
+import { findHook, guardedSelector } from "#core/gmail-hooks.ts";
 import {
   AUTO_DARK_ROOT,
   FEATURE_RULES,
   featureStylesheet,
   popOutAutoDarkStylesheet,
 } from "#core/gmail-stylesheets.ts";
+import { insertedFeatures } from "#core/gmail-views.ts";
+import type { GmailFeatures, HookName } from "#core/gmail-views.ts";
 
 import { checkHealth } from "./health.ts";
 

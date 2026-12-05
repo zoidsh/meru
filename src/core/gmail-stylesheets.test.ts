@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  GMAIL_FEATURES,
-  HOOK_GUARD,
-  findHook,
-  guardedSelector,
-} from "./gmail-hooks.ts";
+import { HOOK_GUARD, findHook, guardedSelector } from "./gmail-hooks.ts";
 import {
   FEATURE_RULES,
   featureStylesheet,
   gmailStylesheets,
 } from "./gmail-stylesheets.ts";
+import { GMAIL_FEATURES } from "./gmail-views.ts";
 
 describe("the feature rules", () => {
   it("name hooks the registry holds, with anchors of theirs", () => {

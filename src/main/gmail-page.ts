@@ -9,8 +9,8 @@ import type {
 import { clippedLink } from "#core/clipped-messages.ts";
 import { opensCompose } from "#core/compose-window.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
-import { HOOK_NAMES } from "#core/gmail-hooks.ts";
 import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
+import { HOOK_NAMES } from "#core/gmail-views.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { SENDER_DOMAINS_MAX, isSenderDomain } from "#core/sender-icons.ts";

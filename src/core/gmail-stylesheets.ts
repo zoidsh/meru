@@ -1,17 +1,16 @@
 import { CLIPPED_FRAME_NAME, CLIPPED_FRAME_SHOWN } from "./clipped-messages.ts";
 import { DARK } from "./gmail-dark.ts";
 import {
-  BODY,
   COMPOSE_SURFACE,
   DARK_PAINT,
   DARK_TEXT,
-  GMAIL_FEATURES,
   HOLDER_GUARD,
   PANE_SURFACE,
   findHook,
   guardedSelector,
 } from "./gmail-hooks.ts";
-import type { GmailFeature, HookName } from "./gmail-hooks.ts";
+import { BODY, GMAIL_FEATURES } from "./gmail-views.ts";
+import type { GmailFeature, HookName } from "./gmail-views.ts";
 
 /**
  * One rule of a feature's stylesheet: one per anchor of its hook, taking each

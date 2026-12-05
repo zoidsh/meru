@@ -1,6 +1,6 @@
 import { isGmailSetup } from "#contract/gmail-channels.ts";
-import { GMAIL_FEATURES, insertedFeatures } from "#core/gmail-hooks.ts";
-import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
+import { GMAIL_FEATURES, insertedFeatures } from "#core/gmail-views.ts";
+import type { GmailFeature, GmailFeatures } from "#core/gmail-views.ts";
 
 /** What of `webFrame` the features' stylesheets need. */
 export interface FeatureFrame {

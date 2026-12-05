@@ -1,15 +1,15 @@
 // Apart from the schemas in gmail.ts, so Gmail's preload carries no zod.
 
-import { GMAIL_FEATURES } from "#core/gmail-hooks.ts";
+import { GMAIL_FEATURES } from "#core/gmail-views.ts";
 import type {
   GmailFeature,
   GmailFeatures,
   GmailView,
   HookName,
   HookStatus,
-} from "#core/gmail-hooks.ts";
+} from "#core/gmail-views.ts";
 
-export type { GmailFeatures } from "#core/gmail-hooks.ts";
+export type { GmailFeatures } from "#core/gmail-views.ts";
 
 export const GMAIL_CHANNELS = {
   /** Page to main: the handshake, with no payload. */

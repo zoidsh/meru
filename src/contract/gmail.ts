@@ -5,7 +5,7 @@ import {
   GMAIL_VIEWS,
   HOOK_NAMES,
   HOOK_STATUSES,
-} from "#core/gmail-hooks.ts";
+} from "#core/gmail-views.ts";
 
 export {
   GMAIL_CHANNELS,

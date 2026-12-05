@@ -8,7 +8,8 @@ import {
   PRINT_VIEW_MESSAGE,
   printViewUrl,
 } from "#core/clipped-messages.ts";
-import { BODY, MESSAGE, findHook } from "#core/gmail-hooks.ts";
+import { findHook } from "#core/gmail-hooks.ts";
+import { BODY, MESSAGE } from "#core/gmail-views.ts";
 
 import { hookMatches } from "./health.ts";
 

@@ -2,7 +2,7 @@ import type { ElectronApplication, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
 import type { GmailHealth } from "#contract/gmail.ts";
-import type { GmailFeature } from "#core/gmail-hooks.ts";
+import type { GmailFeature } from "#core/gmail-views.ts";
 
 import { expect, findPage, test, writeSettings } from "./lib/app.ts";
 import {

@@ -1,5 +1,6 @@
 import type { SentNotice } from "#contract/gmail-channels.ts";
-import { VIEW_ANCHORS, findHook, guardedSelector } from "#core/gmail-hooks.ts";
+import { findHook, guardedSelector } from "#core/gmail-hooks.ts";
+import { VIEW_ANCHORS } from "#core/gmail-views.ts";
 
 import { hookMatches } from "./health.ts";
 

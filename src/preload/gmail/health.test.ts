@@ -2,13 +2,13 @@ import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
 import {
-  GMAIL_FEATURES,
   findHook,
   guardedSelector,
   witnessSelector,
 } from "#core/gmail-hooks.ts";
-import type { HookName } from "#core/gmail-hooks.ts";
 import { FEATURE_RULES, featureStylesheet } from "#core/gmail-stylesheets.ts";
+import { GMAIL_FEATURES } from "#core/gmail-views.ts";
+import type { HookName } from "#core/gmail-views.ts";
 
 import { RECHECK_MS, checkHealth } from "./health.ts";
 
