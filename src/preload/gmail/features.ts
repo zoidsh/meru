@@ -23,30 +23,28 @@ export interface FeaturePage {
  */
 export const createFeatureSheets = (frame: FeatureFrame) => {
   const inserted = new Map<GmailFeature, string>();
-  let stylesheets: Record<GmailFeature, string> | undefined;
-  let switches: GmailFeatures | undefined;
+  /** The setup's sheets, and the switches once they come. */
+  let kept:
+    | { stylesheets: Record<GmailFeature, string>; switches?: GmailFeatures }
+    | undefined;
   let page: FeaturePage = { dark: false, cardsBroken: false };
 
-  const insert = (feature: GmailFeature, on: boolean) => {
-    const key = inserted.get(feature);
-
-    if (on && key === undefined && stylesheets) {
-      inserted.set(feature, frame.insertCSS(stylesheets[feature]));
-    } else if (!on && key !== undefined) {
-      frame.removeInsertedCSS(key);
-      inserted.delete(feature);
-    }
-  };
-
   const apply = () => {
-    if (!switches) {
+    if (!kept?.switches) {
       return;
     }
 
-    const inserting = insertedFeatures(switches, page);
+    const inserting = insertedFeatures(kept.switches, page);
 
     for (const feature of GMAIL_FEATURES) {
-      insert(feature, inserting[feature]);
+      const key = inserted.get(feature);
+
+      if (inserting[feature] && key === undefined) {
+        inserted.set(feature, frame.insertCSS(kept.stylesheets[feature]));
+      } else if (!inserting[feature] && key !== undefined) {
+        frame.removeInsertedCSS(key);
+        inserted.delete(feature);
+      }
     }
   };
 
@@ -56,21 +54,21 @@ export const createFeatureSheets = (frame: FeatureFrame) => {
      * changes nothing and gives nothing.
      */
     setup: (value: unknown): GmailSetup | undefined => {
-      if (stylesheets !== undefined || !isGmailSetup(value)) {
+      if (kept || !isGmailSetup(value)) {
         return undefined;
       }
 
-      ({ stylesheets } = value);
+      kept = { stylesheets: value.stylesheets };
 
       return value;
     },
     /** Applies `next` at once, or, before a setup, ignores it and says so. */
     switches: (next: GmailFeatures) => {
-      if (!stylesheets) {
+      if (!kept) {
         return false;
       }
 
-      switches = next;
+      kept.switches = next;
       apply();
 
       return true;
@@ -79,6 +77,6 @@ export const createFeatureSheets = (frame: FeatureFrame) => {
       page = next;
       apply();
     },
-    current: () => switches,
+    current: () => kept?.switches,
   };
 };
