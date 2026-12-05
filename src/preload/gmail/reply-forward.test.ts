@@ -1,4 +1,4 @@
-import { noop } from "es-toolkit";
+import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pageHooks } from "#core/gmail-hooks.ts";
@@ -6,40 +6,71 @@ import { pageHooks } from "#core/gmail-hooks.ts";
 import { keepHooks } from "./hooks.ts";
 import { dockReplies } from "./reply-forward.ts";
 
-/** What the click sent again carries of its init. */
-class FakeMouseEvent {
-  shiftKey: boolean;
+type Keys = Partial<
+  Record<"shiftKey" | "ctrlKey" | "metaKey" | "altKey", boolean>
+>;
 
-  constructor(_type: string, init: { shiftKey?: boolean }) {
-    this.shiftKey = init.shiftKey ?? false;
+/**
+ * A thread's Reply and Forward below it, and a link of the same shape
+ * elsewhere, each recording the clicks it hears.
+ */
+const pageWithRow = () => {
+  const { window, document } = parseHTML(
+    '<html><body><div class="amn"><span role="link" id="reply">Reply</span><span role="link" id="forward">Forward</span></div><div class="other"><span role="link" id="elsewhere">Other</span></div></body></html>'
+  );
+
+  /** linkedom has no `MouseEvent`; the listener reads only its Shift. */
+  class SentAgain extends window.Event {
+    shiftKey: boolean;
+
+    constructor(type: string, init: EventInit & Keys) {
+      super(type, init);
+      this.shiftKey = init.shiftKey ?? false;
+    }
   }
-}
 
-/** A document that keeps its click listeners, so a test can call them. */
-const fakeDocument = () => {
-  const listeners = new Set<(event: unknown) => void>();
+  vi.stubGlobal("document", document);
+  vi.stubGlobal("window", window);
+  vi.stubGlobal("Element", window.Element);
+  vi.stubGlobal("MouseEvent", SentAgain);
 
-  vi.stubGlobal("document", {
-    addEventListener: (_type: string, listener: (event: unknown) => void) => {
-      listeners.add(listener);
-    },
-    removeEventListener: (
-      _type: string,
-      listener: (event: unknown) => void
-    ) => {
-      listeners.delete(listener);
-    },
-  });
+  const heard: { id: string; trusted: boolean; shift: boolean }[] = [];
 
-  return listeners;
+  for (const link of document.querySelectorAll('[role="link"]')) {
+    link.addEventListener("click", (event: Event & Keys) => {
+      heard.push({
+        id: link.id,
+        // linkedom leaves `isTrusted` unset on the events it makes.
+        trusted: event.isTrusted === true,
+        shift: event.shiftKey === true,
+      });
+    });
+  }
+
+  /** A person's click on the element of `id`, with `keys` held. */
+  const click = (id: string, keys: Keys = {}) => {
+    const event = new window.Event("click", { bubbles: true });
+
+    Object.defineProperty(event, "isTrusted", { value: true });
+    Object.assign(event, {
+      shiftKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      ...keys,
+    });
+    document.querySelector(`#${id}`)?.dispatchEvent(event);
+  };
+
+  /** The clicks the listener sent again, which no person made. */
+  const sentAgain = () => heard.filter(({ trusted }) => !trusted);
+
+  return { click, sentAgain };
 };
 
 describe(dockReplies, () => {
   beforeEach(() => {
-    // Any object passes the listener's `instanceof Element`.
-    vi.stubGlobal("Element", Object);
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("MouseEvent", FakeMouseEvent);
+    keepHooks(pageHooks());
   });
 
   afterEach(() => {
@@ -47,54 +78,51 @@ describe(dockReplies, () => {
     vi.unstubAllGlobals();
   });
 
-  it("adds no listener with no hook for the row in the table", () => {
-    const listeners = fakeDocument();
+  it("sends a plain click on the row's Reply or Forward again with Shift, once however often it is turned on", () => {
+    const { click, sentAgain } = pageWithRow();
 
-    keepHooks([]);
     dockReplies(true);
+    dockReplies(true);
+    click("reply");
+    click("forward");
 
-    expect(listeners.size).toBe(0);
+    expect(sentAgain()).toStrictEqual([
+      { id: "reply", trusted: false, shift: true },
+      { id: "forward", trusted: false, shift: true },
+    ]);
   });
 
-  it("sends a plain click on the row's link again with Shift, the link found by the table's selectors", () => {
-    const listeners = fakeDocument();
-    const asked: string[] = [];
-    const sent: boolean[] = [];
-    const link = {
-      dispatchEvent: (again: FakeMouseEvent) => sent.push(again.shiftKey),
-    };
-    const event = {
-      target: {
-        closest: (selector: string) => {
-          asked.push(selector);
+  it("leaves a click outside the row alone", () => {
+    const { click, sentAgain } = pageWithRow();
 
-          return link;
-        },
-      },
-      isTrusted: true,
-      shiftKey: false,
-      ctrlKey: false,
-      metaKey: false,
-      altKey: false,
-      stopImmediatePropagation: noop,
-    };
-    const replyRow = pageHooks().find((hook) => hook.name === "replyRow");
-
-    keepHooks(pageHooks());
     dockReplies(true);
-    dockReplies(true);
+    click("elsewhere");
 
-    expect(listeners.size).toBe(1);
+    expect(sentAgain()).toStrictEqual([]);
+  });
 
-    for (const listener of listeners) {
-      listener(event);
+  it.each(["shiftKey", "ctrlKey", "metaKey", "altKey"] as const)(
+    "leaves a click with %s held alone",
+    (key) => {
+      const { click, sentAgain } = pageWithRow();
+
+      dockReplies(true);
+      click("reply", { [key]: true });
+
+      expect(sentAgain()).toStrictEqual([]);
     }
+  );
 
-    expect(asked).toStrictEqual([replyRow?.selectors.join(", ")]);
-    expect(sent).toStrictEqual([true]);
+  it("leaves every click alone once off, and with no hook for the row in the table", () => {
+    const { click, sentAgain } = pageWithRow();
 
+    dockReplies(true);
     dockReplies(false);
+    click("reply");
+    keepHooks([]);
+    dockReplies(true);
+    click("reply");
 
-    expect(listeners.size).toBe(0);
+    expect(sentAgain()).toStrictEqual([]);
   });
 });
