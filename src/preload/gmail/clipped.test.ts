@@ -6,8 +6,10 @@ import {
   CLIPPED_FRAME_SANDBOX,
   CLIPPED_FRAME_TIMEOUT_MS,
 } from "#core/clipped-messages.ts";
+import { pageHooks } from "#core/gmail-hooks.ts";
 
 import { clippedLoader } from "./clipped.ts";
+import { keepHooks } from "./hooks.ts";
 
 const ORIGIN = "https://mail.google.com";
 
@@ -56,6 +58,7 @@ const noLinks = () => {
 describe(clippedLoader, () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    keepHooks(pageHooks());
   });
 
   afterEach(() => {
@@ -78,6 +81,15 @@ describe(clippedLoader, () => {
         src: `${ORIGIN}/mail/u/0/?ui=2&ik=1&view=lg&permmsgid=${id}`,
       }))
     );
+  });
+
+  it("frames nothing with no hook for it in the table", () => {
+    const document = thread(["msg-a:r1"]);
+
+    keepHooks([]);
+    clippedLoader(styler, noLinks)(true);
+
+    expect(frames(document)).toStrictEqual([]);
   });
 
   it("frames no body whose link names another message", () => {

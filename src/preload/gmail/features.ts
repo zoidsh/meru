@@ -1,4 +1,5 @@
 import { isGmailSetup } from "#contract/gmail-channels.ts";
+import type { GmailSetup } from "#contract/gmail-channels.ts";
 import { GMAIL_FEATURES, insertedFeatures } from "#core/gmail-views.ts";
 import type { GmailFeature, GmailFeatures } from "#core/gmail-views.ts";
 
@@ -50,11 +51,18 @@ export const createFeatureSheets = (frame: FeatureFrame) => {
   };
 
   return {
-    /** Keeps the first well-formed setup; any later one changes nothing. */
-    setup: (value: unknown) => {
-      if (stylesheets === undefined && isGmailSetup(value)) {
-        ({ stylesheets } = value);
+    /**
+     * Keeps the first well-formed setup, and gives it back; any later one
+     * changes nothing and gives nothing.
+     */
+    setup: (value: unknown): GmailSetup | undefined => {
+      if (stylesheets !== undefined || !isGmailSetup(value)) {
+        return undefined;
       }
+
+      ({ stylesheets } = value);
+
+      return value;
     },
     /** Applies `next` at once, or, before a setup, ignores it and says so. */
     switches: (next: GmailFeatures) => {

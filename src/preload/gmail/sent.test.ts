@@ -1,9 +1,11 @@
 import { delay } from "es-toolkit";
 import { parseHTML } from "linkedom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SentNotice } from "#contract/gmail-channels.ts";
+import { pageHooks } from "#core/gmail-hooks.ts";
 
+import { keepHooks } from "./hooks.ts";
 import { sentNoticeShown, undoSent, watchSentNotice } from "./sent.ts";
 
 // Gmail's bar as it reads after a send: the notice, then Undo and View message.
@@ -16,6 +18,10 @@ const rootOf = (body: string) => pageOf(body).document;
 const shown = (element: Element) => !element.closest("[hidden]");
 
 describe(sentNoticeShown, () => {
+  beforeEach(() => {
+    keepHooks(pageHooks());
+  });
+
   it("finds Gmail's Message sent bar by its Undo and View message links", () => {
     expect(
       sentNoticeShown(rootOf(`<div class="b8 UC">${NOTICE}</div>`), shown)
@@ -68,6 +74,10 @@ const watch = (body: string) => {
 const settle = () => delay(0);
 
 describe(watchSentNotice, () => {
+  beforeEach(() => {
+    keepHooks(pageHooks());
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -180,6 +190,19 @@ describe(watchSentNotice, () => {
     expect(told).toStrictEqual(["shown"]);
   });
 
+  it("watches nothing with no hook for the notice in the table", async () => {
+    keepHooks([]);
+
+    const { bar, told } = watch(`<div id="bar">${NOTICE}</div>`);
+
+    bar?.replaceChildren();
+    await settle();
+    bar?.insertAdjacentHTML("beforeend", NOTICE);
+    await settle();
+
+    expect(told).toStrictEqual([]);
+  });
+
   it("tells nothing once stopped", async () => {
     const { bar, told, stop } = watch('<div id="bar"></div>');
 
@@ -192,6 +215,10 @@ describe(watchSentNotice, () => {
 });
 
 describe(undoSent, () => {
+  beforeEach(() => {
+    keepHooks(pageHooks());
+  });
+
   it("presses the bar's own Undo", () => {
     const document = rootOf(`<div class="b8 UC">${NOTICE}</div>`);
     const pressed: string[] = [];
@@ -209,5 +236,18 @@ describe(undoSent, () => {
     ["the bar quoted in a message", `<div data-message-id="m">${NOTICE}</div>`],
   ])("presses nothing with %s", (_what, body) => {
     expect(undoSent(rootOf(body))).toBeFalsy();
+  });
+
+  it("presses nothing with no hook for Undo in the table", () => {
+    const document = rootOf(`<div class="b8 UC">${NOTICE}</div>`);
+    const pressed: string[] = [];
+
+    keepHooks([]);
+    document
+      .querySelector("#link_undo")
+      ?.addEventListener("click", () => pressed.push("undo"));
+
+    expect(undoSent(document)).toBeFalsy();
+    expect(pressed).toStrictEqual([]);
   });
 });

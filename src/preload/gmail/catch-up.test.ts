@@ -1,7 +1,10 @@
 import { parseHTML } from "linkedom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { pageHooks } from "#core/gmail-hooks.ts";
 
 import { findRefresh, pressRefresh } from "./catch-up.ts";
+import { keepHooks } from "./hooks.ts";
 
 const REFRESH = '<div act="20" id="refresh" role="button"></div>';
 
@@ -9,6 +12,10 @@ const rootOf = (body: string) =>
   parseHTML(`<html><body>${body}</body></html>`).document;
 
 describe(findRefresh, () => {
+  beforeEach(() => {
+    keepHooks(pageHooks());
+  });
+
   it("finds Gmail's Refresh in its toolbar, hidden too", () => {
     expect(
       findRefresh(
@@ -76,6 +83,10 @@ const pageHolding = (held: "body" | "svg" | "none") => {
 };
 
 describe(pressRefresh, () => {
+  beforeEach(() => {
+    keepHooks(pageHooks());
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -84,6 +95,15 @@ describe(pressRefresh, () => {
     expect(
       pressRefresh(rootOf("<div></div>") as unknown as Document)
     ).toBeFalsy();
+  });
+
+  it("presses nothing with no hook for it in the table, the control there or not", () => {
+    keepHooks([]);
+
+    const { steps, document } = pageHolding("svg");
+
+    expect(pressRefresh(document)).toBeFalsy();
+    expect(steps).toStrictEqual([]);
   });
 
   it.each([

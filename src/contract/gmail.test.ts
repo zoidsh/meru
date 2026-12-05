@@ -49,11 +49,22 @@ describe(isGmailSetup, () => {
     Object.keys(FEATURES).map((feature) => [feature, `/* ${feature} */`])
   );
 
-  it("holds a stylesheet for every feature and nothing else", () => {
-    expect(isGmailSetup({ stylesheets })).toBeTruthy();
+  const hook = {
+    name: "footer",
+    selectors: [".a", ".b"],
+    witness: ".c",
+    requiredIn: ["list"],
+  };
+  const { witness: _witness, ...unwitnessed } = hook;
+  const hooks = [hook, unwitnessed];
+
+  it("holds a stylesheet for every feature and nothing else, and its hooks", () => {
+    expect(isGmailSetup({ stylesheets, hooks })).toBeTruthy();
+    expect(isGmailSetup({ stylesheets, hooks: [] })).toBeTruthy();
     expect(
       isGmailSetup({
         stylesheets: { ...stylesheets, replyForwardInPopOut: "" },
+        hooks,
       })
     ).toBeTruthy();
   });
@@ -62,16 +73,36 @@ describe(isGmailSetup, () => {
     const { hideInboxFooter: _missing, ...short } = stylesheets;
 
     for (const sample of [
-      { stylesheets: short },
-      { stylesheets: { ...stylesheets, extra: "" } },
-      { stylesheets: { ...stylesheets, hidePromoBanner: 1 } },
-      { stylesheets: null },
-      { stylesheets: [] },
-      {},
+      { stylesheets: short, hooks },
+      { stylesheets: { ...stylesheets, extra: "" }, hooks },
+      { stylesheets: { ...stylesheets, hidePromoBanner: 1 }, hooks },
+      { stylesheets: null, hooks },
+      { stylesheets: [], hooks },
+      { hooks },
       null,
       [],
     ]) {
       expect(isGmailSetup(sample)).toBeFalsy();
+    }
+  });
+
+  it("refuses hooks that are missing, no array, or hold a malformed hook", () => {
+    for (const malformed of [
+      undefined,
+      {},
+      "hooks",
+      [null],
+      [[]],
+      [{ ...hook, name: 1 }],
+      [unwitnessed, { ...hook, selectors: ".a" }],
+      [{ ...hook, selectors: [".a", 1] }],
+      [{ ...hook, witness: undefined }],
+      [{ ...hook, witness: [".c"] }],
+      [{ ...hook, requiredIn: "list" }],
+      [{ ...hook, requiredIn: [1] }],
+      [unwitnessed, { name: "footer", selectors: [] }],
+    ]) {
+      expect(isGmailSetup({ stylesheets, hooks: malformed })).toBeFalsy();
     }
   });
 });

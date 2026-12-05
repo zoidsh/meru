@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   findHook,
   guardedSelector,
+  pageHooks,
   witnessSelector,
 } from "#core/gmail-hooks.ts";
 import { FEATURE_RULES, featureStylesheet } from "#core/gmail-stylesheets.ts";
@@ -34,6 +35,7 @@ const page = (body: string, hash = "#inbox") => {
     root: document as unknown as ParentNode,
     hash,
     isVisible: (element: Element) => element.closest("[hidden]") === null,
+    hooks: pageHooks(),
   };
 };
 
@@ -65,6 +67,19 @@ const replyRow = (role: string) =>
 describe(checkHealth, () => {
   it("looks again 3 s later before calling a hook broken in a release", () => {
     expect(RECHECK_MS).toBe(3000);
+  });
+
+  it("reports exactly the hooks of the table it is given", () => {
+    const table = pageHooks().filter(({ name }) =>
+      ["footer", "refresh"].includes(name)
+    );
+    const shown = inbox(`${REFRESH}${FOOTER}`);
+
+    expect(checkHealth({ ...shown, hooks: table }).hooks).toStrictEqual({
+      footer: "matched",
+      refresh: "matched",
+    });
+    expect(checkHealth({ ...shown, hooks: [] }).hooks).toStrictEqual({});
   });
 
   it("matches every hook in an inbox that has them all", () => {

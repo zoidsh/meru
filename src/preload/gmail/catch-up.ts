@@ -1,8 +1,5 @@
-import { findHook } from "#core/gmail-hooks.ts";
-
 import { hookMatches } from "./health.ts";
-
-const REFRESH = findHook("refresh");
+import { pageHook } from "./hooks.ts";
 
 const PRESS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"];
 
@@ -21,9 +18,15 @@ const focusable = (
 ): element is Element & HTMLOrSVGElement =>
   element !== null && "focus" in element && "blur" in element;
 
-/** Gmail's Refresh control, never anything in mail or a draft. */
-export const findRefresh = (root: ParentNode): Element | undefined =>
-  hookMatches(REFRESH, root)[0];
+/**
+ * Gmail's Refresh control, never anything in mail or a draft; none without
+ * the table's hook.
+ */
+export const findRefresh = (root: ParentNode): Element | undefined => {
+  const hook = pageHook("refresh");
+
+  return hook ? hookMatches(hook, root)[0] : undefined;
+};
 
 /**
  * Presses Gmail's Refresh, which syncs the page without reloading it, so an

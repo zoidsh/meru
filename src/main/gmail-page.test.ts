@@ -9,6 +9,7 @@ import {
   SEARCH_QUERY_MAX_LENGTH,
   searchHash,
 } from "#core/gmail-hash.ts";
+import { pageHooks } from "#core/gmail-hooks.ts";
 import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
@@ -245,7 +246,7 @@ describe(serveGmailContract, () => {
       {
         to: GMAIL_VIEW,
         channel: GMAIL_CHANNELS.setup,
-        message: { stylesheets: gmailStylesheets() },
+        message: { stylesheets: gmailStylesheets(), hooks: pageHooks() },
         options: { mainFrameOrigin: GMAIL_ORIGIN },
       },
       {
@@ -897,6 +898,14 @@ describe("a link clicked in a clipped message", () => {
   });
 });
 
+/** What every document that shook hands on Gmail's origin gets first. */
+const setupOf = (to: number) => ({
+  to,
+  channel: GMAIL_CHANNELS.setup,
+  message: { stylesheets: gmailStylesheets(), hooks: pageHooks() },
+  options: { mainFrameOrigin: GMAIL_ORIGIN },
+});
+
 /** The word to a window to watch for the sent notice, or to stop. */
 const watchOf = (to: number, watch: boolean) => ({
   to,
@@ -906,22 +915,25 @@ const watchOf = (to: number, watch: boolean) => ({
 });
 
 describe("a compose window of its own", () => {
-  it("gets nothing at its handshake while the setting is off, and is refused nothing", () => {
+  it("gets only its setup at its handshake while the setting is off, and is refused nothing", () => {
     const contract = setup();
 
     contract.shake(from(CHILD_WINDOW));
 
-    expect(contract.sent).toStrictEqual([]);
+    expect(contract.sent).toStrictEqual([setupOf(CHILD_WINDOW)]);
     expect(contract.refused).toStrictEqual([]);
   });
 
-  it("is told to watch at its handshake while the setting is on, and gets none of a tab's switches", () => {
+  it("is sent its setup and then told to watch at its handshake while the setting is on, and gets none of a tab's switches", () => {
     const contract = setup();
 
     contract.setWatching(true);
     contract.shake(from(CHILD_WINDOW));
 
-    expect(contract.sent).toStrictEqual([watchOf(CHILD_WINDOW, true)]);
+    expect(contract.sent).toStrictEqual([
+      setupOf(CHILD_WINDOW),
+      watchOf(CHILD_WINDOW, true),
+    ]);
   });
 
   it("is told to start and stop as the setting changes, while a tab is told nothing of it", () => {
@@ -957,7 +969,7 @@ describe("a compose window of its own", () => {
     expect(contract.documents).toStrictEqual([CHILD_WINDOW, CHILD_WINDOW]);
     expect(
       contract.sent.filter((each) => each.to === CHILD_WINDOW)
-    ).toStrictEqual([]);
+    ).toStrictEqual([setupOf(CHILD_WINDOW), setupOf(CHILD_WINDOW)]);
   });
 
   it("is heard telling of the sent notice once it shook hands on Gmail's origin", () => {
@@ -1008,6 +1020,7 @@ describe("a compose window of its own", () => {
     contract.page.undo(CHILD_WINDOW);
 
     expect(contract.sent).toStrictEqual([
+      setupOf(CHILD_WINDOW),
       {
         to: CHILD_WINDOW,
         channel: GMAIL_CHANNELS.undoSent,
@@ -1026,13 +1039,17 @@ describe("a compose window of its own", () => {
     contract.setWatching(false);
     contract.page.pushWatch();
 
-    expect(contract.sent).toStrictEqual([watchOf(CHILD_WINDOW, true)]);
+    expect(contract.sent).toStrictEqual([
+      setupOf(CHILD_WINDOW),
+      watchOf(CHILD_WINDOW, true),
+    ]);
 
     contract.setWaiting(CHILD_WINDOW, false);
     contract.page.pushWatch();
     contract.page.pushWatch();
 
     expect(contract.sent).toStrictEqual([
+      setupOf(CHILD_WINDOW),
       watchOf(CHILD_WINDOW, true),
       watchOf(CHILD_WINDOW, false),
     ]);

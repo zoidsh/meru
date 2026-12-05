@@ -11,7 +11,7 @@ const sheetsNamed = (prefix: string) =>
     GMAIL_FEATURES.map((feature) => [feature, `/* ${prefix} ${feature} */`])
   ) as Record<GmailFeature, string>;
 
-const SETUP = { stylesheets: sheetsNamed("main") };
+const SETUP = { stylesheets: sheetsNamed("main"), hooks: [] };
 
 const OFF = Object.fromEntries(
   GMAIL_FEATURES.map((feature) => [feature, false])
@@ -83,9 +83,13 @@ describe(createFeatureSheets, () => {
     const { frame, held } = fakeFrame();
     const sheets = createFeatureSheets(frame);
 
-    sheets.setup({ stylesheets: { hideInboxFooter: "/* short */" } });
-    sheets.setup(SETUP);
-    sheets.setup({ stylesheets: sheetsNamed("second") });
+    expect(
+      sheets.setup({ stylesheets: { hideInboxFooter: "/* short */" } })
+    ).toBeUndefined();
+    expect(sheets.setup(SETUP)).toBe(SETUP);
+    expect(
+      sheets.setup({ stylesheets: sheetsNamed("second"), hooks: [] })
+    ).toBeUndefined();
     sheets.switches({ ...OFF, hideInboxFooter: true });
 
     expect(held()).toStrictEqual([SETUP.stylesheets.hideInboxFooter]);

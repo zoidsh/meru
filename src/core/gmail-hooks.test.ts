@@ -4,6 +4,7 @@ import {
   HOOKS,
   guardedSelector,
   labelAnchors,
+  pageHooks,
   witnessSelector,
 } from "./gmail-hooks.ts";
 import { GMAIL_FEATURES, HOOK_NAMES, VIEW_ANCHORS } from "./gmail-views.ts";
@@ -79,5 +80,28 @@ describe("the registry", () => {
       loadClippedMessages: false,
       replyForwardInPopOut: false,
     });
+  });
+});
+
+describe(pageHooks, () => {
+  it("is each hook in the registry's order, its anchors and witness through its guard", () => {
+    expect(pageHooks()).toStrictEqual(
+      HOOKS.map((hook) => ({
+        name: hook.name,
+        selectors: hook.anchors.map((anchor) => guardedSelector(hook, anchor)),
+        ...(hook.witness === undefined
+          ? {}
+          : { witness: witnessSelector(hook, hook.witness) }),
+        requiredIn: hook.requiredIn,
+      }))
+    );
+    expect(pageHooks().map((hook) => hook.name)).toStrictEqual([...HOOK_NAMES]);
+  });
+
+  it("leaves the witness out of a hook that has none, as a message keeps it", () => {
+    const promo = pageHooks().find((hook) => hook.name === "promo");
+
+    expect(promo).toBeDefined();
+    expect(Object.hasOwn(promo ?? {}, "witness")).toBeFalsy();
   });
 });

@@ -2,7 +2,7 @@ import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
 import { isDarkBackground } from "#core/gmail-dark.ts";
-import { findHook, guardedSelector } from "#core/gmail-hooks.ts";
+import { findHook, guardedSelector, pageHooks } from "#core/gmail-hooks.ts";
 import {
   AUTO_DARK_ROOT,
   FEATURE_RULES,
@@ -76,6 +76,7 @@ const page = (html: string, hash = "#inbox/t1") => {
     document,
     hash,
     isVisible: () => true,
+    hooks: pageHooks(),
   };
 };
 

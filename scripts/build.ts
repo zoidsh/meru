@@ -93,6 +93,8 @@ const checkPreload = (name: string, budget: number) => {
 const MAIN_ONLY_IN_GMAIL_PRELOAD = [
   // The sprite declaration, which only `gmail-stylesheets.ts` writes.
   { marker: "invert(1)", holds: "the Gmail stylesheets" },
+  // A dark anchor, which only the registry in `gmail-hooks.ts` holds.
+  { marker: ".Bswxkd", holds: "the hook registry" },
 ] as const;
 
 const gmail = checkPreload(GMAIL_PRELOAD, GMAIL_PRELOAD_BUDGET);

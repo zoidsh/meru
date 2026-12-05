@@ -1,20 +1,22 @@
+import { noop } from "es-toolkit";
+
 import type { SentNotice } from "#contract/gmail-channels.ts";
-import { findHook, guardedSelector } from "#core/gmail-hooks.ts";
 import { VIEW_ANCHORS } from "#core/gmail-views.ts";
 
 import { hookMatches } from "./health.ts";
+import { pageHook } from "./hooks.ts";
 
-const SENT_NOTICE = findHook("sentNotice");
-const SENT_UNDO = findHook("sentUndo");
-const SENT_UNDO_SELECTORS = SENT_UNDO.anchors.map((anchor) =>
-  guardedSelector(SENT_UNDO, anchor)
-);
+const undoSelectors = () => pageHook("sentUndo")?.selectors ?? [];
 
 /** Whether Gmail's "Message sent" bar shows, never one quoted in mail. */
 export const sentNoticeShown = (
   root: ParentNode,
   isVisible: (element: Element) => boolean
-) => hookMatches(SENT_NOTICE, root).some(isVisible);
+) => {
+  const notice = pageHook("sentNotice");
+
+  return notice !== undefined && hookMatches(notice, root).some(isVisible);
+};
 
 export interface SentWatchPage {
   root: Document;
@@ -39,6 +41,10 @@ export const watchSentNotice = (
   { root, isVisible, beforePaint, afterGone }: SentWatchPage,
   tell: (notice: SentNotice) => void
 ) => {
+  if (!pageHook("sentNotice")) {
+    return noop;
+  }
+
   let shown = false;
   let asked = false;
   let stopped = false;
@@ -93,7 +99,7 @@ export const watchSentNotice = (
     if (
       shown &&
       !pressedUndo &&
-      SENT_UNDO_SELECTORS.some((selector) => target?.closest?.(selector))
+      undoSelectors().some((selector) => target?.closest?.(selector))
     ) {
       pressedUndo = true;
       tell("undone");
@@ -122,9 +128,9 @@ export const watchSentNotice = (
  * mail; whether there was one to press.
  */
 export const undoSent = (root: ParentNode) => {
-  const undo = SENT_UNDO_SELECTORS.map((selector) =>
-    root.querySelector<HTMLElement>(selector)
-  ).find((element) => element !== null);
+  const undo = undoSelectors()
+    .map((selector) => root.querySelector<HTMLElement>(selector))
+    .find((element) => element !== null);
 
   undo?.click();
 

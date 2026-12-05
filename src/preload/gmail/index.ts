@@ -4,13 +4,14 @@ import { GMAIL_CHANNELS, isGmailFeatures } from "#contract/gmail-channels.ts";
 import type { GmailHealth } from "#contract/gmail-channels.ts";
 import { isDarkBackground } from "#core/gmail-dark.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
-import { findHook } from "#core/gmail-hooks.ts";
+import type { PageHook } from "#core/gmail-views.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { clippedLoader } from "./clipped.ts";
 import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
+import { keepHooks, pageHook } from "./hooks.ts";
 import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 
@@ -25,6 +26,9 @@ const UNDONE_SETTLE_MS = 500;
 const MIN_GAP_MS = 2000;
 
 const sheets = createFeatureSheets(webFrame);
+
+/** The hook table of the document's setup, none before it. */
+let hooks: readonly PageHook[] | undefined;
 
 const loadClipped = clippedLoader(webFrame, (href) => {
   ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
@@ -97,7 +101,9 @@ const readTheme = () => {
  * else of a row leaves the page.
  */
 const reportSenders = () => {
-  if (!sheets.current()?.showSenderIcons) {
+  const hook = pageHook("sender");
+
+  if (!sheets.current()?.showSenderIcons || !hook) {
     lastDomains = "";
 
     return;
@@ -105,7 +111,7 @@ const reportSenders = () => {
 
   const domains = new Set<string>();
 
-  for (const sender of hookMatches(findHook("sender"))) {
+  for (const sender of hookMatches(hook)) {
     const domain = senderDomain(sender.getAttribute("email") ?? "");
 
     if (domain) {
@@ -141,6 +147,7 @@ const check = (): number | undefined => {
     root: document,
     hash: location.hash,
     isVisible: (element) => element.checkVisibility(),
+    hooks: hooks ?? [],
   });
   const ms = Math.round(performance.now() - lastRun);
   const settled =
@@ -240,7 +247,12 @@ const startChecking = () => {
 // Main answers only a Gmail view's own page on Gmail's origin, so on any
 // other document this view shows, nothing below ever runs.
 ipcRenderer.on(GMAIL_CHANNELS.setup, (_event, message: unknown) => {
-  sheets.setup(message);
+  const kept = sheets.setup(message);
+
+  if (kept) {
+    ({ hooks } = kept);
+    keepHooks(hooks);
+  }
 });
 ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
   if (!isGmailFeatures(message) || !sheets.switches(message)) {
@@ -298,8 +310,13 @@ replaceStylesheet(GMAIL_CHANNELS.userStyles);
 replaceStylesheet(GMAIL_CHANNELS.labelColors);
 replaceStylesheet(GMAIL_CHANNELS.senderIcons);
 // Main sends this to a compose window of its own alone, which hears nothing
-// else, so a tab's page never watches and a window does nothing more.
+// else, so a tab's page never watches and a window does nothing more. Like
+// the switches, it is heard only after the document's setup.
 ipcRenderer.on(GMAIL_CHANNELS.watchSent, (_event, watch: unknown) => {
+  if (!hooks) {
+    return;
+  }
+
   stopWatchingSent?.();
   stopWatchingSent = undefined;
 
@@ -334,7 +351,9 @@ ipcRenderer.on(GMAIL_CHANNELS.watchSent, (_event, watch: unknown) => {
   }
 });
 ipcRenderer.on(GMAIL_CHANNELS.undoSent, () => {
-  undoSent(document);
+  if (hooks) {
+    undoSent(document);
+  }
 });
 // A view's first, empty document is no page to ask about.
 if (location.protocol !== "about:") {

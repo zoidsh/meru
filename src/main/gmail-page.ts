@@ -9,6 +9,7 @@ import type {
 import { clippedLink } from "#core/clipped-messages.ts";
 import { opensCompose } from "#core/compose-window.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
+import { pageHooks } from "#core/gmail-hooks.ts";
 import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
 import { HOOK_NAMES } from "#core/gmail-views.ts";
 import { scrub } from "#core/log.ts";
@@ -95,7 +96,10 @@ export const serveGmailContract = ({
   log,
 }: GmailPageDeps) => {
   /** The same for every page, so built once. */
-  const setup: GmailSetup = { stylesheets: gmailStylesheets() };
+  const setup: GmailSetup = {
+    stylesheets: gmailStylesheets(),
+    hooks: pageHooks(),
+  };
   /** Each page that shook hands, by webContents, with its tab. */
   const pages = new Map<number, TabKey>();
   /** The last report heard from each, as it was logged. */
@@ -243,6 +247,13 @@ export const serveGmailContract = ({
     });
   };
 
+  /** Sends a new document the setup, which it needs before anything else. */
+  const sendSetup = (webContentsId: number) => {
+    ipc.send(webContentsId, GMAIL_CHANNELS.setup, setup, {
+      mainFrameOrigin: gmailOrigin,
+    });
+  };
+
   /** Tells the window to watch or stop, unless that is what it does. */
   const sendWatch = (webContentsId: number) => {
     const watch = watchSent(webContentsId);
@@ -280,6 +291,7 @@ export const serveGmailContract = ({
     onComposeDocument?.(sender.webContentsId);
     // A new document watches nothing until told.
     windows.set(sender.webContentsId, false);
+    sendSetup(sender.webContentsId);
     sendWatch(sender.webContentsId);
   };
 
@@ -319,9 +331,7 @@ export const serveGmailContract = ({
     domains.delete(sender.webContentsId);
     iconSheets.delete(sender.webContentsId);
     // The page acts on no switches before its setup, so this goes first.
-    ipc.send(sender.webContentsId, GMAIL_CHANNELS.setup, setup, {
-      mainFrameOrigin: gmailOrigin,
-    });
+    sendSetup(sender.webContentsId);
     send(sender.webContentsId);
     sendLabelColors(sender.webContentsId, key.profileId);
     void sendUserStyles(sender.webContentsId);

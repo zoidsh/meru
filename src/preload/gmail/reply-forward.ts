@@ -1,10 +1,7 @@
-import { findHook, guardedSelector } from "#core/gmail-hooks.ts";
+import { pageHook } from "./hooks.ts";
 
-const hook = findHook("replyRow");
-
-const LINKS = hook.anchors
-  .map((anchor) => guardedSelector(hook, anchor))
-  .join(", ");
+/** The row's links, as the table selects them when the listener is added. */
+let links = "";
 
 /**
  * Gmail opens a reply in its compose docked at the bottom of the page, rather
@@ -14,7 +11,7 @@ const LINKS = hook.anchors
  */
 const dock = (event: MouseEvent) => {
   const link =
-    event.target instanceof Element ? event.target.closest(LINKS) : null;
+    event.target instanceof Element ? event.target.closest(links) : null;
 
   if (
     link &&
@@ -33,9 +30,15 @@ const dock = (event: MouseEvent) => {
   }
 };
 
-/** Listens while the setting is on; adding it twice adds it once. */
+/**
+ * Listens while the setting is on, and the table has the row's hook; adding
+ * it twice adds it once.
+ */
 export const dockReplies = (on: boolean) => {
-  if (on) {
+  const hook = pageHook("replyRow");
+
+  if (on && hook) {
+    links = hook.selectors.join(", ");
     document.addEventListener("click", dock, true);
   } else {
     document.removeEventListener("click", dock, true);

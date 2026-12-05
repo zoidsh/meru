@@ -8,12 +8,10 @@ import {
   PRINT_VIEW_MESSAGE,
   printViewUrl,
 } from "#core/clipped-messages.ts";
-import { findHook } from "#core/gmail-hooks.ts";
 import { BODY, MESSAGE } from "#core/gmail-views.ts";
 
 import { hookMatches } from "./health.ts";
-
-const CLIPPED = findHook("clipped");
+import { pageHook } from "./hooks.ts";
 
 const FRAMES = `iframe[name^="${CLIPPED_FRAME_NAME}"]`;
 
@@ -127,7 +125,13 @@ export const clippedLoader = (
       return;
     }
 
-    for (const link of hookMatches(CLIPPED)) {
+    const clipped = pageHook("clipped");
+
+    if (!clipped) {
+      return;
+    }
+
+    for (const link of hookMatches(clipped)) {
       const body = link.closest(BODY);
       const src = printViewUrl(
         // The anchor takes links alone; `href` is resolved against the page.

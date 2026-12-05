@@ -7,6 +7,7 @@ import type {
   GmailView,
   HookName,
   HookStatus,
+  PageHook,
 } from "#core/gmail-views.ts";
 
 export type { GmailFeatures } from "#core/gmail-views.ts";
@@ -16,7 +17,9 @@ export const GMAIL_CHANNELS = {
   sync: "gmail:sync",
   /**
    * Main to page: a `GmailSetup`, once per document, on its handshake and
-   * before its first switches, which the page acts on only once it has one.
+   * before anything else: a tab's page before its first switches, a compose
+   * window's before its word to watch. The page acts on neither until it has
+   * one.
    */
   setup: "gmail:setup",
   /** Main to page: `GmailFeatures`, after the handshake and on every change. */
@@ -95,9 +98,13 @@ export interface GmailHealth {
   ms: number;
 }
 
-/** What a page needs of main before its switches: every feature's stylesheet. */
+/**
+ * What a page needs of main before anything else: every feature's stylesheet
+ * and the hooks it selects by.
+ */
 export interface GmailSetup {
   stylesheets: Record<GmailFeature, string>;
+  hooks: PageHook[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -111,10 +118,26 @@ const isPerFeature = (value: unknown, check: (entry: unknown) => boolean) =>
     (feature) => Object.hasOwn(value, feature) && check(value[feature])
   );
 
+const isStrings = (value: unknown) =>
+  Array.isArray(value) && value.every((each) => typeof each === "string");
+
+/**
+ * Hook names are left to main, the only sender, which checks a report's
+ * against the registry.
+ */
+const isPageHook = (value: unknown) =>
+  isRecord(value) &&
+  typeof value.name === "string" &&
+  isStrings(value.selectors) &&
+  (!Object.hasOwn(value, "witness") || typeof value.witness === "string") &&
+  isStrings(value.requiredIn);
+
 /** The page's check of a setup message, which only main sends. */
 export const isGmailSetup = (value: unknown): value is GmailSetup =>
   isRecord(value) &&
-  isPerFeature(value.stylesheets, (sheet) => typeof sheet === "string");
+  isPerFeature(value.stylesheets, (sheet) => typeof sheet === "string") &&
+  Array.isArray(value.hooks) &&
+  value.hooks.every(isPageHook);
 
 /** The page's check of a features message, the same as main's schema. */
 export const isGmailFeatures = (value: unknown): value is GmailFeatures =>

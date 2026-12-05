@@ -1,5 +1,5 @@
 import { BODY, MESSAGE } from "./gmail-views.ts";
-import type { GmailView, HookName } from "./gmail-views.ts";
+import type { GmailView, HookName, PageHook } from "./gmail-views.ts";
 
 /**
  * Where in Gmail's page a hook's part lives, which decides what its guard
@@ -549,3 +549,14 @@ export const findHook = (name: HookName): Hook => {
 
   return hook;
 };
+
+/** The registry as the page selects it, which main builds once and sends. */
+export const pageHooks = (): PageHook[] =>
+  HOOKS.map((hook) => ({
+    name: hook.name,
+    selectors: hook.anchors.map((anchor) => guardedSelector(hook, anchor)),
+    ...(hook.witness === undefined
+      ? {}
+      : { witness: witnessSelector(hook, hook.witness) }),
+    requiredIn: hook.requiredIn,
+  }));
