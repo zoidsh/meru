@@ -102,6 +102,14 @@ export const VERIFICATION_CODE_COPY_MODES = [
   "immediately",
 ] as const;
 
+/**
+ * Which of Gmail's two counts beside Inbox, as Important first draws them, a
+ * profile shows: the whole inbox's or its first section's. The default first.
+ */
+export const UNREAD_COUNT_SECTIONS = ["inbox", "firstSection"] as const;
+
+export type UnreadCountSection = (typeof UNREAD_COUNT_SECTIONS)[number];
+
 export type VerificationCodeCopyMode =
   (typeof VERIFICATION_CODE_COPY_MODES)[number];
 
@@ -393,6 +401,14 @@ export const SETTINGS = {
   inboxCategories: overridable<InboxCategories>({
     schema: z.enum(INBOX_CATEGORIES),
     default: "primary",
+  }),
+  /**
+   * The count shown where Gmail shows two beside Inbox: v3's
+   * `gmail.unreadCountPreference`. Elsewhere Gmail's one count is shown.
+   */
+  unreadCountSection: overridable<UnreadCountSection>({
+    schema: z.enum(UNREAD_COUNT_SECTIONS),
+    default: "inbox",
   }),
   /** The profile's mail is listed in the Unified inbox. */
   unifiedInbox: overridable<boolean>({

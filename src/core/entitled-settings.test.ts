@@ -47,6 +47,15 @@ describe(entitledSetting, () => {
     ]).toStrictEqual(["primary", "all", false, true]);
   });
 
+  it("shows the inbox's count without Meru Pro, whatever section is stored, and writes the choice only with it", () => {
+    expect([
+      entitledSetting("unreadCountSection", "firstSection", free),
+      entitledSetting("unreadCountSection", "firstSection", pro),
+      settingWritable("unreadCountSection", free),
+      settingWritable("unreadCountSection", pro),
+    ]).toStrictEqual(["inbox", "firstSection", false, true]);
+  });
+
   it("shows Meru's own screen picker without Meru Pro, whatever is stored", () => {
     expect([
       entitledSetting("systemScreenPicker", true, free),

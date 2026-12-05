@@ -383,6 +383,7 @@ describe("a profile's overrides", () => {
       "downloadsFolder",
       "unreadBadge",
       "inboxCategories",
+      "unreadCountSection",
       "unifiedInbox",
       "openAppsInMeru",
       "appsInDefaultBrowser",
@@ -450,6 +451,28 @@ describe("a profile's overrides", () => {
       readSetting(settings, "inboxCategories", "darwin", "q"),
       settings.inboxCategories,
     ]).toStrictEqual(["primary", "primary", "all", "primary", "updates"]);
+  });
+
+  it("show the inbox's count by default, a value no build wrote, v3's included, reading as the default and written back as found, and a profile's own choice read for it", () => {
+    const settings = read({
+      version: 1,
+      unreadCountSection: "first-section",
+      profiles: { p: { unreadCountSection: "firstSection" } },
+    });
+
+    expect([
+      readSetting(read({ version: 1 }), "unreadCountSection", "darwin"),
+      readSetting(settings, "unreadCountSection", "darwin"),
+      readSetting(settings, "unreadCountSection", "darwin", "p"),
+      readSetting(settings, "unreadCountSection", "darwin", "q"),
+      writeSetting(settings, "notifications", false).unreadCountSection,
+    ]).toStrictEqual([
+      "inbox",
+      "inbox",
+      "firstSection",
+      "inbox",
+      "first-section",
+    ]);
   });
 
   it("lists every profile's mail in the Unified inbox by default", () => {

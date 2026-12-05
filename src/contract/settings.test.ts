@@ -354,6 +354,7 @@ describe("the settings contract", () => {
       otherNotificationSound: "nod",
       unreadBadge: true,
       inboxCategories: "primary",
+      unreadCountSection: "inbox",
       notificationSoundVolume: 0.5,
       googleAppNotifications: true,
       hidePromoBanner: true,

@@ -57,6 +57,7 @@ const APP: PageSettings = {
   otherNotificationSound: "nod",
   unreadBadge: true,
   inboxCategories: "primary",
+  unreadCountSection: "inbox",
   downloadsFolder: null,
   notificationSoundVolume: 1,
   googleAppNotifications: true,
