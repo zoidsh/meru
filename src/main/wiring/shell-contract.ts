@@ -44,6 +44,7 @@ import type { createShowGmail } from "../show-gmail.ts";
 import type { Sidebar } from "../sidebar.ts";
 import { createTabMenu } from "../tab-menu.ts";
 import type { createTabViews } from "../tab-views.ts";
+import type { UnreadCounts } from "../unread-count.ts";
 import type { UpdateCardModule } from "../update-card.ts";
 
 /** The card a tab's own window shows, the screen picker before Downloads. */
@@ -88,6 +89,7 @@ export const wireShellContract = ({
   profileQuestion,
   sentCompose,
   mail,
+  unreadCounts,
   doNotDisturb,
   openApp,
   savedSearches,
@@ -135,6 +137,8 @@ export const wireShellContract = ({
   profileQuestion: ProfileQuestion;
   sentCompose: Pick<SentCompose, "undo">;
   mail: MailPoller;
+  /** Each profile's count as shown, which the shell draws. */
+  unreadCounts: UnreadCounts;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
   openApp: OpenApp;
   savedSearches: SavedSearchesOverlay;
@@ -279,7 +283,7 @@ export const wireShellContract = ({
             bookmarks: bookmarks.rows,
           },
           overlays.current(),
-          mail.mail,
+          unreadCounts.mail,
           doNotDisturb.current(),
           inbox.shellSlice(),
           {
@@ -346,6 +350,7 @@ export const wireShellContract = ({
         onProChange(listener);
         profiles.onChange(listener);
         mail.onChange(listener);
+        unreadCounts.onChange(listener);
         views.onChange(listener);
         overlays.onChange(listener);
         find.onChange(listener);

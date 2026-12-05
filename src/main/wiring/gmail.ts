@@ -24,6 +24,7 @@ import type { Entitlement } from "../entitlement.ts";
 import type { Focus } from "../focus.ts";
 import { createGmailNavigation } from "../gmail-navigation.ts";
 import { serveGmailContract } from "../gmail-page.ts";
+import type { GmailPageDeps } from "../gmail-page.ts";
 import { createInbox } from "../inbox.ts";
 import { createMailActions } from "../mail-actions.ts";
 import type { MailPoller } from "../mail.ts";
@@ -62,11 +63,13 @@ const serveGmailPage = ({
   background,
   mainWindow,
   linkOpener,
+  onUnreadCount,
   log,
 }: {
   log: Log;
   senderIcons: SenderIcons;
   linkOpener: SystemBrowser;
+  onUnreadCount: NonNullable<GmailPageDeps["onUnreadCount"]>;
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   gmailOrigin: string | undefined;
   senders: SenderRegistry;
@@ -144,6 +147,7 @@ const serveGmailPage = ({
     },
     onComposeDocument: sentCompose.newDocument,
     onGmailDark: darkEmails.gmailDark,
+    onUnreadCount,
     log,
   });
 
@@ -190,11 +194,14 @@ export const wireGmail = ({
   background,
   mainWindow,
   linkOpener,
+  onUnreadCount,
   log,
 }: {
   background: boolean;
   /** What opens a link of a page's in the default browser, asking first. */
   linkOpener: SystemBrowser;
+  /** Told of what each Gmail tab's page shows beside Inbox. */
+  onUnreadCount: NonNullable<GmailPageDeps["onUnreadCount"]>;
   /** The main window, whose toast says a compose window sent. */
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   entitlement: Pick<Entitlement, "can">;
@@ -254,6 +261,7 @@ export const wireGmail = ({
     background,
     mainWindow,
     linkOpener,
+    onUnreadCount,
     log,
   });
   const { catchUp, sentCompose } = gmailPage;

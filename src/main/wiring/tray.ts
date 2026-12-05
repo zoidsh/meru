@@ -7,13 +7,13 @@ import { createUnreadBadge } from "../badge.ts";
 import type { createDoNotDisturb } from "../do-not-disturb.ts";
 import { createDockIcon } from "../dock.ts";
 import type { Language } from "../language.ts";
-import type { MailPoller } from "../mail.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
 import { hideOnClose } from "../shell-window.ts";
 import type { createShellWindow } from "../shell-window.ts";
 import type { createShowGmail } from "../show-gmail.ts";
 import { createTray } from "../tray.ts";
+import type { UnreadCounts } from "../unread-count.ts";
 import { revealWindow } from "../windows.ts";
 import { systemBadge, systemDock, systemTrays } from "./test-build.ts";
 
@@ -31,7 +31,7 @@ export const wireTray = ({
   settings,
   theme,
   profiles,
-  mail,
+  unreadCounts,
   shell,
   showGmail,
   revealGmail,
@@ -47,7 +47,8 @@ export const wireTray = ({
   settings: SettingsStore;
   theme: ReturnType<typeof createTheme>;
   profiles: Profiles;
-  mail: MailPoller;
+  /** Each profile's count as shown, which the tray and the badge show. */
+  unreadCounts: UnreadCounts;
   shell: ReturnType<typeof createShellWindow>;
   showGmail: ReturnType<typeof createShowGmail>;
   revealGmail: (profileId: string) => void;
@@ -57,7 +58,8 @@ export const wireTray = ({
   const reveal = () => {
     revealWindow(shell.window, background);
   };
-  const unread = (profileId: string) => mail.mail(profileId).unreadCount;
+  const unread = (profileId: string) =>
+    unreadCounts.mail(profileId).unreadCount;
   const tray = createTray({
     trays: systemTrays(),
     platform,
@@ -100,7 +102,8 @@ export const wireTray = ({
     badge.update();
   };
 
-  mail.onChange(showUnread);
+  // Told of a change of the feed's count, the page's or the preference.
+  unreadCounts.onChange(showUnread);
   profiles.onChange(showUnread);
   settings.onChange("unreadBadge", badge.update);
   settings.onChange("trayIconColor", tray.update);

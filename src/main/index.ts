@@ -103,6 +103,7 @@ import {
   testBuildSetup,
 } from "./wiring/test-build.ts";
 import { wireTray } from "./wiring/tray.ts";
+import { wireUnreadCount } from "./wiring/unread-count.ts";
 import { wireUpdateCard } from "./wiring/update-card.ts";
 import { wireUpdates } from "./wiring/updates.ts";
 
@@ -544,6 +545,7 @@ const start = async () => {
     settings,
     doNotDisturb,
   });
+  const unreadCounts = wireUnreadCount({ mail, settings, profiles, senders });
 
   wirePageMenu({
     log,
@@ -719,6 +721,7 @@ const start = async () => {
       background,
       mainWindow: shell.window,
       linkOpener,
+      onUnreadCount: unreadCounts.report,
     });
 
   const { livePageUrl, openApp, bookmarks } = wireLauncher({
@@ -955,6 +958,7 @@ const start = async () => {
     profileQuestion,
     sentCompose,
     mail,
+    unreadCounts,
     doNotDisturb,
     openApp,
     savedSearches,
@@ -981,7 +985,7 @@ const start = async () => {
     settings,
     theme,
     profiles,
-    mail,
+    unreadCounts,
     shell,
     showGmail,
     revealGmail,
