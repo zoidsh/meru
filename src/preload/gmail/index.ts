@@ -6,11 +6,11 @@ import { isDarkBackground } from "#core/gmail-dark.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
 import {
   GMAIL_FEATURES,
-  featureStylesheet,
   findHook,
   insertedFeatures,
 } from "#core/gmail-hooks.ts";
 import type { GmailFeature, GmailFeatures } from "#core/gmail-hooks.ts";
+import { featureStylesheet } from "#core/gmail-stylesheets.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";

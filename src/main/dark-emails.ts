@@ -1,4 +1,7 @@
-import { AUTO_DARK_ROOT, popOutAutoDarkStylesheet } from "#core/gmail-hooks.ts";
+import {
+  AUTO_DARK_ROOT,
+  popOutAutoDarkStylesheet,
+} from "#core/gmail-stylesheets.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { tabKey } from "#core/tabs.ts";

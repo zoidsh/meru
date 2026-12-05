@@ -3,15 +3,17 @@ import { describe, expect, it } from "vitest";
 
 import { isDarkBackground } from "#core/gmail-dark.ts";
 import {
-  AUTO_DARK_ROOT,
-  FEATURE_RULES,
-  featureStylesheet,
   findHook,
   guardedSelector,
   insertedFeatures,
-  popOutAutoDarkStylesheet,
 } from "#core/gmail-hooks.ts";
 import type { GmailFeatures, HookName } from "#core/gmail-hooks.ts";
+import {
+  AUTO_DARK_ROOT,
+  FEATURE_RULES,
+  featureStylesheet,
+  popOutAutoDarkStylesheet,
+} from "#core/gmail-stylesheets.ts";
 
 import { checkHealth } from "./health.ts";
 

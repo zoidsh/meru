@@ -1,7 +1,10 @@
 import { delay } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
-import { AUTO_DARK_ROOT, popOutAutoDarkStylesheet } from "#core/gmail-hooks.ts";
+import {
+  AUTO_DARK_ROOT,
+  popOutAutoDarkStylesheet,
+} from "#core/gmail-stylesheets.ts";
 import { recordedLog } from "#core/log.fake.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { PageDebuggers, PageEvent } from "#platform/page-debugger.ts";

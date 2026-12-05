@@ -1,7 +1,8 @@
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
-import { featureStylesheet, findHook, guardedSelector } from "./gmail-hooks.ts";
+import { findHook, guardedSelector } from "./gmail-hooks.ts";
+import { featureStylesheet } from "./gmail-stylesheets.ts";
 import {
   isSenderDomain,
   isSenderIconUrl,

@@ -10,7 +10,8 @@ import {
   createClippedFrameGuard,
   printViewUrl,
 } from "./clipped-messages.ts";
-import { featureStylesheet, findHook, guardedSelector } from "./gmail-hooks.ts";
+import { findHook, guardedSelector } from "./gmail-hooks.ts";
+import { featureStylesheet } from "./gmail-stylesheets.ts";
 
 const ORIGIN = "https://mail.google.com";
 
