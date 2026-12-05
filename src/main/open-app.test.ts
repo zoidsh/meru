@@ -447,6 +447,7 @@ describe("opening an app's home as asked", () => {
         tabs: [
           gmailTab(),
           { id: "c1", app: "calendar", url: WEEK, title: "Week" },
+          { id: "s1", app: "sheets", url: SHEET, title: "Budget" },
         ],
         selectedTabId: "c1",
       },
@@ -526,7 +527,7 @@ describe("opening an app's home as asked", () => {
     return { openApp, browser, tabs };
   };
 
-  it("opens a plain open as New tab does, a new tab beside one of the same app, selected", async () => {
+  it("opens a plain open as New tab does, a new tab after the last, selected, though the profile has a tab of the same app", async () => {
     const { openApp, tabs } = run();
 
     await openApp.openHome("b", calendar, "foreground");
@@ -535,13 +536,14 @@ describe("opening an app's home as asked", () => {
       [
         ["gmail", false],
         ["c1", false],
+        ["s1", false],
         ["new-1", false],
       ],
       "new-1",
     ]);
   });
 
-  it("opens a background open after the last tab, leaving the selection as it was", async () => {
+  it("opens a background open after the last tab, not after the selected one, leaving the selection as it was", async () => {
     const { openApp, tabs, browser } = run();
 
     await openApp.openHome("b", calendar, "background");
@@ -551,6 +553,7 @@ describe("opening an app's home as asked", () => {
         [
           ["gmail", false],
           ["c1", false],
+          ["s1", false],
           ["new-1", false],
         ],
         "c1",
@@ -568,6 +571,7 @@ describe("opening an app's home as asked", () => {
       [
         ["gmail", false],
         ["c1", false],
+        ["s1", false],
         ["new-1", true],
       ],
       "c1",
@@ -584,6 +588,7 @@ describe("opening an app's home as asked", () => {
       [
         ["gmail", false],
         ["c1", false],
+        ["s1", false],
         ["new-1", true],
         ["new-2", true],
       ],
@@ -608,6 +613,7 @@ describe("opening an app's home as asked", () => {
         [
           ["gmail", false],
           ["c1", false],
+          ["s1", false],
         ],
         "c1",
       ],
