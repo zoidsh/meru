@@ -51,6 +51,12 @@ const feed = (...entries: FeedEntry[]): FeedOutcome => ({
   feed: { unreadCount: entries.length, entries },
 });
 
+/** A feed whose title names `address`. */
+const feedOf = (address: string, ...entries: FeedEntry[]): FeedOutcome => ({
+  kind: "feed",
+  feed: { unreadCount: entries.length, entries, address },
+});
+
 const one: State = {
   version: 1,
   profiles: [newProfile("a", "Default")],
@@ -471,6 +477,29 @@ describe(createMailNotifications, () => {
     notifications.polled("b", feed(entry("3"), entry("2")));
 
     expect([closed, shown.length]).toStrictEqual([[true], 1]);
+  });
+
+  it("notifies nothing of another account's feed, codes included, logging the profile alone, then notifies its new mail", async () => {
+    const { notifications, shown, logs } = setup();
+
+    await notifications.polled("a", feedOf("a@example.com", entry("1")));
+    await notifications.polled(
+      "a",
+      feedOf("b@example.com", codeEntry("3"), entry("2"))
+    );
+    await settle();
+
+    expect([shown, logs]).toStrictEqual([
+      [],
+      ['mail-account-changed profile="profile 1"'],
+    ]);
+
+    await notifications.polled(
+      "a",
+      feedOf("b@example.com", entry("4"), codeEntry("3"), entry("2"))
+    );
+
+    expect(titles(shown)).toStrictEqual(["Sender 4"]);
   });
 });
 

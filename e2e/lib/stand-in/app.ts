@@ -71,24 +71,25 @@ import {
 import { listen } from "./server.ts";
 import type { Origins } from "./server.ts";
 
-/** Signs the profile's session in to the stand-in's feed, as its own account. */
+/**
+ * Signs the profile's session in to the stand-in's feed, as its own account
+ * or as `account`, which signed in again switches the session's account.
+ */
 export const signIn = (
   app: ElectronApplication,
   standIn: StandIn,
-  profileId: string
+  profileId: string,
+  account = `persist:${profileId}`
 ) =>
   app.evaluate(
-    async ({ session }, { partition, url, name }) => {
-      await session.fromPartition(partition).cookies.set({
-        url,
-        name,
-        value: partition,
-      });
+    async ({ session }, { partition, url, name, value }) => {
+      await session.fromPartition(partition).cookies.set({ url, name, value });
     },
     {
       partition: `persist:${profileId}`,
       url: standIn.url,
       name: ACCOUNT_COOKIE,
+      value: account,
     }
   );
 

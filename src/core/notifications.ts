@@ -8,43 +8,56 @@ const MOST_TOLD_APART = 3;
 
 /**
  * The ids of the messages a profile has been told of or found at its first
- * poll, oldest first; none until a poll since launch or since signing out has
- * read its feed.
+ * poll, oldest first, and the lower-cased address of the account whose feed
+ * was last read, where a feed has named one; none until a poll since launch
+ * or since signing out has read its feed.
  */
-export type Seen = readonly string[] | undefined;
+export type Seen =
+  | { address: string | undefined; ids: readonly string[] }
+  | undefined;
 
 /**
  * What a poll leaves seen, and the messages in it to notify, oldest first.
- * The first feed read records what it lists and notifies nothing, a feed
- * signed out of starts over, and a failed poll changes nothing.
+ * The first feed read records what it lists and notifies nothing, as does a
+ * feed of another account than the last, since a switch within one poll
+ * interval shows no signed-out poll; a feed signed out of starts over, and a
+ * failed poll changes nothing.
  */
 export const takeNewMail = (
   seen: Seen,
   outcome: FeedOutcome
-): { seen: Seen; fresh: FeedEntry[] } => {
+): { seen: Seen; fresh: FeedEntry[]; accountChanged: boolean } => {
   if (outcome.kind === "failed") {
-    return { seen, fresh: [] };
+    return { seen, fresh: [], accountChanged: false };
   }
 
   if (outcome.kind === "signedOut") {
-    return { seen: undefined, fresh: [] };
+    return { seen: undefined, fresh: [], accountChanged: false };
   }
 
+  const fed = outcome.feed.address?.toLowerCase();
+  const accountChanged =
+    seen?.address !== undefined && fed !== undefined && fed !== seen.address;
+  const before = accountChanged ? undefined : seen;
   const listed = new Map(
     outcome.feed.entries.toReversed().map((entry) => [entry.id, entry])
   );
   const fresh =
-    seen === undefined
+    before === undefined
       ? []
-      : [...listed.values()].filter((entry) => !seen.includes(entry.id));
+      : [...listed.values()].filter((entry) => !before.ids.includes(entry.id));
 
   return {
-    // What the feed lists moves to the newest end, so it is forgotten last.
-    seen: [
-      ...(seen ?? []).filter((id) => !listed.has(id)),
-      ...listed.keys(),
-    ].slice(-SEEN_LIMIT),
+    seen: {
+      address: fed ?? before?.address,
+      // What the feed lists moves to the newest end, so it is forgotten last.
+      ids: [
+        ...(before?.ids ?? []).filter((id) => !listed.has(id)),
+        ...listed.keys(),
+      ].slice(-SEEN_LIMIT),
+    },
     fresh,
+    accountChanged,
   };
 };
 

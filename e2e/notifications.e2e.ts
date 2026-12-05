@@ -190,6 +190,45 @@ test("notifies mail that arrives after the first poll, in each profile, and a cl
     );
 });
 
+test("notifies none of the mail already unread in another account the profile's session switched to, and its new mail after", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedProfiles(userDataDir, [{ id: "p0", name: "Home" }]);
+  standIn.setFeed("first", { ...listing("1"), address: "first@example.com" });
+  standIn.setFeed("second", {
+    ...listing("7", "6"),
+    address: "second@example.com",
+  });
+
+  const { app } = await launchOn(launchApp, standIn);
+  const poll = () =>
+    app.evaluate(({ powerMonitor }) => {
+      powerMonitor.emit("resume");
+    });
+
+  await signIn(app, standIn, "p0", "first");
+  await poll();
+  await expect.poll(() => readUnreadTotal(app)).toBe(1);
+
+  await signIn(app, standIn, "p0", "second");
+  await poll();
+  await expect.poll(() => readUnreadTotal(app)).toBe(2);
+  expect(await captured(app)).toStrictEqual([]);
+
+  standIn.setFeed("second", {
+    ...listing("8", "7", "6"),
+    address: "second@example.com",
+  });
+  await poll();
+
+  await expect.poll(() => readUnreadTotal(app)).toBe(3);
+  await expect
+    .poll(() => captured(app))
+    .toMatchObject([{ title: "Sender 8", shown: true }]);
+});
+
 test("Gmail put to sleep still counts and notifies its mail, and a notification's click wakes it on the message", async ({
   launchApp,
   userDataDir,

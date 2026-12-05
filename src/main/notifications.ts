@@ -448,6 +448,10 @@ export const createMailNotifications = ({
 
       seen.set(profileId, taken.seen);
 
+      if (taken.accountChanged) {
+        log("mail-account-changed", { profile: scrub.profile(profileId) });
+      }
+
       // Ahead of every hold and of Important only, which a code passes, and
       // never told as one of many or counted toward that.
       let fresh: FeedEntry[] = [];

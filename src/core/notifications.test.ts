@@ -33,6 +33,16 @@ const feed = (...ids: string[]): FeedOutcome => ({
   feed: { unreadCount: ids.length, entries: ids.map((id) => entry(id)) },
 });
 
+/** A feed whose title names `address`, listing `ids` newest first. */
+const feedOf = (address: string, ...ids: string[]): FeedOutcome => ({
+  kind: "feed",
+  feed: {
+    unreadCount: ids.length,
+    entries: ids.map((id) => entry(id)),
+    address,
+  },
+});
+
 const FAILED: FeedOutcome = { kind: "failed", reason: "HTTP 500" };
 
 const SIGNED_OUT: FeedOutcome = { kind: "signedOut" };
@@ -93,20 +103,118 @@ describe(takeNewMail, () => {
     );
     const run = polls([feed(), ...ids.map((id) => feed(id))]);
 
-    expect(run.seen()).toHaveLength(SEEN_LIMIT);
-    expect(run.seen()).not.toContain("m0");
-    expect(run.seen()?.at(-1)).toBe(`m${SEEN_LIMIT}`);
+    expect(run.seen()?.ids).toHaveLength(SEEN_LIMIT);
+    expect(run.seen()?.ids).not.toContain("m0");
+    expect(run.seen()?.ids.at(-1)).toBe(`m${SEEN_LIMIT}`);
     expect(takeNewMail(run.seen(), feed("m0")).fresh).toHaveLength(1);
   });
 
   it("keeps what the feed lists newest, so it is forgotten last", () => {
     const older = Array.from({ length: SEEN_LIMIT }, (_, index) => `m${index}`);
 
-    expect(takeNewMail(older, feed("new", "m0")).seen).toStrictEqual([
-      ...older.slice(2),
-      "m0",
-      "new",
+    expect(
+      takeNewMail({ address: undefined, ids: older }, feed("new", "m0")).seen
+    ).toStrictEqual({
+      address: undefined,
+      ids: [...older.slice(2), "m0", "new"],
+    });
+  });
+
+  it.each(["b@example.com", "B@Example.COM"])(
+    "takes a feed of another account, %s, as a first feed",
+    (address) => {
+      const taken = takeNewMail(
+        { address: "a@example.com", ids: ["a1"] },
+        feedOf(address, "b2", "b1")
+      );
+
+      expect(taken).toStrictEqual({
+        seen: { address: "b@example.com", ids: ["b1", "b2"] },
+        fresh: [],
+        accountChanged: true,
+      });
+    }
+  );
+
+  it("takes the same address in other letters as the same account", () => {
+    const taken = takeNewMail(
+      { address: "a@example.com", ids: ["a1"] },
+      feedOf("A@Example.com", "a2", "a1")
+    );
+
+    expect(taken).toStrictEqual({
+      seen: { address: "a@example.com", ids: ["a1", "a2"] },
+      fresh: [entry("a2")],
+      accountChanged: false,
+    });
+  });
+
+  it("keeps the account's address through a feed that names none, and notifies what is new", () => {
+    const taken = takeNewMail(
+      { address: "a@example.com", ids: ["a1"] },
+      feed("a2", "a1")
+    );
+
+    expect(taken).toStrictEqual({
+      seen: { address: "a@example.com", ids: ["a1", "a2"] },
+      fresh: [entry("a2")],
+      accountChanged: false,
+    });
+  });
+
+  it("takes the first address a feed names into a record with none, with no reset", () => {
+    const run = polls([feed("a1"), feedOf("A@example.com", "a2", "a1")]);
+
+    expect(run.told).toStrictEqual([[], ["a2"]]);
+    expect(run.seen()).toStrictEqual({
+      address: "a@example.com",
+      ids: ["a1", "a2"],
+    });
+  });
+
+  it("records a first feed's address, and after signing out starts over whatever the account", () => {
+    const run = polls([
+      FAILED,
+      feedOf("a@example.com", "a1"),
+      FAILED,
+      SIGNED_OUT,
+      feedOf("b@example.com", "b1"),
+      feedOf("b@example.com", "b2", "b1"),
     ]);
+
+    expect(run.told).toStrictEqual([[], [], [], [], [], ["b2"]]);
+    expect(run.seen()).toStrictEqual({
+      address: "b@example.com",
+      ids: ["b1", "b2"],
+    });
+    expect(
+      [FAILED, SIGNED_OUT].map(
+        (outcome) =>
+          takeNewMail({ address: "a@example.com", ids: [] }, outcome)
+            .accountChanged
+      )
+    ).toStrictEqual([false, false]);
+  });
+
+  it("notifies nothing at either change from one account to another and back, nor the mail that came meanwhile", () => {
+    expect(
+      polls([
+        feedOf("a@example.com", "a1"),
+        feedOf("b@example.com", "b1"),
+        feedOf("a@example.com", "a2", "a1"),
+        feedOf("a@example.com", "a3", "a2", "a1"),
+      ]).told
+    ).toStrictEqual([[], [], [], ["a3"]]);
+  });
+
+  it("notifies new mail of the new account after its first feed", () => {
+    expect(
+      polls([
+        feedOf("a@example.com", "a1"),
+        feedOf("b@example.com", "b1"),
+        feedOf("b@example.com", "b2", "b1"),
+      ]).told
+    ).toStrictEqual([[], [], ["b2"]]);
   });
 });
 
