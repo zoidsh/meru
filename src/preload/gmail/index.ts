@@ -4,14 +4,13 @@ import { GMAIL_CHANNELS, isGmailFeatures } from "#contract/gmail-channels.ts";
 import type { GmailHealth } from "#contract/gmail-channels.ts";
 import { isDarkBackground } from "#core/gmail-dark.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
-import type { PageHook } from "#core/gmail-views.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { clippedLoader } from "./clipped.ts";
 import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
-import { keepHooks, pageHook } from "./hooks.ts";
+import { keepHooks, keptHooks, pageHook } from "./hooks.ts";
 import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 
@@ -26,9 +25,6 @@ const UNDONE_SETTLE_MS = 500;
 const MIN_GAP_MS = 2000;
 
 const sheets = createFeatureSheets(webFrame);
-
-/** The hook table of the document's setup, none before it. */
-let hooks: readonly PageHook[] | undefined;
 
 const loadClipped = clippedLoader(webFrame, (href) => {
   ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
@@ -147,7 +143,7 @@ const check = (): number | undefined => {
     root: document,
     hash: location.hash,
     isVisible: (element) => element.checkVisibility(),
-    hooks: hooks ?? [],
+    hooks: keptHooks(),
   });
   const ms = Math.round(performance.now() - lastRun);
   const settled =
@@ -250,8 +246,7 @@ ipcRenderer.on(GMAIL_CHANNELS.setup, (_event, message: unknown) => {
   const kept = sheets.setup(message);
 
   if (kept) {
-    ({ hooks } = kept);
-    keepHooks(hooks);
+    keepHooks(kept.hooks);
   }
 });
 ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
@@ -310,13 +305,10 @@ replaceStylesheet(GMAIL_CHANNELS.userStyles);
 replaceStylesheet(GMAIL_CHANNELS.labelColors);
 replaceStylesheet(GMAIL_CHANNELS.senderIcons);
 // Main sends this to a compose window of its own alone, which hears nothing
-// else, so a tab's page never watches and a window does nothing more. Like
-// the switches, it is heard only after the document's setup.
+// else, so a tab's page never watches and a window does nothing more.
+// Before the document's setup its table is empty, so neither watches nor
+// presses anything.
 ipcRenderer.on(GMAIL_CHANNELS.watchSent, (_event, watch: unknown) => {
-  if (!hooks) {
-    return;
-  }
-
   stopWatchingSent?.();
   stopWatchingSent = undefined;
 
@@ -351,9 +343,7 @@ ipcRenderer.on(GMAIL_CHANNELS.watchSent, (_event, watch: unknown) => {
   }
 });
 ipcRenderer.on(GMAIL_CHANNELS.undoSent, () => {
-  if (hooks) {
-    undoSent(document);
-  }
+  undoSent(document);
 });
 // A view's first, empty document is no page to ask about.
 if (location.protocol !== "about:") {
