@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { pageHooks } from "#core/gmail-hooks.ts";
+import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
+
 import {
   GMAIL_FEATURES_SCHEMA,
   GMAIL_HEALTH_SCHEMA,
@@ -60,12 +63,21 @@ describe(isGmailSetup, () => {
 
   it("holds a stylesheet for every feature and nothing else, and its hooks", () => {
     expect(isGmailSetup({ stylesheets, hooks })).toBeTruthy();
+    expect(
+      isGmailSetup({ stylesheets, hooks: [{ ...hook, witness: undefined }] })
+    ).toBeTruthy();
     expect(isGmailSetup({ stylesheets, hooks: [] })).toBeTruthy();
     expect(
       isGmailSetup({
         stylesheets: { ...stylesheets, replyForwardInPopOut: "" },
         hooks,
       })
+    ).toBeTruthy();
+  });
+
+  it("takes the setup main sends", () => {
+    expect(
+      isGmailSetup({ stylesheets: gmailStylesheets(), hooks: pageHooks() })
     ).toBeTruthy();
   });
 
@@ -96,7 +108,6 @@ describe(isGmailSetup, () => {
       [{ ...hook, name: 1 }],
       [unwitnessed, { ...hook, selectors: ".a" }],
       [{ ...hook, selectors: [".a", 1] }],
-      [{ ...hook, witness: undefined }],
       [{ ...hook, witness: [".c"] }],
       [{ ...hook, requiredIn: "list" }],
       [{ ...hook, requiredIn: [1] }],

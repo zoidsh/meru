@@ -129,7 +129,7 @@ const isPageHook = (value: unknown) =>
   isRecord(value) &&
   typeof value.name === "string" &&
   isStrings(value.selectors) &&
-  (!Object.hasOwn(value, "witness") || typeof value.witness === "string") &&
+  (value.witness === undefined || typeof value.witness === "string") &&
   isStrings(value.requiredIn);
 
 /** The page's check of a setup message, which only main sends. */
