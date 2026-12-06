@@ -18,10 +18,11 @@ export type ZoomFocus =
    */
   | { kind: "window"; profileId: string; url: string }
   /**
-   * The main window or a tab's own window, `ownWindow` naming the latter's
-   * tab: its page, or the shell's document beside or over it.
+   * A tab's page, `tab` naming it: the page that heard the key, or the page
+   * of the own window with the keys, its documents among them; `undefined`
+   * for the main window's front tab, under its shell or documents.
    */
-  | { kind: "tabs"; ownWindow: TabKey | undefined };
+  | { kind: "tabs"; tab: TabKey | undefined };
 
 export interface ZoomFocusDeps {
   /** Whether the Settings window has the keys. */
@@ -57,16 +58,24 @@ export const createZoomFocus =
       return { kind: "settings" };
     }
 
-    return { kind: "tabs", ownWindow: ownWindow() };
+    // The wheel's zoom comes from the page under the pointer, focused or not.
+    if (identity?.role === "content-view") {
+      return {
+        kind: "tabs",
+        tab: { profileId: identity.profileId, tabId: identity.tabId },
+      };
+    }
+
+    return { kind: "tabs", tab: ownWindow() };
   };
 
 export interface ZoomTargetDeps {
   apps: readonly App[];
   /**
-   * Whose zoom the page of the tab `ownWindow` names takes, or the main
-   * window's front tab's; nothing for a tab with no page.
+   * Whose zoom the page of the tab `tab` takes, or the main window's front
+   * tab's; nothing for a tab with no page.
    */
-  tabTarget: (ownWindow?: TabKey) => ZoomTarget | undefined;
+  tabTarget: (tab?: TabKey) => ZoomTarget | undefined;
 }
 
 /**
@@ -89,7 +98,7 @@ export const zoomTarget = (
         : { profileId: focus.profileId, appId };
     }
     case "tabs": {
-      return tabTarget(focus.ownWindow);
+      return tabTarget(focus.tab);
     }
     default: {
       return undefined;

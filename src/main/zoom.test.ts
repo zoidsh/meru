@@ -30,16 +30,18 @@ const POP_OUT = 5;
 const COMPOSE = 6;
 const POP_UP = 7;
 const OTHER_PROFILE_POP_OUT = 8;
+const SPLIT_PANE = 9;
 
 /**
  * Each web contents as main's registry has it, and the URL each shows: the
- * shell, its overlay, a tab's page, Settings, and windows opened from
+ * shell, its overlay, two tabs' pages, Settings, and windows opened from
  * profile a's tabs or for it, one of b's.
  */
 const registered: [number, SenderIdentity, string][] = [
   [SHELL, { role: "shell" }, "meru-app://shell/"],
   [OVERLAY, { role: "overlay" }, "about:blank"],
   [PAGE, { role: "content-view", profileId: "a", tabId: "c1" }, ""],
+  [SPLIT_PANE, { role: "content-view", profileId: "a", tabId: "gmail" }, ""],
   [SETTINGS, { role: "settings" }, "meru-app://settings/"],
   [POP_OUT, { role: "child-window", profileId: "a", tabId: "gmail" }, POPOUT],
   [
@@ -109,19 +111,33 @@ describe(createZoomFocus, () => {
     ]).toStrictEqual([{ kind: "settings" }, { kind: "settings" }]);
   });
 
-  it("takes the shell, its documents, a tab's page and nothing focused as the main window or the own window with the keys", () => {
+  it("takes the shell, its documents and nothing focused as the main window's front tab, or the tab of the own window with the keys", () => {
     expect([
       focusWith({ focused: SHELL })(),
       focusWith({ focused: OVERLAY })(),
-      focusWith({})(PAGE),
       focusWith({})(),
       focusWith({ ownWindow: OWN_WINDOW })(OVERLAY),
     ]).toStrictEqual([
-      { kind: "tabs", ownWindow: undefined },
-      { kind: "tabs", ownWindow: undefined },
-      { kind: "tabs", ownWindow: undefined },
-      { kind: "tabs", ownWindow: undefined },
-      { kind: "tabs", ownWindow: OWN_WINDOW },
+      { kind: "tabs", tab: undefined },
+      { kind: "tabs", tab: undefined },
+      { kind: "tabs", tab: undefined },
+      { kind: "tabs", tab: OWN_WINDOW },
+    ]);
+  });
+
+  it("takes a tab's page that heard the key or the wheel as its own tab, whichever pane or window has the focus", () => {
+    expect([
+      focusWith({})(PAGE),
+      // The wheel over one pane of a split while the other has the focus.
+      focusWith({ focused: PAGE })(SPLIT_PANE),
+      // Over the main window while another profile's own window has the keys.
+      focusWith({ ownWindow: OWN_WINDOW })(PAGE),
+      focusWith({ focused: SPLIT_PANE })(),
+    ]).toStrictEqual([
+      { kind: "tabs", tab: { profileId: "a", tabId: "c1" } },
+      { kind: "tabs", tab: { profileId: "a", tabId: "gmail" } },
+      { kind: "tabs", tab: { profileId: "a", tabId: "c1" } },
+      { kind: "tabs", tab: { profileId: "a", tabId: "gmail" } },
     ]);
   });
 });
@@ -134,9 +150,9 @@ describe(createZoomFocus, () => {
 const targetWith = (focus: ZoomFocus, asleep = false) =>
   zoomTarget(focus, {
     apps: APPS,
-    tabTarget: (ownWindow) => {
-      if (ownWindow) {
-        return { profileId: ownWindow.profileId, appId: "docs" };
+    tabTarget: (tab) => {
+      if (tab) {
+        return { profileId: tab.profileId, appId: "docs" };
       }
 
       return asleep ? undefined : FRONT;
@@ -144,14 +160,12 @@ const targetWith = (focus: ZoomFocus, asleep = false) =>
   });
 
 describe(zoomTarget, () => {
-  it("names the main window's front page, whatever of the window has the keys: its page, the sidebar, the titlebar or an overlay over it, the inbox among them", () => {
-    expect(targetWith({ kind: "tabs", ownWindow: undefined })).toStrictEqual(
-      FRONT
-    );
+  it("names the main window's front page for its shell or an overlay over it, the inbox among them", () => {
+    expect(targetWith({ kind: "tabs", tab: undefined })).toStrictEqual(FRONT);
   });
 
-  it("names the page of the tab whose own window has the keys, its titlebar, find bar or card among them", () => {
-    expect(targetWith({ kind: "tabs", ownWindow: OWN_WINDOW })).toStrictEqual({
+  it("names the page of the tab it is given: the page that heard the key, or the one whose own window has the keys", () => {
+    expect(targetWith({ kind: "tabs", tab: OWN_WINDOW })).toStrictEqual({
       profileId: "b",
       appId: "docs",
     });
@@ -177,7 +191,7 @@ describe(zoomTarget, () => {
 
   it("names nothing while the front tab has no page, or Settings has the keys", () => {
     expect([
-      targetWith({ kind: "tabs", ownWindow: undefined }, true),
+      targetWith({ kind: "tabs", tab: undefined }, true),
       targetWith({ kind: "settings" }),
     ]).toStrictEqual([undefined, undefined]);
   });
