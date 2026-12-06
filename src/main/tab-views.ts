@@ -245,6 +245,11 @@ export const createTabViews = ({
   const pendingUrls = new Map<string, string>();
   /** The URL a tab's view was asked to load, until its page commits one. */
   const asked = new Map<string, string>();
+  /**
+   * How many redirects of each tab's page went to sign-in, so a load one
+   * replaced, which rejects as aborted, is no failure.
+   */
+  const toSignIn = new Map<string, number>();
   const listeners = new Set<() => void>();
   const launch = createLaunchTurn({
     isLoading: (key) => tabs.get(key)?.status.kind === "loading",
@@ -386,9 +391,15 @@ export const createTabViews = ({
   const load = async (key: string, view: ContentView, url: string) => {
     asked.set(key, url);
 
+    const replaced = toSignIn.get(key);
+
     try {
       await view.loadURL(url);
     } catch (error) {
+      if (toSignIn.get(key) !== replaced) {
+        return;
+      }
+
       log("tab-load-rejected", {
         tab: scrub.tab(key),
         code: scrub.code(error),
@@ -712,6 +723,7 @@ export const createTabViews = ({
       }
 
       asked.set(key, target);
+      toSignIn.set(key, (toSignIn.get(key) ?? 0) + 1);
       log("sign-in-redirect", { tab: scrub.tab(key), host: scrub.host(url) });
 
       return target;
@@ -724,12 +736,13 @@ export const createTabViews = ({
     prepareSession(partition);
 
     const app = findTab(state(), tabKeyed)?.app ?? "";
+    const registered = findApp(apps, app);
     const preload = preloadFor(app);
     const guardFrame = createClippedFrameGuard();
     const view = window.addContentView({
       partition,
-      muted: findApp(apps, app)?.pageMuted === true,
-      onMainFrameRedirect: signInRedirect(key, findApp(apps, app)),
+      muted: registered?.pageMuted === true,
+      onMainFrameRedirect: signInRedirect(key, registered),
       backgroundThrottling: false,
       ...(preload !== undefined && {
         preload,
@@ -817,6 +830,7 @@ export const createTabViews = ({
   const forget = (key: string) => {
     pendingUrls.delete(key);
     asked.delete(key);
+    toSignIn.delete(key);
     pages.forget(key);
   };
 

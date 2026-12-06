@@ -88,7 +88,10 @@ const setup = async ({
   tabApps,
   appOpening,
   loadsReject = false,
+  whileLoading,
 }: {
+  /** Runs inside each load, before it settles, as the page's redirect would. */
+  whileLoading?: (options: ContentViewOptions) => void;
   state?: State;
   /** The registry tab views are given, all of it when absent. */
   apps?: readonly App[];
@@ -223,6 +226,7 @@ const setup = async ({
             view.loaded.push(url);
             // As Electron's view tells of the load starting before it returns.
             options.onEvent({ kind: "load-started" });
+            whileLoading?.(options);
 
             return loadsReject
               ? Promise.reject(
@@ -2307,6 +2311,23 @@ describe(createTabViews, () => {
       ).toBe(
         "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fcalendar.google.com"
       );
+    });
+
+    it("logs no failure of the tab's own load that a redirect to sign-in replaced", async () => {
+      const window = await setup({
+        loadsReject: true,
+        whileLoading: (options) => {
+          options.onMainFrameRedirect?.(LANDING);
+        },
+      });
+
+      expect([
+        linesOf(window, "sign-in-redirect"),
+        linesOf(window, "tab-load-rejected"),
+      ]).toStrictEqual([
+        ['sign-in-redirect tab="profile 1 tab 1 gmail" host=www.google.com'],
+        [],
+      ]);
     });
 
     it("lets a redirect anywhere else through, logging nothing", async () => {
