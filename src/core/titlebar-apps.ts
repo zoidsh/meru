@@ -1,5 +1,9 @@
 import { APP_IDS } from "./apps.ts";
+import type { Platform } from "./platform.ts";
+import type { TitlebarAppsDisplay, TitlebarAppsPlacement } from "./settings.ts";
+import type { SidebarState } from "./sidebar.ts";
 import type { State } from "./state.ts";
+import type { OpenHow } from "./tabs.ts";
 
 /** The Google apps a profile's list may show, in `APPS` order: every one but Gmail. */
 export const TITLEBAR_APP_IDS = APP_IDS.filter(
@@ -155,3 +159,105 @@ export const moveTitlebarApp = (
     })
   );
 };
+
+/** The most shown apps Display Auto draws as buttons of their own. */
+const EXPANDED_AT_MOST = 3;
+
+/**
+ * Where the control shows and in which form: the app buttons, or the one
+ * button opening the chosen-apps launcher. Nothing with no shown apps, and
+ * nothing under Placement Sidebar while the sidebar is hidden, whatever hid
+ * it. At the sidebar's foot it is always the one button.
+ */
+export const titlebarAppsControl = ({
+  shown,
+  display,
+  placement,
+  sidebar,
+}: {
+  /** How many shown apps the selected profile has. */
+  shown: number;
+  display: TitlebarAppsDisplay;
+  placement: TitlebarAppsPlacement;
+  sidebar: SidebarState;
+}):
+  | { place: "titlebar" | "sidebar"; form: "buttons" | "launcher" }
+  | undefined => {
+  if (shown === 0 || (placement === "sidebar" && sidebar === "hidden")) {
+    return undefined;
+  }
+
+  if (
+    placement === "sidebar" ||
+    (placement === "auto" && sidebar !== "hidden")
+  ) {
+    return { place: "sidebar", form: "launcher" };
+  }
+
+  const buttons =
+    display === "expanded" || (display === "auto" && shown <= EXPANDED_AT_MOST);
+
+  return { place: "titlebar", form: buttons ? "buttons" : "launcher" };
+};
+
+interface Modifiers {
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+}
+
+/**
+ * Cmd on macOS, Ctrl elsewhere, asks for the background, and with Shift as
+ * well for a selected tab; Shift alone asks for a window. Alt and the
+ * Windows key change nothing.
+ */
+const requestFromKeys = (
+  platform: Platform,
+  { metaKey, ctrlKey, shiftKey }: Modifiers
+): OpenHow => {
+  if (platform === "darwin" ? metaKey : ctrlKey) {
+    return shiftKey ? "foreground" : "background";
+  }
+
+  return shiftKey ? "window" : "foreground";
+};
+
+const MAIN_BUTTON = 0;
+const MIDDLE_BUTTON = 1;
+
+/**
+ * How a click on an app button or a launcher row asks the app to open, or
+ * nothing. A middle click asks for the background whatever keys are held;
+ * any other button but the main one opens nothing, nor does Ctrl with the
+ * main button on macOS, the system's context click.
+ */
+export const clickRequest = (
+  platform: Platform,
+  event: Modifiers & { button: number }
+): OpenHow | undefined => {
+  if (event.button === MIDDLE_BUTTON) {
+    return "background";
+  }
+
+  if (
+    event.button !== MAIN_BUTTON ||
+    (platform === "darwin" && event.ctrlKey)
+  ) {
+    return undefined;
+  }
+
+  return requestFromKeys(platform, event);
+};
+
+/**
+ * How Enter or Space on a focused app button, or Enter on a launcher's
+ * highlighted row, asks the app to open, as a click with the same keys
+ * would; Ctrl on macOS changes nothing. Any other key opens nothing.
+ */
+export const keyRequest = (
+  platform: Platform,
+  event: Modifiers & { key: string }
+): OpenHow | undefined =>
+  event.key === "Enter" || event.key === " "
+    ? requestFromKeys(platform, event)
+    : undefined;

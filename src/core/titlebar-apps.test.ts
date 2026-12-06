@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
 
+import type { Platform } from "./platform.ts";
+import {
+  TITLEBAR_APPS_DISPLAYS,
+  TITLEBAR_APPS_PLACEMENTS,
+} from "./settings.ts";
+import type { TitlebarAppsDisplay } from "./settings.ts";
+import { SIDEBAR_STATES } from "./sidebar.ts";
 import { decodeState, encodeState } from "./state.ts";
 import type { State } from "./state.ts";
 import {
   TITLEBAR_APP_IDS,
   addTitlebarApp,
+  clickRequest,
+  keyRequest,
   moveTitlebarApp,
   removeTitlebarApp,
   titlebarApps,
+  titlebarAppsControl,
 } from "./titlebar-apps.ts";
 
 const PROFILE = "p1";
@@ -211,5 +221,250 @@ describe(moveTitlebarApp, () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+const formInTitlebar = (display: TitlebarAppsDisplay, shown: number) =>
+  titlebarAppsControl({
+    shown,
+    display,
+    placement: "titlebar",
+    sidebar: "hidden",
+  })?.form;
+
+describe(titlebarAppsControl, () => {
+  it("draws nothing with no shown apps, whatever the settings and the sidebar", () => {
+    const controls = TITLEBAR_APPS_PLACEMENTS.flatMap((placement) =>
+      TITLEBAR_APPS_DISPLAYS.flatMap((display) =>
+        SIDEBAR_STATES.map((sidebar) =>
+          titlebarAppsControl({ shown: 0, display, placement, sidebar })
+        )
+      )
+    );
+
+    expect(controls).toHaveLength(27);
+    expect(new Set(controls)).toStrictEqual(new Set([undefined]));
+  });
+
+  it("under Title bar stays in the title bar in every sidebar state", () => {
+    expect(
+      SIDEBAR_STATES.map(
+        (sidebar) =>
+          titlebarAppsControl({
+            shown: 2,
+            display: "auto",
+            placement: "titlebar",
+            sidebar,
+          })?.place
+      )
+    ).toStrictEqual(["titlebar", "titlebar", "titlebar"]);
+  });
+
+  it("under Auto is in the title bar while the sidebar is hidden, by the rule or by hand, and at its foot while it shows", () => {
+    expect(
+      SIDEBAR_STATES.map((sidebar) =>
+        titlebarAppsControl({
+          shown: 2,
+          display: "expanded",
+          placement: "auto",
+          sidebar,
+        })
+      )
+    ).toStrictEqual([
+      { place: "titlebar", form: "buttons" },
+      { place: "sidebar", form: "launcher" },
+      { place: "sidebar", form: "launcher" },
+    ]);
+  });
+
+  it("under Sidebar is at the sidebar's foot while it shows, and nowhere while the toggle hides it", () => {
+    expect(
+      SIDEBAR_STATES.map((sidebar) =>
+        titlebarAppsControl({
+          shown: 2,
+          display: "expanded",
+          placement: "sidebar",
+          sidebar,
+        })
+      )
+    ).toStrictEqual([
+      undefined,
+      { place: "sidebar", form: "launcher" },
+      { place: "sidebar", form: "launcher" },
+    ]);
+  });
+
+  it("is always the one button at the sidebar's foot, whatever Display says", () => {
+    expect(
+      TITLEBAR_APPS_DISPLAYS.map(
+        (display) =>
+          titlebarAppsControl({
+            shown: 1,
+            display,
+            placement: "sidebar",
+            sidebar: "wide",
+          })?.form
+      )
+    ).toStrictEqual(["launcher", "launcher", "launcher"]);
+  });
+
+  it("in the title bar draws a button per app when Expanded, the one button when Collapsed, and under Auto buttons for one to three apps and the one button for four or more", () => {
+    expect({
+      expanded: [1, 3, 4, 6].map((shown) => formInTitlebar("expanded", shown)),
+      collapsed: [1, 3, 4, 6].map((shown) =>
+        formInTitlebar("collapsed", shown)
+      ),
+      auto: [1, 2, 3, 4, 6].map((shown) => formInTitlebar("auto", shown)),
+    }).toStrictEqual({
+      expanded: ["buttons", "buttons", "buttons", "buttons"],
+      collapsed: ["launcher", "launcher", "launcher", "launcher"],
+      auto: ["buttons", "buttons", "buttons", "launcher", "launcher"],
+    });
+  });
+});
+
+const keys = (held: string) => ({
+  metaKey: held.includes("meta"),
+  ctrlKey: held.includes("ctrl"),
+  shiftKey: held.includes("shift"),
+  altKey: held.includes("alt"),
+});
+
+const HELD = [
+  "",
+  "meta",
+  "ctrl",
+  "shift",
+  "alt",
+  "meta shift",
+  "ctrl shift",
+  "meta ctrl",
+  "meta alt",
+  "ctrl alt",
+  "shift alt",
+] as const;
+
+const PLATFORMS = ["darwin", "win32", "linux"] as const;
+
+/** The request for a click with each set of keys `HELD` lists. */
+const clicks = (platform: Platform, button: number) =>
+  Object.fromEntries(
+    HELD.map((held) => [
+      held || "none",
+      clickRequest(platform, { button, ...keys(held) }) ?? "nothing",
+    ])
+  );
+
+/** The request for a key with each set of keys `HELD` lists. */
+const presses = (platform: Platform, key: string) =>
+  Object.fromEntries(
+    HELD.map((held) => [
+      held || "none",
+      keyRequest(platform, { key, ...keys(held) }) ?? "nothing",
+    ])
+  );
+
+describe(clickRequest, () => {
+  it("asks for the background on a middle click whatever keys are held, on every platform", () => {
+    for (const platform of PLATFORMS) {
+      expect(Object.values(clicks(platform, 1))).toStrictEqual(
+        HELD.map(() => "background")
+      );
+    }
+  });
+
+  it("opens nothing on a right click, or on the back and forward buttons", () => {
+    for (const platform of PLATFORMS) {
+      for (const button of [2, 3, 4]) {
+        expect(Object.values(clicks(platform, button))).toStrictEqual(
+          HELD.map(() => "nothing")
+        );
+      }
+    }
+  });
+
+  it("on macOS takes Cmd for the background, Cmd+Shift for a selected tab and Shift for a window, Ctrl+click being the context click and Alt changing nothing", () => {
+    expect(clicks("darwin", 0)).toStrictEqual({
+      none: "foreground",
+      meta: "background",
+      ctrl: "nothing",
+      shift: "window",
+      alt: "foreground",
+      "meta shift": "foreground",
+      "ctrl shift": "nothing",
+      "meta ctrl": "nothing",
+      "meta alt": "background",
+      "ctrl alt": "nothing",
+      "shift alt": "window",
+    });
+  });
+
+  it("on Windows and Linux takes Ctrl in Cmd's place, the Windows key and Alt changing nothing", () => {
+    const expected = {
+      none: "foreground",
+      meta: "foreground",
+      ctrl: "background",
+      shift: "window",
+      alt: "foreground",
+      "meta shift": "window",
+      "ctrl shift": "foreground",
+      "meta ctrl": "background",
+      "meta alt": "foreground",
+      "ctrl alt": "background",
+      "shift alt": "window",
+    };
+
+    expect(clicks("win32", 0)).toStrictEqual(expected);
+    expect(clicks("linux", 0)).toStrictEqual(expected);
+  });
+});
+
+describe(keyRequest, () => {
+  it("on macOS acts as a click with the same keys for Enter and Space, Ctrl acting as no key", () => {
+    const expected = {
+      none: "foreground",
+      meta: "background",
+      ctrl: "foreground",
+      shift: "window",
+      alt: "foreground",
+      "meta shift": "foreground",
+      "ctrl shift": "window",
+      "meta ctrl": "background",
+      "meta alt": "background",
+      "ctrl alt": "foreground",
+      "shift alt": "window",
+    };
+
+    expect(presses("darwin", "Enter")).toStrictEqual(expected);
+    expect(presses("darwin", " ")).toStrictEqual(expected);
+  });
+
+  it("on Windows and Linux takes Ctrl in Cmd's place for Enter and Space, the Windows key acting as no key", () => {
+    const expected = {
+      none: "foreground",
+      meta: "foreground",
+      ctrl: "background",
+      shift: "window",
+      alt: "foreground",
+      "meta shift": "window",
+      "ctrl shift": "foreground",
+      "meta ctrl": "background",
+      "meta alt": "foreground",
+      "ctrl alt": "background",
+      "shift alt": "window",
+    };
+
+    for (const platform of ["win32", "linux"] as const) {
+      expect(presses(platform, "Enter")).toStrictEqual(expected);
+      expect(presses(platform, " ")).toStrictEqual(expected);
+    }
+  });
+
+  it("opens nothing for any other key", () => {
+    expect(
+      ["a", "Tab", "Escape", "ArrowDown"].map((key) =>
+        keyRequest("darwin", { key, ...keys("meta") })
+      )
+    ).toStrictEqual([undefined, undefined, undefined, undefined]);
   });
 });
