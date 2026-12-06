@@ -22,6 +22,7 @@ import {
 } from "#ui/select.tsx";
 import { Switch } from "#ui/switch.tsx";
 
+import { useGoogleAppButtonsTitle } from "./google-app-buttons-title.ts";
 import { useNeedsPro } from "./pro-badge.tsx";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
 import { Rows, SettingRow } from "./setting-row.tsx";
@@ -35,7 +36,7 @@ type SwitchKey =
   | "titlebarDownloads"
   | "titlebarDoNotDisturb";
 
-type SelectKey = "titlebarAppsDisplay" | "titlebarAppsPlacement";
+type SelectKey = "theme" | "titlebarAppsDisplay" | "titlebarAppsPlacement";
 
 /**
  * How Meru looks: its theme, the profile tint, which titlebar buttons show
@@ -46,6 +47,7 @@ export const AppearancePage = () => {
   const { t } = useLingui();
   const settings = useSettingsState("settings");
   const needsPro = useNeedsPro();
+  const appButtonsTitle = useGoogleAppButtonsTitle();
 
   if (!settings) {
     return null;
@@ -198,51 +200,21 @@ export const AppearancePage = () => {
       <SettingGroup>
         <Rows>
           {[
-            <SettingRow
-              key="theme"
-              label={t({
+            selectRow({
+              key: "theme",
+              values: THEMES,
+              names: themes,
+              label: t({
                 message: "Theme",
                 comment:
                   "Label of the menu in Settings choosing whether Meru is light, dark or as the system is",
-              })}
-              description={t({
+              }),
+              description: t({
                 message: "Gmail has its own theme, which you set in Gmail.",
                 comment:
                   "Description of the Theme menu in Settings; Meru's theme does not change Gmail's, which is set in Gmail's own settings",
-              })}
-            >
-              {(ids) => (
-                <Select
-                  items={THEMES.map((theme) => ({
-                    value: theme,
-                    label: themes[theme],
-                  }))}
-                  value={settings.theme}
-                  onValueChange={(theme) => {
-                    if (theme !== null) {
-                      write({ key: "theme", value: theme });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-labelledby={ids.label}
-                    aria-describedby={ids.description || undefined}
-                    className="min-w-28"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {THEMES.map((theme) => (
-                        <SelectItem key={theme} value={theme}>
-                          {themes[theme]}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              )}
-            </SettingRow>,
+              }),
+            }),
             switchRow({
               key: "profileTint",
               label: t({
@@ -333,13 +305,7 @@ export const AppearancePage = () => {
           ]}
         </Rows>
       </SettingGroup>
-      <SettingGroup
-        title={t({
-          message: "Google app buttons",
-          comment:
-            "Title of the card on a profile's page in Settings listing the Google apps that open with one click from the title bar or the sidebar, and of the group on the Appearance page that sets how they show",
-        })}
-      >
+      <SettingGroup title={appButtonsTitle}>
         <Rows>
           {[
             selectRow({

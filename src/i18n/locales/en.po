@@ -1492,9 +1492,7 @@ msgid "Go to Profiles"
 msgstr "Go to Profiles"
 
 #. Title of the card on a profile's page in Settings listing the Google apps that open with one click from the title bar or the sidebar, and of the group on the Appearance page that sets how they show
-#. Title of the card on a profile's page in Settings listing the Google apps that open with one click from the title bar or the sidebar, and of the group on the Appearance page that sets how they show
-#: src/settings/appearance-page.tsx
-#: src/settings/titlebar-apps-card.tsx
+#: src/settings/google-app-buttons-title.ts
 msgid "Google app buttons"
 msgstr "Google app buttons"
 

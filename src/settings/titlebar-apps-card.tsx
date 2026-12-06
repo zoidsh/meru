@@ -21,6 +21,7 @@ import {
   ItemTitle,
 } from "#ui/item.tsx";
 
+import { useGoogleAppButtonsTitle } from "./google-app-buttons-title.ts";
 import { ProBadge, useNeedsPro } from "./pro-badge.tsx";
 import { SettingGroup } from "./setting-group.tsx";
 import { settingsCalls } from "./sync.ts";
@@ -35,8 +36,9 @@ interface Drop {
 /** Where focus goes once the render it waits for is done. */
 type FocusTarget = { removeOf: TitlebarAppId } | { addOf: TitlebarAppId };
 
-const nameOf = (appId: TitlebarAppId) =>
-  APPS.find((app) => app.id === appId)?.name ?? appId;
+const NAMES = Object.fromEntries(APPS.map((app) => [app.id, app.name]));
+
+const nameOf = (appId: TitlebarAppId) => NAMES[appId];
 
 /**
  * A profile's Google app buttons, in their order, each moved by the handle
@@ -44,6 +46,7 @@ const nameOf = (appId: TitlebarAppId) =>
  */
 export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
   const { t } = useLingui();
+  const title = useGoogleAppButtonsTitle();
   const apps = profile.titlebarApps;
   const pro = useNeedsPro().capability("workspaceApps");
   const helpId = useId();
@@ -204,12 +207,6 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
 
     endDrag();
   };
-
-  const title = t({
-    message: "Google app buttons",
-    comment:
-      "Title of the card on a profile's page in Settings listing the Google apps that open with one click from the title bar or the sidebar, and of the group on the Appearance page that sets how they show",
-  });
 
   return (
     <SettingGroup
