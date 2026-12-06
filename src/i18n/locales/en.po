@@ -2413,9 +2413,7 @@ msgid "Open Gmail, Calendar or another Google app in this profile."
 msgstr "Open Gmail, Calendar or another Google app in this profile."
 
 #. Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name
-#. Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name
-#: src/shell/open-app.tsx
-#: src/shell/titlebar-apps.tsx
+#: src/shell/open-google-app-label.ts
 msgid "Open Google app"
 msgstr "Open Google app"
 

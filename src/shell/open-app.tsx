@@ -30,6 +30,7 @@ import {
 import { Kbd } from "#ui/kbd.tsx";
 
 import { keepFocus } from "./keep-focus.ts";
+import { useOpenGoogleAppLabel } from "./open-google-app-label.ts";
 import { OverlayCard } from "./overlay-card.tsx";
 import { shellPlatform } from "./platform.ts";
 import { useShortcutTitle } from "./shortcut-title.ts";
@@ -93,12 +94,9 @@ export const OpenAppOverlay = (overlay: Launcher | Chosen) => {
     !chosen && bookmarks.length === 0 && query.trim() === "";
   const appsShown = listed.apps.length > 0;
   const bookmarksShown = listed.bookmarks.length > 0 || noBookmarksYet;
+  const openGoogleApp = useOpenGoogleAppLabel();
   const label = chosen
-    ? t({
-        message: "Open Google app",
-        comment:
-          "Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name",
-      })
+    ? openGoogleApp
     : t({
         message: "New tab",
         comment:

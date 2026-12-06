@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import { LayoutGridIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
@@ -13,6 +12,7 @@ import {
 import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
 
+import { useOpenGoogleAppLabel } from "./open-google-app-label.ts";
 import { shellPlatform } from "./platform.ts";
 import { shellCalls, useShellState } from "./sync.ts";
 import { TitlebarButton } from "./titlebar-button.tsx";
@@ -58,18 +58,14 @@ const toggleLauncher = () => {
  * button, which fires no click.
  */
 const TitlebarAppsLauncherButton = () => {
-  const { t } = useLingui();
+  const label = useOpenGoogleAppLabel();
   const launcherOpen = useShellState("overlay")?.kind === "titlebar-apps";
 
   return (
     <TitlebarButton
       data-opens="titlebar-apps"
       pressed={launcherOpen}
-      label={t({
-        message: "Open Google app",
-        comment:
-          "Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name",
-      })}
+      label={label}
       onClick={toggleLauncher}
       onAuxClick={(event) => {
         if (event.button === 1) {
