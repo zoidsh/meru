@@ -400,6 +400,45 @@ test("the titlebar with three Google apps Expanded, and with six at the smallest
   await shootEachWay(app, shell, "titlebar-apps-smallest");
 });
 
+test("the title bar's one Google app button Collapsed, with the chosen-apps launcher open and with no results", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p0",
+        name: "Personal",
+        titlebarApps: ["calendar", "drive", "docs", "meet"],
+      },
+    ],
+    selectedProfileId: "p0",
+  });
+
+  const { app, shell } = await launch(launchApp, userDataDir, {
+    titlebarAppsDisplay: "collapsed",
+  });
+  const overlay = await findOverlayDocument(app);
+  const field = overlay.getByRole("combobox", { name: "Open Google app" });
+
+  await findPage(app, standIn.url);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(900, 560);
+  });
+  await shell
+    .getByRole("banner", { name: "Title bar" })
+    .getByRole("button", { name: "Open Google app" })
+    .click();
+  await expect(field).toBeFocused();
+  await shell.mouse.move(700, 20);
+  await shootEachWay(app, shell, "titlebar-apps-launcher");
+
+  await field.fill("zz");
+  await expect(overlay.getByText("No results.")).toBeVisible();
+  await shootEachWay(app, shell, "titlebar-apps-launcher-no-results");
+});
+
 test("a sleeping profile in the titlebar", async ({
   launchApp,
   userDataDir,

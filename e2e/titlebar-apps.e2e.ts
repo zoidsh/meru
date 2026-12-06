@@ -1,5 +1,6 @@
 // The Google app buttons in the main window's title bar: where and in which
-// order they show, and how each click or key on one opens its app.
+// order they show, how each click or key on one opens its app, and the one
+// button's chosen-apps launcher.
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
 
 import { OWN_WINDOW_FRAME_PREFIX } from "#core/own-window.ts";
@@ -422,4 +423,271 @@ test("a press on a button closes an open Unified inbox and leaves the find bar o
     .poll(() => tabApps(userDataDir))
     .toStrictEqual(["gmail", "drive", "drive"]);
   await expect(bar).toBeVisible();
+});
+
+test("Display Auto draws three apps as buttons and four behind the one button, Collapsed the one button and Expanded every app, each shown at once", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "four",
+        name: "Four",
+        tabs: [gmailTab(standIn)],
+        titlebarApps: ["calendar", "drive", "docs", "sheets"],
+      },
+      {
+        id: "three",
+        name: "Three",
+        tabs: [gmailTab(standIn)],
+        titlebarApps: ["calendar", "drive", "docs"],
+      },
+    ],
+    selectedProfileId: "four",
+  });
+  await writeSettings(userDataDir, { titlebarAppsPlacement: "titlebar" });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const launcherButton = button(shell, "Open Google app");
+  const profile = (name: string) =>
+    titlebar(shell)
+      .getByRole("group", { name: "Profiles" })
+      .getByRole("button", { name: new RegExp(`^${name}`, "u") });
+
+  await findPage(app, standIn.url);
+  await expect(launcherButton).toBeVisible();
+  await expect(launcherButton).toHaveAttribute("aria-pressed", "false");
+  await expect(button(shell, "Calendar")).toHaveCount(0);
+
+  await profile("Three").click();
+  await expect(button(shell, "Docs")).toBeVisible();
+  await expect(launcherButton).toHaveCount(0);
+
+  const settings = await openSettings(app);
+  const display = settings.getByRole("combobox", { name: "Display" });
+
+  await openSection(settings, "Appearance");
+  await display.click();
+  await settings.getByRole("option", { name: "Collapsed" }).click();
+  await expect(launcherButton).toBeVisible();
+  await expect(button(shell, "Calendar")).toHaveCount(0);
+
+  await display.click();
+  await settings.getByRole("option", { name: "Expanded" }).click();
+  await profile("Four").click();
+  await expect(button(shell, "Sheets")).toBeVisible();
+  await expect(launcherButton).toHaveCount(0);
+});
+
+/**
+ * Home, Gmail alone, its Google app buttons Drive, Calendar and Docs among
+ * Gmail, an id this build does not know and a repeat; Work, none. Collapsed,
+ * in the title bar.
+ */
+const seedLauncher = async (userDataDir: string, standIn: StandIn) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "home",
+        name: "Home",
+        tabs: [gmailTab(standIn)],
+        selectedTabId: "gmail",
+        titlebarApps: ["drive", "gmail", "chat", "calendar", "docs", "drive"],
+      },
+      { id: "work", name: "Work", tabs: [gmailTab(standIn)] },
+    ],
+    selectedProfileId: "home",
+  });
+  await writeSettings(userDataDir, {
+    titlebarAppsDisplay: "collapsed",
+    titlebarAppsPlacement: "titlebar",
+  });
+};
+
+test("the one button opens the chosen-apps launcher, pressed while open: the shown apps alone in order under Google apps, the field focused and filtering, No results., Space typed; Escape, the button again, a press outside and another profile close it, and New tab and it replace each other", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedLauncher(userDataDir, standIn);
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const overlay = await findOverlayDocument(app);
+  const launcherButton = button(shell, "Open Google app");
+  const dialog = overlay.getByRole("dialog", { name: "Open Google app" });
+  const field = overlay.getByRole("combobox", { name: "Open Google app" });
+  const options = overlay.getByRole("option");
+  const newTab = overlay.getByRole("dialog", { name: "New tab" });
+
+  await findPage(app, standIn.url);
+  await launcherButton.click();
+  await expect(dialog).toBeVisible();
+  await expect(launcherButton).toHaveAttribute("aria-pressed", "true");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("placeholder", "Search your Google apps");
+  await expect(
+    overlay.getByRole("listbox", { name: "Your Google apps" })
+  ).toBeVisible();
+  await expect(overlay.getByText("Google apps", { exact: true })).toBeVisible();
+  await expect(options).toHaveText(["Drive", "Calendar", "Docs"]);
+  await expect(
+    overlay.getByRole("option", { name: "Drive", selected: true })
+  ).toBeVisible();
+  await expect(overlay.getByText("Bookmarks")).toHaveCount(0);
+  await expect(overlay.getByText("No bookmarks yet")).toHaveCount(0);
+
+  await field.fill("D");
+  await expect(options).toHaveText(["Drive", "Calendar", "Docs"]);
+  await field.fill("o");
+  await expect(options).toHaveText(["Docs"]);
+  await field.fill("zz");
+  await expect(overlay.getByText("No results.")).toBeVisible();
+  await expect(options).toHaveCount(0);
+  await field.fill("");
+  await field.press("Space");
+  await expect(field).toHaveValue(" ");
+  await expect(options).toHaveText(["Drive", "Calendar", "Docs"]);
+
+  await overlay.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(launcherButton).toHaveAttribute("aria-pressed", "false");
+
+  await launcherButton.click();
+  await expect(dialog).toBeVisible();
+  await launcherButton.click();
+  await expect(dialog).toHaveCount(0);
+
+  await launcherButton.click();
+  await expect(dialog).toBeVisible();
+  await overlay.mouse.click(4, 300);
+  await expect(dialog).toHaveCount(0);
+
+  await launcherButton.click();
+  await expect(dialog).toBeVisible();
+  await button(shell, "New tab").click();
+  await expect(newTab).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await launcherButton.click();
+  await expect(dialog).toBeVisible();
+  await expect(newTab).toHaveCount(0);
+  await clickMenuItem(app, "app.open");
+  await expect(newTab).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(launcherButton).toHaveAttribute("aria-pressed", "false");
+
+  await launcherButton.click();
+  await expect(dialog).toBeVisible();
+  await titlebar(shell)
+    .getByRole("group", { name: "Profiles" })
+    .getByRole("button", { name: /^Work/u })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(launcherButton).toHaveCount(0);
+  expect(await tabApps(userDataDir)).toStrictEqual(["gmail"]);
+});
+
+test("a launcher row opens as its button would and closes it: Enter and a click a selected tab, a middle or Cmd or Ctrl click and Cmd or Ctrl+Enter a background one, with Shift as well a selected one, Shift a window of its own; a held Enter opens once", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedLauncher(userDataDir, standIn);
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const overlay = await findOverlayDocument(app);
+  const launcherButton = button(shell, "Open Google app");
+  const dialog = overlay.getByRole("dialog", { name: "Open Google app" });
+  const field = overlay.getByRole("combobox", { name: "Open Google app" });
+  const row = (name: string) => overlay.getByRole("option", { name });
+  const tabs = () => readTabs(userDataDir);
+  const opened = ["gmail"];
+  /** Expects one more tab of `appId`, last, the selected tab's place, and the launcher closed. */
+  const expectOpened = async (appId: string, selected: number) => {
+    opened.push(appId);
+    await expect.poll(tabs).toStrictEqual({ apps: [...opened], selected });
+    await expect(dialog).toHaveCount(0);
+  };
+  const openLauncher = async () => {
+    await launcherButton.click();
+    await expect(dialog).toBeVisible();
+  };
+  /** Opens the launcher with the row of `name` alone, highlighted. */
+  const highlight = async (name: string) => {
+    await openLauncher();
+    await field.fill(name);
+    await expect(row(name)).toHaveAttribute("aria-selected", "true");
+  };
+
+  await findPage(app, standIn.url);
+
+  await highlight("Drive");
+  await field.press("Enter");
+  await expectOpened("drive", 1);
+
+  await openLauncher();
+  await row("Calendar").click();
+  await expectOpened("calendar", 2);
+
+  await openLauncher();
+  await row("Calendar").click({ button: "middle" });
+  await expectOpened("calendar", 2);
+  await openLauncher();
+  await row("Drive").click({ modifiers: ["ControlOrMeta"] });
+  await expectOpened("drive", 2);
+  await openLauncher();
+  await row("Drive").click({ modifiers: ["ControlOrMeta", "Shift"] });
+  await expectOpened("drive", 5);
+
+  await highlight("Calendar");
+  await field.press("ControlOrMeta+Enter");
+  await expectOpened("calendar", 5);
+  await highlight("Calendar");
+  await field.press("ControlOrMeta+Shift+Enter");
+  await expectOpened("calendar", 7);
+
+  // Held, the key repeats; it opens once. The repeats are sent at once, since
+  // Playwright's own arrive after the launcher has closed.
+  await highlight("Drive");
+  await field.evaluate((input, mac) => {
+    for (const repeat of [false, true, true]) {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          repeat,
+          metaKey: mac,
+          ctrlKey: !mac,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    }
+  }, isMacOS);
+  await expectOpened("drive", 7);
+
+  if (isMacOS) {
+    // Ctrl is no modifier of its own there: Ctrl+Enter is plain Enter.
+    await highlight("Drive");
+    await field.press("Control+Enter");
+    await expectOpened("drive", 9);
+  }
+
+  await highlight("Drive");
+  await field.press("Shift+Enter");
+  await expect.poll(() => ownWindowCount(app)).toBe(1);
+  await findTitlebar(app);
+  await expect(dialog).toHaveCount(0);
+  await openLauncher();
+  await row("Calendar").click({ modifiers: ["Shift"] });
+  await expect.poll(() => ownWindowCount(app)).toBe(2);
+  await expect.poll(() => ownTitlebars(app)).toBe(2);
+  expect(await tabApps(userDataDir)).toStrictEqual([
+    ...opened,
+    "drive",
+    "calendar",
+  ]);
 });

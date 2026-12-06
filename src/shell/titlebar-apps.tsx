@@ -1,3 +1,5 @@
+import { useLingui } from "@lingui/react/macro";
+import { LayoutGridIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import { APPS } from "#core/apps.ts";
@@ -46,9 +48,44 @@ const onKeyDown = (appId: TitlebarAppId) => (event: KeyboardEvent) => {
   }
 };
 
+const toggleLauncher = () => {
+  shellCalls().toggleTitlebarApps({});
+};
+
 /**
- * The selected profile's Google app buttons, one per shown app, where the
- * title bar draws them; nothing in any other place or form.
+ * The one button that opens the chosen-apps launcher, pressed while it is
+ * open. A modified click opens it as a plain one, and so does the middle
+ * button, which fires no click.
+ */
+const TitlebarAppsLauncherButton = () => {
+  const { t } = useLingui();
+  const launcherOpen = useShellState("overlay")?.kind === "titlebar-apps";
+
+  return (
+    <TitlebarButton
+      data-opens="titlebar-apps"
+      pressed={launcherOpen}
+      label={t({
+        message: "Open Google app",
+        comment:
+          "Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name",
+      })}
+      onClick={toggleLauncher}
+      onAuxClick={(event) => {
+        if (event.button === 1) {
+          toggleLauncher();
+        }
+      }}
+    >
+      <LayoutGridIcon />
+    </TitlebarButton>
+  );
+};
+
+/**
+ * The selected profile's Google app buttons where the title bar draws
+ * them: one per shown app, or the one button opening the chosen-apps
+ * launcher; nothing in any other place.
  */
 export const TitlebarApps = () => {
   const apps = useShellState("titlebarApps");
@@ -65,8 +102,12 @@ export const TitlebarApps = () => {
     sidebar,
   });
 
-  if (control?.place !== "titlebar" || control.form !== "buttons") {
+  if (control?.place !== "titlebar") {
     return null;
+  }
+
+  if (control.form === "launcher") {
+    return <TitlebarAppsLauncherButton />;
   }
 
   return apps.apps.map((appId) => (
