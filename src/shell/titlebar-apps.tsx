@@ -32,14 +32,17 @@ const onClick = (appId: TitlebarAppId) => (event: MouseEvent) => {
 /**
  * A key with Cmd, Ctrl or Shift held opens as asked here, and its own click,
  * which would carry the same keys, is prevented; plain Enter and Space are
- * left to the button's click.
+ * left to the button's click. A held key opens once, not once per repeat.
  */
 const onKeyDown = (appId: TitlebarAppId) => (event: KeyboardEvent) => {
   const how = keyRequest(shellPlatform(), event);
 
   if (how && (event.metaKey || event.ctrlKey || event.shiftKey)) {
     event.preventDefault();
-    open(appId, how);
+
+    if (!event.repeat) {
+      open(appId, how);
+    }
   }
 };
 

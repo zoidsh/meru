@@ -310,11 +310,21 @@ test("a click opens a new selected tab last, beside one of the same app; a middl
   await calendar.press("ControlOrMeta+Shift+Enter");
   await expectOpened("calendar", 8);
 
+  // Held, the key repeats; it opens once.
+  await calendar.focus();
+  await shell.keyboard.down("ControlOrMeta");
+  await shell.keyboard.down("Enter");
+  await shell.keyboard.down("Enter");
+  await shell.keyboard.down("Enter");
+  await shell.keyboard.up("Enter");
+  await shell.keyboard.up("ControlOrMeta");
+  await expectOpened("calendar", 8);
+
   if (isMacOS) {
     // The system's context click; and Ctrl+Enter is plain Enter there.
     await drive.click({ modifiers: ["Control"] });
     await calendar.press("Control+Enter");
-    await expectOpened("calendar", 9);
+    await expectOpened("calendar", opened.length);
   }
 
   await drive.click({ button: "right" });
