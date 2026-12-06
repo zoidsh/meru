@@ -646,8 +646,8 @@ const TabButton = ({
       <span className={tile ? "sr-only" : "min-w-0 flex-1 truncate text-left"}>
         {title}
       </span>
-      <TabStatusIcon status={tab.status} />
       <LinksMark shown={links.mark} tile={tile} />
+      <TabStatusIcon status={tab.status} />
       <OwnWindowMark shown={ownWindow} tile={tile} />
       {marked && <GmailMark unreadCount={unreadCount} signedOut={signedOut} />}
     </Tabs.Tab>
