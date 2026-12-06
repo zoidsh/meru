@@ -240,12 +240,10 @@ const useClippedEnds = (scroller: HTMLElement | null) => {
 
 /**
  * The selected profile scrolls clear of the fade over a clipped end, `w-10`,
- * and stays so as a profile before it widens with its sign-in mark.
+ * as far as the row leaves room for, and stays so as a profile before it
+ * widens with its sign-in mark.
  */
 const keepClearOfFades = keepInViewBy(40, true);
-
-/** Where the row is too narrow for its arrows and fades. */
-const keepInRow = keepInViewBy(0, true);
 
 /** The narrowest the profile row draws its arrows and fades at. */
 const ARROWS_FROM = 80;
@@ -362,7 +360,6 @@ const openProfileMenu = (profileId: string, x: number, y: number) => {
 const ProfileButton = ({
   profile: { id, name, color, mail, asleep },
   selected,
-  clearOfFades,
   focusable,
   shortcut,
   onFocus,
@@ -370,8 +367,6 @@ const ProfileButton = ({
 }: {
   profile: ShellProfile;
   selected: boolean;
-  /** Whether the selected profile is kept clear of the fades too. */
-  clearOfFades: boolean;
   /** The one profile of the row the Tab key reaches. */
   focusable: boolean;
   shortcut: string | undefined;
@@ -383,7 +378,6 @@ const ProfileButton = ({
   const signedOut = mail.status === "signedOut";
   const count = mail.unreadCount ?? 0;
   const { label, tooltip } = useProfileLabels(name, asleep, signedOut, count);
-  const keepSelected = clearOfFades ? keepClearOfFades : keepInRow;
 
   return (
     <Button
@@ -394,7 +388,7 @@ const ProfileButton = ({
       title={shortcutTitle(tooltip, shortcut)}
       tabIndex={focusable ? 0 : -1}
       data-profile-id={id}
-      ref={selected ? keepSelected : undefined}
+      ref={selected ? keepClearOfFades : undefined}
       // A long name is cut short, so other profiles stay in reach; the
       // tooltip has it whole.
       // Filled to its edge, under its transparent border, so the selected
@@ -536,7 +530,6 @@ const ProfileRow = ({
             key={profile.id}
             profile={profile}
             selected={profile.id === profiles.selectedProfileId}
-            clearOfFades={arrowsShown}
             focusable={profile.id === focusable}
             shortcut={shortcuts?.[selectProfileCommandId(index + 1)]}
             onFocus={() => {

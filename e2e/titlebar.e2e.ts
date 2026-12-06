@@ -2,8 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { Platform } from "#core/platform.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
+import { titlebarStart } from "#core/titlebar.ts";
 
 import {
+  SHELL_URL,
   clickMenuItem,
   expect,
   findPage,
@@ -286,6 +288,11 @@ test("with the sidebar wide the first profile button starts where the page does;
 /** The main window's minimum, outer size. */
 const SMALLEST = [576, 375];
 
+const [SMALLEST_WIDTH = 576, SMALLEST_HEIGHT = 375] = SMALLEST;
+
+/** How much further the title bar starts on macOS than on Windows and Linux. */
+const START_DIFFERENCE = titlebarStart("darwin") - titlebarStart("linux");
+
 /** The band over a clipped end of the profile row that its arrow and fade cover. */
 const FADE = 40;
 
@@ -418,17 +425,21 @@ const span = (locator: Locator) =>
     return { left: Math.round(left), right: Math.round(right) };
   });
 
-/** Adds a Google app to a profile's list through Settings' own call. */
-const addApp = (settings: Page, profileId: string, appId: string) =>
+/** Calls Settings' contract as its page would, to edit a profile's list. */
+const callSettings = (
+  settings: Page,
+  name: "addTitlebarApp" | "removeTitlebarApp",
+  request: { profileId: string; appId: string }
+) =>
   settings.evaluate(
-    async (request) => {
+    async ([call, body]) => {
       const { calls } = Reflect.get(window, "meru") as {
         calls: Record<string, (body: unknown) => Promise<unknown>>;
       };
 
-      await calls.addTitlebarApp?.(request);
+      await calls[call]?.(body);
     },
-    { profileId, appId }
+    [name, request] as const
   );
 
 test("at its smallest, with two profiles, the sidebar hidden and Gmail in front, each Expanded Google app takes the profile row's width before the drag gap gives up more than its 8px floor; the row draws no arrow below 80px and nothing at zero, keeps the selected profile in view, and its shortcut still selects", async ({
@@ -456,20 +467,34 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
   const work = row.getByRole("button", { name: /^Work/u, includeHidden: true });
   const newTab = bar.getByRole("button", { name: "New tab", exact: true });
 
+  /** Gives the main window, not Settings', this outer width at the smallest height. */
+  const resize = async (outerWidth: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, { next, shellUrl }) => {
+        BrowserWindow.getAllWindows()
+          .find((window) => window.webContents.getURL().startsWith(shellUrl))
+          ?.setSize(next, 1);
+      },
+      { next: outerWidth, shellUrl: SHELL_URL }
+    );
+    await expect
+      .poll(() =>
+        app.evaluate(
+          ({ BrowserWindow }, shellUrl) =>
+            BrowserWindow.getAllWindows()
+              .find((window) =>
+                window.webContents.getURL().startsWith(shellUrl)
+              )
+              ?.getSize(),
+          SHELL_URL
+        )
+      )
+      .toStrictEqual([outerWidth, SMALLEST_HEIGHT]);
+  };
+
   await findPage(app, standIn.url);
   await expect(newTab).toBeVisible();
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
-  });
-  await expect
-    .poll(() =>
-      app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0]?.getSize()
-      )
-    )
-    .toStrictEqual(SMALLEST);
 
-  const width = await shell.evaluate(() => window.innerWidth);
   const settings = await openSettings(app);
   /** The row's width, the drag gap after it, and the room the two share. */
   const measure = async () => {
@@ -495,75 +520,106 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
     return inside || covering;
   };
 
-  for (let count = 0; count <= SIX_APPS.length; count += 1) {
-    const added = SIX_APPS[count - 1];
+  /**
+   * Adds the six apps one by one at this outer width, checking the row, the
+   * gap and every button at each count; the macOS table holds at 576 alone.
+   */
+  const addEach = async (outerWidth: number) => {
+    await resize(outerWidth);
 
-    if (added) {
-      // oxlint-disable-next-line no-await-in-loop -- one app after another
-      await addApp(settings, "work", added[0]);
-      // oxlint-disable-next-line no-await-in-loop -- one app after another
-      await expect(
-        bar.getByRole("button", { name: added[1], exact: true })
-      ).toBeVisible();
-    }
+    const width = await shell.evaluate(() => window.innerWidth);
 
-    // oxlint-disable-next-line no-await-in-loop -- one count after another
-    const { rowWidth, gap, room, content } = await measure();
-    const expected = Math.min(Math.max(room - GAP, 0), content);
+    for (let count = 0; count <= SIX_APPS.length; count += 1) {
+      const added = SIX_APPS[count - 1];
 
-    expect([rowWidth, gap], `${count} apps`).toStrictEqual([
-      expected,
-      Math.max(room - expected, GAP_FLOOR),
-    ]);
+      if (added) {
+        // oxlint-disable-next-line no-await-in-loop -- one app after another
+        await callSettings(settings, "addTitlebarApp", {
+          profileId: "work",
+          appId: added[0],
+        });
+        // oxlint-disable-next-line no-await-in-loop -- one app after another
+        await expect(
+          bar.getByRole("button", { name: added[1], exact: true })
+        ).toBeVisible();
+      }
 
-    if (process.platform === "darwin") {
-      expect([rowWidth, gap], `${count} apps`).toStrictEqual(
-        MACOS_ROW_AND_GAP[count]
-      );
-    }
-
-    for (const name of [
-      "Sidebar",
-      "Back",
-      "Forward",
-      "Reload",
-      "New tab",
-      ...SIX_APPS.slice(0, count).map(([, each]) => each),
-      "Unified inbox",
-      "Saved searches",
-      "Downloads",
-      "Do Not Disturb",
-    ]) {
-      // oxlint-disable-next-line no-await-in-loop -- one button at a time
-      const box = await bar
-        .getByRole("button", { name, exact: true })
-        .boundingBox();
-
-      expect(box ? box.x + box.width : Infinity, name).toBeLessThanOrEqual(
-        width
-      );
-    }
-
-    if (rowWidth < ARROWS_FROM) {
       // oxlint-disable-next-line no-await-in-loop -- one count after another
-      await expect.poll(arrows, `${count} apps`).toBe(0);
-    }
+      const { rowWidth, gap, room, content } = await measure();
+      const expected = Math.min(Math.max(room - GAP, 0), content);
 
-    if (rowWidth === 0) {
-      // oxlint-disable-next-line no-await-in-loop -- one count after another
-      await expect(row).toBeHidden();
-      // Hidden, so neither the Tab key nor a screen reader reaches it.
-      // oxlint-disable-next-line no-await-in-loop -- one count after another
-      await expect(work).toHaveCSS("visibility", "hidden");
-      // oxlint-disable-next-line no-await-in-loop -- one count after another
-      await expect(
-        bar.getByRole("button", { name: /^(?:Home|Work)/u })
-      ).toHaveCount(0);
-    } else {
-      // oxlint-disable-next-line no-await-in-loop -- one count after another
-      await expect.poll(selectedInView, `${count} apps`).toBe(true);
+      expect([rowWidth, gap], `${count} apps`).toStrictEqual([
+        expected,
+        Math.max(room - expected, GAP_FLOOR),
+      ]);
+
+      if (process.platform === "darwin" && outerWidth === SMALLEST_WIDTH) {
+        expect([rowWidth, gap], `${count} apps`).toStrictEqual(
+          MACOS_ROW_AND_GAP[count]
+        );
+      }
+
+      for (const name of [
+        "Sidebar",
+        "Back",
+        "Forward",
+        "Reload",
+        "New tab",
+        ...SIX_APPS.slice(0, count).map(([, each]) => each),
+        "Unified inbox",
+        "Saved searches",
+        "Downloads",
+        "Do Not Disturb",
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one button at a time
+        const box = await bar
+          .getByRole("button", { name, exact: true })
+          .boundingBox();
+
+        expect(box ? box.x + box.width : Infinity, name).toBeLessThanOrEqual(
+          width
+        );
+      }
+
+      if (rowWidth < ARROWS_FROM) {
+        // oxlint-disable-next-line no-await-in-loop -- one count after another
+        await expect.poll(arrows, `${count} apps`).toBe(0);
+      }
+
+      if (rowWidth === 0) {
+        // oxlint-disable-next-line no-await-in-loop -- one count after another
+        await expect(row).toBeHidden();
+        // Hidden, so neither the Tab key nor a screen reader reaches it.
+        // oxlint-disable-next-line no-await-in-loop -- one count after another
+        await expect(work).toHaveCSS("visibility", "hidden");
+        // oxlint-disable-next-line no-await-in-loop -- one count after another
+        await expect(
+          bar.getByRole("button", { name: /^(?:Home|Work)/u })
+        ).toHaveCount(0);
+      } else {
+        // oxlint-disable-next-line no-await-in-loop -- one count after another
+        await expect.poll(selectedInView, `${count} apps`).toBe(true);
+      }
     }
+  };
+
+  // At the width that gives macOS the row widths Windows and Linux reach at
+  // 576, 80px among them, where both fades show over a row too narrow to
+  // clear them; then, the apps taken out again, at 576 itself.
+  await addEach(SMALLEST_WIDTH + START_DIFFERENCE);
+
+  for (const [appId] of SIX_APPS) {
+    // oxlint-disable-next-line no-await-in-loop -- one app after another
+    await callSettings(settings, "removeTitlebarApp", {
+      profileId: "work",
+      appId,
+    });
   }
+
+  await expect(
+    bar.getByRole("button", { name: "Calendar", exact: true })
+  ).toHaveCount(0);
+  await addEach(SMALLEST_WIDTH);
 
   await clickMenuItem(app, "profile.select.1");
   await expect

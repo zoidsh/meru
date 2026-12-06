@@ -1,4 +1,12 @@
 /**
+ * Along either axis, `margin` or as much of it as the room beside the tab
+ * leaves on each side, so a tab the margins would not fit beside still
+ * shows whole, or fills a scroller narrower than itself.
+ */
+const roomFor = (margin: number, room: number, size: number) =>
+  Math.min(margin, Math.max(0, (room - size) / 2));
+
+/**
  * Scrolls just far enough to show the tab whole and `margin` clear of each
  * edge, along either axis. Toward either end the scroll stops where it can,
  * and there that side is no longer clipped.
@@ -10,17 +18,19 @@ const scrollIntoScroller = (
 ) => {
   const outer = scroller.getBoundingClientRect();
   const inner = tab.getBoundingClientRect();
+  const across = roomFor(margin, outer.width, inner.width);
+  const down = roomFor(margin, outer.height, inner.height);
 
-  if (inner.left < outer.left + margin) {
-    scroller.scrollLeft -= outer.left + margin - inner.left;
-  } else if (inner.right > outer.right - margin) {
-    scroller.scrollLeft += inner.right - (outer.right - margin);
+  if (inner.left < outer.left + across) {
+    scroller.scrollLeft -= outer.left + across - inner.left;
+  } else if (inner.right > outer.right - across) {
+    scroller.scrollLeft += inner.right - (outer.right - across);
   }
 
-  if (inner.top < outer.top + margin) {
-    scroller.scrollTop -= outer.top + margin - inner.top;
-  } else if (inner.bottom > outer.bottom - margin) {
-    scroller.scrollTop += inner.bottom - (outer.bottom - margin);
+  if (inner.top < outer.top + down) {
+    scroller.scrollTop -= outer.top + down - inner.top;
+  } else if (inner.bottom > outer.bottom - down) {
+    scroller.scrollTop += inner.bottom - (outer.bottom - down);
   }
 };
 
