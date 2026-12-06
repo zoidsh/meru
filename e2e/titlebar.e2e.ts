@@ -500,7 +500,8 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
 
     if (added) {
       // oxlint-disable-next-line no-await-in-loop -- one app after another
-      await addApp(settings, "work", added[0]); // oxlint-disable-next-line no-await-in-loop -- one app after another
+      await addApp(settings, "work", added[0]);
+      // oxlint-disable-next-line no-await-in-loop -- one app after another
       await expect(
         bar.getByRole("button", { name: added[1], exact: true })
       ).toBeVisible();

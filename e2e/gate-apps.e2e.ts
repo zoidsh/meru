@@ -268,6 +268,9 @@ test("the free version shows Gmail alone, with no sidebar, New tab or Sidebar bu
   await expect(tabs(shell)).toHaveCount(0);
   await expect(titlebarButton(shell, "Sidebar")).toHaveCount(0);
   await expect(titlebarButton(shell, "New tab")).toHaveCount(0);
+  // Downloads, the free version's one right-hand button, shows that the
+  // group is drawn.
+  await expect(titlebarButton(shell, "Downloads")).toBeVisible();
   await expect(titlebarButton(shell, "Calendar")).toHaveCount(0);
   await expect
     .poll(() => menuItems(app))
