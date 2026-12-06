@@ -4,27 +4,34 @@ import { hookMatches } from "./health.ts";
 import { pageHook } from "./hooks.ts";
 
 /**
+ * Where Inbox's row sits: Gmail's navigation, which outlives a redraw of the
+ * row, or else the row's parent.
+ */
+const containerOf = (row: Element) =>
+  row.closest('[role="navigation"]') ?? row.parentElement;
+
+/**
  * Reports the text of Gmail's count beside Inbox when it differs from the
- * last reported: at each `check`, and between checks on each change under
- * Inbox's row, the only place it changes, which each check finds again in
- * case Gmail drew the row anew.
+ * last reported: at each `check`, and between checks on each change in the
+ * navigation that holds Inbox's row, so a row Gmail draws anew is still
+ * heard; each check finds the navigation again.
  */
 export const watchUnreadCount = (
   root: ParentNode,
   send: (text: string) => void
 ) => {
   let sent: string | undefined;
-  let row: Element | null = null;
+  let watched: Element | null = null;
   let observer: MutationObserver | undefined;
 
-  const report = () => {
+  const report = (within: ParentNode) => {
     const hook = pageHook("unreadCount");
 
     if (!hook) {
       return;
     }
 
-    const text = hookMatches(hook, root)[0]?.textContent ?? "";
+    const text = hookMatches(hook, within)[0]?.textContent ?? "";
 
     if (text !== sent) {
       sent = text;
@@ -34,20 +41,25 @@ export const watchUnreadCount = (
 
   return {
     check: () => {
-      report();
+      report(root);
 
-      const next = root.querySelector(INBOX_ROW);
+      const row = root.querySelector(INBOX_ROW);
+      const next = row && containerOf(row);
 
-      if (next === row) {
+      if (next === watched) {
         return;
       }
 
       observer?.disconnect();
-      row = next;
+      watched = next;
 
-      if (row) {
-        observer ??= new MutationObserver(report);
-        observer.observe(row, {
+      if (watched) {
+        const container = watched;
+
+        observer = new MutationObserver(() => {
+          report(container);
+        });
+        observer.observe(container, {
           childList: true,
           characterData: true,
           subtree: true,
