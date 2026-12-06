@@ -163,6 +163,23 @@ describe(moveTitlebarApp, () => {
     ]);
   });
 
+  it("keeps another app's repeat at its index between the shown slots it moves across", () => {
+    const moved = moveTitlebarApp(
+      stateWith(["calendar", "drive", "calendar", "docs"]),
+      PROFILE,
+      "drive",
+      2
+    );
+
+    expect([
+      written(moved)?.[0],
+      moved && titlebarApps(moved, PROFILE),
+    ]).toStrictEqual([
+      ["calendar", "docs", "calendar", "drive"],
+      ["calendar", "docs", "drive"],
+    ]);
+  });
+
   it("drops an app's repeats even when it stays at its place", () => {
     expect(
       written(

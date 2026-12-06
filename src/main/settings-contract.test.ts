@@ -2458,6 +2458,16 @@ describe("the Settings window's Google app buttons", () => {
     await expect(
       app.handlers.addTitlebarApp({ profileId: "gone", appId: "docs" })
     ).rejects.toThrow("No listed profile has the id gone");
+    await expect(
+      app.handlers.removeTitlebarApp({ profileId: "gone", appId: "drive" })
+    ).rejects.toThrow("No listed profile has the id gone");
+    await expect(
+      app.handlers.moveTitlebarApp({
+        profileId: "gone",
+        appId: "drive",
+        toIndex: 0,
+      })
+    ).rejects.toThrow("No listed profile has the id gone");
     app.dispose();
   });
 
