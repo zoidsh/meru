@@ -38,7 +38,6 @@ export const BookmarksDialog = ({
   const { t } = useLingui();
   const marks = profile.bookmarks;
   const many = marks.length > 1;
-  const titleId = useId();
   const helpId = useId();
   const removes = useRef(new Map<string, HTMLButtonElement>());
   const empty = useRef<HTMLParagraphElement>(null);
@@ -120,7 +119,6 @@ export const BookmarksDialog = ({
       pro={pro}
       dragging={reorder.dragging}
       title={heading}
-      titleId={titleId}
       description={description}
       initialFocus={() =>
         (first &&
@@ -133,7 +131,7 @@ export const BookmarksDialog = ({
     >
       {marks.length > 0 ? (
         <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
-          <FieldGroup aria-labelledby={titleId} className="py-px pr-3 pl-px">
+          <FieldGroup className="py-px pr-3 pl-px">
             {marks.flatMap((mark, index) => {
               const row = reorder.row(mark.id);
               const title = shownTitle(mark);

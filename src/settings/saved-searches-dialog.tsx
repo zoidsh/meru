@@ -449,7 +449,6 @@ export const SavedSearchesDialog = ({
   const [focusNext, setFocusNext] = useState<{ target: string }>();
   const searches = profile.savedSearches;
   const many = searches.length > 1;
-  const titleId = useId();
   const helpId = useId();
   const shownOf = (searchId: string) => {
     const search = searches.find((candidate) => candidate.id === searchId);
@@ -527,7 +526,6 @@ export const SavedSearchesDialog = ({
       pro={pro}
       dragging={reorder.dragging}
       title={title}
-      titleId={titleId}
       description={description}
       initialFocus={() =>
         (first &&
@@ -543,7 +541,7 @@ export const SavedSearchesDialog = ({
     >
       {searches.length > 0 ? (
         <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
-          <FieldGroup aria-labelledby={titleId} className="py-px pr-3 pl-px">
+          <FieldGroup className="py-px pr-3 pl-px">
             {/* Flat and keyed, so a row keeps its element, and focus, as one before it goes. */}
             {searches.flatMap((search, index) => {
               const row = reorder.row(search.id);

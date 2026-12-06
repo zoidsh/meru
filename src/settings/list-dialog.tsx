@@ -29,7 +29,6 @@ export const ListDialog = ({
   pro,
   dragging,
   title,
-  titleId,
   description,
   initialFocus,
   onOpen,
@@ -43,7 +42,6 @@ export const ListDialog = ({
   /** Whether a row is being dragged. */
   dragging: boolean;
   title: string;
-  titleId: string;
   description: string;
   initialFocus: () => HTMLElement | null | undefined;
   /** As it opens, to start from nothing being edited. */
@@ -96,7 +94,7 @@ export const ListDialog = ({
           initialFocus={initialFocus}
         >
           <DialogHeader>
-            <DialogTitle id={titleId}>{title}</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {children}
