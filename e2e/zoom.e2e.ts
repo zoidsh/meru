@@ -253,6 +253,22 @@ test("a page opens, wakes and moves at its app's factor; the keys zoom the selec
   await expect
     .poll(() => zoomsOf(app, standIn.calendarUrl))
     .toStrictEqual([1.1]);
+  // A navigation started while the woken page still loads aborts its load,
+  // and Electron rejects the new one's promise with that failure.
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ webContents }, prefix) =>
+          webContents
+            .getAllWebContents()
+            .some(
+              (candidate) =>
+                candidate.getURL().startsWith(prefix) && candidate.isLoading()
+            ),
+        standIn.calendarUrl
+      )
+    )
+    .toBe(false);
 
   // A Calendar tab showing a Docs page takes Docs' factor while it does.
   const docs = `${standIn.docsUrl}${DOCS_FILE_PATH.slice(1)}`;
@@ -451,9 +467,11 @@ test("Gmail's pop-out opens at the profile's Gmail factor, Zoom In's key in it z
     .poll(() => zoomsOf(app, standIn.url))
     .toStrictEqual([1.25, 1.25]);
 
+  // The menu acts on the window with the keys, which on Windows and Linux
+  // is the pop-up, just opened; a key in the pop-out names it.
   await press(app, standIn.popupUrl, KEYS.zoomIn);
   await press(app, standIn.popupUrl, KEYS.resetZoom);
-  await clickMenuItem(app, "view.zoomIn");
+  await press(app, popoutUrl, KEYS.zoomIn);
   await expect.poll(() => zoomsOf(app, standIn.url)).toStrictEqual([1.5, 1.5]);
   expect([
     await zoomsOf(app, standIn.popupUrl),
@@ -590,7 +608,10 @@ test("with the selected Calendar tab asleep, Actual Size, Zoom In and Zoom Out a
 
 /**
  * A notch of the wheel up with Control held over the page whose URL starts
- * with `target`, as the system hands it to the page.
+ * with `target`. Electron sends each wheel event twice, the second with
+ * `phaseEnded`, no delta and the same ticks, and Chromium zooms once per
+ * whole tick it sums (`WebContentsImpl::HandleWheelEvent`), so half a tick
+ * each is the one notch a real wheel gives.
  */
 const wheelWithControl = (app: ElectronApplication, target: string) =>
   app.evaluate(({ webContents }, prefix) => {
@@ -603,7 +624,7 @@ const wheelWithControl = (app: ElectronApplication, target: string) =>
         y: 100,
         deltaX: 0,
         deltaY: 120,
-        wheelTicksY: 1,
+        wheelTicksY: 0.5,
         modifiers: ["control"],
       });
   }, target);
@@ -618,10 +639,24 @@ test("Control with the wheel over Gmail's tab or its pop-out zooms Gmail on Wind
   await gmail.getByRole("button", { name: "Pop out compose" }).click();
   await findPage(app, popoutUrl);
 
+  await app.evaluate(({ webContents }) => {
+    Reflect.set(globalThis, "meruTestZoomChanges", 0);
+
+    for (const contents of webContents.getAllWebContents()) {
+      contents.on("zoom-changed", () => {
+        Reflect.set(
+          globalThis,
+          "meruTestZoomChanges",
+          Number(Reflect.get(globalThis, "meruTestZoomChanges")) + 1
+        );
+      });
+    }
+  });
   await wheelWithControl(app, standIn.url);
   await wheelWithControl(app, popoutUrl);
-  // Zoom In after the wheel: one step from 100% on macOS, a third elsewhere.
-  await clickMenuItem(app, "view.zoomIn");
+  // Zoom In's key after the wheel: one step from 100% on macOS, a third
+  // elsewhere.
+  await press(app, popoutUrl, KEYS.zoomIn);
   const expected = process.platform === "darwin" ? 1.1 : 1.5;
 
   try {
@@ -632,7 +667,7 @@ test("Control with the wheel over Gmail's tab or its pop-out zooms Gmail on Wind
     // For the architect, who reads on CI whether the wheel reaches
     // Chromium's zoom there (spec b3, Fact 1).
     console.log(
-      `zoom e2e on ${process.platform}: Control with the wheel over Gmail's tab and its pop-out, then Zoom In, left them at ${JSON.stringify(await zoomsOf(app, standIn.url))}, expected ${expected}`
+      `zoom e2e on ${process.platform}: Control with the wheel over Gmail's tab and its pop-out, one notch each (${String(await app.evaluate(() => Reflect.get(globalThis, "meruTestZoomChanges")))} zoom-changed events), then Zoom In, left them at ${JSON.stringify(await zoomsOf(app, standIn.url))}, expected ${expected}`
     );
   }
 
