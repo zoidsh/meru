@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import type { ElectronApplication, Page } from "@playwright/test";
 
 import {
@@ -61,8 +64,10 @@ const ownWindowPage = async (app: ElectronApplication) => {
 
 const signInOrigin = (standIn: StandIn) => new URL(standIn.signInUrl).origin;
 
-const landingOrigin = (standIn: StandIn) =>
-  new URL((JSON.parse(standIn.appUrls) as { landing: string }).landing).origin;
+const landingOrigin = (standIn: StandIn) => new URL(standIn.landingUrl).origin;
+
+const readLog = (userDataDir: string) =>
+  readFile(path.join(userDataDir, "logs", "main.log"), "utf-8").catch(() => "");
 
 const gmailSignIn = (standIn: StandIn) =>
   `${signInOrigin(standIn)}${SERVICE_LOGIN_PATH}?service=mail`;
@@ -175,4 +180,42 @@ test("Gmail's tab whose sign-in sends it back to the landing page reaches the la
 
   await expect.poll(() => gmail.url()).toBe(landing);
   expect(standIn.landingRequests()).toStrictEqual([GMAIL_LANDING_PATH]);
+  // Each of the three guarded rounds went to sign-in, which sent it back.
+  expect(standIn.signInLoops()).toBe(3);
+});
+
+test("a tab whose own load at launch is redirected to Google's landing page goes to sign-in, logging no failed load", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  // Calendar restores its page, so its launch load is the signed-out one.
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: `${standIn.calendarUrl}${SIGNED_OUT_PATH.slice(1)}`,
+            title: "",
+          },
+        ],
+        selectedTabId: "c",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const signIn = `${signInOrigin(standIn)}${SERVICE_LOGIN_PATH}?continue=${encodeURIComponent(standIn.calendarUrl)}`;
+  const calendar = await findPage(app, signIn);
+
+  expect(calendar.url()).toBe(signIn);
+  await expect.poll(() => readLog(userDataDir)).toContain("sign-in-redirect ");
+  expect(standIn.landingRequests()).toStrictEqual([]);
+  expect(await readLog(userDataDir)).not.toContain("tab-load-rejected");
 });

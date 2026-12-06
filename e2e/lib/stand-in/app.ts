@@ -85,9 +85,9 @@ export const LANDING_FRAME_PATH = "/with-landing-frame";
 /** The landing stand-in's pages, as Google's for Gmail and for Meet. */
 export const GMAIL_LANDING_PATH = "/gmail/about/";
 
-export const MEET_LANDING_PATH = "/products/meet/";
+const MEET_LANDING_PATH = "/products/meet/";
 
-export const LANDING_TITLE = "Landing stand-in";
+const LANDING_TITLE = "Landing stand-in";
 
 /** Google's sign-in, where a tab redirected to a landing page goes instead. */
 export const SERVICE_LOGIN_PATH = "/ServiceLogin";
@@ -159,6 +159,8 @@ export interface StandIn {
   popupUrl: string;
   /** The sign-in stand-in's page, on an origin of its own. */
   signInUrl: string;
+  /** Where the landing stand-in is. */
+  landingUrl: string;
   /** The path and query of each page the landing stand-in served, in order. */
   landingRequests: () => string[];
   /**
@@ -166,6 +168,8 @@ export interface StandIn {
    * the landing stand-in for the rest of the test, as a loop would.
    */
   loopSignIn: () => void;
+  /** How many times the sign-in stand-in has answered so since. */
+  signInLoops: () => number;
   /** The `Cookie` header of each request for the rotation page, in order. */
   rotationCookieHeaders: () => string[];
   /**
@@ -236,6 +240,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     landing: "",
   };
   let loopingSignIn = false;
+  let signInLoops = 0;
   const current = () => origins;
   const feeds = new Map<string, FeedAnswer>();
   const feedsAfterAction = new Map<string, FeedAnswer>();
@@ -492,12 +497,20 @@ export const startStandIn = async (): Promise<StandIn> => {
       [SERVICE_LOGIN_PATH]: page(SIGN_IN_TITLE, ""),
     }),
     current,
-    (request, response) =>
-      loopingSignIn &&
-      redirectAt(
-        SERVICE_LOGIN_PATH,
-        () => `${origins.landing}${GMAIL_LANDING_PATH.slice(1)}`
-      )(request, response)
+    (request, response) => {
+      const looped =
+        loopingSignIn &&
+        redirectAt(
+          SERVICE_LOGIN_PATH,
+          () => `${origins.landing}${GMAIL_LANDING_PATH.slice(1)}`
+        )(request, response);
+
+      if (looped) {
+        signInLoops += 1;
+      }
+
+      return looped;
+    }
   );
   const landing = await listen(
     () => ({
@@ -535,10 +548,12 @@ export const startStandIn = async (): Promise<StandIn> => {
     releaseDownload: downloadFiles.release,
     popupUrl: `${signInServer.url()}${POPUP_PATH.slice(1)}`,
     signInUrl: `${signInServer.url()}${SIGN_IN_PATH.slice(1)}`,
+    landingUrl: landing.url(),
     landingRequests: () => landing.requests.map((request) => request.path),
     loopSignIn: () => {
       loopingSignIn = true;
     },
+    signInLoops: () => signInLoops,
     appUrls: JSON.stringify(appUrls),
     docsUrl: docs.url(),
     appUrlsWithDocs: JSON.stringify({ ...appUrls, docs: docs.url() }),
