@@ -5,7 +5,6 @@ import {
   openableClosed,
   recordClosed,
   reopensIn,
-  takeClosed,
 } from "#core/closed-tabs.ts";
 import type { ClosedTab, RemovedTab } from "#core/closed-tabs.ts";
 import { scrub } from "#core/log.ts";
@@ -144,23 +143,22 @@ export const createClosedTabs = ({
      * profile has a Gmail tab, sends that tab there instead.
      */
     reopen: async (profileId: string) => {
-      const taken = takeClosed(openable(profileId), canOpen(profileId));
-      const app = taken && findApp(apps, taken.entry.app);
+      const list = openable(profileId);
+      const entry = list.at(-1);
+      const app = entry && findApp(apps, entry.app);
       const profile = profiles
         .get()
         .profiles.find((candidate) => candidate.id === profileId);
 
-      if (!taken || !app || !profile) {
+      if (!entry || !app || !profile) {
         log("reopen-refused", { reason: "nothing-closed" });
 
         return;
       }
 
-      set(profileId, taken.rest);
+      set(profileId, list.slice(0, -1));
       notify();
       closeCovering();
-
-      const { entry } = taken;
 
       if (reopensIn(profile, app) !== undefined) {
         await views.open(profileId, app, entry.url);

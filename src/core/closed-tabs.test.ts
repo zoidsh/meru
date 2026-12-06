@@ -3,14 +3,12 @@ import { describe, expect, it } from "vitest";
 import { APPS, findApp } from "./apps.ts";
 import {
   CLOSED_TABS_KEPT,
-  canReopen,
   closedTab,
   openableClosed,
   recordClosed,
   reopenClosedTab,
   reopenIndex,
   reopensIn,
-  takeClosed,
 } from "./closed-tabs.ts";
 import type { ClosedTab } from "./closed-tabs.ts";
 import { gmailTab, isTab, newProfile } from "./state.ts";
@@ -130,7 +128,7 @@ describe(recordClosed, () => {
   });
 });
 
-describe("whether an entry can be reopened", () => {
+describe(openableClosed, () => {
   const list = [entry("drive", 1), entry("docs", 2), entry("sheets", 3)];
 
   it("drops the newest entries that cannot open now, from the newest end only", () => {
@@ -141,24 +139,6 @@ describe("whether an entry can be reopened", () => {
       openableClosed(list, () => true),
       openableClosed(list, () => false),
     ]).toStrictEqual([["drive", "docs"], list, []]);
-  });
-
-  it("is one test, true while any entry can open, false for none or an empty list", () => {
-    expect([
-      canReopen(list, (each) => each === "drive"),
-      canReopen(list, () => false),
-      canReopen([], () => true),
-    ]).toStrictEqual([true, false, false]);
-  });
-
-  it("takes the newest that can open, leaving the older ones and dropping the newer that cannot", () => {
-    const taken = takeClosed(list, (each) => each !== "sheets");
-
-    expect([
-      taken?.entry.app,
-      taken?.rest.map(({ app: each }) => each),
-      takeClosed(list, () => false),
-    ]).toStrictEqual(["docs", ["drive"], undefined]);
   });
 });
 
@@ -292,10 +272,10 @@ describe("Close Tabs Below, then Reopen each time", () => {
     let current = closed?.state;
 
     for (const id of ["d2", "c2", "b2"]) {
-      const taken = takeClosed(list, () => true);
+      const newest = list.at(-1);
 
-      current &&= taken && reopenClosedTab(current, "p", taken.entry, id);
-      list = taken?.rest ?? [];
+      current &&= newest && reopenClosedTab(current, "p", newest, id);
+      list = list.slice(0, -1);
     }
 
     expect([

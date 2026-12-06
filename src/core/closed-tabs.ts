@@ -59,26 +59,6 @@ export const openableClosed = (
   return end === list.length ? list : list.slice(0, end);
 };
 
-/** The one test of whether Reopen Closed Tab has a tab to bring back. */
-export const canReopen = (
-  list: readonly ClosedTab[],
-  canOpen: (app: string) => boolean
-) => openableClosed(list, canOpen).length > 0;
-
-/**
- * The newest entry that can open, and the list left once it and every newer
- * one that cannot are gone; nothing when none can.
- */
-export const takeClosed = (
-  list: readonly ClosedTab[],
-  canOpen: (app: string) => boolean
-): { entry: ClosedTab; rest: readonly ClosedTab[] } | undefined => {
-  const openable = openableClosed(list, canOpen);
-  const entry = openable.at(-1);
-
-  return entry && { entry, rest: openable.slice(0, -1) };
-};
-
 /**
  * The tab a reopened entry of `app` uses rather than a new one: the
  * profile's tab of a single-instance app, which takes the URL.
