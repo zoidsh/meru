@@ -8,7 +8,7 @@ import type { PaneDirection } from "#core/pane-tree.ts";
 import { splitFits, splitTarget } from "#core/split.ts";
 import { knownTabs, selectedProfile } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
-import type { OpenHow, TabKey } from "#core/tabs.ts";
+import type { OpenedTab, OpenHow, TabKey } from "#core/tabs.ts";
 import { titlebarApps } from "#core/titlebar-apps.ts";
 import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import type { Size } from "#core/window-bounds.ts";
@@ -31,7 +31,7 @@ export interface OpenAppDeps {
   /**
    * Opens `url` as a tab of `app` in the profile, selected unless `how` asks
    * for the background or a window, with `split` in a new pane that way of
-   * the focused one.
+   * the focused one; the tab it opened, or nothing.
    */
   openTab: (
     profileId: string,
@@ -40,7 +40,7 @@ export interface OpenAppDeps {
     after?: string,
     split?: PaneDirection,
     how?: OpenHow
-  ) => Promise<unknown>;
+  ) => Promise<OpenedTab | undefined>;
   /** Puts a tab the profile has in a new pane that way of the focused one. */
   splitTab: (key: TabKey, direction: PaneDirection) => Promise<unknown>;
   /** Selects the tab in the main window, waking it if it sleeps. */
@@ -123,13 +123,13 @@ export const createOpenApp = ({
    * Opens the app's home for the profile as `how` asks, always as a new tab
    * unless the app is single-instance, or in the default browser where the
    * profile sends the app there. Whether a tab starts in a window of its
-   * own is `openTab`'s to decide.
+   * own is `openTab`'s to decide. The tab it opened; nothing for the
+   * browser.
    */
-  const openHome = async (profileId: string, app: App, how: OpenHow) => {
-    if (!leaves(profileId, app, app.home, how)) {
-      await openTab(profileId, app, app.home, undefined, undefined, how);
-    }
-  };
+  const openHome = (profileId: string, app: App, how: OpenHow) =>
+    leaves(profileId, app, app.home, how)
+      ? Promise.resolve(undefined)
+      : openTab(profileId, app, app.home, undefined, undefined, how);
 
   const fits = (profile: Profile, direction: PaneDirection) => {
     const size = pageSize();
@@ -241,12 +241,16 @@ export const createOpenApp = ({
     /**
      * Opens the app's home for the selected profile as `how` asks, only an
      * app among that profile's Google app buttons now, so a shell cannot
-     * name another; with none shown on the free version, none. Whether it
-     * opened.
+     * name another; with none shown on the free version, none. The tab it
+     * opened, so its caller can tell one in the main window; nothing when
+     * refused or sent to the browser.
      */
-    openListed: async (appId: string, how: OpenHow) => {
-      const { selectedProfileId } = state();
-      const app = titlebarApps(state(), selectedProfileId).includes(
+    openListed: (
+      appId: string,
+      how: OpenHow
+    ): Promise<OpenedTab | undefined> => {
+      const now = state();
+      const app = titlebarApps(now, now.selectedProfileId).includes(
         appId as TitlebarAppId
       )
         ? findApp(apps, appId)
@@ -255,12 +259,10 @@ export const createOpenApp = ({
       if (!app) {
         log("titlebar-app-refused", { app: scrub.token(appId) });
 
-        return false;
+        return Promise.resolve(undefined);
       }
 
-      await openHome(selectedProfileId, app, how);
-
-      return true;
+      return openHome(now.selectedProfileId, app, how);
     },
     /** Opens a bookmark the open launcher lists, and closes it. */
     chooseBookmark: async (id: string) => {

@@ -578,7 +578,8 @@ export const createTabViews = ({
   /**
    * The URL waits for the tab's next load. Committing the tab makes it the
    * front one, or in the background gives it a hidden view, whose first load
-   * takes the URL; a tab that was loaded already is sent to it after.
+   * takes the URL; a tab that was loaded already is sent to it after. The
+   * tab it opened, or nothing where it opened none.
    */
   const openAsTab = async (
     profileId: string,
@@ -627,6 +628,8 @@ export const createTabViews = ({
       } else if (pendingUrls.has(key)) {
         dispatch(key, { kind: "navigate" });
       }
+
+      return opened;
     } catch (error) {
       pendingUrls.delete(key);
       log("tab-open-failed", { code: scrub.code(error) });
@@ -642,8 +645,8 @@ export const createTabViews = ({
     signInOrigins,
     systemBrowser,
     openerApp: (key) => findTab(state(), key)?.app ?? "",
-    openAsTab: (from, app, url) =>
-      openAsTab(
+    openAsTab: async (from, app, url) => {
+      await openAsTab(
         from.profileId,
         app,
         url,
@@ -651,7 +654,8 @@ export const createTabViews = ({
         undefined,
         undefined,
         from
-      ),
+      );
+    },
     addProfile,
     log,
   });

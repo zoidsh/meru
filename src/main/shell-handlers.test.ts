@@ -238,11 +238,20 @@ const setup = ({
 
         return Promise.resolve();
       },
-      // Refuses Docs, as for an app that is not among the profile's buttons.
+      // Refuses Docs, as for an app that is not among the profile's buttons,
+      // sends Sheets to the browser and puts Meet in a window of its own.
       openListed: (appId, how) => {
         calls.push(["openListed", appId, how]);
 
-        return Promise.resolve(appId !== "docs");
+        return Promise.resolve(
+          appId === "docs" || appId === "sheets"
+            ? undefined
+            : {
+                state,
+                tabId: `${appId}-tab`,
+                ...(appId === "meet" && { ownWindow: true as const }),
+              }
+        );
       },
     },
     bookmarks: {
@@ -1023,22 +1032,32 @@ describe("New tab in the shell", () => {
     ]);
   });
 
-  it("hands a Google app button's app to the open path as the click asked, giving the front page the focus after a background open it made, and only then", async () => {
+  it("hands a Google app button's app to the open path as the click asked, giving the front page the focus only after a background tab opened in the main window", async () => {
     const shell = setup();
 
     await shell.handlers.openTitlebarApp({ appId: "drive", how: "foreground" });
     await shell.handlers.openTitlebarApp({ appId: "drive", how: "window" });
     await shell.handlers.openTitlebarApp({ appId: "docs", how: "background" });
-    const beforeBackground = [...shell.focused];
-
+    await shell.handlers.openTitlebarApp({
+      appId: "sheets",
+      how: "background",
+    });
     await shell.handlers.openTitlebarApp({ appId: "meet", how: "background" });
+    const beforeMainWindow = [...shell.focused];
 
-    expect([shell.calls, beforeBackground, shell.focused]).toStrictEqual([
+    await shell.handlers.openTitlebarApp({
+      appId: "calendar",
+      how: "background",
+    });
+
+    expect([shell.calls, beforeMainWindow, shell.focused]).toStrictEqual([
       [
         ["openListed", "drive", "foreground"],
         ["openListed", "drive", "window"],
         ["openListed", "docs", "background"],
+        ["openListed", "sheets", "background"],
         ["openListed", "meet", "background"],
+        ["openListed", "calendar", "background"],
       ],
       [],
       [[{ kind: "front" }, { kind: "shell" }]],

@@ -10,6 +10,7 @@ import type { Overlay } from "#core/overlay.ts";
 import type { OpenAppsIn } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
 import type { State, Tab } from "#core/state.ts";
+import type { OpenedTab } from "#core/tabs.ts";
 import type { Size } from "#core/window-bounds.ts";
 
 import { createOpenApp } from "./open-app.ts";
@@ -63,7 +64,7 @@ const setup = (
     openTab: (profileId, app, url, _after, split) => {
       events.push(["tab", profileId, app.id, url, ...(split ? [split] : [])]);
 
-      return Promise.resolve();
+      return Promise.resolve(undefined);
     },
     splitTab: (key, direction) => {
       events.push(["split", key, direction]);
@@ -436,6 +437,10 @@ describe(createOpenApp, () => {
   });
 });
 
+/** The tab an open made and whether it is in a window of its own. */
+const where = (opened: OpenedTab | undefined) =>
+  opened && { tabId: opened.tabId, ownWindow: opened.ownWindow ?? false };
+
 describe("opening an app's home as asked", () => {
   const calendar = APPS.find(({ id }) => id === "calendar") as App;
 
@@ -636,13 +641,17 @@ describe("opening an app's home as asked", () => {
     const { openApp, tabs } = run();
 
     const opened = [
-      await openApp.openListed("calendar", "foreground"),
-      await openApp.openListed("drive", "background"),
-      await openApp.openListed("calendar", "window"),
+      where(await openApp.openListed("calendar", "foreground")),
+      where(await openApp.openListed("drive", "background")),
+      where(await openApp.openListed("calendar", "window")),
     ];
 
     expect([opened, tabs()]).toStrictEqual([
-      [true, true, true],
+      [
+        { tabId: "new-1", ownWindow: false },
+        { tabId: "new-2", ownWindow: false },
+        { tabId: "new-3", ownWindow: true },
+      ],
       [
         [
           ["gmail", false],
@@ -657,14 +666,17 @@ describe("opening an app's home as asked", () => {
     ]);
   });
 
-  it("opens a Google app button's background request under New window in a window of its own, and sends an app the profile sends out to the browser, left behind", async () => {
+  it("opens a Google app button's background request under New window in a window of its own, and sends an app the profile sends out to the browser, left behind, saying where each went", async () => {
     const windows = run("windows");
     const out = run("tabs", ["drive"]);
 
-    await windows.openApp.openListed("calendar", "background");
-    await out.openApp.openListed("drive", "background");
+    const opened = [
+      where(await windows.openApp.openListed("calendar", "background")),
+      where(await out.openApp.openListed("drive", "background")),
+    ];
 
-    expect([windows.tabs(), out.browser, out.tabs()[1]]).toStrictEqual([
+    expect([opened, windows.tabs(), out.browser, out.tabs()[1]]).toStrictEqual([
+      [{ tabId: "new-1", ownWindow: true }, undefined],
       [
         [
           ["gmail", false],
@@ -701,7 +713,7 @@ describe("opening an app's home as asked", () => {
       free.tabs()[0],
       recorded.lines,
     ]).toStrictEqual([
-      [false, false, false, false, false],
+      [undefined, undefined, undefined, undefined, undefined],
       [
         ["gmail", false],
         ["c1", false],

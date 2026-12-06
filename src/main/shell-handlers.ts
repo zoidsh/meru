@@ -681,8 +681,11 @@ export const createShellHandlers = ({
       await openApp.choose(appId);
     },
     openTitlebarApp: async ({ appId, how }) => {
-      // The press left the focus on the button, and a background tab takes none.
-      if ((await openApp.openListed(appId, how)) && how === "background") {
+      const opened = await openApp.openListed(appId, how);
+
+      // The press left the focus on the button, and a background tab in the
+      // main window takes none; a window of its own or the browser has it.
+      if (how === "background" && opened && !opened.ownWindow) {
         focus.focus([{ kind: "front" }, { kind: "shell" }]);
       }
     },
