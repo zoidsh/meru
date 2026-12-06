@@ -142,7 +142,8 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       declarations: "display: none !important;",
     },
   ],
-  // A click listener in the preload, with nothing to insert.
+  // Listeners in the preload, with nothing to insert: a click for each, and
+  // keys for composing in a window.
   replyForwardInPopOut: [],
   openComposeInNewWindow: [],
   // Inserted only while Gmail itself is Dark. Inherited colour is set on the
