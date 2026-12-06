@@ -714,7 +714,8 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
     }),
     actions,
     locale: () => "en",
-    zoom: (change) => zoomed.push(change),
+    zoom: (change, from) =>
+      zoomed.push(from === undefined ? change : `${change} from ${from}`),
     setMenu: (next) => set.push(next),
     log: recordInto(logs),
   });
@@ -906,27 +907,35 @@ describe(createApplicationMenu, () => {
     expect(key("BracketRight", { meta: true, shift: true })).toBeFalsy();
   });
 
-  it("zooms on the zoom keys a view hears, = with or without Shift zooming in", () => {
+  it("zooms on the zoom keys a view or a window hears, = with or without Shift zooming in, what the web contents that heard it shows", () => {
     const app = setup();
-    const press = (key: string, code: string, shift = false) =>
-      app.menu.handleKey({
-        type: "keyDown",
-        key,
-        code,
-        control: false,
-        shift,
-        alt: false,
-        meta: true,
-        isAutoRepeat: false,
-      });
+    const press = (key: string, code: string, shift = false, from?: number) =>
+      app.menu.handleKey(
+        {
+          type: "keyDown",
+          key,
+          code,
+          control: false,
+          shift,
+          alt: false,
+          meta: true,
+          isAutoRepeat: false,
+        },
+        from
+      );
 
     expect([
-      press("=", "Equal"),
-      press("+", "Equal", true),
-      press("-", "Minus"),
+      press("=", "Equal", false, 7),
+      press("+", "Equal", true, 7),
+      press("-", "Minus", false, 8),
       press("0", "Digit0"),
     ]).toStrictEqual([true, true, true, true]);
-    expect(app.zoomed).toStrictEqual(["in", "in", "out", "reset"]);
+    expect(app.zoomed).toStrictEqual([
+      "in from 7",
+      "in from 7",
+      "out from 8",
+      "reset",
+    ]);
   });
 
   it("runs a held key's command once where repeating it would step on", () => {

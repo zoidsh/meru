@@ -1,3 +1,4 @@
+import type { KeyInput } from "#core/accelerator.ts";
 import type { App } from "#core/apps.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
@@ -75,6 +76,7 @@ export const registerAsMailApp = async (
  */
 export const wireComposeWindows = ({
   background,
+  handleKey,
   profiles,
   views,
   senders,
@@ -84,6 +86,8 @@ export const wireComposeWindows = ({
   log,
 }: {
   background: boolean;
+  /** Runs the shortcut a key in the window is, as in a tab's page. */
+  handleKey: (input: KeyInput, from: number) => boolean;
   profiles: Pick<Profiles, "get" | "onChange">;
   views: Pick<
     ReturnType<typeof createTabViews>,
@@ -105,6 +109,7 @@ export const wireComposeWindows = ({
     gmailHome,
     ...(preload !== undefined && { preload }),
     background,
+    handleKey,
     log,
   });
 

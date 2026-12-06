@@ -116,8 +116,11 @@ export interface TabViewsDeps {
   newId: () => string;
   /** Answers Google's "Add another account". */
   addProfile: () => Promise<unknown>;
-  /** Runs the shortcut a key in a page is, if it is one. */
-  handleKey: (input: KeyInput) => boolean;
+  /**
+   * Runs the shortcut a key in a page, or in a window it opened, is, if it
+   * is one; `from` names the web contents that heard it.
+   */
+  handleKey: (input: KeyInput, from: number) => boolean;
   /**
    * The preload an app's view gets, if any, and a window its page opens on
    * that app too, such as Gmail's pop-out.

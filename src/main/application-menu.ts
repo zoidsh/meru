@@ -50,8 +50,11 @@ export interface MenuTemplateInput {
   run: (command: Command) => void;
   /** The app's language, which times are written in. */
   locale: string;
-  /** Actual Size, Zoom In and Zoom Out. */
-  zoom: (change: ZoomChange) => void;
+  /**
+   * Actual Size, Zoom In and Zoom Out, of what has the keys or of the web
+   * contents `from` names, which heard them.
+   */
+  zoom: (change: ZoomChange, from?: number) => void;
   /** Ends the View menu; given by a development build alone. */
   developerTools?: MenuItemConstructorOptions;
 }
@@ -679,7 +682,7 @@ export const buildMenuTemplate = ({
 
 export interface ApplicationMenuDeps {
   platform: Platform;
-  zoom: (change: ZoomChange) => void;
+  zoom: MenuTemplateInput["zoom"];
   developerTools?: MenuItemConstructorOptions;
   appName: string;
   /** The registry with this run's keys, read afresh each time. */
@@ -833,11 +836,12 @@ export const createApplicationMenu = ({
     },
     /**
      * Runs the available command whose shortcut a key in a page is, or
-     * zooms, since the menu hears only what reaches it, which focus inside a
-     * page's view does not promise. Says whether it was one; a held key
-     * repeating a command that runs once is one, run no further.
+     * zooms what the web contents `from`, which heard it, shows, since the
+     * menu hears only what reaches it, which focus inside a page's view does
+     * not promise. Says whether it was one; a held key repeating a command
+     * that runs once is one, run no further.
      */
-    handleKey: (input: KeyInput) => {
+    handleKey: (input: KeyInput, from?: number) => {
       const current = context();
       const command = commands().find((candidate) => {
         const shortcut = candidate.shortcut?.[platform];
@@ -861,7 +865,7 @@ export const createApplicationMenu = ({
           : undefined;
 
       if (zoomed) {
-        zoom(zoomed[1]);
+        zoom(zoomed[1], from);
       }
 
       return command !== undefined || zoomed !== undefined;

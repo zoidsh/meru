@@ -353,7 +353,7 @@ test("the free version zooms Gmail's tab and keeps its factor", async ({
     .toStrictEqual([{ gmail: 1.1 }]);
 });
 
-test("Gmail's pop-out opens at the profile's Gmail factor and follows it, and a pop-up on another site stays at 100%", async ({
+test("Gmail's pop-out opens at the profile's Gmail factor, Zoom In's key in it zooms Gmail's tab with it, and a pop-up on another site stays at 100%, its keys zooming nothing", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -385,11 +385,20 @@ test("Gmail's pop-out opens at the profile's Gmail factor and follows it, and a 
     await zoomsOf(app, standIn.popupUrl),
   ]).toStrictEqual([[1.1], [1]]);
 
-  // Gmail's tab and its pop-out, whose URL starts with the tab's.
+  // Gmail's tab and its pop-out, whose URL starts with the tab's. The key
+  // reaches main from the pop-out on every platform, though Windows and
+  // Linux give it no menu.
+  await press(app, popoutUrl, KEYS.zoomIn);
+  await expect
+    .poll(() => zoomsOf(app, standIn.url))
+    .toStrictEqual([1.25, 1.25]);
+
+  await press(app, standIn.popupUrl, KEYS.zoomIn);
+  await press(app, standIn.popupUrl, KEYS.resetZoom);
   await clickMenuItem(app, "view.zoomIn");
-  await expect.poll(() => zoomsOf(app, popoutUrl)).toStrictEqual([1.25]);
+  await expect.poll(() => zoomsOf(app, standIn.url)).toStrictEqual([1.5, 1.5]);
   expect([
-    await zoomsOf(app, standIn.url),
     await zoomsOf(app, standIn.popupUrl),
-  ]).toStrictEqual([[1.25, 1.25], [1]]);
+    await storedZoom(userDataDir),
+  ]).toStrictEqual([[1], { one: { gmail: 1.5 } }]);
 });

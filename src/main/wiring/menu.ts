@@ -193,8 +193,8 @@ export const wireMenu = ({
 
   const menu = createApplicationMenu({
     platform,
-    zoom: (change) => {
-      void zoom(change);
+    zoom: (change, from) => {
+      void zoom(change, from);
     },
     appName: lifecycle.name,
     commands: keymap.commands,

@@ -354,12 +354,25 @@ describe(createIncomingLinks, () => {
   });
 });
 
+/** A key with Command held, as a window hears it. */
+const commandKey = (name: string) => ({
+  type: "keyDown",
+  key: name,
+  code: "",
+  control: false,
+  shift: false,
+  alt: false,
+  meta: true,
+  isAutoRepeat: false,
+});
+
 const composing = (initial: State) => {
   let state = initial;
   const opened: (SessionWindowOptions & { closed: boolean })[] = [];
   const prepared: string[] = [];
   const registered: [number, unknown][] = [];
   const routed: [TabKey, string, WindowOpenAsk?][] = [];
+  const keys: string[] = [];
   const windows = createComposeWindows({
     openWindow: (options): SessionWindow => {
       const window = { ...options, closed: false };
@@ -401,6 +414,11 @@ const composing = (initial: State) => {
     state: () => state,
     gmailHome: "https://mail.google.com/mail/u/0",
     background: false,
+    handleKey: (input, from) => {
+      keys.push(`${input.key} ${from}`);
+
+      return input.key === "=";
+    },
     log: silentLog,
   });
 
@@ -410,6 +428,7 @@ const composing = (initial: State) => {
     prepared,
     registered,
     routed,
+    keys,
     setState: (next: State) => {
       state = next;
       windows.follow(next);
@@ -449,6 +468,18 @@ describe(createComposeWindows, () => {
       [gmail, "https://mail.google.com/mail/u/0/"],
     ]);
     expect(registered).toStrictEqual([[7, { role: "child-window", ...gmail }]]);
+  });
+
+  it("hands each key the window or one it opens hears to the menu's keys, with the web contents that heard it", () => {
+    const { windows, opened, keys } = composing(THREE);
+
+    windows.open("c", LINK);
+
+    expect([
+      opened[0]?.onKey(commandKey("="), 7),
+      opened[0]?.onKey(commandKey("a"), 8),
+      keys,
+    ]).toStrictEqual([true, false, ["= 7", "a 8"]]);
   });
 
   it("opens the window and each it opens at the factor of the profile the link resolved to for where each is", () => {

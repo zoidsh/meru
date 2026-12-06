@@ -96,10 +96,11 @@ export interface ContentViewOptions {
   /** Told of the view's own page, never of its child windows'. */
   onEvent: (event: ContentViewEvent) => void;
   /**
-   * Hears each key before the page does; one it says it handled goes no
-   * further, to the page or to the application menu.
+   * Hears each key before the page does, in the view's page and in every
+   * window it opens, with the id of the web contents that heard it; one it
+   * says it handled goes no further, to the page or to the application menu.
    */
-  onKey: (input: KeyInput) => boolean;
+  onKey: (input: KeyInput, webContentsId: number) => boolean;
   /**
    * Told when the page gains keyboard focus, for any reason: a page can take
    * it as it first loads.
@@ -237,6 +238,18 @@ const guardNavigation = (
   });
 };
 
+/** Sends each key the page hears to `onKey` first, as a view's keys go. */
+const hearKeys = (
+  webContents: WebContents,
+  onKey: ContentViewOptions["onKey"]
+) => {
+  webContents.on("before-input-event", (event, input) => {
+    if (onKey(input, webContents.id)) {
+      event.preventDefault();
+    }
+  });
+};
+
 /** Sets the window's page to its factor at each new document it loads. */
 const followZoom = (
   webContents: WebContents,
@@ -257,6 +270,7 @@ const routeWindowOpens = (
     | "onWebContents"
     | "childPreload"
     | "childZoomFactor"
+    | "onKey"
   >,
   children: Set<BrowserWindow>
 ) => {
@@ -267,6 +281,7 @@ const routeWindowOpens = (
     onWebContents,
     childPreload,
     childZoomFactor,
+    onKey,
   } = options;
 
   webContents.setWindowOpenHandler(({ url, disposition, features }) => {
@@ -300,6 +315,9 @@ const routeWindowOpens = (
     trackDestroyed(child.webContents, "child-window", onWebContents, url);
     guardNavigation(child, onChildNavigation);
     followZoom(child.webContents, childZoomFactor);
+    // The application menu's keys reach main from it only on macOS, so
+    // every platform hears them here, and handled ones go no further.
+    hearKeys(child.webContents, onKey);
     // Windows and Linux would give it the app's menu, whose commands act on
     // the main window.
     child.removeMenu();
@@ -318,6 +336,7 @@ export type SessionWindowOptions = Pick<
   | "preload"
   | "childPreload"
   | "childZoomFactor"
+  | "onKey"
   | "onWindowOpen"
   | "onChildNavigation"
   | "background"
@@ -370,6 +389,7 @@ export const openSessionWindow = (
   trackDestroyed(window.webContents, "child-window", onWebContents, url);
   guardNavigation(window, options.onChildNavigation);
   followZoom(window.webContents, childZoomFactor);
+  hearKeys(window.webContents, options.onKey);
   window.removeMenu();
 
   if (background) {
@@ -537,11 +557,7 @@ export const addContentView = (
   }
 
   trackDestroyed(webContents, "content-view", onWebContents);
-  webContents.on("before-input-event", (event, input) => {
-    if (options.onKey(input)) {
-      event.preventDefault();
-    }
-  });
+  hearKeys(webContents, options.onKey);
   webContents.on("focus", options.onFocus);
   webContents.on("input-event", (_event, input) => {
     if (input.type === "mouseDown" || input.type === "gestureTapDown") {

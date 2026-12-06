@@ -642,7 +642,7 @@ const start = async () => {
     // No key reaches a view before the menu below exists, as nothing between
     // them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the views' commands
-    handleKey: (input) => menu.handleKey(input),
+    handleKey: (input, from) => menu.handleKey(input, from),
     preloadFor: (app) => preloads.get(app),
     prepareSession,
     updatePages: profiles.updatePages,
@@ -859,6 +859,10 @@ const start = async () => {
   const composeWindows = wireComposeWindows({
     log,
     background,
+    // No compose window opens before the menu below exists, as nothing
+    // between them awaits.
+    // oxlint-disable-next-line no-use-before-define -- the menu runs the window's keys
+    handleKey: (input, from) => menu.handleKey(input, from),
     profiles,
     views,
     senders,
