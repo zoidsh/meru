@@ -691,3 +691,246 @@ test("a launcher row opens as its button would and closes it: Enter and a click 
     "calendar",
   ]);
 });
+
+/** An element's box, rounded to the pixel. */
+const box = async (locator: Locator) => {
+  const found = await locator.boundingBox();
+
+  return found
+    ? {
+        left: Math.round(found.x),
+        top: Math.round(found.y),
+        width: Math.round(found.width),
+        bottom: Math.round(found.y + found.height),
+      }
+    : undefined;
+};
+
+/**
+ * Where the sidebar's one button sits against New tab above it: the gap
+ * between them, and how far their left edges and widths differ.
+ */
+const underNewTab = async (shell: Page) => {
+  const newTab = await box(
+    shell.getByRole("button", { name: "New tab", exact: true })
+  );
+  const apps = await box(
+    shell.getByRole("button", { name: "Open Google app", exact: true })
+  );
+
+  return newTab && apps
+    ? {
+        gap: apps.top - newTab.bottom,
+        left: apps.left - newTab.left,
+        width: apps.width - newTab.width,
+      }
+    : undefined;
+};
+
+test("Placement Sidebar holds a one-tab profile's sidebar open narrow with or without apps and draws the one button under New tab, narrow and wide, whatever Display says; hidden by the Sidebar toggle it is nowhere, and Settings' Placement holds and lets go at once", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const calendar = (id: string) => ({
+    id,
+    app: "calendar",
+    url: standIn.calendarUrl,
+    title: id,
+  });
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "one",
+        name: "One",
+        tabs: [gmailTab(standIn)],
+        titlebarApps: ["drive", "calendar"],
+      },
+      { id: "none", name: "None", tabs: [gmailTab(standIn)] },
+      {
+        id: "wide",
+        name: "Wide",
+        tabs: [gmailTab(standIn), calendar("c1"), calendar("c2")],
+        titlebarApps: ["drive"],
+      },
+    ],
+    selectedProfileId: "one",
+  });
+  await writeSettings(userDataDir, {
+    titlebarAppsDisplay: "expanded",
+    titlebarAppsPlacement: "sidebar",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const overlay = await findOverlayDocument(app);
+  const tabList = shell.getByRole("tablist", { name: "Tabs" });
+  const appsButton = shell.getByRole("button", {
+    name: "Open Google app",
+    exact: true,
+  });
+  const dialog = overlay.getByRole("dialog", { name: "Open Google app" });
+  const narrow = shell.getByRole("button", { name: "Expand sidebar" });
+  const wide = shell.getByRole("button", { name: "Collapse sidebar" });
+  const profile = (name: string) =>
+    titlebar(shell)
+      .getByRole("group", { name: "Profiles" })
+      .getByRole("button", { name: new RegExp(`^${name}`, "u") });
+
+  await findPage(app, standIn.url);
+  await expect(tabList).toBeVisible();
+  await expect(narrow).toHaveCount(1);
+  await expect(appsButton).toBeVisible();
+  await expect(button(shell, "Open Google app")).toHaveCount(0);
+  await expect(button(shell, "Drive")).toHaveCount(0);
+  await expect
+    .poll(() => underNewTab(shell))
+    .toStrictEqual({ gap: 8, left: 0, width: 0 });
+
+  await appsButton.click();
+  await expect(dialog).toBeVisible();
+  await expect(appsButton).toHaveAttribute("aria-pressed", "true");
+  await expect(overlay.getByRole("option")).toHaveText(["Drive", "Calendar"]);
+  await appsButton.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(appsButton).toHaveAttribute("aria-pressed", "false");
+
+  await button(shell, "Sidebar").click();
+  await expect(tabList).toHaveCount(0);
+  await expect(appsButton).toHaveCount(0);
+  await expect(button(shell, "Drive")).toHaveCount(0);
+
+  // Another profile ends the choice made by hand.
+  await profile("None").click();
+  await expect(tabList).toBeVisible();
+  await expect(narrow).toHaveCount(1);
+  await expect(appsButton).toHaveCount(0);
+
+  await profile("Wide").click();
+  await expect(wide).toHaveCount(1);
+  await expect(appsButton).toBeVisible();
+  await expect
+    .poll(() => underNewTab(shell))
+    .toStrictEqual({ gap: 4, left: 0, width: 0 });
+
+  await profile("One").click();
+  await expect(appsButton).toBeVisible();
+
+  const settings = await openSettings(app);
+  const placement = settings.getByRole("combobox", { name: "Placement" });
+
+  await openSection(settings, "Appearance");
+  await placement.click();
+  await settings.getByRole("option", { name: "Title bar" }).click();
+  await expect(tabList).toHaveCount(0);
+  await expect(button(shell, "Drive")).toBeVisible();
+  await expect(button(shell, "Calendar")).toBeVisible();
+
+  await placement.click();
+  await settings.getByRole("option", { name: "Sidebar" }).click();
+  await expect(tabList).toBeVisible();
+  await expect(button(shell, "Drive")).toHaveCount(0);
+  await expect(appsButton).toBeVisible();
+});
+
+test("Placement Auto draws the control in the title bar while the sidebar is hidden, by the rule or by hand, three apps as buttons and four as the one button, and the one button at the sidebar's foot while it shows, by the rule or by hand, narrow or wide", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const three = ["drive", "calendar", "docs"];
+  const calendar = (id: string) => ({
+    id,
+    app: "calendar",
+    url: standIn.calendarUrl,
+    title: id,
+  });
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "three",
+        name: "Three",
+        tabs: [gmailTab(standIn)],
+        titlebarApps: three,
+      },
+      {
+        id: "four",
+        name: "Four",
+        tabs: [gmailTab(standIn)],
+        titlebarApps: [...three, "sheets"],
+      },
+      {
+        id: "narrow",
+        name: "Narrow",
+        tabs: [gmailTab(standIn), calendar("c1")],
+        titlebarApps: three,
+      },
+      {
+        id: "wide",
+        name: "Wide",
+        tabs: [gmailTab(standIn), calendar("c1"), calendar("c2")],
+        titlebarApps: three,
+      },
+    ],
+    selectedProfileId: "three",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const overlay = await findOverlayDocument(app);
+  const tabList = shell.getByRole("tablist", { name: "Tabs" });
+  const appsButton = shell.getByRole("button", {
+    name: "Open Google app",
+    exact: true,
+  });
+  const dialog = overlay.getByRole("dialog", { name: "Open Google app" });
+  const profile = (name: string) =>
+    titlebar(shell)
+      .getByRole("group", { name: "Profiles" })
+      .getByRole("button", { name: new RegExp(`^${name}`, "u") });
+  /** The control at the sidebar's foot as the one button, none of it in the title bar. */
+  const inSidebar = async () => {
+    await expect(tabList).toBeVisible();
+    await expect(appsButton).toBeVisible();
+    await expect(button(shell, "Open Google app")).toHaveCount(0);
+    await expect(button(shell, "Docs")).toHaveCount(0);
+  };
+
+  await findPage(app, standIn.url);
+  await expect(tabList).toHaveCount(0);
+  await expect(button(shell, "Docs")).toBeVisible();
+  await expect(appsButton).toHaveCount(0);
+
+  await profile("Four").click();
+  await expect(button(shell, "Sheets")).toHaveCount(0);
+  await expect(button(shell, "Open Google app")).toBeVisible();
+
+  await profile("Three").click();
+  await button(shell, "Sidebar").click();
+  await inSidebar();
+
+  await profile("Narrow").click();
+  await expect(
+    shell.getByRole("button", { name: "Expand sidebar" })
+  ).toHaveCount(1);
+  await inSidebar();
+  await button(shell, "Sidebar").click();
+  await expect(tabList).toHaveCount(0);
+  await expect(button(shell, "Docs")).toBeVisible();
+
+  await profile("Wide").click();
+  await expect(
+    shell.getByRole("button", { name: "Collapse sidebar" })
+  ).toHaveCount(1);
+  await inSidebar();
+  await appsButton.click();
+  await expect(overlay.getByRole("option")).toHaveText([
+    "Drive",
+    "Calendar",
+    "Docs",
+  ]);
+  await overlay.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

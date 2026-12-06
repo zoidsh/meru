@@ -46,6 +46,7 @@ import { shellPlatform } from "./platform.ts";
 import { useShortcutTitle } from "./shortcut-title.ts";
 import { shellCalls, useShellState } from "./sync.ts";
 import { useTabDrag } from "./tab-drag.ts";
+import { SidebarTitlebarApps } from "./titlebar-apps.tsx";
 import { UnreadBadge } from "./unread-badge.tsx";
 
 type ShellTab = ShellState["tabs"]["tabs"][number];
@@ -1479,9 +1480,13 @@ export const Sidebar = ({
       )}
       <div
         data-list-end
-        className={cn("flex shrink-0", wide ? "pt-1" : "justify-center pt-2")}
+        className={cn(
+          "flex shrink-0 flex-col",
+          wide ? "gap-1 pt-1" : "items-center gap-2 pt-2"
+        )}
       >
         <OpenAppSidebarButton wide={wide} />
+        <SidebarTitlebarApps wide={wide} />
       </div>
       <div
         className={cn(

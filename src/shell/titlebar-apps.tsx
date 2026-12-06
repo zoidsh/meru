@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { LayoutGridIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
@@ -11,6 +12,7 @@ import {
 } from "#core/titlebar-apps.ts";
 import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
+import { Button } from "#ui/button.tsx";
 
 import { useOpenGoogleAppLabel } from "./open-google-app-label.ts";
 import { shellPlatform } from "./platform.ts";
@@ -52,29 +54,87 @@ const toggleLauncher = () => {
   shellCalls().toggleTitlebarApps({});
 };
 
+/** The middle button fires no click, so it opens the launcher here. */
+const onLauncherAuxClick = (event: MouseEvent) => {
+  if (event.button === 1) {
+    toggleLauncher();
+  }
+};
+
+const useLauncherOpen = () =>
+  useShellState("overlay")?.kind === "titlebar-apps";
+
+/** The selected profile's shown apps, and where and in which form they are drawn. */
+const useControl = () => {
+  const apps = useShellState("titlebarApps");
+  const sidebar = useShellState("sidebar")?.state ?? "hidden";
+
+  return {
+    apps: apps?.apps ?? [],
+    control:
+      apps &&
+      titlebarAppsControl({
+        shown: apps.apps.length,
+        display: apps.display,
+        placement: apps.placement,
+        sidebar,
+      }),
+  };
+};
+
 /**
  * The one button that opens the chosen-apps launcher, pressed while it is
  * open. A modified click opens it as a plain one, and so does the middle
- * button, which fires no click.
+ * button.
  */
 const TitlebarAppsLauncherButton = () => {
   const label = useOpenGoogleAppLabel();
-  const launcherOpen = useShellState("overlay")?.kind === "titlebar-apps";
 
   return (
     <TitlebarButton
       data-opens="titlebar-apps"
-      pressed={launcherOpen}
+      pressed={useLauncherOpen()}
       label={label}
       onClick={toggleLauncher}
-      onAuxClick={(event) => {
-        if (event.button === 1) {
-          toggleLauncher();
-        }
-      }}
+      onAuxClick={onLauncherAuxClick}
     >
       <LayoutGridIcon />
     </TitlebarButton>
+  );
+};
+
+/**
+ * The one button at the sidebar's foot, under New tab, while the control
+ * is there: a tile when narrow, a row when wide, drawn as New tab is. It
+ * takes clicks as the title bar's does.
+ */
+export const SidebarTitlebarApps = ({ wide }: { wide: boolean }) => {
+  const label = useOpenGoogleAppLabel();
+  const launcherOpen = useLauncherOpen();
+  const { control } = useControl();
+
+  if (control?.place !== "sidebar") {
+    return null;
+  }
+
+  return (
+    <Button
+      data-opens="titlebar-apps"
+      variant={launcherOpen ? "secondary" : "ghost"}
+      size={wide ? "sm" : "icon-sm"}
+      aria-pressed={launcherOpen}
+      title={label}
+      className={cn(
+        "font-medium",
+        wide && "w-full justify-start gap-2",
+        !launcherOpen && "text-muted-foreground"
+      )}
+      onClick={toggleLauncher}
+      onAuxClick={onLauncherAuxClick}
+    >
+      <LayoutGridIcon aria-hidden />
+      <span className={wide ? "truncate" : "sr-only"}>{label}</span>
+    </Button>
   );
 };
 
@@ -84,19 +144,7 @@ const TitlebarAppsLauncherButton = () => {
  * launcher; nothing in any other place.
  */
 export const TitlebarApps = () => {
-  const apps = useShellState("titlebarApps");
-  const sidebar = useShellState("sidebar")?.state ?? "hidden";
-
-  if (!apps) {
-    return null;
-  }
-
-  const control = titlebarAppsControl({
-    shown: apps.apps.length,
-    display: apps.display,
-    placement: apps.placement,
-    sidebar,
-  });
+  const { apps, control } = useControl();
 
   if (control?.place !== "titlebar") {
     return null;
@@ -106,7 +154,7 @@ export const TitlebarApps = () => {
     return <TitlebarAppsLauncherButton />;
   }
 
-  return apps.apps.map((appId) => (
+  return apps.map((appId) => (
     <TitlebarButton
       key={appId}
       label={NAMES[appId]}
