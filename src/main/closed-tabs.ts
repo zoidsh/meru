@@ -32,7 +32,10 @@ export interface ClosedTabsDeps {
   /** Tabs & Google Apps' settings as they are now for the profile. */
   appOpening: (profileId: string) => AppOpening;
   newId: () => string;
-  /** Closes the unified inbox, New tab, Saved searches or Downloads, whichever is open. */
+  /**
+   * Closes the unified inbox, New tab, the chosen-apps launcher, Saved
+   * searches or Downloads, whichever is open.
+   */
   closeCovering: () => void;
   /** Brings the main window forward, as a notification's click does. */
   revealMain: () => void;
