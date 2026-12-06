@@ -129,6 +129,8 @@ export interface Profile {
   bookmarks?: unknown;
   /** The Google apps that open with one click; read through `titlebarApps`. */
   titlebarApps?: unknown;
+  /** Each app's zoom factor, by its zoom key; read through `profileZoom`. */
+  zoom?: unknown;
   /** `true` while the profile is put to sleep; read through `isAsleep`. */
   asleep?: unknown;
   /** The name of one of the palette's colours; read through `profileColor`. */

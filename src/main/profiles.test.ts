@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { APPS } from "#core/apps.ts";
+import { CAPABILITIES } from "#core/entitlement.ts";
 import type { Capability } from "#core/entitlement.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { createInitialSettings } from "#core/settings.ts";
@@ -568,6 +569,42 @@ describe("Google app buttons", () => {
       [["calendar", "chat"], undefined],
       2,
     ]);
+  });
+});
+
+describe("zoom", () => {
+  it("writes each step of an app's zoom in its profile, one after another, and nothing that changes nothing", async () => {
+    const { profiles, saved } = setup();
+
+    const results = await Promise.all([
+      profiles.setZoom("a", "calendar", "in"),
+      profiles.setZoom("a", "calendar", "in"),
+      profiles.setZoom("b", "gmail", "out"),
+      profiles.setZoom("a", "calendar", "reset"),
+      profiles.setZoom("a", "calendar", "reset"),
+    ]);
+
+    expect([
+      results,
+      saved.map((state) => state.profiles.map((profile) => profile.zoom)),
+    ]).toStrictEqual([
+      [true, true, true, true, false],
+      [
+        [{ calendar: 1.1 }, undefined],
+        [{ calendar: 1.25 }, undefined],
+        [{ calendar: 1.25 }, { gmail: 0.9 }],
+        [undefined, { gmail: 0.9 }],
+      ],
+    ]);
+  });
+
+  it("zooms Gmail's tab on the free version, every gate shut", async () => {
+    const { profiles, saved } = setupGated(two, CAPABILITIES);
+
+    await expect(profiles.setZoom("b", "gmail", "in")).resolves.toBeTruthy();
+    expect(
+      saved.map((state) => state.profiles.map((p) => p.zoom))
+    ).toStrictEqual([[undefined, { gmail: 1.1 }]]);
   });
 });
 

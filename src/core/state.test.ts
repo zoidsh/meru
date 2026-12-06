@@ -52,6 +52,7 @@ import {
 } from "./state.ts";
 import type { State } from "./state.ts";
 import { openTab } from "./tabs.ts";
+import { profileZoom, stepZoom } from "./zoom.ts";
 
 const valid = {
   version: 1,
@@ -1234,6 +1235,77 @@ describe("a profile's tabbed inbox in the state", () => {
       });
     }
   );
+});
+
+describe("a profile's zoom in the state", () => {
+  const WORK = valid.profiles[0]?.id ?? "";
+  const DEFAULT = valid.profiles[1]?.id ?? "";
+
+  it("reads a file without it as every app at 100%, and writes none", () => {
+    const state = read(valid);
+
+    expect(profileZoom(state, WORK, "calendar")).toBe(1);
+    expect(firstWritten(state)).not.toHaveProperty("zoom");
+  });
+
+  it("reads each profile's factors from its own zoom, and writes them as they were", () => {
+    const zoom = { calendar: 1.25, gmail: 0.9 };
+    const state = read({
+      ...valid,
+      profiles: [{ ...valid.profiles[0], zoom }, valid.profiles[1]],
+    });
+
+    expect([
+      profileZoom(state, WORK, "calendar"),
+      profileZoom(state, WORK, "gmail"),
+      profileZoom(state, DEFAULT, "calendar"),
+    ]).toStrictEqual([1.25, 0.9, 1]);
+    expect(firstWritten(state)).toMatchObject({ zoom });
+  });
+
+  it.each([
+    ["a string", "big"],
+    ["a list", [1.5]],
+    ["null", null],
+    ["an object of other values", { calendar: "big", later: 2, sheets: 3 }],
+  ])(
+    "reads one that is %s as 100% and writes it back as found",
+    (_name, zoom) => {
+      const state = read({
+        ...valid,
+        profiles: [{ ...valid.profiles[0], zoom }, valid.profiles[1]],
+      });
+
+      expect(profileZoom(state, WORK, "calendar")).toBe(1);
+      expect(firstWritten(state)).toStrictEqual({
+        ...valid.profiles[0],
+        tabs: [gmailTab()],
+        selectedTabId: "gmail",
+        zoom,
+      });
+    }
+  );
+
+  it("writes the change a zoom makes to the profile's file entry", () => {
+    const next = stepZoom(read(valid), WORK, "calendar", "in");
+
+    expect(next && firstWritten(next)).toMatchObject({
+      zoom: { calendar: 1.1 },
+    });
+  });
+
+  it("takes a removed profile's factors with it, and keeps a turned-off one's", () => {
+    const zoom = { calendar: 1.25 };
+    const state = read({
+      ...valid,
+      profiles: [{ ...valid.profiles[0], zoom }, valid.profiles[1]],
+    });
+    const removed = removeProfile(state, WORK);
+    const off = setProfileEnabled(state, WORK, false);
+
+    expect(removed?.profiles.some((profile) => "zoom" in profile)).toBeFalsy();
+    expect(off && profileZoom(off, WORK, "calendar")).toBe(1.25);
+  });
 });
 
 describe("the state file's version", () => {

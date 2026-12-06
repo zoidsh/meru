@@ -89,6 +89,8 @@ import {
   removeTitlebarApp,
 } from "#core/titlebar-apps.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
+import { stepZoom } from "#core/zoom.ts";
+import type { ZoomChange } from "#core/zoom.ts";
 
 export interface ProfilesDeps {
   initial: State;
@@ -717,6 +719,12 @@ export const createProfiles = ({
 
         return commit(moveTitlebarApp(state, profileId, appId, toIndex));
       }),
+    /**
+     * Steps the app's zoom in the profile, which every version may; says
+     * whether the factor changed.
+     */
+    setZoom: (profileId: string, appId: string, change: ZoomChange) =>
+      exclusive(() => commit(stepZoom(state, profileId, appId, change))),
     /**
      * Bookmarks the page in the profile, or removes its bookmark; says
      * whether it is bookmarked now, or nothing when nothing changed.

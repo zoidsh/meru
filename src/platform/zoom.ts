@@ -1,7 +1,9 @@
 import { webContents } from "electron";
 import type { WebContents } from "electron";
 
-export type ZoomChange = "in" | "out" | "reset";
+import type { ZoomChange } from "#core/zoom.ts";
+
+export type { ZoomChange } from "#core/zoom.ts";
 
 /** Steps the zoom of `contents` as Electron's zoom roles do. */
 export const zoomContents = (contents: WebContents, change: ZoomChange) => {
