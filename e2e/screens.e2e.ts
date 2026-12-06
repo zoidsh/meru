@@ -349,6 +349,57 @@ test("the titlebar with two profiles, and with more than fit", async ({
   await shootEachWay(two.app, two.shell, "titlebar-two");
 });
 
+test("the titlebar with three Google apps Expanded, and with six at the smallest window with two profiles", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p0",
+        name: "Personal",
+        titlebarApps: ["calendar", "drive", "docs"],
+      },
+      {
+        id: "p1",
+        name: "Work",
+        titlebarApps: ["calendar", "drive", "docs", "sheets", "slides", "meet"],
+      },
+    ],
+    selectedProfileId: "p0",
+  });
+
+  const { app, shell } = await launch(launchApp, userDataDir, {
+    titlebarAppsDisplay: "expanded",
+  });
+  const titlebar = shell.getByRole("banner", { name: "Title bar" });
+
+  await findPage(app, standIn.url);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(900, 560);
+  });
+  await expect(
+    titlebar.getByRole("button", { name: "Docs", exact: true })
+  ).toBeVisible();
+  await shell.mouse.move(700, 300);
+  await shootEachWay(app, shell, "titlebar-apps");
+
+  await titlebar
+    .getByRole("group", { name: "Profiles" })
+    .getByRole("button", { name: /^Work/u })
+    .click();
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
+  });
+  await expect(
+    titlebar.getByRole("button", { name: "Meet", exact: true })
+  ).toBeVisible();
+  await expect(titlebar.getByRole("group", { name: "Profiles" })).toBeHidden();
+  await shell.mouse.move(300, 300);
+  await shootEachWay(app, shell, "titlebar-apps-smallest");
+});
+
 test("a sleeping profile in the titlebar", async ({
   launchApp,
   userDataDir,

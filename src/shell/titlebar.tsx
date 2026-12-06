@@ -194,9 +194,13 @@ const FrontNavigationButtons = ({
   );
 };
 
-/** Which ends of the profile row are clipped, so their arrows show. */
+/** The profile row's width, and which of its ends are clipped. */
 const useClippedEnds = (scroller: HTMLElement | null) => {
-  const [clipped, setClipped] = useState({ start: false, end: false });
+  const [clipped, setClipped] = useState({
+    width: 0,
+    start: false,
+    end: false,
+  });
 
   useEffect(() => {
     if (!scroller) {
@@ -207,6 +211,7 @@ const useClippedEnds = (scroller: HTMLElement | null) => {
       const { scrollLeft, scrollWidth, clientWidth } = scroller;
 
       setClipped({
+        width: clientWidth,
         start: scrollLeft > 0.5,
         end: scrollLeft + clientWidth < scrollWidth - 0.5,
       });
@@ -235,6 +240,12 @@ const useClippedEnds = (scroller: HTMLElement | null) => {
  * and stays so as a profile before it widens with its sign-in mark.
  */
 const keepClearOfFades = keepInViewBy(40, true);
+
+/** Where the row is too narrow for its arrows and fades. */
+const keepInRow = keepInViewBy(0, true);
+
+/** The narrowest the profile row draws its arrows and fades at. */
+const ARROWS_FROM = 80;
 
 /** Left and Right, Home and End, move focus within the row. */
 const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
@@ -348,6 +359,7 @@ const openProfileMenu = (profileId: string, x: number, y: number) => {
 const ProfileButton = ({
   profile: { id, name, color, mail, asleep },
   selected,
+  clearOfFades,
   focusable,
   shortcut,
   onFocus,
@@ -355,6 +367,8 @@ const ProfileButton = ({
 }: {
   profile: ShellProfile;
   selected: boolean;
+  /** Whether the selected profile is kept clear of the fades too. */
+  clearOfFades: boolean;
   /** The one profile of the row the Tab key reaches. */
   focusable: boolean;
   shortcut: string | undefined;
@@ -366,6 +380,7 @@ const ProfileButton = ({
   const signedOut = mail.status === "signedOut";
   const count = mail.unreadCount ?? 0;
   const { label, tooltip } = useProfileLabels(name, asleep, signedOut, count);
+  const keepSelected = clearOfFades ? keepClearOfFades : keepInRow;
 
   return (
     <Button
@@ -376,7 +391,7 @@ const ProfileButton = ({
       title={shortcutTitle(tooltip, shortcut)}
       tabIndex={focusable ? 0 : -1}
       data-profile-id={id}
-      ref={selected ? keepClearOfFades : undefined}
+      ref={selected ? keepSelected : undefined}
       // A long name is cut short, so other profiles stay in reach; the
       // tooltip has it whole.
       // Filled to its edge, under its transparent border, so the selected
@@ -451,6 +466,7 @@ const ProfileRow = ({
   const { t } = useLingui();
   const [scroller, setScroller] = useState<HTMLFieldSetElement | null>(null);
   const clipped = useClippedEnds(scroller);
+  const arrowsShown = clipped.width >= ARROWS_FROM;
   const [focused, setFocused] = useState<string>();
   const ids = profiles.profiles.map(({ id }) => id);
   // The selected profile, or the focused one while focus is in the row.
@@ -471,7 +487,7 @@ const ProfileRow = ({
   const arrows = [
     {
       direction: -1 as const,
-      shown: clipped.start,
+      shown: arrowsShown && clipped.start,
       label: t({
         message: "Scroll profiles left",
         comment:
@@ -481,7 +497,7 @@ const ProfileRow = ({
     },
     {
       direction: 1 as const,
-      shown: clipped.end,
+      shown: arrowsShown && clipped.end,
       label: t({
         message: "Scroll profiles right",
         comment:
@@ -492,7 +508,14 @@ const ProfileRow = ({
   ];
 
   return (
-    <div className="relative flex min-w-0 [app-region:no-drag]">
+    // At zero width no profile is seen, tabbed to or read; the row stays laid
+    // out, since its width is what the title bar takes back from it.
+    <div
+      className={cn(
+        "relative flex min-w-0 [app-region:no-drag]",
+        clipped.width === 0 && "invisible"
+      )}
+    >
       {/* A fieldset is a group, which a screen reader names. */}
       <fieldset
         ref={setScroller}
@@ -509,6 +532,7 @@ const ProfileRow = ({
             key={profile.id}
             profile={profile}
             selected={profile.id === profiles.selectedProfileId}
+            clearOfFades={arrowsShown}
             focusable={profile.id === focusable}
             shortcut={shortcuts?.[selectProfileCommandId(index + 1)]}
             onFocus={() => {
@@ -743,11 +767,16 @@ export const Titlebar = ({
         )}
         <FrontNavigationButtons shortcuts={shortcuts} />
       </div>
-      {profiles && profileCount >= 2 && (
-        <ProfileRow profiles={profiles} shortcuts={shortcuts} />
-      )}
-      {/* Keeps part of the title bar for dragging the window, however many profiles there are. */}
-      <div aria-hidden className="h-full min-w-16 flex-1" />
+      {/* The drag gap keeps 64px until the profile row has yielded all its
+          width, then 8px at least: 56px of it sit beside the row, clipped
+          only once the row is gone. */}
+      <div className="flex h-full min-w-0 items-center overflow-x-clip">
+        {profiles && profileCount >= 2 && (
+          <ProfileRow profiles={profiles} shortcuts={shortcuts} />
+        )}
+        <div aria-hidden className="h-full w-14 shrink-0" />
+      </div>
+      <div aria-hidden className="h-full min-w-2 flex-1" />
       <TitlebarButtons sidebarShown={sidebarShown} />
     </header>
   );

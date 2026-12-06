@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { Platform } from "#core/platform.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
@@ -7,10 +7,13 @@ import {
   clickMenuItem,
   expect,
   findPage,
+  readState,
   readViews,
   test,
+  writeSettings,
   writeState,
 } from "./lib/app.ts";
+import { openSettings } from "./lib/settings.ts";
 
 const titlebar = (shell: Page) =>
   shell.getByRole("banner", { name: "Title bar" });
@@ -371,4 +374,202 @@ test("at its smallest, with the sidebar hidden and two profiles, every titlebar 
   await expect.poll(() => clearOfArrows("Work")).toBe(true);
   await clickMenuItem(app, "profile.select.1");
   await expect.poll(() => clearOfArrows("Home")).toBe(true);
+});
+
+/** The Google apps a list can show, in the order Settings offers them. */
+const SIX_APPS = [
+  ["calendar", "Calendar"],
+  ["drive", "Drive"],
+  ["docs", "Docs"],
+  ["sheets", "Sheets"],
+  ["slides", "Slides"],
+  ["meet", "Meet"],
+] as const;
+
+/**
+ * At 576 on macOS, with two profiles, the sidebar hidden and Gmail in front,
+ * the profile row's width and the drag gap's after it for each count of
+ * Expanded apps from none, as the spec measured them.
+ */
+const MACOS_ROW_AND_GAP = [
+  [136, 64],
+  [104, 64],
+  [72, 64],
+  [40, 64],
+  [8, 64],
+  [0, 40],
+  [0, 8],
+];
+
+/** The drag gap while the profile row still has width to yield. */
+const GAP = 64;
+
+/** The drag gap's floor, once the profile row has yielded all its width. */
+const GAP_FLOOR = 8;
+
+/** The narrowest the profile row draws its arrows and fades at. */
+const ARROWS_FROM = 80;
+
+/** An element's left and right edges, drawn or hidden, to the pixel. */
+const span = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+
+    return { left: Math.round(left), right: Math.round(right) };
+  });
+
+/** Adds a Google app to a profile's list through Settings' own call. */
+const addApp = (settings: Page, profileId: string, appId: string) =>
+  settings.evaluate(
+    async (request) => {
+      const { calls } = Reflect.get(window, "meru") as {
+        calls: Record<string, (body: unknown) => Promise<unknown>>;
+      };
+
+      await calls.addTitlebarApp?.(request);
+    },
+    { profileId, appId }
+  );
+
+test("at its smallest, with two profiles, the sidebar hidden and Gmail in front, each Expanded Google app takes the profile row's width before the drag gap gives up more than its 8px floor; the row draws no arrow below 80px and nothing at zero, keeps the selected profile in view, and its shortcut still selects", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: ["Home", "Work"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      tabs: [
+        { id: `${name}-gmail`, app: "gmail", url: standIn.url, title: "" },
+      ],
+      selectedTabId: `${name}-gmail`,
+    })),
+    selectedProfileId: "work",
+  });
+  await writeSettings(userDataDir, { titlebarAppsDisplay: "expanded" });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const bar = titlebar(shell);
+  const row = bar.getByRole("group", { name: "Profiles", includeHidden: true });
+  const work = row.getByRole("button", { name: /^Work/u, includeHidden: true });
+  const newTab = bar.getByRole("button", { name: "New tab", exact: true });
+
+  await findPage(app, standIn.url);
+  await expect(newTab).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
+  });
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.getSize()
+      )
+    )
+    .toStrictEqual(SMALLEST);
+
+  const width = await shell.evaluate(() => window.innerWidth);
+  const settings = await openSettings(app);
+  /** The row's width, the drag gap after it, and the room the two share. */
+  const measure = async () => {
+    const outer = await span(row);
+    const next = await span(newTab);
+
+    return {
+      rowWidth: outer.right - outer.left,
+      gap: next.left - outer.right,
+      room: next.left - outer.left,
+      content: await row.evaluate((element) => element.scrollWidth),
+    };
+  };
+  const arrows = () =>
+    bar.getByRole("button", { name: /^Scroll profiles/u }).count();
+  /** The selected profile shows whole, or fills the row where the row is narrower. */
+  const selectedInView = async () => {
+    const outer = await span(row);
+    const inner = await span(work);
+    const inside = inner.left >= outer.left && inner.right <= outer.right;
+    const covering = inner.left <= outer.left && inner.right >= outer.right;
+
+    return inside || covering;
+  };
+
+  for (let count = 0; count <= SIX_APPS.length; count += 1) {
+    const added = SIX_APPS[count - 1];
+
+    if (added) {
+      // oxlint-disable-next-line no-await-in-loop -- one app after another
+      await addApp(settings, "work", added[0]); // oxlint-disable-next-line no-await-in-loop -- one app after another
+      await expect(
+        bar.getByRole("button", { name: added[1], exact: true })
+      ).toBeVisible();
+    }
+
+    // oxlint-disable-next-line no-await-in-loop -- one count after another
+    const { rowWidth, gap, room, content } = await measure();
+    const expected = Math.min(Math.max(room - GAP, 0), content);
+
+    expect([rowWidth, gap], `${count} apps`).toStrictEqual([
+      expected,
+      Math.max(room - expected, GAP_FLOOR),
+    ]);
+
+    if (process.platform === "darwin") {
+      expect([rowWidth, gap], `${count} apps`).toStrictEqual(
+        MACOS_ROW_AND_GAP[count]
+      );
+    }
+
+    for (const name of [
+      "Sidebar",
+      "Back",
+      "Forward",
+      "Reload",
+      "New tab",
+      ...SIX_APPS.slice(0, count).map(([, each]) => each),
+      "Unified inbox",
+      "Saved searches",
+      "Downloads",
+      "Do Not Disturb",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one button at a time
+      const box = await bar
+        .getByRole("button", { name, exact: true })
+        .boundingBox();
+
+      expect(box ? box.x + box.width : Infinity, name).toBeLessThanOrEqual(
+        width
+      );
+    }
+
+    if (rowWidth < ARROWS_FROM) {
+      // oxlint-disable-next-line no-await-in-loop -- one count after another
+      await expect.poll(arrows, `${count} apps`).toBe(0);
+    }
+
+    if (rowWidth === 0) {
+      // oxlint-disable-next-line no-await-in-loop -- one count after another
+      await expect(row).toBeHidden();
+      // Hidden, so neither the Tab key nor a screen reader reaches it.
+      // oxlint-disable-next-line no-await-in-loop -- one count after another
+      await expect(work).toHaveCSS("visibility", "hidden");
+      // oxlint-disable-next-line no-await-in-loop -- one count after another
+      await expect(
+        bar.getByRole("button", { name: /^(?:Home|Work)/u })
+      ).toHaveCount(0);
+    } else {
+      // oxlint-disable-next-line no-await-in-loop -- one count after another
+      await expect.poll(selectedInView, `${count} apps`).toBe(true);
+    }
+  }
+
+  await clickMenuItem(app, "profile.select.1");
+  await expect
+    .poll(async () => {
+      const state = await readState<{ selectedProfileId: string }>(userDataDir);
+
+      return state.selectedProfileId;
+    })
+    .toBe("home");
 });
