@@ -70,9 +70,17 @@ export interface GmailPageDeps {
   log: Log;
 }
 
-/** The hooks a report gives `status`, joined by `+`; empty for none. */
+/**
+ * The hooks a report gives `status`, joined by `+`; empty for none. The
+ * unread count is absent exactly while nothing is unread, so naming it
+ * absent would put in the log whether the inbox has unread mail.
+ */
 const hooksThat = (health: GmailHealth, status: "broken" | "absent") =>
-  HOOK_NAMES.filter((name) => health.hooks[name] === status).join("+");
+  HOOK_NAMES.filter(
+    (name) =>
+      health.hooks[name] === status &&
+      !(name === "unreadCount" && status === "absent")
+  ).join("+");
 
 /**
  * Serves Gmail's page contract: the switches, to a page that shakes hands and

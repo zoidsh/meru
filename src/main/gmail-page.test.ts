@@ -424,6 +424,21 @@ describe(serveGmailContract, () => {
     );
   });
 
+  it("never logs the unread count's hook as absent, which would say the inbox has no unread mail, and logs it as one report alike either way", () => {
+    const contract = setup();
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.report(from(GMAIL_VIEW), {
+      ...HEALTH,
+      hooks: { ...HEALTH.hooks, unreadCount: "absent" },
+    });
+    contract.report(from(GMAIL_VIEW), HEALTH);
+
+    expect(contract.logs).toStrictEqual([
+      'gmail-hooks-checked tab="profile 1 tab 1 gmail" views=list broken=footer absent=promo ms=2',
+    ]);
+  });
+
   it("refuses a report from a page that did not shake hands, from elsewhere, or malformed", () => {
     const contract = setup();
 
