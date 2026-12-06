@@ -201,7 +201,10 @@ export const HOOKS: readonly Hook[] = [
       `.apa .apc:has(${STORAGE_LINK})`,
     ],
     requiredIn: [],
-    witness: POLICY_LINK,
+    // The storage link is witnessed only in the placeholder: in the list's
+    // footer the contentinfo anchor already holds it, and anywhere else, such
+    // as a storage warning in the page, no footer match would contain it.
+    witness: `:is(${POLICY_LINK}, .apa ${STORAGE_LINK})`,
   },
   {
     name: "promo",

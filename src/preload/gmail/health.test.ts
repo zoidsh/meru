@@ -16,6 +16,7 @@ import { RECHECK_MS, checkHealth } from "./health.ts";
 // Small, hand-written stand-ins for Gmail's markup, carrying only the anchors.
 const POLICY = '<a href="https://www.google.com/gmail/about/policy/">p</a>';
 const FOOTER = `<div role="contentinfo">${POLICY}</div>`;
+const STORAGE = '<a href="https://drive.google.com/u/0/settings/storage">s</a>';
 const PROMO = "<div data-rp-onramp-container><p>promo</p></div>";
 const UPGRADE =
   '<header><div data-pep-id="global-pep-gmail" data-rp-onramp-container></div></header>';
@@ -229,6 +230,24 @@ describe(checkHealth, () => {
 
   it("matches the reading pane's footer through its own anchors", () => {
     const pane = `<div class="apa"><div class="apb"><div class="apc"><a href="https://drive.google.com/u/0/settings/storage"></a></div></div><div class="apO"><div class="bp">${POLICY}</div></div></div>`;
+
+    expect(checkHealth(inbox(`${LIST}${pane}`)).hooks.footer).toBe("matched");
+  });
+
+  it("calls the footer broken when the reading pane's storage meter is renamed", () => {
+    const pane = `<div class="apa"><div class="apb"><div class="renamed">${STORAGE}</div></div><div class="apO"><div class="bp">${POLICY}</div></div></div>`;
+
+    expect(checkHealth(inbox(`${LIST}${pane}`)).hooks.footer).toBe("broken");
+  });
+
+  it("ignores a storage link outside the reading pane's placeholder", () => {
+    expect(
+      checkHealth(inbox(`${LIST}${FOOTER}<div>${STORAGE}</div>`)).hooks.footer
+    ).toBe("matched");
+  });
+
+  it("ignores a hidden storage link in the reading pane's placeholder", () => {
+    const pane = `<div class="apa"><div class="apb"><div class="renamed" hidden>${STORAGE}</div></div><div class="apO"><div class="bp">${POLICY}</div></div></div>`;
 
     expect(checkHealth(inbox(`${LIST}${pane}`)).hooks.footer).toBe("matched");
   });
