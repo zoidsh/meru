@@ -34,6 +34,7 @@ const TURN_ON_FIRST = "Turn on Open Google apps in Meru first.";
 
 const OPEN_IN = "Open Google apps in";
 const SHOW_WINDOWS = "Show windows in the sidebar";
+const SHOW_LINKS_MARK = "Show the links mark";
 
 const SLEEP_IDLE = "Sleep idle tabs";
 const SLEEP_AFTER = "Sleep after";
@@ -146,6 +147,18 @@ test("opens from the sidebar after Gmail with no scopes, Open Google apps in sec
     sidebar.getByRole("switch", { name: SHOW_WINDOWS })
   ).toHaveAccessibleDescription(
     "Lists Google app windows with your tabs so you can switch to them."
+  );
+  await expect(sidebar.getByRole("switch")).toHaveCount(2);
+  await expect(sidebar.getByRole("switch").nth(1)).toHaveAccessibleName(
+    SHOW_LINKS_MARK
+  );
+  await expect(
+    sidebar.getByRole("switch", { name: SHOW_LINKS_MARK })
+  ).toBeChecked();
+  await expect(
+    sidebar.getByRole("switch", { name: SHOW_LINKS_MARK })
+  ).toHaveAccessibleDescription(
+    "Marks the tab that opens a Google app's links. The tab still opens them when this is off."
   );
 
   await manage(page).click();
@@ -463,6 +476,7 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
     appsInDefaultBrowser: ["drive"],
     openAppsIn: "windows",
     showWindowsInSidebar: false,
+    showLinksMark: false,
     sleepIdleTabs: "all",
     sleepAfter: "3h",
   };
@@ -479,6 +493,7 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
     OPEN_IN,
     IN_BROWSER,
     SHOW_WINDOWS,
+    SHOW_LINKS_MARK,
     SLEEP_IDLE,
     SLEEP_AFTER,
   ]) {
@@ -502,6 +517,12 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
     "Tabs"
   );
   await expect(page.getByRole("switch", { name: SHOW_WINDOWS })).toBeDisabled();
+  await expect(
+    page.getByRole("switch", { name: SHOW_LINKS_MARK })
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("switch", { name: SHOW_LINKS_MARK })
+  ).not.toBeChecked();
   // The Pro state outranks the reason the switch would give.
   await expect(manage(page)).not.toHaveAccessibleDescription(TURN_ON_FIRST);
   await expect(

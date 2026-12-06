@@ -468,6 +468,8 @@ export const SHELL_STATE = {
         pinned: z.boolean(),
         /** Moved to a window of its own, its page there. */
         ownWindow: z.boolean(),
+        /** Takes the links to its app, its profile's mark for that app. */
+        opensLinks: z.boolean(),
         status: tabStatus,
         bookmarked,
       })
@@ -560,6 +562,8 @@ export const SHELL_STATE = {
     state: z.enum(SIDEBAR_STATES),
     /** Whether it lists the tabs in windows of their own, as Settings says. */
     showWindows: z.boolean(),
+    /** Whether it marks the tab that takes its app's links, as Settings says. */
+    showLinksMark: z.boolean(),
   }),
   /** What the Appearance settings ask of the shell. */
   appearance: z.object({

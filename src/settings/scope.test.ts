@@ -105,6 +105,7 @@ const APP: PageSettings = {
   appsInDefaultBrowser: [],
   openAppsIn: "tabs",
   showWindowsInSidebar: true,
+  showLinksMark: true,
   sleepIdleTabs: "unpinned",
   sleepAfter: "1h",
   hardwareAcceleration: true,

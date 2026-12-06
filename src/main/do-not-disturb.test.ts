@@ -402,7 +402,11 @@ describe("an end no date holds", () => {
                 hasLicenseKey: true,
               },
             },
-            sidebar: { state: "hidden", showWindows: true },
+            sidebar: {
+              state: "hidden",
+              showWindows: true,
+              showLinksMark: true,
+            },
             appearance: {
               tint: true,
               buttons: {

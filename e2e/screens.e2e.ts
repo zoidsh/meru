@@ -1371,6 +1371,51 @@ test("a tab in its own window with one profile and with two, and its mark in the
   await shootOwnWindowEachWay(two.app, two.shell, "own-window-two");
 });
 
+test("the links mark on a tile and on a row, narrow and wide", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: "",
+            opensLinks: true,
+          },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: "" },
+        ],
+        selectedTabId: "c",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const { app, shell } = await launch(launchApp, userDataDir);
+  const calendar = shell
+    .getByRole("tablist", { name: "Tabs" })
+    .getByRole("tab", { name: CALENDAR_TITLE, exact: true });
+
+  await findPage(app, standIn.calendarUrl);
+  await expect(calendar).toHaveAttribute(
+    "title",
+    `${CALENDAR_TITLE} · opens Calendar links`
+  );
+  await rest(shell);
+  await shootEachWay(app, shell, "links-mark-narrow");
+  await shell.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(calendar).toHaveAccessibleDescription("Opens Calendar links");
+  await rest(shell);
+  await shootEachWay(app, shell, "links-mark-wide");
+});
+
 test("the find bar over a tab's page in its own window", async ({
   launchApp,
   userDataDir,

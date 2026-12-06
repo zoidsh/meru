@@ -38,6 +38,7 @@ const TABS: ShellState["tabs"] = {
       title: "",
       pinned: true,
       ownWindow: false,
+      opensLinks: false,
       status: { kind: "live" },
       bookmarked: null,
     },
@@ -96,7 +97,7 @@ const setup = () => {
     },
     profiles: profilesSlice("a"),
     tabs: TABS,
-    sidebar: { state: "hidden", showWindows: true },
+    sidebar: { state: "hidden", showWindows: true, showLinksMark: true },
     appearance: {
       tint: true,
       buttons: {

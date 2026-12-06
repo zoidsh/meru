@@ -156,6 +156,15 @@ describe(entitledSetting, () => {
     ]).toStrictEqual(["tabs", "windows", false, false, false]);
   });
 
+  it("reads Show the links mark as stored without Meru Pro, unwritable, and writable with it", () => {
+    expect([
+      entitledSetting("showLinksMark", false, free),
+      settingCapability("showLinksMark"),
+      settingWritable("showLinksMark", free),
+      settingWritable("showLinksMark", pro),
+    ]).toStrictEqual([false, "workspaceApps", false, true]);
+  });
+
   it("reads the Google app buttons' Display and Placement as stored without Meru Pro, writing neither", () => {
     expect([
       entitledSetting("titlebarAppsDisplay", "expanded", free),

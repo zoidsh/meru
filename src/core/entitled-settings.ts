@@ -71,6 +71,8 @@ export const GATED_SETTINGS: {
   openAppsIn: { capability: "workspaceApps", free: () => "tabs" },
   // The free version has no tab in a window of its own to list.
   showWindowsInSidebar: { capability: "workspaceApps" },
+  // Nor a tab that opens a Google app's links to mark.
+  showLinksMark: { capability: "workspaceApps" },
   // The free version's one tab is always on screen, so neither does anything.
   sleepIdleTabs: { capability: "workspaceApps" },
   sleepAfter: { capability: "workspaceApps" },

@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { isEqual } from "es-toolkit";
 
 import { contentViewBounds } from "#core/layout.ts";
@@ -15,6 +15,7 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
+import { DRIVE_TITLE, STAND_IN_TITLE } from "./lib/stand-in.ts";
 
 const platform = process.platform as Platform;
 
@@ -235,4 +236,86 @@ test("Cmd or Ctrl+S reaches the page, where Google's apps save, and Ctrl+Cmd+L, 
     isMacOS ? ["control", "meta"] : ["control", "alt"]
   );
   await expectSidebar(app, shell, "narrow", sidebarWidth("narrow", platform));
+});
+
+/** Whether the tab draws the links mark. */
+const hasLinksMark = (tab: Locator) =>
+  tab.evaluate(
+    (element) => element.querySelector("[data-links-mark]") !== null
+  );
+
+test("the tab that opens its app's links is marked on a tile and a row, told in the tooltip and to screen readers, and Show the links mark off hides the mark at once while they still tell", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c1",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: "Week",
+            pinned: true,
+            openAtLaunch: false,
+            opensLinks: true,
+          },
+          { id: "c2", app: "calendar", url: standIn.calendarUrl, title: "" },
+          {
+            id: "d",
+            app: "drive",
+            url: standIn.driveUrl,
+            title: DRIVE_TITLE,
+            opensLinks: true,
+          },
+        ],
+        selectedTabId: "d",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const tabs = shell.getByRole("tablist", { name: "Tabs" });
+  const tile = tabs.getByRole("tab", { name: "Week", exact: true });
+  const row = tabs.getByRole("tab", { name: DRIVE_TITLE, exact: true });
+
+  await findPage(app, standIn.driveUrl);
+  await shell.getByRole("button", { name: "Expand sidebar" }).click();
+  await expectSidebar(app, shell, "wide", 224);
+  await expect(tile).toHaveAttribute(
+    "title",
+    "Week · opens Calendar links · asleep"
+  );
+  await expect(tile).toHaveAccessibleDescription(
+    "Week · opens Calendar links · asleep"
+  );
+  await expect(row).toHaveAccessibleDescription("Opens Drive links");
+  await expect.poll(() => hasLinksMark(tile)).toBe(true);
+  await expect.poll(() => hasLinksMark(row)).toBe(true);
+  expect(
+    await hasLinksMark(tabs.getByRole("tab", { name: STAND_IN_TITLE }))
+  ).toBe(false);
+
+  await app.evaluate(async () => {
+    const settings = Reflect.get(globalThis, "meruTestSettings") as {
+      set: (key: string, value: unknown) => Promise<void>;
+    };
+
+    await settings.set("showLinksMark", false);
+  });
+
+  await expect.poll(() => hasLinksMark(tile)).toBe(false);
+  await expect.poll(() => hasLinksMark(row)).toBe(false);
+  await expect(tile).toHaveAttribute(
+    "title",
+    "Week · opens Calendar links · asleep"
+  );
+  await expect(row).toHaveAccessibleDescription("Opens Drive links");
 });

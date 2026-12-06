@@ -124,6 +124,7 @@ export const TabsAppsPage = () => {
     }),
   };
   const showWindowsPro = needsPro.setting("showWindowsInSidebar");
+  const showLinksMarkPro = needsPro.setting("showLinksMark");
   const showWindowsLabel = t({
     message: "Show windows in the sidebar",
     comment:
@@ -339,6 +340,36 @@ export const TabsAppsPage = () => {
                     onCheckedChange={(checked) => {
                       calls
                         .update({ key: "showWindowsInSidebar", value: checked })
+                        .catch(noop);
+                    }}
+                  />
+                )}
+              </SettingRow>,
+              <SettingRow
+                key="showLinksMark"
+                label={t({
+                  message: "Show the links mark",
+                  comment:
+                    "Label of the switch in Settings that shows a small mark on the sidebar tab that opens a Google app's links",
+                })}
+                description={t({
+                  message:
+                    "Marks the tab that opens a Google app's links. The tab still opens them when this is off.",
+                  comment:
+                    "Description of the Show the links mark switch in Settings; the tab is chosen with Open <app> Links Here in its context menu",
+                })}
+                disabled={showLinksMarkPro}
+                pro={showLinksMarkPro}
+              >
+                {(ids) => (
+                  <Switch
+                    checked={settings.showLinksMark}
+                    disabled={showLinksMarkPro}
+                    aria-labelledby={ids.label}
+                    aria-describedby={ids.description || undefined}
+                    onCheckedChange={(checked) => {
+                      calls
+                        .update({ key: "showLinksMark", value: checked })
                         .catch(noop);
                     }}
                   />

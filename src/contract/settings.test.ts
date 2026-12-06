@@ -402,6 +402,7 @@ describe("the settings contract", () => {
       appsInDefaultBrowser: ["drive"],
       openAppsIn: "windows",
       showWindowsInSidebar: false,
+      showLinksMark: false,
       sleepIdleTabs: "chosen",
       sleepAfter: "6h",
       hardwareAcceleration: false,

@@ -111,6 +111,7 @@ export const TABS_APPS_OVERRIDABLE_KEYS = [
  */
 export const TABS_APPS_PAGE_KEYS = [
   "showWindowsInSidebar",
+  "showLinksMark",
   "sleepIdleTabs",
   "sleepAfter",
 ] as const;

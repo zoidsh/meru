@@ -559,6 +559,14 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  /**
+   * Whether the sidebar marks the tab that opens a Google app's links: v3's
+   * `verticalTabs.showAppLinksBadge`. The tab takes them either way.
+   */
+  showLinksMark: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
   /** Which tabs sleep once idle for `sleepAfter`: v3's Hibernate idle tabs. */
   sleepIdleTabs: setting<SleepIdleTabs>({
     schema: z.enum(SLEEP_IDLE_TABS),

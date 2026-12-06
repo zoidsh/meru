@@ -8,6 +8,7 @@ import {
   ChevronsRightIcon,
   CircleAlertIcon,
   LoaderCircleIcon,
+  MergeIcon,
   Minimize2Icon,
   XIcon,
 } from "lucide-react";
@@ -109,17 +110,42 @@ const TabStatusIcon = ({ status }: { status: ShellTab["status"] }) => {
 };
 
 /**
- * A tile's title, then "in its own window", "asleep" and "sign in required"
- * as they apply; a tab in its own window never sleeps, and a pinned tile,
- * which Gmail's with its sign-in is, is never in one.
+ * A tile's title, then whose links it opens, "in its own window", "asleep"
+ * and "sign in required" as they apply; a tab in its own window never
+ * sleeps, and a pinned tile, which Gmail's with its sign-in is, is never in
+ * one. Gmail's tab never opens another app's links.
  */
 const useTooltip = (
   title: string,
   ownWindow: boolean,
   asleep: boolean,
-  mustSignIn: boolean
+  mustSignIn: boolean,
+  /** The name of the app whose links the tab opens, if it does. */
+  app: string | undefined
 ) => {
   const { t } = useLingui();
+
+  if (app !== undefined) {
+    if (ownWindow) {
+      return t({
+        message: `${title} · opens ${app} links · in its own window`,
+        comment:
+          "Tooltip of a tile in the sidebar whose tab opens a Google app's links and was moved to a window of its own; a click brings that window forward; {title} is the tab's title and {app} the name of a Google app, which is not translated",
+      });
+    }
+
+    return asleep
+      ? t({
+          message: `${title} · opens ${app} links · asleep`,
+          comment:
+            "Tooltip of a tile in the sidebar whose tab opens a Google app's links while it sleeps; {title} is the tab's title and {app} the name of a Google app, which is not translated",
+        })
+      : t({
+          message: `${title} · opens ${app} links`,
+          comment:
+            "Tooltip of a tile in the sidebar whose tab opens a Google app's links; {title} is the tab's title and {app} the name of a Google app, such as Calendar, which is not translated",
+        });
+  }
 
   if (ownWindow) {
     return t({
@@ -155,6 +181,50 @@ const useTooltip = (
 };
 
 /**
+ * Whose links the tab opens, by the app's name, whether its mark shows, as
+ * Settings says, and what a screen reader says after its row's title; a tab
+ * in its own window never sleeps.
+ */
+const useLinks = (tab: ShellTab, ownWindow: boolean, asleep: boolean) => {
+  const { t } = useLingui();
+  const shown = useShellState("sidebar")?.showLinksMark ?? true;
+
+  if (!tab.opensLinks) {
+    return { app: undefined, mark: false, description: undefined };
+  }
+
+  const app = appName(tab.app);
+
+  const marked = { app, mark: shown };
+
+  if (ownWindow) {
+    return {
+      ...marked,
+      description: t({
+        message: `Opens ${app} links, in its own window`,
+        comment:
+          "Said by screen readers after a sidebar row's title while its tab opens a Google app's links and was moved to a window of its own; {app} is the name of a Google app, which is not translated",
+      }),
+    };
+  }
+
+  return {
+    ...marked,
+    description: asleep
+      ? t({
+          message: `Opens ${app} links, asleep`,
+          comment:
+            "Said by screen readers after a sidebar row's title while its tab opens a Google app's links and sleeps; {app} is the name of a Google app, which is not translated",
+        })
+      : t({
+          message: `Opens ${app} links`,
+          comment:
+            "Said by screen readers after a sidebar row's title while its tab opens a Google app's links; {app} is the name of a Google app, which is not translated",
+        }),
+  };
+};
+
+/**
  * What a screen reader says after a tab's title: a row's sleep, or for a
  * tab in a split's box, that and what a tile's tooltip says, which a
  * description given replaces.
@@ -163,6 +233,7 @@ const useDescription = ({
   tile,
   ownWindow,
   asleep,
+  links,
   boxed,
   maximized,
   title,
@@ -171,6 +242,8 @@ const useDescription = ({
   tile: boolean;
   ownWindow: boolean;
   asleep: boolean;
+  /** What a row says of the links its tab opens, if it does. */
+  links: string | undefined;
   boxed: boolean;
   /** Whether the box's split shows its focused pane alone. */
   maximized: boolean;
@@ -183,16 +256,19 @@ const useDescription = ({
     comment:
       "Said by screen readers after a sidebar row's title while its tab sleeps: put to sleep, or not opened yet since Meru started",
   });
-  const rowDescription = !tile && asleep ? asleepDescription : undefined;
+  const rowDescription = tile
+    ? undefined
+    : (links ?? (asleep ? asleepDescription : undefined));
 
   if (ownWindow) {
     return tile
       ? tooltip
-      : t({
-          message: "In its own window",
-          comment:
-            "Said by screen readers after a sidebar row's title while its tab is moved to a window of its own, which a click brings forward",
-        });
+      : (links ??
+          t({
+            message: "In its own window",
+            comment:
+              "Said by screen readers after a sidebar row's title while its tab is moved to a window of its own, which a click brings forward",
+          }));
   }
 
   if (!boxed) {
@@ -323,6 +399,32 @@ const OwnWindowMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
   );
 };
 
+/**
+ * The mark of the tab that opens its app's links: after the title in a row,
+ * before any window mark, at the bottom left of a tile.
+ */
+const LinksMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
+  if (!shown) {
+    return null;
+  }
+
+  return tile ? (
+    <span
+      aria-hidden
+      data-links-mark
+      className="pointer-events-none absolute -bottom-[3px] -left-[3px] flex rounded-[3px] bg-shell text-muted-foreground [&_svg]:size-3!"
+    >
+      <MergeIcon />
+    </span>
+  ) : (
+    <MergeIcon
+      aria-hidden
+      data-links-mark
+      className="size-3 text-muted-foreground"
+    />
+  );
+};
+
 /** Not loaded, so drawn asleep; a tab in its own window never sleeps. */
 const isAsleepTab = (tab: ShellTab) =>
   !tab.ownWindow && tab.status.kind === "unloaded";
@@ -411,13 +513,21 @@ const TabButton = ({
   const asleep = isAsleepTab(tab);
   const live = tab.status.kind === "live" || asleep;
   const marked = tile && tab.app === "gmail";
+  const links = useLinks(tab, ownWindow, asleep);
   // Unlike the name, which stays the title; Chromium then reads it as the
   // tile's description.
-  const tooltip = useTooltip(title, ownWindow, asleep, marked && signedOut);
+  const tooltip = useTooltip(
+    title,
+    ownWindow,
+    asleep,
+    marked && signedOut,
+    links.app
+  );
   const description = useDescription({
     tile,
     ownWindow,
     asleep,
+    links: links.description,
     boxed,
     maximized,
     title,
@@ -537,6 +647,7 @@ const TabButton = ({
         {title}
       </span>
       <TabStatusIcon status={tab.status} />
+      <LinksMark shown={links.mark} tile={tile} />
       <OwnWindowMark shown={ownWindow} tile={tile} />
       {marked && <GmailMark unreadCount={unreadCount} signedOut={signedOut} />}
     </Tabs.Tab>

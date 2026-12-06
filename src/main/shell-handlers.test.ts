@@ -552,7 +552,7 @@ const CHROME = {
       hasLicenseKey: true,
     },
   } as ShellState["pro"],
-  sidebar: { state: "hidden", showWindows: true },
+  sidebar: { state: "hidden", showWindows: true, showLinksMark: true },
   appearance: {
     tint: true,
     buttons: {
@@ -761,7 +761,7 @@ describe(shellState, () => {
     });
   });
 
-  it("gives the shell the selected profile's shown tabs, which it may close, and how each is", () => {
+  it("gives the shell the selected profile's shown tabs, which it may close, and how each is, the one that opens its app's links included", () => {
     const statuses: Record<string, TabStatus> = {
       "a/c1": {
         kind: "failed",
@@ -781,7 +781,13 @@ describe(shellState, () => {
               ...newProfile("a", "Default"),
               tabs: [
                 { ...gmailTab(), title: "Inbox" },
-                { id: "c1", app: "calendar", url: "", title: "Week" },
+                {
+                  id: "c1",
+                  app: "calendar",
+                  url: "",
+                  title: "Week",
+                  opensLinks: true,
+                },
                 { id: "t9", app: "tasks", url: "", title: "Later" },
                 { id: "d1", app: "drive", url: "", title: "" },
               ],
@@ -816,6 +822,7 @@ describe(shellState, () => {
           title: "Inbox",
           pinned: true,
           ownWindow: false,
+          opensLinks: false,
           status: { kind: "unloaded" },
           bookmarked: null,
         },
@@ -825,6 +832,7 @@ describe(shellState, () => {
           title: "Week",
           pinned: false,
           ownWindow: false,
+          opensLinks: true,
           status: {
             kind: "failed",
             reason: "ERR_INTERNET_DISCONNECTED",
@@ -838,6 +846,7 @@ describe(shellState, () => {
           title: "",
           pinned: false,
           ownWindow: false,
+          opensLinks: false,
           status: { kind: "crashed" },
           bookmarked: null,
         },

@@ -1519,7 +1519,7 @@ describe("the Settings window's Advanced page", () => {
 });
 
 describe("the Settings window's Tabs & Google Apps page", () => {
-  it("sends Open Google apps in Meru on, in tabs, no app excluded, windows shown in the sidebar and unpinned tabs sleeping after an hour where none is stored", () => {
+  it("sends Open Google apps in Meru on, in tabs, no app excluded, windows and the links mark shown in the sidebar and unpinned tabs sleeping after an hour where none is stored", () => {
     const app = setup(stateOf("Work"));
 
     expect(
@@ -1534,6 +1534,7 @@ describe("the Settings window's Tabs & Google Apps page", () => {
       openAppsIn: "tabs",
       appsInDefaultBrowser: [],
       showWindowsInSidebar: true,
+      showLinksMark: true,
       sleepIdleTabs: "unpinned",
       sleepAfter: "1h",
     });

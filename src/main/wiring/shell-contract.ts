@@ -294,6 +294,7 @@ export const wireShellContract = ({
             sidebar: {
               state: sidebar.current(),
               showWindows: settings.get("showWindowsInSidebar"),
+              showLinksMark: settings.get("showLinksMark"),
             },
             appearance: {
               tint: settings.get("profileTint"),
@@ -379,6 +380,7 @@ export const wireShellContract = ({
           "titlebarAppsDisplay",
           "titlebarAppsPlacement",
           "showWindowsInSidebar",
+          "showLinksMark",
         ] as const) {
           settings.onChange(key, listener);
         }

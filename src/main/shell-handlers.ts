@@ -19,6 +19,7 @@ import {
   isAsleep,
   isPinned,
   knownTabs,
+  opensLinks,
   selectedProfile,
 } from "#core/state.ts";
 import type { DoNotDisturb, State } from "#core/state.ts";
@@ -363,6 +364,7 @@ export const shellState = (
         title: tab.title,
         pinned: isPinned(tab),
         ownWindow: inOwnWindow(tab),
+        opensLinks: opensLinks(profile, tab),
         status: shellTabStatus(
           status({ profileId: profile.id, tabId: tab.id })
         ),

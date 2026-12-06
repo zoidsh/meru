@@ -250,6 +250,21 @@ msgstr "{title} · asleep · sign in required"
 msgid "{title} · in its own window"
 msgstr "{title} · in its own window"
 
+#. Tooltip of a tile in the sidebar whose tab opens a Google app's links; {title} is the tab's title and {app} the name of a Google app, such as Calendar, which is not translated
+#: src/shell/tab-strip.tsx
+msgid "{title} · opens {app} links"
+msgstr "{title} · opens {app} links"
+
+#. Tooltip of a tile in the sidebar whose tab opens a Google app's links while it sleeps; {title} is the tab's title and {app} the name of a Google app, which is not translated
+#: src/shell/tab-strip.tsx
+msgid "{title} · opens {app} links · asleep"
+msgstr "{title} · opens {app} links · asleep"
+
+#. Tooltip of a tile in the sidebar whose tab opens a Google app's links and was moved to a window of its own; a click brings that window forward; {title} is the tab's title and {app} the name of a Google app, which is not translated
+#: src/shell/tab-strip.tsx
+msgid "{title} · opens {app} links · in its own window"
+msgstr "{title} · opens {app} links · in its own window"
+
 #. Tooltip of Gmail's tile in the sidebar while the profile's Google account is signed out; {title} is the tab's title
 #: src/shell/tab-strip.tsx
 msgid "{title} · sign in required"
@@ -1869,6 +1884,11 @@ msgstr "Mark as Read"
 msgid "Mark as Spam"
 msgstr "Mark as Spam"
 
+#. Description of the Show the links mark switch in Settings; the tab is chosen with Open <app> Links Here in its context menu
+#: src/settings/tabs-apps-page.tsx
+msgid "Marks the tab that opens a Google app's links. The tab still opens them when this is off."
+msgstr "Marks the tab that opens a Google app's links. The tab still opens them when this is off."
+
 #. Menu item, in the Tabs menu and a tab's context menu in a split view, that shows the pane alone, keeping the split
 #: src/main/menu-labels.ts
 msgid "Maximize Pane"
@@ -2513,6 +2533,21 @@ msgstr "Opening links sent to Meru needs Meru Pro."
 #: src/shell/toast.tsx
 msgid "Opening Meru links needs Meru Pro."
 msgstr "Opening Meru links needs Meru Pro."
+
+#. Said by screen readers after a sidebar row's title while its tab opens a Google app's links; {app} is the name of a Google app, which is not translated
+#: src/shell/tab-strip.tsx
+msgid "Opens {app} links"
+msgstr "Opens {app} links"
+
+#. Said by screen readers after a sidebar row's title while its tab opens a Google app's links and sleeps; {app} is the name of a Google app, which is not translated
+#: src/shell/tab-strip.tsx
+msgid "Opens {app} links, asleep"
+msgstr "Opens {app} links, asleep"
+
+#. Said by screen readers after a sidebar row's title while its tab opens a Google app's links and was moved to a window of its own; {app} is the name of a Google app, which is not translated
+#: src/shell/tab-strip.tsx
+msgid "Opens {app} links, in its own window"
+msgstr "Opens {app} links, in its own window"
 
 #. Description of the Compose in a new window switch in Settings; it covers Gmail's Compose button, Gmail's c key and Compose in Meru's Mail menu, not replies or forwards
 #: src/settings/gmail-page.tsx
@@ -3267,6 +3302,11 @@ msgstr "Show subject"
 #: src/settings/notifications-page.tsx
 msgid "Show test notification"
 msgstr "Show test notification"
+
+#. Label of the switch in Settings that shows a small mark on the sidebar tab that opens a Google app's links
+#: src/settings/tabs-apps-page.tsx
+msgid "Show the links mark"
+msgstr "Show the links mark"
 
 #. Label of the switch in Settings that shows the quoted text Gmail trims; trimmed content is Gmail's own name for it
 #: src/settings/gmail-page.tsx
