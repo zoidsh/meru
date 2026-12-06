@@ -133,6 +133,8 @@ describe("the health report's schema", () => {
       refresh: "matched",
       darkPane: "absent",
       darkPaneText: "absent",
+      darkSubject: "absent",
+      darkSender: "absent",
       darkCompose: "absent",
       darkReply: "absent",
       darkComposePills: "absent",

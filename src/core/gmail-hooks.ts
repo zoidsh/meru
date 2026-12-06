@@ -66,7 +66,8 @@ const parts = (surface: string, names: readonly string[]) =>
 /** The dark theme's text in each surface, by what Gmail draws it as. */
 export const DARK_TEXT = {
   pane: {
-    primary: parts(PANE, [".hP", ".gD"]),
+    subject: parts(PANE, [".hP"]),
+    sender: parts(PANE, [".gD"]),
     secondary: parts(PANE, [
       ".go",
       ".g3",
@@ -266,7 +267,24 @@ export const HOOKS: readonly Hook[] = [
   {
     name: "darkPaneText",
     scope: "ink",
-    anchors: Object.values(DARK_TEXT.pane).flat(),
+    anchors: [
+      ...DARK_TEXT.pane.secondary,
+      ...DARK_TEXT.pane.button,
+      ...DARK_TEXT.pane.icon,
+    ],
+    requiredIn: ["thread"],
+  },
+  {
+    name: "darkSubject",
+    scope: "ink",
+    anchors: DARK_TEXT.pane.subject,
+    requiredIn: ["thread"],
+    witness: "h2[data-legacy-thread-id]",
+  },
+  {
+    name: "darkSender",
+    scope: "ink",
+    anchors: DARK_TEXT.pane.sender,
     requiredIn: ["thread"],
   },
   {

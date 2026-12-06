@@ -70,6 +70,18 @@ const replyRowStatus = (end: string) =>
 const replyRow = (role: string) =>
   `<div class="amn"><span class="ams bkH" ${role}>Reply</span><span class="ams bkG" ${role}>Forward</span></div>`;
 
+/** The subject's, sender's and other pane text's hooks on a thread whose subject and sender carry these classes. */
+const darkPaneText = (subject: string, sender: string) => {
+  const { hooks } = checkHealth(
+    page(
+      `<div role="main"><div class="iY"><h2 class="${subject}" data-legacy-thread-id="1">S</h2><span class="${sender}">A</span><span class="ams" role="link">Reply</span></div></div>`,
+      "#inbox/1"
+    )
+  );
+
+  return [hooks.darkSubject, hooks.darkSender, hooks.darkPaneText];
+};
+
 describe(checkHealth, () => {
   it("looks again 3 s later before calling a hook broken in a release", () => {
     expect(RECHECK_MS).toBe(3000);
@@ -104,6 +116,8 @@ describe(checkHealth, () => {
         refresh: "matched",
         darkPane: "absent",
         darkPaneText: "absent",
+        darkSubject: "absent",
+        darkSender: "absent",
         darkCompose: "absent",
         darkReply: "absent",
         darkComposePills: "absent",
@@ -218,6 +232,24 @@ describe(checkHealth, () => {
         inbox(`<div hidden>${LIST}</div><h2 data-legacy-thread-id="1"></h2>`)
       ).views
     ).toStrictEqual(["thread"]);
+  });
+
+  it("matches the pane's subject and sender in a thread, and calls either broken alone when Gmail renames it", () => {
+    expect(darkPaneText("hP", "gD")).toStrictEqual([
+      "matched",
+      "matched",
+      "matched",
+    ]);
+    expect(darkPaneText("hP", "renamed")).toStrictEqual([
+      "matched",
+      "broken",
+      "matched",
+    ]);
+    expect(darkPaneText("renamed", "gD")).toStrictEqual([
+      "broken",
+      "matched",
+      "matched",
+    ]);
   });
 
   it("calls the footer broken when its policy link shows outside every match, as with the reading pane", () => {

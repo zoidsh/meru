@@ -131,6 +131,8 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
     .toMatchObject({
       darkPane: "matched",
       darkPaneText: "matched",
+      darkSubject: "matched",
+      darkSender: "matched",
       darkCompose: "matched",
       darkReply: "matched",
       darkComposePills: "matched",
@@ -244,6 +246,31 @@ test("reports the pane broken when Gmail renames it in a thread, which then stay
     .poll(() => lastHooks(app), { timeout: 15_000 })
     .toMatchObject({ darkPane: "broken", bodyCard: "matched" });
   expect(await paneBackground(view)).toBe(WHITE);
+});
+
+test("reports the sender broken when Gmail renames it in a thread whose other pane text holds", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+
+  await setDarkTheme(app, true);
+  const { sender } = parts(view);
+
+  await openDarkThread(view, true);
+  await expect.poll(() => paneBackground(view)).toBe(CLEAR);
+  await sender.evaluate((element) => {
+    element.setAttribute("class", "renamed");
+    location.hash = "#inbox/t1/renamed";
+  });
+
+  await expect
+    .poll(() => lastHooks(app), { timeout: 15_000 })
+    .toMatchObject({
+      darkSender: "broken",
+      darkSubject: "matched",
+      darkPaneText: "matched",
+    });
 });
 
 const CARDS = [

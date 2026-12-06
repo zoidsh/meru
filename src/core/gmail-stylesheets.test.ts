@@ -91,6 +91,23 @@ describe(featureStylesheet, () => {
     }
   });
 
+  // Web Crypto rather than `node:crypto`, since core is also checked without Node's types.
+  it("leaves the dark theme's stylesheet as shipped, byte for byte", async () => {
+    const sheet = featureStylesheet("extendDarkTheme");
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(sheet)
+    );
+    const hex = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+
+    expect([hex, sheet.length]).toStrictEqual([
+      "0bd649b6e17c3a342343c8b0097af054a30eaa87dfce195cabbd0bdc5b598c8c",
+      15_052,
+    ]);
+  });
+
   it("is one rule per anchor of each rule's hook, its guarded match where it targets nothing else", () => {
     for (const feature of GMAIL_FEATURES) {
       const expected = FEATURE_RULES[feature].flatMap(

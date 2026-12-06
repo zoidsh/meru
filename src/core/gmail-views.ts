@@ -31,6 +31,8 @@ export const HOOK_NAMES = [
   "refresh",
   "darkPane",
   "darkPaneText",
+  "darkSubject",
+  "darkSender",
   "darkCompose",
   "darkReply",
   "darkComposePills",

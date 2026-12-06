@@ -60,6 +60,8 @@ const HEALTH: GmailHealth = {
     refresh: "matched",
     darkPane: "matched",
     darkPaneText: "matched",
+    darkSubject: "matched",
+    darkSender: "matched",
     darkCompose: "matched",
     darkReply: "matched",
     darkComposePills: "matched",

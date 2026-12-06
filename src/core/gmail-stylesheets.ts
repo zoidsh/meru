@@ -169,7 +169,8 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
         "background-color": DARK.surface,
       }
     ),
-    paint("darkPaneText", DARK_TEXT.pane.primary, TEXT),
+    paint("darkSubject", DARK_TEXT.pane.subject, TEXT),
+    paint("darkSender", DARK_TEXT.pane.sender, TEXT),
     paint("darkPaneText", DARK_TEXT.pane.secondary, SECONDARY),
     paint("darkPaneText", DARK_TEXT.pane.button, {
       ...TEXT,
