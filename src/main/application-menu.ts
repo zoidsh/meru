@@ -131,7 +131,6 @@ export const builtInLabel = (
   }
 };
 
-/** The numeric keypad's plus and minus, which zoom and are listed nowhere. */
 /**
  * The commands whose keys a window a page opened, or Meru's compose window,
  * runs besides zoom: Reopen Closed Tab, which brings a tab back to the main
@@ -139,6 +138,7 @@ export const builtInLabel = (
  */
 const WINDOW_COMMANDS: ReadonlySet<string> = new Set(["tab.reopen"]);
 
+/** The numeric keypad's plus and minus, which zoom and are listed nowhere. */
 const KEYPAD_ZOOM = [
   ["CommandOrControl+numadd", "in"],
   ["CommandOrControl+numsub", "out"],
