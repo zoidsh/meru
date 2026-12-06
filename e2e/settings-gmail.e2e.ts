@@ -10,6 +10,7 @@ import {
   expect,
   findPage,
   readState,
+  readViews,
   test,
   writeSettings,
 } from "./lib/app.ts";
@@ -381,12 +382,17 @@ const capturedPaths = (app: ElectronApplication) =>
       }
   );
 
-const selectedProfile = async (userDataDir: string) => {
+/** The profile `state.json` holds selected, and the sessions of the views shown. */
+const selection = async (app: ElectronApplication, userDataDir: string) => {
   const { selectedProfileId } = await readState<{
     selectedProfileId: string;
   }>(userDataDir);
+  const { views } = await readViews(app);
 
-  return selectedProfileId;
+  return {
+    stored: selectedProfileId,
+    shown: views.filter((view) => view.visible).map((view) => view.partition),
+  };
 };
 
 test("User styles sits alone in a last group, Advanced, and its buttons create the file empty, then open and show it, leaving the main window's profile as it was", async ({
@@ -443,7 +449,22 @@ test("User styles sits alone in a last group, Advanced, and its buttons create t
     });
   await expect(readFile(file, "utf-8")).resolves.toBe("a { color: red }");
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(selectedProfile(userDataDir)).resolves.toBe("home");
+  // Polled for a while, not read once, so a selection saved late still fails.
+  const seen: unknown[] = [];
+
+  await expect
+    .poll(
+      async () => {
+        seen.push(await selection(app, userDataDir));
+
+        return seen.length;
+      },
+      { intervals: [100] }
+    )
+    .toBeGreaterThanOrEqual(10);
+  expect(new Set(seen.map((each) => JSON.stringify(each)))).toStrictEqual(
+    new Set([JSON.stringify({ stored: "home", shown: ["persist:home"] })])
+  );
 });
 
 test("User styles warns of a file over 256 KB once Settings comes forward, and tells a file it cannot read", async ({
@@ -532,7 +553,6 @@ test("on the free version User styles is a Pro row, disabled, creating nothing, 
     path.join(userDataDir, "entitlement-stub.json"),
     JSON.stringify({ trialStartedAt: Date.now() - 15 * DAY, licenses: {} })
   );
-  await writeFile(file, "a".repeat(300 * 1024));
 
   const app = await launchApp(NO_TRIAL);
   const page = await openSettings(app);
@@ -547,6 +567,11 @@ test("on the free version User styles is a Pro row, disabled, creating nothing, 
     page.getByRole("button", { name: "Meru Pro User styles", exact: true })
   ).toBeVisible();
 
+  // Pressed past the disabled state, as a click that lands anyway would be.
+  await openInEditor(page).click({ force: true });
+  await showInFolder(page).click({ force: true });
+  await expect(access(file)).rejects.toMatchObject({ code: "ENOENT" });
+
   await openSection(page, "Meru Pro");
   await page.getByRole("button", { name: "Enter license key…" }).click();
   await page
@@ -560,6 +585,10 @@ test("on the free version User styles is a Pro row, disabled, creating nothing, 
   await openGmail(page);
   await expect(openInEditor(page)).toBeEnabled();
   await expect(showInFolder(page)).toBeEnabled();
+
+  await writeFile(file, "a".repeat(300 * 1024));
+  await emitSettingsFocus(app, "blur");
+  await emitSettingsFocus(app, "focus");
   await expect(openInEditor(page)).toHaveAccessibleDescription(
     `${USER_STYLES_DESCRIPTION} This file is over 256 KB, which can slow Gmail down.`
   );
