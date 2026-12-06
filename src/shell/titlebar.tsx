@@ -194,13 +194,16 @@ const FrontNavigationButtons = ({
   );
 };
 
-/** The profile row's width, and which of its ends are clipped. */
+/**
+ * The profile row's width, none until first measured, and which of its ends
+ * are clipped.
+ */
 const useClippedEnds = (scroller: HTMLElement | null) => {
-  const [clipped, setClipped] = useState({
-    width: 0,
-    start: false,
-    end: false,
-  });
+  const [clipped, setClipped] = useState<{
+    width: number | undefined;
+    start: boolean;
+    end: boolean;
+  }>({ width: undefined, start: false, end: false });
 
   useEffect(() => {
     if (!scroller) {
@@ -466,7 +469,8 @@ const ProfileRow = ({
   const { t } = useLingui();
   const [scroller, setScroller] = useState<HTMLFieldSetElement | null>(null);
   const clipped = useClippedEnds(scroller);
-  const arrowsShown = clipped.width >= ARROWS_FROM;
+  const arrowsShown =
+    clipped.width === undefined || clipped.width >= ARROWS_FROM;
   const [focused, setFocused] = useState<string>();
   const ids = profiles.profiles.map(({ id }) => id);
   // The selected profile, or the focused one while focus is in the row.
@@ -709,8 +713,8 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
 /**
  * The row across the top: the sidebar toggle and the page's navigation, the
  * profiles, a gap that drags the window, then New tab while the sidebar is
- * hidden, the Google app buttons, the unified inbox, Saved searches while Gmail is in front,
- * Downloads and Do Not Disturb. The whole of it drags the
+ * hidden, the Google app buttons, the unified inbox, Saved searches while
+ * Gmail is in front, Downloads and Do Not Disturb. The whole of it drags the
  * window but for its controls. With `profilesFrom`, the content area's left
  * edge while the sidebar is wide, the profiles start there, the left group
  * widening to reach it; where the group is wider, they follow it a button
