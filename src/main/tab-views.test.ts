@@ -1,3 +1,4 @@
+import { noop } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { APPS, entitledApps } from "#core/apps.ts";
@@ -91,8 +92,14 @@ const setup = async ({
   appOpening,
   loadsReject = false,
   whileLoading,
+  heldLoads,
   openAppsIn,
 }: {
+  /**
+   * Where each load leaves the call that settles it, as a slow network
+   * would, rather than settling at once.
+   */
+  heldLoads?: (() => void)[];
   /** Open Google apps in, by profile, Tabs when absent. */
   openAppsIn?: (profileId: string) => OpenAppsIn;
   /** Runs inside each load, before it settles, as the page's redirect would. */
@@ -233,6 +240,16 @@ const setup = async ({
             // As Electron's view tells of the load starting before it returns.
             options.onEvent({ kind: "load-started" });
             whileLoading?.(options);
+
+            if (heldLoads) {
+              const { promise, resolve } = Promise.withResolvers();
+
+              heldLoads.push(() => {
+                resolve(undefined);
+              });
+
+              return promise.then(noop);
+            }
 
             return loadsReject
               ? Promise.reject(
@@ -2720,6 +2737,38 @@ describe(createTabViews, () => {
         ["after", false],
         ["reload", false],
       ]);
+    });
+
+    it("keeps letting its page unload for a second link while the first one's load, which it replaced, settles", async () => {
+      const held: (() => void)[] = [];
+      const window = await setup({ state: marked(), heldLoads: held });
+
+      await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const view = viewOfTab(window, "c1");
+      const before = held.length;
+
+      view?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+      view?.options.onWindowOpen(`${EVENT}/2`, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      const [first, second] = held.slice(before);
+
+      first?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const during = view?.options.letsUnload?.();
+
+      second?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([
+        held.length - before,
+        during,
+        view?.options.letsUnload?.(),
+      ]).toStrictEqual([2, true, false]);
     });
 
     it("is passed over by an open of a new tab, as Duplicate's", async () => {

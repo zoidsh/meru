@@ -291,10 +291,12 @@ export const createTabViews = ({
   /**
    * The links tabs sent a link whose load has not started, and those whose
    * load of one is under way: each unloads past its page's `beforeunload`,
-   * the unsaved work there lost, as v3's links tab did.
+   * the unsaved work there lost, as v3's links tab did. A load is known by
+   * its own token, so a link that replaces another keeps its tab unloading
+   * when the first one's aborted load settles.
    */
   const linkWaiting = new Set<string>();
-  const linkLoading = new Set<string>();
+  const linkLoading = new Map<string, object>();
 
   const laidOut = (): Pick<ViewPlan, "shown" | "panes"> =>
     preview && onScreen.panes ? { ...onScreen, panes: preview } : onScreen;
@@ -407,10 +409,10 @@ export const createTabViews = ({
     asked.set(key, url);
 
     const replaced = toSignIn.get(key);
-    const link = linkWaiting.delete(key);
+    const link = linkWaiting.delete(key) ? {} : undefined;
 
     if (link) {
-      linkLoading.add(key);
+      linkLoading.set(key, link);
     }
 
     try {
@@ -425,7 +427,7 @@ export const createTabViews = ({
         code: scrub.code(error),
       });
     } finally {
-      if (link) {
+      if (link && linkLoading.get(key) === link) {
         linkLoading.delete(key);
       }
     }
