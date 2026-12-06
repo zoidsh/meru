@@ -53,6 +53,7 @@ import type { SoundOutput } from "../sounds.ts";
 import type { Spellcheck } from "../spellcheck.ts";
 import type { TrustedSites } from "../trusted-sites.ts";
 import type { Updates } from "../updates.ts";
+import { createUserStylesFile, userStylesPath } from "../user-styles.ts";
 import { openingOptions } from "../windows.ts";
 import {
   appRelaunch,
@@ -184,6 +185,8 @@ export const wireSettingsWindow = ({
       senders.register(webContentsId, { role: "settings" }),
     prepare: (window) => {
       pages.reset();
+      // oxlint-disable-next-line no-use-before-define -- read as each window opens
+      void userStyles.refresh();
       shortcutEditor.follow(window);
       createRendererRecovery({
         window,
@@ -228,12 +231,32 @@ export const wireSettingsWindow = ({
     }
   });
 
+  // One for the Advanced page and the user styles, since the test build's
+  // records its paths on a global, which a second one would replace.
+  const opener = pathOpener();
+  const userStyles = createUserStylesFile({
+    file: createTextFile(userStylesPath(lifecycle.userDataPath)),
+    opener,
+    allowed: () => entitlement.can("userStyles"),
+    log,
+  });
+
+  // Changed outside Meru, it is looked at again as Settings comes forward.
+  settingsWindow.onFocusChange(() => {
+    if (settingsWindow.isFocused()) {
+      void userStyles.refresh();
+    }
+  });
+  entitlement.onChange(() => {
+    void userStyles.refresh();
+  });
+
   const saveFile = saveFilePicker();
   const advanced = createAdvancedPage({
     hardwareAccelerationAtLaunch,
     settingsFile,
     settings,
-    opener: pathOpener(),
+    opener,
     profiles,
     deleteBrowsingData,
     logs,
@@ -348,6 +371,7 @@ export const wireSettingsWindow = ({
       entitlement,
       licenseRequests,
       systemBrowser,
+      userStyles,
       resetMeru,
       // The system's confirmation shows as a sheet on the window that asked.
       removeProfile: async (profileId) => {
@@ -375,6 +399,7 @@ export const wireSettingsWindow = ({
           shortcuts,
           entitlement,
           licenseRequests,
+          userStyles,
         }),
       onChange: (listener) => {
         onSettingsStateChange(
@@ -388,6 +413,7 @@ export const wireSettingsWindow = ({
             entitlement,
             licenseRequests,
             updates,
+            userStyles,
           },
           listener
         );

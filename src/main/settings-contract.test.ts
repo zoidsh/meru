@@ -58,6 +58,7 @@ import { createSpellcheck } from "./spellcheck.ts";
 import { holdEntitlementServer } from "./test-hooks.ts";
 import { createTrustedSites } from "./trusted-sites.ts";
 import { createUpdates } from "./updates.ts";
+import { createUserStylesFile } from "./user-styles.ts";
 
 const stateOf = (...names: string[]): State => ({
   version: 1,
@@ -91,6 +92,8 @@ const RELEASES: Release[] = [
   { tag: "v4.0.0-dev.0", publishedAt: 2, notes: "", prerelease: true },
   { tag: "v4.0.0", publishedAt: 1, notes: "", prerelease: false },
 ];
+
+const USER_STYLES = "/data/gmail-user-styles.css";
 
 const setup = (
   state: State,
@@ -269,6 +272,26 @@ const setup = (
     return Promise.resolve();
   };
   const openedFiles: string[] = [];
+  const revealedFiles: string[] = [];
+  const opener = {
+    open: (file: string) => {
+      openedFiles.push(file);
+
+      return Promise.resolve();
+    },
+    reveal: (file: string) => {
+      revealedFiles.push(file);
+
+      return Promise.resolve();
+    },
+  };
+  const userStylesFiles = new Map<string, string>();
+  const userStyles = createUserStylesFile({
+    file: fakeTextFile(USER_STYLES, userStylesFiles),
+    opener,
+    allowed: () => entitlement.can("userStyles"),
+    log: silentLog,
+  });
   const system = fakeSystemInfo({
     appVersion: "4.0.0-dev.0",
     osRelease: 'PRETTY_NAME="Ubuntu 24.04.3 LTS"\n',
@@ -339,13 +362,7 @@ const setup = (
         new Map([["/settings.json", "{}"]])
       ),
       settings,
-      opener: {
-        open: (file) => {
-          openedFiles.push(file);
-
-          return Promise.resolve();
-        },
-      },
+      opener,
       profiles,
       deleteBrowsingData,
       logs: fakeLogFile(),
@@ -378,6 +395,7 @@ const setup = (
         return Promise.resolve();
       },
     },
+    userStyles,
   };
 
   settings.onChange("notificationSender", () =>
@@ -406,6 +424,9 @@ const setup = (
     addedBy,
     deleted,
     openedFiles,
+    revealedFiles,
+    /** The user styles file's folder, by path. */
+    userStylesFiles,
     signedIn,
     loginCalls,
     /** The mail handler's calls and answer, which a test sets as the system would. */
@@ -1407,6 +1428,63 @@ describe("the Settings window's Advanced page", () => {
     await app.handlers.openSettingsFile({});
 
     expect(app.openedFiles).toStrictEqual(["/settings.json"]);
+    app.dispose();
+  });
+
+  it("opens and shows the user styles file, created empty first, and sends where it stands once looked at", async () => {
+    const app = setup(stateOf("Work"));
+    const sends = app.sends();
+
+    expect(app.read().userStylesFile).toBe("none");
+
+    await expect(
+      app.handlers.openUserStyles({ show: "editor" })
+    ).resolves.toStrictEqual({ opened: true });
+    await expect(
+      app.handlers.openUserStyles({ show: "folder" })
+    ).resolves.toStrictEqual({ opened: true });
+
+    expect([
+      app.openedFiles,
+      app.revealedFiles,
+      app.userStylesFiles.get(USER_STYLES),
+      app.read().userStylesFile,
+      sends(),
+    ]).toStrictEqual([[USER_STYLES], [USER_STYLES], "", "ok", 1]);
+
+    app.userStylesFiles.set(USER_STYLES, "a".repeat(256 * 1024 + 1));
+    await app.deps.userStyles.refresh();
+
+    expect([app.read().userStylesFile, sends()]).toStrictEqual(["large", 2]);
+    app.dispose();
+  });
+
+  it("sends no user styles file on the free version, and refuses to open or show it, until a license", async () => {
+    const app = setup(stateOf("Work"), undefined, "darwin", ["en"], true);
+
+    app.userStylesFiles.set(USER_STYLES, "a { color: red }");
+    await app.deps.userStyles.refresh();
+
+    const refused = await Promise.allSettled([
+      app.handlers.openUserStyles({ show: "editor" }),
+      app.handlers.openUserStyles({ show: "folder" }),
+    ]);
+
+    expect([
+      app.read().userStylesFile,
+      refused.map(({ status }) => status),
+      app.openedFiles,
+      app.revealedFiles,
+    ]).toStrictEqual(["none", ["rejected", "rejected"], [], []]);
+
+    await app.deps.entitlement.activate("MERU-TEST-AAAA-BBBB-CCCC-7Q2K");
+    await app.deps.userStyles.refresh();
+
+    expect(app.read().userStylesFile).toBe("ok");
+    await expect(
+      app.handlers.openUserStyles({ show: "editor" })
+    ).resolves.toStrictEqual({ opened: true });
+    expect(app.userStylesFiles.get(USER_STYLES)).toBe("a { color: red }");
     app.dispose();
   });
 

@@ -128,6 +128,16 @@ export const LOGS_EXPORTS = ["saved", "canceled", "failed"] as const;
 
 export type LogsExport = (typeof LOGS_EXPORTS)[number];
 
+/** Where the person's CSS file for Gmail stands, as Settings shows it. */
+export const USER_STYLES_FILE_STATUSES = [
+  "none",
+  "ok",
+  "large",
+  "unreadable",
+] as const;
+
+export type UserStylesFileStatus = (typeof USER_STYLES_FILE_STATUSES)[number];
+
 /**
  * How Reset Meru ended; `resetting` is rarely heard, since Meru is quitting
  * as it answers.
@@ -527,6 +537,15 @@ export const SETTINGS_CALLS = {
    */
   exportLogs: { request: none, response: z.enum(LOGS_EXPORTS) },
   /**
+   * Opens the person's CSS for Gmail in the system's handler for it, or
+   * shows it in the file manager, created empty when missing; `opened`
+   * `false` when it could not be created, opened or shown.
+   */
+  openUserStyles: {
+    request: z.object({ show: z.enum(["editor", "folder"]) }),
+    response: z.object({ opened: z.boolean() }),
+  },
+  /**
    * Asks in the system's alert, then removes the license, signs out of every
    * profile and deletes every setting and all data, restarting Meru as new.
    */
@@ -763,6 +782,12 @@ export const SETTINGS_STATE = {
      */
     hardwareAccelerationAtLaunch: z.boolean(),
   }),
+  /**
+   * The person's CSS file for Gmail as main last looked: missing, there,
+   * larger than 256 KB, or there but not readable. `none` on the free
+   * version, which never looks.
+   */
+  userStylesFile: z.enum(USER_STYLES_FILE_STATUSES),
   /**
    * The About page's values, as main read them once: the app's version as
    * Electron gives it, and the system's name and version with the processor

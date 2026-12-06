@@ -1,5 +1,3 @@
-import path from "node:path";
-
 import { noop } from "es-toolkit";
 
 import type { App } from "#core/apps.ts";
@@ -17,7 +15,7 @@ import type { createPower } from "#platform/power.ts";
 import { createSentWindows } from "#platform/sent-windows.ts";
 import type { createSessions } from "#platform/sessions.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
-import { readTextUpTo } from "#platform/text-file.ts";
+import { createTextFile } from "#platform/text-file.ts";
 
 import { createCatchUp } from "../catch-up.ts";
 import type { Entitlement } from "../entitlement.ts";
@@ -36,11 +34,7 @@ import { createSentCompose } from "../sent-compose.ts";
 import type { SettingsStore } from "../settings.ts";
 import { createShowGmail } from "../show-gmail.ts";
 import type { createTabViews } from "../tab-views.ts";
-import {
-  USER_STYLES_FILE_NAME,
-  USER_STYLES_MAX_BYTES,
-  createUserStyles,
-} from "../user-styles.ts";
+import { createUserStyles, userStylesPath } from "../user-styles.ts";
 import { revealWindow } from "../windows.ts";
 import { wireDarkEmails } from "./dark-emails.ts";
 import { wireSenderIcons } from "./sender-icons.ts";
@@ -256,11 +250,7 @@ export const wireGmail = ({
     profiles,
     settings,
     userStyles: createUserStyles({
-      read: () =>
-        readTextUpTo(
-          path.join(lifecycle.userDataPath, USER_STYLES_FILE_NAME),
-          USER_STYLES_MAX_BYTES
-        ),
+      read: createTextFile(userStylesPath(lifecycle.userDataPath)).read,
       log,
       allowed: () => entitlement.can("userStyles"),
     }),

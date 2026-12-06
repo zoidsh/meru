@@ -270,3 +270,22 @@ test("inserts the user styles file into Gmail's page alone, read again at each l
   await view.reload();
   await expect.poll(() => outline(view)).toBe("rgb(4, 5, 6)");
 });
+
+test("inserts a user styles file over 256 KB whole", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  const padding = `/* ${"x".repeat(300 * 1024)} */\n`;
+
+  // After the padding, so the rule applies only when the whole file does.
+  await writeFile(
+    path.join(userDataDir, "gmail-user-styles.css"),
+    `${padding}body { outline: 3px solid rgb(7, 8, 9) !important; }`
+  );
+
+  const app = await launchApp();
+  const view = await findPage(app, standIn.url);
+
+  await expect.poll(() => outline(view)).toBe("rgb(7, 8, 9)");
+});

@@ -44,6 +44,7 @@ export const SETTINGS_CALL_NAMES = [
   "openSettingsFile",
   "clearCache",
   "exportLogs",
+  "openUserStyles",
   "resetMeru",
   "copyAboutValue",
   "checkForUpdates",

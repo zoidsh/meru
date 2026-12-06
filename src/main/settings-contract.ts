@@ -57,6 +57,7 @@ import type { ShortcutEditor } from "./shortcut-editor.ts";
 import type { SoundOutput } from "./sounds.ts";
 import type { TrustedSites } from "./trusted-sites.ts";
 import type { Updates } from "./updates.ts";
+import type { UserStylesFile } from "./user-styles.ts";
 
 export interface SettingsContractDeps {
   settings: Pick<
@@ -166,6 +167,8 @@ export interface SettingsContractDeps {
   licenseRequests: Pick<LicenseRequests, "run" | "busy">;
   /** Meru's own links' browser, which holds a link while Meru is the default. */
   systemBrowser: Pick<SystemBrowser, "open">;
+  /** The person's CSS file for Gmail, which the Gmail page opens and shows. */
+  userStyles: Pick<UserStylesFile, "status" | "open">;
 }
 
 /** The checks keep each key's value to its own type, which a loop over keys loses. */
@@ -274,6 +277,7 @@ export const settingsHandlers = ({
   licenseRequests,
   systemBrowser,
   shortcutEditor,
+  userStyles,
 }: SettingsContractDeps): ContractHandlers<typeof SETTINGS_CALLS> => {
   const store = settings as unknown as LooseStore;
 
@@ -569,6 +573,7 @@ export const settingsHandlers = ({
     openSettingsFile: () => advanced.openSettingsFile(),
     clearCache: () => advanced.clearCache(),
     exportLogs: () => advanced.exportLogs(),
+    openUserStyles: ({ show }) => userStyles.open(show),
     resetMeru: () => resetMeru(),
     copyAboutValue: ({ item }) => about.copy(item),
     checkForUpdates: () =>
@@ -622,6 +627,7 @@ export const readSettingsState = ({
   shortcuts,
   entitlement,
   licenseRequests,
+  userStyles,
 }: Pick<
   SettingsContractDeps,
   | "settings"
@@ -638,6 +644,7 @@ export const readSettingsState = ({
   | "shortcuts"
   | "entitlement"
   | "licenseRequests"
+  | "userStyles"
 >): SettingsState => {
   const store = settings as unknown as LooseStore;
   const state = profiles.get();
@@ -696,6 +703,7 @@ export const readSettingsState = ({
     general: general.read(state.profiles.map((profile) => profile.id)),
     trustedSites: trustedSites.list(),
     advanced: advanced.read(),
+    userStylesFile: userStyles.status(),
     about: about.read(),
     updates: updates.read(),
     shortcuts: shortcuts(),
@@ -717,8 +725,8 @@ export const readSettingsState = ({
  * the Settings window is sent the state again: each setting it shows and the
  * trusted sites, which the store announces by key, Do Not Disturb through the
  * profiles' state, the mail check, the General page's own values, the
- * language shown, the page shown, the entitlement and its request out, and
- * where updating stands.
+ * language shown, the page shown, the entitlement and its request out,
+ * where updating stands, and the user styles file.
  */
 export const onSettingsStateChange = (
   {
@@ -731,6 +739,7 @@ export const onSettingsStateChange = (
     entitlement,
     licenseRequests,
     updates,
+    userStyles,
   }: {
     settings: Pick<SettingsStore, "onChange">;
     profiles: Pick<Profiles, "onChange">;
@@ -741,6 +750,7 @@ export const onSettingsStateChange = (
     entitlement: Pick<Entitlement, "onChange">;
     licenseRequests: Pick<LicenseRequests, "onChange">;
     updates: Pick<Updates, "onChange">;
+    userStyles: Pick<UserStylesFile, "onChange">;
   },
   listener: () => void
 ) => {
@@ -760,4 +770,5 @@ export const onSettingsStateChange = (
   entitlement.onChange(listener);
   licenseRequests.onChange(listener);
   updates.onChange(listener);
+  userStyles.onChange(listener);
 };
