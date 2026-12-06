@@ -390,6 +390,11 @@ test.describe("shots", () => {
     await openGmail(page);
     await shoot("settings-gmail");
 
+    await page.getByRole("group", { name: "Compose" }).evaluate((group) => {
+      group.scrollIntoView({ block: "center" });
+    });
+    await shoot("settings-gmail-compose");
+
     await afterCopy(page).scrollIntoViewIfNeeded();
     await shoot("settings-gmail-bottom");
 
