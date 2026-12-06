@@ -551,6 +551,14 @@ test("Categories to monitor, and the Unread count preference after it, say when 
   await expect(
     page.getByText("Set for Home only. For all profiles, it's Inbox only.")
   ).toBeVisible();
+
+  // All profiles reads the app value and names Home under the row, as it
+  // names Work under Categories to monitor.
+  await scopeTab(page, "All profiles").click();
+  await expect(section).toContainText("Inbox only");
+  await expect(page.getByText("Set differently for 1 profile:")).toHaveCount(2);
+  await page.getByRole("button", { name: "Show Home" }).click();
+  await expect(scopeTab(page, "Home")).toHaveAttribute("aria-selected", "true");
   await page
     .getByRole("button", {
       name: "Reset Unread count preference to All profiles",
