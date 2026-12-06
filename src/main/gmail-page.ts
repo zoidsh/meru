@@ -406,7 +406,7 @@ export const serveGmailContract = ({
     const views = health.data.views.join("+") || "none";
     const broken = hooksThat(health.data, "broken");
     const absent = hooksThat(health.data, "absent");
-    const line = `${tabKey(key)} ${views} ${broken} ${absent}`;
+    const line = `${tabKey(key)} ${views} ${broken} ${absent} ${health.data.theme ?? ""}`;
 
     if (reports.get(sender.webContentsId) === line) {
       return;
@@ -418,6 +418,7 @@ export const serveGmailContract = ({
       views: scrub.token(views),
       broken: broken === "" ? undefined : scrub.token(broken),
       absent: absent === "" ? undefined : scrub.token(absent),
+      theme: health.data.theme,
       ms: health.data.ms,
     });
     onHealth?.(key, health.data);

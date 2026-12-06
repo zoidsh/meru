@@ -1,7 +1,7 @@
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
-import { isDarkBackground } from "#core/gmail-dark.ts";
+import { gmailTheme } from "#core/gmail-dark.ts";
 import { findHook, guardedSelector, pageHooks } from "#core/gmail-hooks.ts";
 import {
   AUTO_DARK_ROOT,
@@ -143,27 +143,27 @@ const nearestStyled = (element: Element) => {
 const isMail = (element: Element) =>
   element.closest(".a3s, [contenteditable]") !== null;
 
-describe(isDarkBackground, () => {
-  it("is Gmail's Dark page, and not its Default one", () => {
-    expect(isDarkBackground("rgb(17, 17, 17)")).toBeTruthy();
-    expect(isDarkBackground("rgb(248, 250, 253)")).toBeFalsy();
+describe(gmailTheme, () => {
+  it("is dark on Gmail's Dark page, and light on its Default one", () => {
+    expect(gmailTheme("rgb(17, 17, 17)")).toBe("dark");
+    expect(gmailTheme("rgb(248, 250, 253)")).toBe("light");
   });
 
-  it("is never a page with no opaque colour, as a photo theme's", () => {
-    expect(isDarkBackground("rgba(0, 0, 0, 0)")).toBeFalsy();
-    expect(isDarkBackground("rgba(17, 17, 17, 0.5)")).toBeFalsy();
-    expect(isDarkBackground("rgba(17, 17, 17, 1)")).toBeTruthy();
+  it("is light on a page with no opaque colour, as a photo theme's", () => {
+    expect(gmailTheme("rgba(0, 0, 0, 0)")).toBe("light");
+    expect(gmailTheme("rgba(17, 17, 17, 0.5)")).toBe("light");
+    expect(gmailTheme("rgba(17, 17, 17, 1)")).toBe("dark");
   });
 
-  it("is never what it cannot read", () => {
-    expect(isDarkBackground("")).toBeFalsy();
-    expect(isDarkBackground("transparent")).toBeFalsy();
-    expect(isDarkBackground("color(srgb 0 0 0)")).toBeFalsy();
+  it("is unreadable in a form it does not read", () => {
+    expect(gmailTheme("color(srgb 0 0 0)")).toBe("unreadable");
+    expect(gmailTheme("oklch(0.2 0 0)")).toBe("unreadable");
+    expect(gmailTheme("")).toBe("unreadable");
   });
 
   it("draws the line between dark and mid grey", () => {
-    expect(isDarkBackground("rgb(60, 60, 60)")).toBeTruthy();
-    expect(isDarkBackground("rgb(128, 128, 128)")).toBeFalsy();
+    expect(gmailTheme("rgb(60, 60, 60)")).toBe("dark");
+    expect(gmailTheme("rgb(128, 128, 128)")).toBe("light");
   });
 });
 

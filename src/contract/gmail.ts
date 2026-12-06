@@ -32,5 +32,6 @@ export const GMAIL_UNREAD_COUNT_SCHEMA = z.string().check(z.maxLength(32));
 export const GMAIL_HEALTH_SCHEMA = z.strictObject({
   views: z.array(z.enum(GMAIL_VIEWS)).check(z.maxLength(GMAIL_VIEWS.length)),
   hooks: z.record(z.enum(HOOK_NAMES), z.enum(HOOK_STATUSES)),
+  theme: z.exactOptional(z.literal("unreadable")),
   ms: z.number().check(z.nonnegative(), z.lte(60_000)),
 });

@@ -2,7 +2,7 @@ import { ipcRenderer, webFrame } from "electron";
 
 import { GMAIL_CHANNELS, isGmailFeatures } from "#contract/gmail-channels.ts";
 import type { GmailHealth } from "#contract/gmail-channels.ts";
-import { isDarkBackground } from "#core/gmail-dark.ts";
+import { gmailTheme } from "#core/gmail-dark.ts";
 import { isGmailHash } from "#core/gmail-hash.ts";
 import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
@@ -38,6 +38,9 @@ const loadClipped = clippedLoader(webFrame, (href) => {
 
 /** Whether Gmail's own theme is Dark, which the dark theme's layer needs. */
 let gmailDark = false;
+
+/** Whether the page's background is in a form that tells no theme, which the health report notes. */
+let themeUnreadable = false;
 
 /** What main was last told of Gmail's theme, nothing yet in this document. */
 let toldDark: boolean | undefined;
@@ -83,9 +86,12 @@ const tellDark = (dark: boolean) => {
  * with neither shows at the next.
  */
 const readTheme = () => {
-  const dark =
-    document.body !== null &&
-    isDarkBackground(getComputedStyle(document.body).backgroundColor);
+  const theme = document.body
+    ? gmailTheme(getComputedStyle(document.body).backgroundColor)
+    : "light";
+  const dark = theme === "dark";
+
+  themeUnreadable = theme === "unreadable";
 
   if (dark !== gmailDark) {
     gmailDark = dark;
@@ -176,12 +182,15 @@ const check = (): number | undefined => {
     applyAll();
   }
 
-  const key = JSON.stringify(found);
+  const report: Omit<GmailHealth, "ms"> = themeUnreadable
+    ? { ...found, theme: "unreadable" }
+    : found;
+  const key = JSON.stringify(report);
 
   if (found.views.length > 0 && key !== lastSent) {
     lastSent = key;
     ipcRenderer.send(GMAIL_CHANNELS.health, {
-      ...found,
+      ...report,
       ms,
     } satisfies GmailHealth);
   }

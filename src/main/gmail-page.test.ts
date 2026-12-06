@@ -432,6 +432,20 @@ describe(serveGmailContract, () => {
     );
   });
 
+  it("logs a page's note of an unreadable theme once, as a change of its own", () => {
+    const contract = setup();
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    contract.report(from(GMAIL_VIEW), { ...HEALTH, theme: "unreadable" });
+    contract.report(from(GMAIL_VIEW), { ...HEALTH, theme: "unreadable" });
+
+    expect(contract.logs).toStrictEqual([
+      'gmail-hooks-checked tab="profile 1 tab 1 gmail" views=list broken=footer absent=promo ms=2',
+      'gmail-hooks-checked tab="profile 1 tab 1 gmail" views=list broken=footer absent=promo theme=unreadable ms=2',
+    ]);
+  });
+
   it("never logs the unread count's hook as absent, which would say the inbox has no unread mail, and logs it as one report alike either way", () => {
     const contract = setup();
 

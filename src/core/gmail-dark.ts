@@ -6,26 +6,27 @@
 const DARK_BELOW = 64;
 
 /**
- * Whether a computed `background-color` is Gmail's Dark: opaque and dark. A
- * photo theme, whose page is no opaque colour, is not.
+ * Gmail's theme by its page's computed `background-color`: Dark is opaque and
+ * dark, and a photo theme, whose page is no opaque colour, is light. A colour
+ * in a form read here as neither, such as `oklch()`, is unreadable.
  */
-export const isDarkBackground = (color: string): boolean => {
+export const gmailTheme = (color: string): "dark" | "light" | "unreadable" => {
   const parts =
     /^rgba?\((?<red>[\d.]+), (?<green>[\d.]+), (?<blue>[\d.]+)(?:, (?<alpha>[\d.]+))?\)$/u.exec(
       color
     )?.groups;
 
   if (!parts) {
-    return false;
+    return "unreadable";
   }
 
   const { red, green, blue, alpha = "1" } = parts;
 
-  return (
-    Number(alpha) === 1 &&
+  return Number(alpha) === 1 &&
     0.2126 * Number(red) + 0.7152 * Number(green) + 0.0722 * Number(blue) <
       DARK_BELOW
-  );
+    ? "dark"
+    : "light";
 };
 
 /**

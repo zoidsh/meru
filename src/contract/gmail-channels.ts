@@ -104,6 +104,11 @@ export const isSentNotice = (value: unknown): value is SentNotice =>
 export interface GmailHealth {
   views: GmailView[];
   hooks: Record<HookName, HookStatus>;
+  /**
+   * Set when the page's background is in a form that tells no theme. Dark and
+   * light reach main through `gmail:dark`, and the colour itself never leaves.
+   */
+  theme?: "unreadable";
   /** How long the check took. */
   ms: number;
 }

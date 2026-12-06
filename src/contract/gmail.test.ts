@@ -163,6 +163,15 @@ describe("the health report's schema", () => {
     expect(GMAIL_HEALTH_SCHEMA.safeParse(health).success).toBeTruthy();
   });
 
+  it("takes the note of an unreadable theme, and no other theme", () => {
+    expect(
+      GMAIL_HEALTH_SCHEMA.safeParse({ ...health, theme: "unreadable" }).success
+    ).toBeTruthy();
+    expect(
+      GMAIL_HEALTH_SCHEMA.safeParse({ ...health, theme: "dark" }).success
+    ).toBeFalsy();
+  });
+
   it("refuses a hook it does not know, a missing one, an unknown status or view, and anything more", () => {
     for (const sample of [
       { ...health, hooks: { ...health.hooks, avatar: "matched" } },
