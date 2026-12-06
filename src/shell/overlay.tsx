@@ -130,6 +130,10 @@ const OverlayContent = ({
       );
       break;
     }
+    case "titlebar-apps": {
+      drawn = <OpenAppOverlay key={open.profileId} {...open} />;
+      break;
+    }
     case "saved-searches": {
       drawn = <SavedSearchesOverlay key={open.profileId} {...open} />;
       break;

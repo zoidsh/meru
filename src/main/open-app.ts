@@ -187,6 +187,33 @@ export const createOpenApp = ({
       }
     },
     /**
+     * Opens the chosen-apps launcher over the selected profile with its
+     * Google app buttons' apps as they are now, replacing any other, or
+     * closes it; with none to list, on the free version too, it stays shut.
+     */
+    toggleTitlebarApps: () => {
+      if (overlays.current()?.kind === "titlebar-apps") {
+        overlays.close();
+
+        return;
+      }
+
+      const now = state();
+      const listed = titlebarApps(now, now.selectedProfileId);
+
+      if (listed.length === 0) {
+        log("titlebar-apps-refused", { reason: "none-shown" });
+
+        return;
+      }
+
+      overlays.open({
+        kind: "titlebar-apps",
+        profileId: now.selectedProfileId,
+        apps: listed,
+      });
+    },
+    /**
      * Opens Open in split over the selected profile, unless it has no pane
      * to split beside, or the toast saying there is no room.
      */
@@ -241,7 +268,8 @@ export const createOpenApp = ({
     /**
      * Opens the app's home for the selected profile as `how` asks, only an
      * app among that profile's Google app buttons now, so a shell cannot
-     * name another; with none shown on the free version, none. The tab it
+     * name another; with none shown on the free version, none. A pick from
+     * the chosen-apps launcher closes it first, as New tab's does. The tab it
      * opened, so its caller can tell one in the main window; nothing when
      * refused or sent to the browser.
      */
@@ -249,6 +277,10 @@ export const createOpenApp = ({
       appId: string,
       how: OpenHow
     ): Promise<OpenedTab | undefined> => {
+      if (overlays.current()?.kind === "titlebar-apps") {
+        overlays.close();
+      }
+
       const now = state();
       const app = titlebarApps(now, now.selectedProfileId).includes(
         appId as TitlebarAppId

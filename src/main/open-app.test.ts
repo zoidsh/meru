@@ -473,10 +473,16 @@ describe("opening an app's home as asked", () => {
     {
       can = () => true,
       log = silentLog,
-    }: { can?: (capability: Capability) => boolean; log?: Log } = {}
+      overlay,
+    }: {
+      can?: (capability: Capability) => boolean;
+      log?: Log;
+      /** What is open over the page as it starts. */
+      overlay?: Overlay;
+    } = {}
   ) => {
     let ids = 0;
-    const open: Overlay | undefined = undefined;
+    let open = overlay;
     const pages: Partial<Record<string, string>> = {};
     const browser: unknown[] = [];
     const profiles = createProfiles({
@@ -502,8 +508,12 @@ describe("opening an app's home as asked", () => {
       },
       state: profiles.get,
       overlays: {
-        open: () => false,
-        close: () => false,
+        open: (next) => {
+          open = next;
+        },
+        close: () => {
+          open = undefined;
+        },
         current: () => open,
       },
       openTab: (profileId, app, url, after, split, how) => {
@@ -541,7 +551,7 @@ describe("opening an app's home as asked", () => {
       ];
     };
 
-    return { openApp, browser, tabs };
+    return { openApp, browser, tabs, profiles, overlay: () => open };
   };
 
   it("opens a plain open as New tab does, a new tab after the last, selected, though the profile has a tab of the same app", async () => {
@@ -726,6 +736,84 @@ describe("opening an app's home as asked", () => {
         "titlebar-app-refused app=meet",
         "titlebar-app-refused app=docs",
         "titlebar-app-refused app=calendar",
+      ],
+    ]);
+  });
+
+  it("opens the chosen-apps launcher over the selected profile with its Google app buttons' apps as they are, replacing New tab, and closes it", () => {
+    const { openApp, overlay } = run("tabs", [], {
+      overlay: { kind: "open-app", profileId: "b" },
+    });
+
+    openApp.toggleTitlebarApps();
+
+    const opened = overlay();
+
+    openApp.toggleTitlebarApps();
+
+    expect([opened, overlay()]).toStrictEqual([
+      { kind: "titlebar-apps", profileId: "b", apps: ["calendar", "drive"] },
+      undefined,
+    ]);
+  });
+
+  it("keeps the chosen-apps launcher shut with nothing to list, on the free version or for a profile with no Google app buttons", async () => {
+    const recorded = recordedLog();
+    const free = run("tabs", [], {
+      can: (capability) => capability !== "workspaceApps",
+      log: recorded.log,
+    });
+    const empty = run("tabs", [], { log: recorded.log });
+
+    await empty.profiles.select("a");
+    await empty.profiles.removeTitlebarApp("a", "meet");
+    free.openApp.toggleTitlebarApps();
+    empty.openApp.toggleTitlebarApps();
+
+    expect([free.overlay(), empty.overlay(), recorded.lines]).toStrictEqual([
+      undefined,
+      undefined,
+      [
+        "titlebar-apps-refused reason=none-shown",
+        "titlebar-apps-refused reason=none-shown",
+      ],
+    ]);
+  });
+
+  it("closes the chosen-apps launcher as its row opens, as asked, an app among the Google app buttons now, and opens nothing for one that has left them since it opened", async () => {
+    const launcher: Overlay = {
+      kind: "titlebar-apps",
+      profileId: "b",
+      apps: ["calendar", "drive"],
+    };
+    const chosen = run("tabs", [], { overlay: launcher });
+    const left = run("tabs", [], { overlay: launcher });
+
+    const opened = where(
+      await chosen.openApp.openListed("drive", "background")
+    );
+
+    await left.profiles.removeTitlebarApp("b", "drive");
+
+    const refused = await left.openApp.openListed("drive", "foreground");
+
+    expect([
+      opened,
+      chosen.overlay(),
+      chosen.tabs()[1],
+      refused,
+      left.overlay(),
+      left.tabs()[0],
+    ]).toStrictEqual([
+      { tabId: "new-1", ownWindow: false },
+      undefined,
+      "c1",
+      undefined,
+      undefined,
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["s1", false],
       ],
     ]);
   });

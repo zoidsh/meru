@@ -323,6 +323,11 @@ export const SHELL_CALLS = {
   openScreenRecordingSettings: { request: none, response: z.undefined() },
   /** Opens New tab, the launcher, or closes it, as its buttons ask. */
   toggleOpenApp: { request: none, response: z.undefined() },
+  /**
+   * Opens the chosen-apps launcher over the selected profile, replacing any
+   * other overlay, or closes it, as the one Google app button asks.
+   */
+  toggleTitlebarApps: { request: none, response: z.undefined() },
   /** Opens Saved searches over the selected profile's Gmail, or closes it. */
   toggleSavedSearches: { request: none, response: z.undefined() },
   /**
@@ -746,6 +751,14 @@ export const SHELL_STATE = {
       ),
       /** Open in split, putting the pick that way of the focused pane. */
       split: z.nullable(z.enum(PANE_DIRECTIONS)),
+    }),
+    /** The chosen-apps launcher, its apps as they were when it opened. */
+    z.object({
+      kind: z.literal("titlebar-apps"),
+      profileId,
+      apps: z.array(
+        z.object({ id: z.enum(TITLEBAR_APP_IDS), name: z.string() })
+      ),
     }),
     z.object({
       kind: z.literal("saved-searches"),

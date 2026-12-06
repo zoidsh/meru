@@ -1,5 +1,6 @@
 import type { ShellCalls, ShellState } from "#contract/shell.ts";
 import { ariaKeyShortcut, formatAccelerator } from "#core/accelerator.ts";
+import { findApp } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
 import { menuPointInside } from "#core/context-menu.ts";
 import type { FindBar } from "#core/find.ts";
@@ -100,7 +101,11 @@ export interface ShellHandlersDeps {
   sentCompose: Pick<SentCompose, "undo">;
   openApp: Pick<
     OpenApp,
-    "choose" | "chooseBookmark" | "removeBookmark" | "openListed"
+    | "choose"
+    | "chooseBookmark"
+    | "removeBookmark"
+    | "openListed"
+    | "toggleTitlebarApps"
   >;
   savedSearches: Pick<SavedSearchesOverlay, "choose">;
   bookmarks: Pick<Bookmarks, "toggle">;
@@ -218,7 +223,10 @@ const shellNotice = (
 /** An overlay over a profile, which shows nothing once that profile is gone. */
 const shellProfileOverlay = (
   state: State,
-  overlay: Extract<Overlay, { kind: "open-app" | "saved-searches" }>,
+  overlay: Extract<
+    Overlay,
+    { kind: "open-app" | "titlebar-apps" | "saved-searches" }
+  >,
   apps: readonly App[],
   bookmarkRows: (profileId: string) => BookmarkRows
 ): ShellState["overlay"] => {
@@ -228,6 +236,18 @@ const shellProfileOverlay = (
 
   if (!profile) {
     return { kind: "none" };
+  }
+
+  if (overlay.kind === "titlebar-apps") {
+    return {
+      kind: "titlebar-apps",
+      profileId: profile.id,
+      apps: overlay.apps.flatMap((id) => {
+        const app = findApp(apps, id);
+
+        return app ? [{ id, name: app.name }] : [];
+      }),
+    };
   }
 
   if (overlay.kind === "saved-searches") {
@@ -664,6 +684,11 @@ export const createShellHandlers = ({
     },
     toggleOpenApp: () => {
       runCommand("app.open");
+
+      return Promise.resolve();
+    },
+    toggleTitlebarApps: () => {
+      openApp.toggleTitlebarApps();
 
       return Promise.resolve();
     },

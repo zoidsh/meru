@@ -171,6 +171,7 @@ const setup = () => {
     cancelScreenPicker: () => Promise.resolve(),
     retryScreenPicker: () => Promise.resolve(),
     openScreenRecordingSettings: () => Promise.resolve(),
+    toggleTitlebarApps: () => Promise.resolve(),
     navigateTab: (request) => {
       calls.push(["navigateTab", request]);
 

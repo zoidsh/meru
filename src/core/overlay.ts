@@ -11,6 +11,7 @@ import type { PaneDirection } from "./pane-tree.ts";
 import type { Platform } from "./platform.ts";
 import { selectedProfile } from "./state.ts";
 import type { State } from "./state.ts";
+import type { TitlebarAppId } from "./titlebar-apps.ts";
 import type { UpdateCard } from "./updates.ts";
 import type { Rectangle, Size } from "./window-bounds.ts";
 
@@ -58,6 +59,11 @@ export type Overlay =
    * split, whose pick goes in a new pane that way of the focused one.
    */
   | { kind: "open-app"; profileId: string; split?: PaneDirection }
+  /**
+   * The chosen-apps launcher: New tab's card listing only the profile's
+   * Google app buttons' apps, as they were when it opened.
+   */
+  | { kind: "titlebar-apps"; profileId: string; apps: TitlebarAppId[] }
   /** The profile's saved searches, one of which runs in its Gmail. */
   | { kind: "saved-searches"; profileId: string }
   /**
@@ -231,10 +237,10 @@ const selection = (state: State) => {
 
 /**
  * The overlay open after `event`. What is underneath changing, another
- * profile or tab selected, closes New tab, Saved searches and the find bar,
- * as does their profile going. The unified inbox and Downloads, each over
- * every profile, keep their own rules, and the profile question is about no
- * tab.
+ * profile or tab selected, closes New tab, the chosen-apps launcher, Saved
+ * searches and the find bar, as does their profile going. The unified inbox
+ * and Downloads, each over every profile, keep their own rules, and the
+ * profile question is about no tab.
  */
 export const transitionOverlay = (
   current: Overlay | undefined,

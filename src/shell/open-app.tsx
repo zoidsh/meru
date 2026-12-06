@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { cn } from "cn";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 
 import type { ShellState } from "#contract/shell.ts";
 import {
@@ -11,6 +12,9 @@ import {
   bookmarkValue,
   launcherItems,
 } from "#core/open-app.ts";
+import type { OpenHow } from "#core/tabs.ts";
+import { clickRequest, keyRequest } from "#core/titlebar-apps.ts";
+import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
 import { Button } from "#ui/button.tsx";
 import {
@@ -27,6 +31,7 @@ import { Kbd } from "#ui/kbd.tsx";
 
 import { keepFocus } from "./keep-focus.ts";
 import { OverlayCard } from "./overlay-card.tsx";
+import { shellPlatform } from "./platform.ts";
 import { useShortcutTitle } from "./shortcut-title.ts";
 import { shellCalls, useShellState } from "./sync.ts";
 import { TitlebarButton } from "./titlebar-button.tsx";
@@ -38,6 +43,20 @@ const focus = (input: HTMLInputElement | null) => {
 
 type Launcher = Extract<ShellState["overlay"], { kind: "open-app" }>;
 
+type Chosen = Extract<ShellState["overlay"], { kind: "titlebar-apps" }>;
+
+const openChosen = (appId: TitlebarAppId, how: OpenHow | undefined) => {
+  if (how) {
+    shellCalls().openTitlebarApp({ appId, how });
+  }
+};
+
+// A row's onClick is cmdk's own, which drops ours, so the click is read in
+// the capture phase.
+const clickChosen = (appId: TitlebarAppId) => (event: MouseEvent) => {
+  openChosen(appId, clickRequest(shellPlatform(), event));
+};
+
 /**
  * New tab, the launcher: the apps the profile can open and its bookmarks,
  * in two groups filtered by what is typed. Up, Down and Enter or a click
@@ -45,11 +64,20 @@ type Launcher = Extract<ShellState["overlay"], { kind: "open-app" }>;
  * Shift+Delete or Shift+Backspace on the highlighted one remove it, the
  * field keeping its text and the focus; the cross is hidden from assistive
  * technology, since a button inside an option can be reached neither by
- * the keyboard nor by a screen reader, and the list says the keys once. The list is filtered here by `launcherItems` rather than by cmdk's
- * fuzzy score, so it keeps each group's order. As Open in split it says so
- * in a header, with where the pick goes.
+ * the keyboard nor by a screen reader, and the list says the keys once. The
+ * list is filtered here by `launcherItems` rather than by cmdk's fuzzy
+ * score, so it keeps each group's order. As Open in split it says so in a
+ * header, with where the pick goes.
+ *
+ * As the chosen-apps launcher it lists the profile's Google app buttons'
+ * apps alone, with no Bookmarks group, and a row opens as a click or Enter
+ * on it asks, as the buttons do; Space stays the field's.
  */
-export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
+export const OpenAppOverlay = (overlay: Launcher | Chosen) => {
+  const { apps } = overlay;
+  const chosen = overlay.kind === "titlebar-apps";
+  const bookmarks = chosen ? [] : overlay.bookmarks;
+  const split = chosen ? null : overlay.split;
   const { t } = useLingui();
   const headingId = useId();
   const [query, setQuery] = useState("");
@@ -61,14 +89,21 @@ export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
   const [highlighted, setHighlighted] = useState(values[0] ?? "");
   // A line in place of the group's rows, which is no result: typing hides
   // it, as it hides a group with no match.
-  const noBookmarksYet = bookmarks.length === 0 && query.trim() === "";
+  const noBookmarksYet =
+    !chosen && bookmarks.length === 0 && query.trim() === "";
   const appsShown = listed.apps.length > 0;
   const bookmarksShown = listed.bookmarks.length > 0 || noBookmarksYet;
-  const label = t({
-    message: "New tab",
-    comment:
-      "Name of the launcher over the page that lists Google's apps and the profile's bookmarks, to open one as a tab",
-  });
+  const label = chosen
+    ? t({
+        message: "Open Google app",
+        comment:
+          "Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name",
+      })
+    : t({
+        message: "New tab",
+        comment:
+          "Name of the launcher over the page that lists Google's apps and the profile's bookmarks, to open one as a tab",
+      });
   const removeLabel = t({
     message: "Remove bookmark",
     comment:
@@ -95,13 +130,29 @@ export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
     }
   };
 
+  // Every Enter, so a modified one never also opens as cmdk's plain select,
+  // and a held one opens once.
+  const openHighlighted = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const app = listed.apps.find(({ id }) => appValue(id) === highlighted);
+
+    if (app && !event.repeat) {
+      openChosen(app.id as TitlebarAppId, keyRequest(shellPlatform(), event));
+    }
+  };
+
   const command = (
     <Command
       shouldFilter={false}
       label={label}
       value={highlighted}
       onValueChange={setHighlighted}
-      onKeyDown={removeHighlighted}
+      onKeyDown={chosen ? openHighlighted : removeHighlighted}
       className={cn(
         "min-h-0",
         // In the titled card, one surface with the Card: no fill, corner or
@@ -114,11 +165,19 @@ export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
         ref={focus}
         value={query}
         onValueChange={setQuery}
-        placeholder={t({
-          message: "Open Google app or bookmark",
-          comment:
-            "Placeholder of the search field of the New tab launcher, which filters Google's apps and the profile's bookmarks",
-        })}
+        placeholder={
+          chosen
+            ? t({
+                message: "Search your Google apps",
+                comment:
+                  "Placeholder of the search field of the launcher that lists only the Google apps chosen for this profile, opened from the Open Google app button",
+              })
+            : t({
+                message: "Open Google app or bookmark",
+                comment:
+                  "Placeholder of the search field of the New tab launcher, which filters Google's apps and the profile's bookmarks",
+              })
+        }
         autoComplete="off"
         spellCheck={false}
         // Not by viewport: this document's is the overlay's own view.
@@ -126,16 +185,28 @@ export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
       />
       <CommandList
         className="max-h-120 min-h-0"
-        label={t({
-          message: "Google apps and bookmarks",
-          comment:
-            "Accessible name of the list under the New tab launcher's search field, read by screen readers",
-        })}
-        aria-description={t({
-          message: "Shift+Delete removes the highlighted bookmark",
-          comment:
-            "Read by screen readers once for the New tab launcher's list: the key that deletes the bookmark highlighted in it",
-        })}
+        label={
+          chosen
+            ? t({
+                message: "Your Google apps",
+                comment:
+                  "Accessible name of the list under the search field of the launcher that lists only the Google apps chosen for this profile, read by screen readers",
+              })
+            : t({
+                message: "Google apps and bookmarks",
+                comment:
+                  "Accessible name of the list under the New tab launcher's search field, read by screen readers",
+              })
+        }
+        aria-description={
+          chosen
+            ? undefined
+            : t({
+                message: "Shift+Delete removes the highlighted bookmark",
+                comment:
+                  "Read by screen readers once for the New tab launcher's list: the key that deletes the bookmark highlighted in it",
+              })
+        }
       >
         <CommandEmpty>
           <Trans comment="Said in the New tab launcher when no Google app or bookmark matches what was typed">
@@ -154,9 +225,16 @@ export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
               <CommandItem
                 key={app.id}
                 value={appValue(app.id)}
-                onSelect={() => {
-                  shellCalls().openApp({ appId: app.id });
-                }}
+                {...(chosen
+                  ? {
+                      onClickCapture: clickChosen(app.id as TitlebarAppId),
+                      onAuxClick: clickChosen(app.id as TitlebarAppId),
+                    }
+                  : {
+                      onSelect: () => {
+                        shellCalls().openApp({ appId: app.id });
+                      },
+                    })}
               >
                 <AppIcon app={app.id} aria-hidden />
                 {app.name}
@@ -250,7 +328,7 @@ export const OpenAppOverlay = ({ apps, bookmarks, split }: Launcher) => {
   }
 
   return (
-    <OverlayCard kind="open-app" labelledBy={headingId}>
+    <OverlayCard kind={overlay.kind} labelledBy={headingId}>
       <h2 id={headingId} className="sr-only">
         {label}
       </h2>

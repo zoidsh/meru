@@ -2412,6 +2412,11 @@ msgstr "Open Gmail, Calendar or another Google app in {name}."
 msgid "Open Gmail, Calendar or another Google app in this profile."
 msgstr "Open Gmail, Calendar or another Google app in this profile."
 
+#. Tooltip and accessible name of the button, in the title bar or at the foot of the sidebar, that opens a launcher listing only the Google apps chosen for this profile; also that launcher's accessible name
+#: src/shell/open-app.tsx
+msgid "Open Google app"
+msgstr "Open Google app"
+
 #. Placeholder of the search field of the New tab launcher, which filters Google's apps and the profile's bookmarks
 #: src/shell/open-app.tsx
 msgid "Open Google app or bookmark"
@@ -3004,6 +3009,11 @@ msgstr "Search saved searches"
 #: src/main/page-menu.ts
 msgid "Search with Google"
 msgstr "Search with Google"
+
+#. Placeholder of the search field of the launcher that lists only the Google apps chosen for this profile, opened from the Open Google app button
+#: src/shell/open-app.tsx
+msgid "Search your Google apps"
+msgstr "Search your Google apps"
 
 #. Description of the What's new row on the About page of Settings
 #: src/settings/updates-group.tsx
@@ -4248,6 +4258,11 @@ msgstr "Your computer's date looks wrong. Pro features turn off when you quit Me
 #: src/settings/tabs-apps-page.tsx
 msgid "Your current tab, tabs in separate windows and tabs playing sound stay awake."
 msgstr "Your current tab, tabs in separate windows and tabs playing sound stay awake."
+
+#. Accessible name of the list under the search field of the launcher that lists only the Google apps chosen for this profile, read by screen readers
+#: src/shell/open-app.tsx
+msgid "Your Google apps"
+msgstr "Your Google apps"
 
 #. Status about Meru Pro (in Settings, and alone as a short notice in the main window) when the license server no longer accepts the license, after a refund or the device's removal
 #: src/shared/license-status.ts

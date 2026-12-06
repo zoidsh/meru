@@ -289,6 +289,43 @@ describe("the screen picker", () => {
   });
 });
 
+describe("the chosen-apps launcher", () => {
+  const chosenA: Overlay = {
+    kind: "titlebar-apps",
+    profileId: "a",
+    apps: ["calendar", "drive"],
+  };
+
+  it("is a medium card over the page, which a press outside and the window losing focus close", () => {
+    expect([
+      coversPage(chosenA),
+      overlayWidth(chosenA),
+      staysOpenOnPressOutside(chosenA),
+      staysOpenOnBlur(chosenA),
+    ]).toStrictEqual([true, "medium", false, false]);
+  });
+
+  it("closes as another profile is selected or its profile goes, and stays through a change that leaves what is underneath", () => {
+    const renamed: State = {
+      ...two,
+      profiles: [newProfile("a", "Work"), newProfile("b", "Profile 2")],
+    };
+
+    expect([
+      changed(chosenA, selectProfile(two, "b")),
+      changed(chosenA, removeProfile(two, "a")),
+      changed(chosenA, renamed),
+    ]).toStrictEqual([undefined, undefined, chosenA]);
+  });
+
+  it("replaces New tab, and New tab replaces it", () => {
+    expect([
+      transitionOverlay(openAppA, { kind: "open", overlay: chosenA }),
+      transitionOverlay(chosenA, { kind: "open", overlay: openAppA }),
+    ]).toStrictEqual([chosenA, openAppA]);
+  });
+});
+
 describe("the profile question", () => {
   it("is a medium card over the page, which a press outside closes, kept as another profile or tab is selected", () => {
     const question: Overlay = {

@@ -228,6 +228,9 @@ const setup = ({
 
         return Promise.resolve();
       },
+      toggleTitlebarApps: () => {
+        calls.push(["toggleTitlebarApps"]);
+      },
       chooseBookmark: (id) => {
         calls.push(["openBookmark", id]);
 
@@ -942,6 +945,31 @@ describe("the overlay slice", () => {
       { kind: "none" }
     );
   });
+
+  it("lists the chosen-apps launcher's apps as they were when it opened, by id and name, in that order, whatever the profile's list says now", () => {
+    expect([
+      overlaySlice({
+        kind: "titlebar-apps",
+        profileId: "a",
+        apps: ["meet", "calendar"],
+      }),
+      overlaySlice({
+        kind: "titlebar-apps",
+        profileId: "gone",
+        apps: ["meet"],
+      }),
+    ]).toStrictEqual([
+      {
+        kind: "titlebar-apps",
+        profileId: "a",
+        apps: [
+          { id: "meet", name: "Meet" },
+          { id: "calendar", name: "Calendar" },
+        ],
+      },
+      { kind: "none" },
+    ]);
+  });
 });
 
 const doNotDisturbSlice = (doNotDisturb: State["doNotDisturb"]) =>
@@ -1032,6 +1060,17 @@ describe("New tab in the shell", () => {
     expect([shell.ran, shell.calls]).toStrictEqual([
       ["app.open"],
       [["openApp", "drive"]],
+    ]);
+  });
+
+  it("hands the one Google app button's press to the chosen-apps launcher", async () => {
+    const shell = setup();
+
+    await shell.handlers.toggleTitlebarApps({});
+
+    expect([shell.ran, shell.calls]).toStrictEqual([
+      [],
+      [["toggleTitlebarApps"]],
     ]);
   });
 
