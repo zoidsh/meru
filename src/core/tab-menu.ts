@@ -257,8 +257,8 @@ export const tabMenuAt = (
     : undefined;
 };
 
-/** A close of several tabs, and each tab it took out, in the order it did. */
-export interface ClosedTabs {
+/** The state after a close of several tabs, and each tab it took out, in the order it did. */
+export interface CloseResult {
   state: State;
   removed: RemovedTab[];
 }
@@ -272,7 +272,7 @@ const closeAll = (
   state: State,
   key: TabKey,
   closing: readonly Tab[]
-): ClosedTabs | undefined => {
+): CloseResult | undefined => {
   const selected = profileOf(state, key.profileId)?.selectedTabId;
   const removed: RemovedTab[] = [];
   let next = state;

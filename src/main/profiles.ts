@@ -55,7 +55,7 @@ import {
 } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { closeOtherTabs, closeTabsBelow } from "#core/tab-menu.ts";
-import type { ClosedTabs } from "#core/tab-menu.ts";
+import type { CloseResult } from "#core/tab-menu.ts";
 import {
   closeTab,
   dropInView,
@@ -321,7 +321,7 @@ export const createProfiles = ({
   /** A close that needs Workspace apps, telling the close listeners what it took out. */
   const closing = (
     profileId: string,
-    close: (current: State) => ClosedTabs | undefined
+    close: (current: State) => CloseResult | undefined
   ) =>
     exclusive(() => {
       if (!allows("workspaceApps")) {
