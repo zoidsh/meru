@@ -162,6 +162,15 @@ export const wireSettingsWindow = ({
 }) => {
   const windows = createWindowFactory(contextMenus);
   const pages = createSettingsPages();
+  // One for the Advanced page and the user styles, since the test build's
+  // records its paths on a global, which a second one would replace.
+  const opener = pathOpener();
+  const userStyles = createUserStylesFile({
+    file: createTextFile(userStylesPath(lifecycle.userDataPath)),
+    opener,
+    allowed: () => entitlement.can("userStyles"),
+    log,
+  });
 
   const settingsWindow = createSettingsWindow({
     create: () =>
@@ -185,7 +194,6 @@ export const wireSettingsWindow = ({
       senders.register(webContentsId, { role: "settings" }),
     prepare: (window) => {
       pages.reset();
-      // oxlint-disable-next-line no-use-before-define -- read as each window opens
       void userStyles.refresh();
       shortcutEditor.follow(window);
       createRendererRecovery({
@@ -229,16 +237,6 @@ export const wireSettingsWindow = ({
     if (settingsWindow.isFocused()) {
       void general.readEmailLinks();
     }
-  });
-
-  // One for the Advanced page and the user styles, since the test build's
-  // records its paths on a global, which a second one would replace.
-  const opener = pathOpener();
-  const userStyles = createUserStylesFile({
-    file: createTextFile(userStylesPath(lifecycle.userDataPath)),
-    opener,
-    allowed: () => entitlement.can("userStyles"),
-    log,
   });
 
   // Changed outside Meru, it is looked at again as Settings comes forward.
