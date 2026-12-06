@@ -2,8 +2,12 @@ import type { App, AppOpening } from "#core/apps.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { TabKey } from "#core/tabs.ts";
-import { allowsChildNavigation, routeWindowOpen } from "#core/window-open.ts";
-import type { WindowOpenRoute } from "#core/window-open.ts";
+import {
+  allowsChildNavigation,
+  linkRequest,
+  routeWindowOpen,
+} from "#core/window-open.ts";
+import type { WindowOpenAsk, WindowOpenRoute } from "#core/window-open.ts";
 import type { WindowOpenAnswer } from "#platform/content-view.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
@@ -104,9 +108,20 @@ export const createWindowOpenRouting = ({
     onWindowOpen: (
       tabKeyed: TabKey,
       url: string,
-      asked?: { inBackground: boolean }
+      asked?: WindowOpenAsk
     ): WindowOpenAnswer => {
-      const route = routeWindowOpen(url, opening(tabKeyed), asked);
+      const request = asked ? linkRequest(asked) : "plain";
+
+      // Read on each platform's CI, where Chromium's dispositions can differ.
+      if (asked) {
+        log("window-open-asked", {
+          disposition: asked.disposition,
+          features: asked.features === "" ? "none" : "some",
+          request,
+        });
+      }
+
+      const route = routeWindowOpen(url, opening(tabKeyed), request);
 
       follow(route, url, tabKeyed);
 

@@ -9,6 +9,7 @@ import type { MeruLinkTarget } from "#core/meru-link.ts";
 import { newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
+import type { WindowOpenAsk } from "#core/window-open.ts";
 import type {
   SessionWindow,
   SessionWindowOptions,
@@ -358,7 +359,7 @@ const composing = (initial: State) => {
   const opened: (SessionWindowOptions & { closed: boolean })[] = [];
   const prepared: string[] = [];
   const registered: [number, unknown][] = [];
-  const routed: [TabKey, string][] = [];
+  const routed: [TabKey, string, WindowOpenAsk?][] = [];
   const windows = createComposeWindows({
     openWindow: (options): SessionWindow => {
       const window = { ...options, closed: false };
@@ -375,8 +376,8 @@ const composing = (initial: State) => {
       prepared.push(partition);
     },
     windowOpening: {
-      onWindowOpen: (key, url) => {
-        routed.push([key, url]);
+      onWindowOpen: (key, url, asked) => {
+        routed.push(asked ? [key, url, asked] : [key, url]);
 
         return "deny";
       },
@@ -426,14 +427,21 @@ describe(createComposeWindows, () => {
       background: false,
     });
 
-    opened[0]?.onWindowOpen("https://example.com/");
+    opened[0]?.onWindowOpen("https://example.com/", {
+      disposition: "new-window",
+      features: "",
+    });
     opened[0]?.onChildNavigation("https://mail.google.com/mail/u/0/");
     opened[0]?.onWebContents(7, "child-window");
 
     const gmail = { profileId: "c", tabId: "gmail" };
 
     expect(routed).toStrictEqual([
-      [gmail, "https://example.com/"],
+      [
+        gmail,
+        "https://example.com/",
+        { disposition: "new-window", features: "" },
+      ],
       [gmail, "https://mail.google.com/mail/u/0/"],
     ]);
     expect(registered).toStrictEqual([[7, { role: "child-window", ...gmail }]]);

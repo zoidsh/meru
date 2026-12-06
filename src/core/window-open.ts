@@ -74,15 +74,45 @@ const isSecurePdfViewer = (url: URL) =>
 const isInboxRoot = (url: URL) =>
   !url.search && /^\/(?:mail\/u\/\d+\/?)?$/u.test(url.pathname);
 
+/** How Chromium says a page asked for a window, as Electron reports it. */
+export interface WindowOpenAsk {
+  disposition:
+    | "default"
+    | "foreground-tab"
+    | "background-tab"
+    | "new-window"
+    | "other";
+  /** The window features a script named; empty for a link's click. */
+  features: string;
+}
+
+/**
+ * What a page's request for a window asks of a tab: a plain one, a tab
+ * behind the page (a middle click, or Cmd or Ctrl and a click), or a window
+ * of its own (Shift and a click).
+ */
+export type LinkRequest = "plain" | "background" | "window";
+
+/**
+ * A script's pop-up with window features reports `new-window` as a
+ * Shift+click does, so only one with none asks for a window; the pop-up is a
+ * plain request, routed as it always was.
+ */
+export const linkRequest = ({
+  disposition,
+  features,
+}: WindowOpenAsk): LinkRequest => {
+  if (disposition === "background-tab") {
+    return "background";
+  }
+
+  return disposition === "new-window" && features === "" ? "window" : "plain";
+};
+
 export const routeWindowOpen = (
   url: string,
   { signInOrigins, apps, openerApp, opening }: WindowOpenContext,
-  {
-    inBackground = false,
-  }: {
-    /** Asked for as a tab behind the page, as a middle click asks. */
-    inBackground?: boolean;
-  } = {}
+  request: LinkRequest = "plain"
 ): WindowOpenRoute => {
   const parsed = parseWebUrl(url);
 
@@ -104,7 +134,7 @@ export const routeWindowOpen = (
 
   // A window would come in front of the page, which a tab behind it asks not
   // to; the system browser opens that one.
-  if (isSecurePdfViewer(parsed) && !inBackground) {
+  if (isSecurePdfViewer(parsed) && request !== "background") {
     return { kind: "child-window" };
   }
 

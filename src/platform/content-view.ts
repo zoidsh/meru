@@ -5,6 +5,7 @@ import type { KeyInput } from "#core/accelerator.ts";
 import type { FrameNavigation } from "#core/clipped-messages.ts";
 import type { FoundInPage } from "#core/find.ts";
 import type { Rectangle } from "#core/window-bounds.ts";
+import type { WindowOpenAsk } from "#core/window-open.ts";
 
 import { hostWindow } from "./view-host.ts";
 import type { ViewHost } from "./view-host.ts";
@@ -52,10 +53,7 @@ export interface ContentViewOptions {
    * with the view. One answered with a download is downloaded by the page
    * that asked, and opens nothing.
    */
-  onWindowOpen: (
-    url: string,
-    asked?: { inBackground: boolean }
-  ) => WindowOpenAnswer;
+  onWindowOpen: (url: string, asked?: WindowOpenAsk) => WindowOpenAnswer;
   /**
    * Answers each place a window the page opened is about to go, its first
    * load and redirects included; a refused one stays where it was.
@@ -247,10 +245,8 @@ const routeWindowOpens = (
     childPreload,
   } = options;
 
-  webContents.setWindowOpenHandler(({ url, disposition }) => {
-    const answer = onWindowOpen(url, {
-      inBackground: disposition === "background-tab",
-    });
+  webContents.setWindowOpenHandler(({ url, disposition, features }) => {
+    const answer = onWindowOpen(url, { disposition, features });
 
     if (answer === "download") {
       webContents.downloadURL(url);

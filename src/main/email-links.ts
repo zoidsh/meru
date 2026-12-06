@@ -15,6 +15,7 @@ import {
 } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
+import type { WindowOpenAsk } from "#core/window-open.ts";
 import type {
   SessionWindow,
   SessionWindowOptions,
@@ -224,7 +225,7 @@ export const createComposeWindows = ({
     onWindowOpen: (
       key: TabKey,
       url: string,
-      asked?: { inBackground: boolean }
+      asked?: WindowOpenAsk
     ) => WindowOpenAnswer;
     onChildNavigation: (key: TabKey, url: string) => "allow" | "deny";
   };

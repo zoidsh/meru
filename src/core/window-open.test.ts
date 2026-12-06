@@ -6,8 +6,10 @@ import { entitledSetting } from "./entitled-settings.ts";
 import {
   SIGN_IN_ORIGINS,
   allowsChildNavigation,
+  linkRequest,
   routeWindowOpen,
 } from "./window-open.ts";
+import type { LinkRequest, WindowOpenAsk } from "./window-open.ts";
 
 const fromCalendar = {
   signInOrigins: SIGN_IN_ORIGINS,
@@ -206,9 +208,10 @@ describe(routeWindowOpen, () => {
         "https://doc-0o-5c-apps-viewer.googleusercontent.com/viewer/secure/pdf"
       )
     ).toBe("child-window");
-    expect(
-      routeWindowOpen(PDF_VIEWER, fromGmail, { inBackground: true })
-    ).toStrictEqual({ kind: "system-browser", url: PDF_VIEWER });
+    expect(routeWindowOpen(PDF_VIEWER, fromGmail, "background")).toStrictEqual({
+      kind: "system-browser",
+      url: PDF_VIEWER,
+    });
 
     for (const url of [
       "https://1a2b-apps-viewer.googleusercontent.com/viewer/other",
@@ -258,6 +261,57 @@ describe(routeWindowOpen, () => {
       "child-window"
     );
     expect(route("http://127.0.0.1:1000/", context)).toBe("tab");
+  });
+
+  it("routes every request alike but a tab behind the page to the PDF viewer", () => {
+    const urls = [
+      "https://accounts.google.com/AddSession",
+      "https://accounts.google.com/v3/signin",
+      CHAT_ATTACHMENT,
+      "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F",
+      `${GMAIL}/popout?ver=1`,
+      `${GMAIL}/`,
+      "https://calendar.google.com/calendar/r",
+      "https://example.com/",
+      "not a url",
+    ];
+    const routes = (request: LinkRequest) =>
+      urls.map((url) => routeWindowOpen(url, fromGmail, request));
+
+    expect(routes("window")).toStrictEqual(routes("plain"));
+    expect(routes("background")).toStrictEqual(routes("plain"));
+    expect(routeWindowOpen(PDF_VIEWER, fromGmail, "window").kind).toBe(
+      "child-window"
+    );
+  });
+});
+
+const ask = (disposition: WindowOpenAsk["disposition"]) =>
+  linkRequest({ disposition, features: "" });
+
+describe(linkRequest, () => {
+  it("reads a middle or Cmd/Ctrl click as background, a Shift+click as a window, and the rest as plain", () => {
+    expect(ask("foreground-tab")).toBe("plain");
+    expect(ask("background-tab")).toBe("background");
+    expect(ask("new-window")).toBe("window");
+    expect(ask("default")).toBe("plain");
+    expect(ask("other")).toBe("plain");
+  });
+
+  it("reads a script's pop-up with window features as plain, whatever it names", () => {
+    for (const features of [
+      "width=600,height=400",
+      "popup",
+      "width=800,location=0,height=576,left=40,top=40",
+    ]) {
+      expect(linkRequest({ disposition: "new-window", features })).toBe(
+        "plain"
+      );
+    }
+
+    expect(
+      linkRequest({ disposition: "background-tab", features: "popup" })
+    ).toBe("background");
   });
 });
 

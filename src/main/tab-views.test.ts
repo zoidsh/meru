@@ -1288,11 +1288,31 @@ describe(createTabViews, () => {
     expect([
       onWindowOpen?.("https://chat.google.com/u/0/api/get_attachment_url?x=1"),
       onWindowOpen?.(viewer),
-      onWindowOpen?.(viewer, { inBackground: false }),
-      onWindowOpen?.(viewer, { inBackground: true }),
-    ]).toStrictEqual(["download", "allow", "allow", "deny"]);
+      onWindowOpen?.(viewer, { disposition: "foreground-tab", features: "" }),
+      onWindowOpen?.(viewer, { disposition: "new-window", features: "" }),
+      onWindowOpen?.(viewer, { disposition: "background-tab", features: "" }),
+    ]).toStrictEqual(["download", "allow", "allow", "allow", "deny"]);
     await vi.advanceTimersByTimeAsync(0);
     expect(window.opened).toStrictEqual([viewer]);
+  });
+
+  it("logs each window a page asks for by how it asked and the request read from it, never the URL", async () => {
+    const window = await setup();
+    const { onWindowOpen } = window.viewOf("persist:a")?.options ?? {};
+
+    onWindowOpen?.(CALENDAR, { disposition: "new-window", features: "" });
+    onWindowOpen?.(`${GMAIL}/popout?ver=1`, {
+      disposition: "new-window",
+      features: "width=600,height=400",
+    });
+    onWindowOpen?.(CALENDAR, { disposition: "background-tab", features: "" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(linesOf(window, "window-open-asked")).toStrictEqual([
+      "window-open-asked disposition=new-window features=none request=window",
+      "window-open-asked disposition=new-window features=some request=plain",
+      "window-open-asked disposition=background-tab features=none request=background",
+    ]);
   });
 
   it("closes a tab a link opened whose page started a download before it showed anything, selecting the tab of that link again", async () => {

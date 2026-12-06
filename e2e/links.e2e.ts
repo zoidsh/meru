@@ -15,7 +15,11 @@ import {
   writeSettings,
   writeState,
 } from "./lib/app.ts";
-import { CALENDAR_TITLE, ELSEWHERE_URL } from "./lib/stand-in.ts";
+import {
+  CALENDAR_TITLE,
+  ELSEWHERE_URL,
+  STAND_IN_TITLE,
+} from "./lib/stand-in.ts";
 
 interface Captured {
   asked: { message: string; detail: string; trustLabel: string }[];
@@ -277,4 +281,88 @@ test("while Meru is the default browser a tab's Open in Default Browser shows th
 
   expect(asked).toHaveLength(1);
   expect(await readOpenedExternally(app)).toStrictEqual([]);
+});
+
+/**
+ * Each window a page asked for, as main's log has it: how Chromium said it
+ * was asked, and whether it named window features.
+ */
+const readAsks = async (userDataDir: string) => {
+  const log = await readFile(
+    path.join(userDataDir, "logs", "main.log"),
+    "utf-8"
+  ).catch(() => "");
+
+  return [
+    ...log.matchAll(
+      /window-open-asked disposition=(?<disposition>\S+) features=(?<features>\S+)/gu
+    ),
+  ].map(
+    ({ groups }) => `${groups?.disposition ?? ""} ${groups?.features ?? ""}`
+  );
+};
+
+// Fact 1 of link routing, read on each platform's CI: what Chromium reports
+// for each way a link is clicked, which `linkRequest` reads.
+test("Chromium reports a plain click as foreground-tab, Shift as new-window, Cmd or Ctrl and a middle click as background-tab, all without features, and a script's pop-up as new-window with them", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  // A second tab, so the sidebar shows Gmail's from the start.
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: "" },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, SHELL_URL);
+  const gmail = await findPage(app, standIn.url);
+  const calendarLink = gmail.getByRole("link", { name: "Open Calendar" });
+  const gmailTab = shell
+    .getByRole("tablist", { name: "Tabs" })
+    .getByRole("tab", { name: STAND_IN_TITLE, exact: true });
+  const clicks = [
+    () => calendarLink.click({ button: "middle" }),
+    () => calendarLink.click({ modifiers: ["ControlOrMeta"] }),
+    () => calendarLink.click({ modifiers: ["Shift"] }),
+    () => gmail.getByRole("button", { name: "Pop out compose" }).click(),
+    () => calendarLink.click(),
+  ];
+
+  for (const [index, click] of clicks.entries()) {
+    // oxlint-disable-next-line no-await-in-loop -- one click after another, each on Gmail shown
+    await gmailTab.click();
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await click();
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await expect.poll(() => readAsks(userDataDir)).toHaveLength(index + 1);
+  }
+
+  const asks = await readAsks(userDataDir);
+
+  test.info().annotations.push({
+    type: "window-open dispositions",
+    description: `${process.platform}: ${asks.join(", ")}`,
+  });
+  console.log(
+    `window-open dispositions on ${process.platform}: ${asks.join(", ")}`
+  );
+  expect(asks).toStrictEqual([
+    "background-tab none",
+    "background-tab none",
+    "new-window none",
+    "new-window some",
+    "foreground-tab none",
+  ]);
 });
