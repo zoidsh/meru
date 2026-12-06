@@ -253,6 +253,15 @@ const seedGmail = (userDataDir: string, standIn: StandIn) =>
     selectedProfileId: "p",
   });
 
+/** Gives the page under `url` focus through main, as a click in it would. */
+const focusPage = (app: ElectronApplication, url: string) =>
+  app.evaluate(({ webContents }, wanted) => {
+    webContents
+      .getAllWebContents()
+      .find((contents) => contents.getURL().startsWith(wanted))
+      ?.focus();
+  }, url);
+
 /**
  * The stand-in's page holding Chromium's focus, so keys sent it reach it,
  * keeping each key it hears on `seenKeys` until it loads again.
@@ -262,7 +271,19 @@ const listenInGmail = async (app: ElectronApplication, standIn: StandIn) => {
   const cdp = await gmail.context().newCDPSession(gmail);
 
   await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: false });
-  await expect.poll(() => gmail.evaluate(() => document.hasFocus())).toBe(true);
+  // The focus the page takes at launch is overlay.e2e.ts's to prove. Under
+  // the suite's flag on Linux the window's activation can arrive after it
+  // and hand the focus to the shell, so the page is focused as a click
+  // would, again until the activation has passed.
+  await expect
+    .poll(async () => {
+      if (!(await gmail.evaluate(() => document.hasFocus()))) {
+        await focusPage(app, standIn.url);
+      }
+
+      return gmail.evaluate(() => document.hasFocus());
+    })
+    .toBe(true);
   await gmail.evaluate(() => {
     const seen: string[] = [];
 
