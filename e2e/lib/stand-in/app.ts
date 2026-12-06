@@ -74,6 +74,38 @@ import { listen } from "./server.ts";
 import type { Origins } from "./server.ts";
 
 /**
+ * A page Gmail's and Calendar's stand-ins answer with a redirect to the
+ * landing stand-in, as Google answers a signed-out session.
+ */
+export const SIGNED_OUT_PATH = "/signed-out";
+
+/** A Gmail stand-in page whose frame loads `SIGNED_OUT_PATH`. */
+export const LANDING_FRAME_PATH = "/with-landing-frame";
+
+/** The landing stand-in's pages, as Google's for Gmail and for Meet. */
+export const GMAIL_LANDING_PATH = "/gmail/about/";
+
+export const MEET_LANDING_PATH = "/products/meet/";
+
+export const LANDING_TITLE = "Landing stand-in";
+
+/** Google's sign-in, where a tab redirected to a landing page goes instead. */
+export const SERVICE_LOGIN_PATH = "/ServiceLogin";
+
+/** Answers `path` with a redirect to `to`, else leaves the request. */
+const redirectAt =
+  (path: string, to: () => string) =>
+  (request: IncomingMessage, response: ServerResponse) => {
+    if (request.url?.split("?", 1)[0] !== path) {
+      return false;
+    }
+
+    response.writeHead(302, { Location: to() }).end();
+
+    return true;
+  };
+
+/**
  * Signs the profile's session in to the stand-in's feed, as its own account
  * or as `account`, which signed in again switches the session's account.
  */
@@ -127,6 +159,13 @@ export interface StandIn {
   popupUrl: string;
   /** The sign-in stand-in's page, on an origin of its own. */
   signInUrl: string;
+  /** The path and query of each page the landing stand-in served, in order. */
+  landingRequests: () => string[];
+  /**
+   * Has the sign-in stand-in answer `SERVICE_LOGIN_PATH` with a redirect to
+   * the landing stand-in for the rest of the test, as a loop would.
+   */
+  loopSignIn: () => void;
   /** The `Cookie` header of each request for the rotation page, in order. */
   rotationCookieHeaders: () => string[];
   /**
@@ -189,7 +228,14 @@ export interface StandIn {
  * and back to Gmail.
  */
 export const startStandIn = async (): Promise<StandIn> => {
-  let origins: Origins = { gmail: "", calendar: "", drive: "", signIn: "" };
+  let origins: Origins = {
+    gmail: "",
+    calendar: "",
+    drive: "",
+    signIn: "",
+    landing: "",
+  };
+  let loopingSignIn = false;
   const current = () => origins;
   const feeds = new Map<string, FeedAnswer>();
   const feedsAfterAction = new Map<string, FeedAnswer>();
@@ -304,11 +350,16 @@ export const startStandIn = async (): Promise<StandIn> => {
   };
   const downloadFiles = createDownloadFiles(() => origins.drive);
   const blockerPage = createBlockerPage(() => origins.gmail);
+  const answerGmailSignedOut = redirectAt(
+    SIGNED_OUT_PATH,
+    () => `${origins.landing}${GMAIL_LANDING_PATH.slice(1)}`
+  );
   const answerMail = (request: IncomingMessage, response: ServerResponse) => {
     if (
       downloadFiles.answer(request, response) ||
       blockerPage.answer(request, response) ||
-      answerClippedPage(request, response, origins)
+      answerClippedPage(request, response, origins) ||
+      answerGmailSignedOut(request, response)
     ) {
       return true;
     }
@@ -377,28 +428,39 @@ export const startStandIn = async (): Promise<StandIn> => {
     <a href="${ELSEWHERE_URL}">Leave for another site</a>`
         ),
         [FULL_MESSAGE_PATH]: page(FULL_MESSAGE_TITLE, OPENER_LINE),
+        [LANDING_FRAME_PATH]: page(
+          STAND_IN_TITLE,
+          `<iframe src="${SIGNED_OUT_PATH}" title="Signed out"></iframe>`
+        ),
       };
     },
     current,
     answerMail
   );
-  const calendar = await listen((links) => {
-    const body = page(
-      CALENDAR_TITLE,
-      `<a href="${NEXT_WEEK_PATH}">Next week</a>
+  const calendar = await listen(
+    (links) => {
+      const body = page(
+        CALENDAR_TITLE,
+        `<a href="${NEXT_WEEK_PATH}">Next week</a>
     <a href="${links.gmail}${GMAIL_LINK_HASH}" target="_blank">Open Gmail</a>
     ${FIND_LINE}
     ${FIND_MOVES}`
-    );
+      );
 
-    return {
-      "/": body,
-      [NEXT_WEEK_PATH]: body,
-      [CALENDAR_EVENT_PATH]: body,
-      [FRAME_PATH]: page("Frame", "<p>Notes</p>"),
-      [PAGE_MENU_PATH]: PAGE_MENU_PAGE,
-    };
-  }, current);
+      return {
+        "/": body,
+        [NEXT_WEEK_PATH]: body,
+        [CALENDAR_EVENT_PATH]: body,
+        [FRAME_PATH]: page("Frame", "<p>Notes</p>"),
+        [PAGE_MENU_PATH]: PAGE_MENU_PAGE,
+      };
+    },
+    current,
+    redirectAt(
+      SIGNED_OUT_PATH,
+      () => `${origins.landing}${MEET_LANDING_PATH.slice(1)}`
+    )
+  );
   const drive = await listen(
     () => ({
       "/": page(DRIVE_TITLE, ""),
@@ -427,6 +489,20 @@ export const startStandIn = async (): Promise<StandIn> => {
         SIGN_IN_TITLE,
         `<div data-pep-id="global-pep-gmail"><a href="#upgrade">${GMAIL_PARTS.upgrade}</a></div>`
       ),
+      [SERVICE_LOGIN_PATH]: page(SIGN_IN_TITLE, ""),
+    }),
+    current,
+    (request, response) =>
+      loopingSignIn &&
+      redirectAt(
+        SERVICE_LOGIN_PATH,
+        () => `${origins.landing}${GMAIL_LANDING_PATH.slice(1)}`
+      )(request, response)
+  );
+  const landing = await listen(
+    () => ({
+      [GMAIL_LANDING_PATH]: page(LANDING_TITLE, ""),
+      [MEET_LANDING_PATH]: page(LANDING_TITLE, ""),
     }),
     current
   );
@@ -436,6 +512,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     calendar: calendar.url(),
     drive: drive.url(),
     signIn: signInServer.url(),
+    landing: landing.url(),
   };
 
   const appUrls = {
@@ -444,6 +521,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     drive: drive.url(),
     meet: meet.url(),
     signIn: signInServer.url(),
+    landing: landing.url(),
   };
 
   return {
@@ -457,6 +535,10 @@ export const startStandIn = async (): Promise<StandIn> => {
     releaseDownload: downloadFiles.release,
     popupUrl: `${signInServer.url()}${POPUP_PATH.slice(1)}`,
     signInUrl: `${signInServer.url()}${SIGN_IN_PATH.slice(1)}`,
+    landingRequests: () => landing.requests.map((request) => request.path),
+    loopSignIn: () => {
+      loopingSignIn = true;
+    },
     appUrls: JSON.stringify(appUrls),
     docsUrl: docs.url(),
     appUrlsWithDocs: JSON.stringify({ ...appUrls, docs: docs.url() }),
@@ -532,6 +614,7 @@ export const startStandIn = async (): Promise<StandIn> => {
         meet.stop(),
         docs.stop(),
         signInServer.stop(),
+        landing.stop(),
       ]);
     },
   };

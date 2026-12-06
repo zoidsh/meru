@@ -69,7 +69,6 @@ const frames = (gmail: Page) =>
 const linksOf = (standIn: StandIn) =>
   clippedLinks({
     gmail: standIn.url,
-    calendar: standIn.calendarUrl,
     drive: standIn.driveUrl,
     signIn: `${new URL(standIn.signInUrl).origin}/`,
   });

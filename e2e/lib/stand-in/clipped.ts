@@ -33,7 +33,9 @@ const printLink = (id: string) =>
  * site elsewhere, a tab of Drive, a profile, a Gmail window for compose, and
  * a frame of the print view of another message, and an address to write to.
  */
-export const clippedLinks = (origins: Origins) => ({
+export const clippedLinks = (
+  origins: Pick<Origins, "gmail" | "drive" | "signIn">
+) => ({
   [CLIPPED_PARTS.link]: ELSEWHERE_URL,
   "A file in Drive": origins.drive,
   "Add another account": `${origins.signIn}AddSession?continue=x`,
