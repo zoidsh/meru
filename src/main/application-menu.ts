@@ -28,6 +28,7 @@ import {
   selectedProfile,
 } from "#core/state.ts";
 import { menuText } from "#core/tray.ts";
+import type { ContextMenuItem } from "#platform/context-menu.ts";
 import type { ZoomChange } from "#platform/zoom.ts";
 
 import {
@@ -612,6 +613,7 @@ export const buildMenuTemplate = ({
       ...item("tab.openAtLaunch", "checkbox"),
       separator,
       ...item("tab.close"),
+      ...item("tab.reopen"),
     ],
   };
 
@@ -797,6 +799,34 @@ export const createApplicationMenu = ({
       doNotDisturbItems(commands(), context(), locale(), (command) => {
         void run(command);
       }),
+    /**
+     * The sidebar's empty-space menu: Reopen Closed Tab alone, labelled,
+     * keyed and enabled as the Tabs menu has it now.
+     */
+    sidebarItems: (): ContextMenuItem[] => {
+      const command = commands().find(({ id }) => id === "tab.reopen");
+
+      if (!command) {
+        return [];
+      }
+
+      const current = context();
+      const title = command.title();
+      const accelerator = command.shortcut?.[platform];
+
+      return [
+        {
+          label: needsPro(command, current)
+            ? (proMenuItem(title).label ?? title)
+            : title,
+          enabled: isCommandAvailable(command, current),
+          ...(accelerator !== undefined && { accelerator }),
+          click: () => {
+            void run(command);
+          },
+        },
+      ];
+    },
     /** Sets the menu again if what it offers has changed. */
     refresh: () => {
       build(false);

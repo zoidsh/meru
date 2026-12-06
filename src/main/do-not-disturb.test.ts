@@ -288,6 +288,7 @@ const labels = (
       openAppOpen: false,
       savedSearchesOpen: false,
       sidebarShown: false,
+      canReopen: false,
       selectedTabAsleep: false,
       findable: false,
       canFindAgain: false,

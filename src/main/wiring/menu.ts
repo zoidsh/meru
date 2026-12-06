@@ -10,6 +10,7 @@ import { zoomFocused } from "#platform/zoom.ts";
 
 import { createApplicationMenu } from "../application-menu.ts";
 import type { Bookmarks } from "../bookmarks.ts";
+import type { ClosedTabs } from "../closed-tabs.ts";
 import { NO_PAGE } from "../commands.ts";
 import type { CommandActions } from "../commands.ts";
 import type { createDoNotDisturb } from "../do-not-disturb.ts";
@@ -26,6 +27,7 @@ import type { Overlays } from "../overlay.ts";
 import type { Profiles } from "../profiles.ts";
 import { createSavedSearchesOverlay } from "../saved-searches-overlay.ts";
 import type { SettingsPages } from "../settings-pages.ts";
+import type { SettingsStore } from "../settings.ts";
 import type { createShellWindow } from "../shell-window.ts";
 import type { Sidebar } from "../sidebar.ts";
 import type { createTabViews } from "../tab-views.ts";
@@ -71,8 +73,14 @@ export const wireMenu = ({
   openInBrowser,
   writeToSupport,
   keymap,
+  closedTabs,
+  settings,
   log,
 }: {
+  /** What Reopen Closed Tab brings back, per profile. */
+  closedTabs: Pick<ClosedTabs, "canReopen" | "reopen" | "onChange">;
+  /** Tabs & Google Apps' two settings, which decide what can reopen. */
+  settings: Pick<SettingsStore, "onChange">;
   /** Each command's key as this run hears it, which the menu follows. */
   keymap: Pick<KeymapService, "commands" | "onChange">;
   /** Whether this build updates itself, for Check for Updates…. */
@@ -162,8 +170,9 @@ export const wireMenu = ({
     context: () => {
       const inSettings = settingsFocused();
       const ownWindow = inSettings ? undefined : focusedOwnWindow();
+      const state = profiles.get();
       const base = {
-        state: profiles.get(),
+        state,
         ownWindow,
         settingsFocused: inSettings,
         settingsHistory: inSettings
@@ -180,6 +189,7 @@ export const wireMenu = ({
         openAppOpen: openApp.isOpen(),
         savedSearchesOpen: savedSearches.isOpen(),
         sidebarShown: sidebar.current() !== "hidden",
+        canReopen: closedTabs.canReopen(state.selectedProfileId),
       };
 
       return inSettings
@@ -238,6 +248,7 @@ export const wireMenu = ({
       },
       sleepTab: views.sleep,
       closeTab: profiles.closeTab,
+      reopenClosedTab: closedTabs.reopen,
       setTabPinned: profiles.setPinned,
       setTabOpenAtLaunch: profiles.setOpenAtLaunch,
       selectProfile: profiles.select,
@@ -294,6 +305,11 @@ export const wireMenu = ({
   focus.onFocused(menu.refresh);
   onSettingsFocusChange(menu.refresh);
   settingsPages.onChange(menu.refresh);
+  // A tab closed or reopened, or an app sent to the browser, changes what
+  // Reopen Closed Tab can bring back.
+  closedTabs.onChange(menu.refresh);
+  settings.onChange("openAppsInMeru", menu.refresh);
+  settings.onChange("appsInDefaultBrowser", menu.refresh);
 
   return { menu, savedSearches, moveToOwnWindow, moveToMainWindow };
 };

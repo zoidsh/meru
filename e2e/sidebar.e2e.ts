@@ -6,7 +6,15 @@ import type { Platform } from "#core/platform.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
 import type { SidebarState } from "#core/sidebar.ts";
 
-import { expect, findPage, readViews, test, writeState } from "./lib/app.ts";
+import {
+  chooseContextMenuItem,
+  expect,
+  findPage,
+  openContextMenu,
+  readViews,
+  test,
+  writeState,
+} from "./lib/app.ts";
 
 const platform = process.platform as Platform;
 
@@ -106,6 +114,68 @@ test("the sidebar is hidden for one tab, narrow for two apps and wide for two ta
 
   await toggle.click();
   await expectSidebar(app, shell, "wide", 224);
+});
+
+test("a right click on the sidebar's empty space shows Reopen Closed Tab alone, which reopens; one on New tab shows no menu", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c1", app: "calendar", url: standIn.calendarUrl, title: "c1" },
+          { id: "c2", app: "calendar", url: standIn.calendarUrl, title: "c2" },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const tabs = shell.getByRole("tablist", { name: "Tabs" }).getByRole("tab");
+  const newTab = shell.getByRole("button", { name: "New tab", exact: true });
+  const accelerator =
+    platform === "darwin" ? "Command+Shift+T" : "Control+Shift+T";
+
+  await expect(tabs).toHaveCount(3);
+  await newTab.click({ button: "right" });
+
+  // Below New tab, read afresh since the sidebar narrows as a tab closes.
+  const emptySpace = async () => {
+    const below = await newTab.boundingBox();
+
+    await shell.mouse.click(
+      (below?.x ?? 0) + (below?.width ?? 0) / 2,
+      (below?.y ?? 0) + (below?.height ?? 0) + 40,
+      { button: "right" }
+    );
+  };
+  const shown = await openContextMenu(app, emptySpace);
+
+  expect(shown.items).toStrictEqual([`Reopen Closed Tab (off) ${accelerator}`]);
+  // New tab's click came first, so a menu of its would be counted before.
+  expect(
+    await app.evaluate(
+      () =>
+        (Reflect.get(globalThis, "meruTestContextMenus") as unknown[]).length
+    )
+  ).toBe(1);
+
+  await tabs.nth(2).press("Delete");
+  await expect(tabs).toHaveCount(2);
+
+  const enabled = await openContextMenu(app, emptySpace);
+
+  expect(enabled.items).toStrictEqual([`Reopen Closed Tab ${accelerator}`]);
+  await chooseContextMenuItem(app, "Reopen Closed Tab");
+  await expect(tabs).toHaveCount(3);
 });
 
 /** Presses `keyCode` with `modifiers` in the page at `url`, as the system hands keys to it. */

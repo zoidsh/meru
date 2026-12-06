@@ -1088,3 +1088,69 @@ test("Left and Right in the wide pinned grid go between the two tiles of a row, 
   await slides.press("ArrowLeft");
   await expect(sheets).toBeFocused();
 });
+
+test("a pane's tab closed and reopened comes back as a plain tab directly below the box, selected, at its page", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  const nextWeek = new URL(NEXT_WEEK_PATH, standIn.calendarUrl).href;
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: CALENDAR_TITLE,
+          },
+          { id: "w", app: "calendar", url: nextWeek, title: CALENDAR_TITLE },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: DRIVE_TITLE },
+        ],
+        selectedTabId: "w",
+        splits: [{ root: row("c", "w", "d") }],
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+
+  await findPage(app, nextWeek);
+  await expect
+    .poll(() => sidebarOrder(shell))
+    .toMatchObject({ tabs: ["gmail", "c", "w", "d"], box: ["c", "w", "d"] });
+
+  await clickMenuItem(app, "tab.close");
+  await expect
+    .poll(() => sidebarOrder(shell))
+    .toMatchObject({ tabs: ["gmail", "c", "d"], box: ["c", "d"] });
+
+  await clickMenuItem(app, "tab.reopen");
+  await expect
+    .poll(async () => {
+      const order = await sidebarOrder(shell);
+
+      return { tabs: order.tabs.slice(0, 3), count: order.tabs.length };
+    })
+    .toStrictEqual({ tabs: ["gmail", "c", "d"], count: 4 });
+
+  const { tabs, box } = await sidebarOrder(shell);
+
+  expect(box).toStrictEqual(["c", "d"]);
+  await expect(
+    shell
+      .getByRole("tablist", { name: "Tabs" })
+      .getByRole("tab", { selected: true })
+  ).toHaveAttribute("data-tab-id", tabs[3] ?? "");
+  await expect.poll(() => drawnPanes(shell)).toStrictEqual([]);
+  await expect
+    .poll(() => shownPanes(app).then((panes) => panes.map(({ url }) => url)))
+    .toStrictEqual([nextWeek]);
+});

@@ -1,9 +1,12 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 
 import {
+  chooseContextMenuItem,
   clickMenuItem,
   expect,
+  findOverlayDocument,
   findPage,
+  openContextMenu,
   readMenuItem,
   readState,
   readViews,
@@ -11,6 +14,8 @@ import {
   writeSettings,
   writeState,
 } from "./lib/app.ts";
+import { KEYS, pressInPage } from "./lib/keys.ts";
+import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
 import {
   CALENDAR_TITLE,
   DRIVE_TITLE,
@@ -736,4 +741,101 @@ test("a middle click closes a tab that can close, focus staying where it was, an
     "aria-selected",
     "true"
   );
+});
+
+const reopenEnabled = async (app: ElectronApplication) => {
+  const { enabled } = await readMenuItem(app, "tab.reopen");
+
+  return enabled;
+};
+
+test("Reopen Closed Tab puts a closed tab back where it was, selected, at its page and saved, the lower of Close Tabs Below's first, closes New tab, and is off with nothing to reopen or Google apps leaving Meru", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeThreeTabs(userDataDir, standIn);
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+
+  await expect(tabs(shell)).toHaveCount(3);
+  await expect.poll(() => reopenEnabled(app)).toBe(false);
+
+  await tab(shell, DRIVE_TITLE).click();
+  const drive = await findPage(app, standIn.driveUrl);
+
+  await drive.evaluate(() => {
+    location.hash = "reopened";
+  });
+  await shell
+    .getByRole("button", { name: `Close ${DRIVE_TITLE}`, includeHidden: true })
+    .click();
+  await expect(tabs(shell)).toHaveText([STAND_IN_TITLE, CALENDAR_TITLE]);
+  await expect.poll(() => reopenEnabled(app)).toBe(true);
+
+  await pressInPage(app, standIn.calendarUrl, KEYS.reopenClosedTab);
+  await expect(tabs(shell)).toHaveText([
+    STAND_IN_TITLE,
+    CALENDAR_TITLE,
+    DRIVE_TITLE,
+  ]);
+  await expect(tab(shell, DRIVE_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await expect
+    .poll(async () => {
+      const { views } = await readViews(app);
+
+      return views.filter(({ visible }) => visible).map(({ url }) => url);
+    })
+    .toStrictEqual([`${standIn.driveUrl}#reopened`]);
+  await expect
+    .poll(async () => {
+      const profile = await readProfile(userDataDir);
+
+      return profile.tabs.map(({ app: id }) => id);
+    })
+    .toStrictEqual(["gmail", "calendar", "drive"]);
+  await expect.poll(() => reopenEnabled(app)).toBe(false);
+
+  await openContextMenu(app, () =>
+    tab(shell, STAND_IN_TITLE).click({ button: "right" })
+  );
+  await chooseContextMenuItem(app, "Close Tabs Below");
+  await expect(tabs(shell)).toHaveCount(0);
+  await clickMenuItem(app, "tab.reopen");
+  await expect(tabs(shell)).toHaveText([STAND_IN_TITLE, DRIVE_TITLE]);
+
+  // New tab covers the tab Reopen brings back, so it closes.
+  await pressInPage(app, standIn.driveUrl, KEYS.newTab);
+  const overlay = await findOverlayDocument(app);
+  const launcher = overlay.getByRole("dialog", { name: "New tab" });
+
+  await expect(launcher).toBeVisible();
+  await clickMenuItem(app, "tab.reopen");
+  await expect(launcher).toHaveCount(0);
+  await expect(tabs(shell)).toHaveText([
+    STAND_IN_TITLE,
+    CALENDAR_TITLE,
+    DRIVE_TITLE,
+  ]);
+  await expect(tab(shell, CALENDAR_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+
+  await tab(shell, CALENDAR_TITLE).press("Delete");
+  await expect(tabs(shell)).toHaveText([STAND_IN_TITLE, DRIVE_TITLE]);
+
+  const settings = await openSettings(app);
+
+  await expect.poll(() => reopenEnabled(app)).toBe(true);
+  await openSection(settings, "Tabs & Google Apps");
+  await switchNamed(settings, "Open Google apps in Meru").click();
+  await expect(
+    switchNamed(settings, "Open Google apps in Meru")
+  ).not.toBeChecked();
+  await expect.poll(() => reopenEnabled(app)).toBe(false);
 });

@@ -139,6 +139,7 @@ describe(readShortcuts, () => {
         ["Pin Tab", "None"],
         ["Open at Launch", "None"],
         ["Close Tab", "⇧ ⌘ W"],
+        ["Reopen Closed Tab", "⇧ ⌘ T"],
       ],
       [
         ["Select Profile 1 to 9", "⌃ ⌘ 1", "⌃ ⌘ 9"],
@@ -190,6 +191,7 @@ describe(readShortcuts, () => {
         ["Pin Tab", "None"],
         ["Open at Launch", "None"],
         ["Close Tab", "Ctrl Shift W"],
+        ["Reopen Closed Tab", "Ctrl Shift T"],
       ]);
       expect(
         ["Edit", "View", "Mail"].map((title) =>

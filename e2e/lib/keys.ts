@@ -80,6 +80,7 @@ export const KEYS = {
   moveToNewWindow: key("N", COMMAND_KEY, "shift"),
   moveToMainWindow: key("M", COMMAND_KEY, "shift"),
   closeTab: key("W", COMMAND_KEY, "shift"),
+  reopenClosedTab: key("T", COMMAND_KEY, "shift"),
   nextTab: key("Tab", "control"),
   zoomIn: key("=", COMMAND_KEY),
   zoomOut: key("-", COMMAND_KEY),

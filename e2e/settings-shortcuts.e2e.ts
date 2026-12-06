@@ -418,6 +418,64 @@ test("records a new key for Reload, which the menu, the title bar's tooltip and 
   await expect.poll(() => seenKeys(gmail)).toBeUndefined();
 });
 
+test("lists Reopen Closed Tab in the Tabs card, whose recorded key reopens a closed tab", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c", app: "calendar", url: standIn.calendarUrl, title: "" },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const page = await openShortcuts(app);
+  const reopen = row(card(page, "Tabs"), "Reopen Closed Tab");
+
+  await expectKeys(
+    reopen,
+    "Reopen Closed Tab",
+    {
+      mac: ["⇧⌘T", "Shift Command T"],
+      other: ["CtrlShiftT", "Control Shift T"],
+    },
+    true
+  );
+
+  const record = reopen.getByRole("button", { name: /^Reopen Closed Tab /u });
+
+  await record.click();
+  await expect(record).toHaveText("Type shortcut…");
+  await typeFreeKey(page);
+  await expect(record).toHaveAccessibleName(
+    `Reopen Closed Tab ${FREE_KEY.spoken}`
+  );
+  await expect
+    .poll(() => menuAccelerator(app, "tab.reopen"))
+    .toBe(FREE_KEY.accelerator);
+
+  const shell = await findPage(app, SHELL_URL);
+  const tabs = shell.getByRole("tablist", { name: "Tabs" }).getByRole("tab");
+
+  await expect(tabs).toHaveCount(2);
+  await tabs.nth(1).press("Delete");
+  await expect(tabs).toHaveCount(0);
+
+  await pressInPage(app, standIn.url, FREE_KEY.key);
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+});
+
 test("refuses a key another command holds, naming it, and changes nothing", async ({
   app,
 }) => {

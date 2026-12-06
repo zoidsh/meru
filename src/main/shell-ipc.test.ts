@@ -396,6 +396,11 @@ const setup = () => {
 
       return Promise.resolve();
     },
+    openSidebarMenu: (request) => {
+      calls.push(["openSidebarMenu", request]);
+
+      return Promise.resolve();
+    },
   };
 
   serveShellContract({

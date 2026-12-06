@@ -56,6 +56,7 @@ export const SHELL_CALL_NAMES = [
   "openTabMenu",
   "openOwnWindowMenu",
   "openProfileMenu",
+  "openSidebarMenu",
   ...SHELL_ENTITLEMENT_CALL_NAMES,
 ] as const;
 

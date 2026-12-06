@@ -92,6 +92,12 @@ export const MENU_LABELS = {
       comment:
         "Menu item, in the Tabs menu and a tab's context menu, that closes the tab",
     }),
+  reopenClosedTab: () =>
+    t({
+      message: "Reopen Closed Tab",
+      comment:
+        "Menu item, in the Tabs menu and the menu of the sidebar's empty space, that opens again the tab of the selected profile closed last, at its place in the sidebar",
+    }),
 };
 
 /**

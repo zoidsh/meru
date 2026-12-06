@@ -36,6 +36,7 @@ const contextOf = (): CommandContext => ({
   openAppOpen: false,
   savedSearchesOpen: false,
   sidebarShown: false,
+  canReopen: false,
   navigation: null,
   selectedTabAsleep: false,
   findable: false,
@@ -97,6 +98,24 @@ const submenuOf = (platform: Platform, can: () => boolean) =>
   template(platform, { ...contextOf(), can })
     .flatMap(submenu)
     .find((item) => item.submenu && String(item.label).startsWith("Do"));
+
+/** The last two items of the Tabs menu, the last as it reads. */
+const reopen = (platform: Platform, context: Partial<CommandContext>) => {
+  const tabs = submenu(
+    template(platform, { ...contextOf(), ...context }).find(
+      ({ label }) => label === "Tabs"
+    ) ?? {}
+  );
+  const item = tabs.at(-1);
+
+  return [
+    tabs.at(-2)?.id,
+    item?.id,
+    item?.label,
+    item?.accelerator,
+    item?.enabled,
+  ];
+};
 
 describe(buildMenuTemplate, () => {
   it.each(["darwin", "win32", "linux"] as const)(
@@ -496,6 +515,39 @@ describe(buildMenuTemplate, () => {
       ["tab.pin", "Unpin Tab", undefined],
       ["tab.openAtLaunch", "Open at Launch", undefined],
       ["tab.close", expect.any(String), expect.any(String)],
+      ["tab.reopen", "Reopen Closed Tab", "Command+Shift+T"],
+    ]);
+  });
+
+  it("ends the Tabs menu with Reopen Closed Tab right after Close Tab, in its group, keyed per platform and enabled as there is a tab to reopen", () => {
+    expect([
+      reopen("darwin", { canReopen: true }),
+      reopen("win32", { canReopen: false }),
+      reopen("linux", { canReopen: true, settingsFocused: true }),
+      reopen("linux", { canReopen: true, can: () => false }),
+    ]).toStrictEqual([
+      ["tab.close", "tab.reopen", "Reopen Closed Tab", "Command+Shift+T", true],
+      [
+        "tab.close",
+        "tab.reopen",
+        "Reopen Closed Tab",
+        "Control+Shift+T",
+        false,
+      ],
+      [
+        "tab.close",
+        "tab.reopen",
+        "Reopen Closed Tab",
+        "Control+Shift+T",
+        false,
+      ],
+      [
+        "tab.close",
+        "tab.reopen",
+        "Reopen Closed Tab (Pro)",
+        "Control+Shift+T",
+        false,
+      ],
     ]);
   });
 
@@ -606,10 +658,17 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
   let state = oneProfile;
   let reloads = 0;
   let inboxOpen = false;
+  let canReopen = false;
   const selected: string[] = [];
   const zoomed: string[] = [];
   const navigated: string[] = [];
+  const reopened: string[] = [];
   const actions = {
+    reopenClosedTab: (profileId: string) => {
+      reopened.push(profileId);
+
+      return Promise.resolve();
+    },
     navigateGmail: (profileId: string, hash: string) => {
       navigated.push(`${profileId} ${hash}`);
 
@@ -645,6 +704,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
       openAppOpen: false,
       savedSearchesOpen: false,
       sidebarShown: false,
+      canReopen,
       selectedTabAsleep: false,
       findable: false,
       canFindAgain: false,
@@ -666,6 +726,11 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
     selected,
     zoomed,
     navigated,
+    reopened,
+    setCanReopen: (next: boolean) => {
+      canReopen = next;
+      menu.refresh();
+    },
     setState: (next: State) => {
       state = next;
       menu.refresh();
@@ -893,5 +958,62 @@ describe(createApplicationMenu, () => {
       true,
     ]);
     expect(app.selected).toStrictEqual(["c1"]);
+  });
+
+  it("reopens one tab of the selected profile for a held Shift+Cmd+T, and none with nothing to reopen, setting the menu again as that changes", async () => {
+    const app = setup();
+    const press = (isAutoRepeat: boolean) =>
+      app.menu.handleKey({
+        type: "keyDown",
+        key: "t",
+        code: "KeyT",
+        control: false,
+        shift: true,
+        alt: false,
+        meta: true,
+        isAutoRepeat,
+      });
+    const shown = () => viewItem(app.set.at(-1) ?? [], "tab.reopen")?.enabled;
+
+    const before = [press(false), shown()];
+
+    app.setCanReopen(true);
+    const after = [press(false), press(true), press(true), shown()];
+
+    await Promise.resolve();
+
+    expect([before, after, app.reopened]).toStrictEqual([
+      [false, false],
+      [true, true, true, true],
+      ["a"],
+    ]);
+  });
+
+  it("gives the sidebar's empty-space menu Reopen Closed Tab alone, as the Tabs menu has it, which runs the command", async () => {
+    const app = setup();
+    const disabled = app.menu.sidebarItems();
+
+    app.setCanReopen(true);
+
+    const [item] = app.menu.sidebarItems();
+
+    if (!item || "type" in item) {
+      throw new Error("No item");
+    }
+
+    item.click?.();
+    await Promise.resolve();
+
+    expect([
+      disabled.map((each) =>
+        "type" in each ? each : [each.label, each.enabled]
+      ),
+      [item.label, item.enabled, item.accelerator],
+      app.reopened,
+    ]).toStrictEqual([
+      [["Reopen Closed Tab", false]],
+      ["Reopen Closed Tab", true, "Command+Shift+T"],
+      ["a"],
+    ]);
   });
 });

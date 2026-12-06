@@ -24,6 +24,14 @@ describe(googleAppsUsing, () => {
     ]);
   });
 
+  it("finds no app using Reopen Closed Tab's keys, Shift+Cmd+T and Ctrl+Shift+T", () => {
+    expect([
+      googleAppsUsing("Shift+Command+T", "darwin"),
+      googleAppsUsing("Control+Shift+T", "win32"),
+      googleAppsUsing("Control+Shift+T", "linux"),
+    ]).toStrictEqual([[], [], []]);
+  });
+
   it("counts a chord's first key, a range's every key and each platform's column", () => {
     expect([
       // Docs' "holding Ctrl + Alt, press n then h".

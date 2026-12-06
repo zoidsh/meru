@@ -938,6 +938,8 @@ const start = async () => {
       );
     },
     keymap,
+    closedTabs,
+    settings,
   });
 
   const updateCard = wireUpdateCard({

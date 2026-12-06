@@ -266,6 +266,7 @@ export const wireShellContract = ({
         focus,
         runCommand: menu.runCommand,
         doNotDisturbItems: menu.doNotDisturbItems,
+        sidebarItems: menu.sidebarItems,
         log,
       }),
       ...launchHandlers,

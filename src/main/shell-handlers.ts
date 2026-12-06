@@ -118,6 +118,8 @@ export interface ShellHandlersDeps {
   runCommand: (id: string) => void;
   /** The Do Not Disturb menu as the application menu has it now. */
   doNotDisturbItems: () => ContextMenuItem[];
+  /** The sidebar's empty-space menu, Reopen Closed Tab as the Tabs menu has it now. */
+  sidebarItems: () => ContextMenuItem[];
   log: Log;
 }
 
@@ -395,6 +397,7 @@ export const createShellHandlers = ({
   focus,
   runCommand,
   doNotDisturbItems,
+  sidebarItems,
   log,
 }: ShellHandlersDeps): Omit<ShellHandlers, keyof LaunchHandlers> => {
   const inset = () =>
@@ -722,6 +725,15 @@ export const createShellHandlers = ({
     },
     openProfileMenu: (request) => {
       profileMenu.open(request);
+
+      return Promise.resolve();
+    },
+    openSidebarMenu: (point) => {
+      if (menuPointInside(point, window.getContentAreaSize())) {
+        window.showContextMenu(sidebarItems(), point);
+      } else {
+        log("sidebar-menu-refused", { x: point.x, y: point.y });
+      }
 
       return Promise.resolve();
     },

@@ -44,6 +44,7 @@ const LISTING: CommandContext = {
   openAppOpen: false,
   savedSearchesOpen: false,
   sidebarShown: false,
+  canReopen: false,
   ...NO_PAGE,
 };
 

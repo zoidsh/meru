@@ -86,7 +86,14 @@ const setup = (initial: State = twoProfiles) => {
   let canUpdate = true;
   let updateChecks = 0;
   const helped: string[] = [];
+  let canReopen = false;
+  const reopened: string[] = [];
   const actions: CommandActions = {
+    reopenClosedTab: (profileId) => {
+      reopened.push(profileId);
+
+      return Promise.resolve();
+    },
     openInBrowser: (url) => {
       helped.push(url);
     },
@@ -188,6 +195,7 @@ const setup = (initial: State = twoProfiles) => {
       openAppOpen,
       savedSearchesOpen,
       sidebarShown,
+      canReopen,
     };
 
     return settingsFocused
@@ -241,6 +249,10 @@ const setup = (initial: State = twoProfiles) => {
     settingsOpened: () => settingsOpened,
     updateChecks: () => updateChecks,
     helped,
+    reopened,
+    setCanReopen: (next: boolean) => {
+      canReopen = next;
+    },
     setCanUpdate: (next: boolean) => {
       canUpdate = next;
     },
@@ -423,6 +435,55 @@ describe("the command registry", () => {
     await app.run("tab.close");
 
     expect(app.profiles.get().profiles[0]?.tabs).toStrictEqual([gmailTab()]);
+  });
+
+  it("reopens a closed tab of the selected profile on Shift+Cmd+T or Ctrl+Shift+T, once for a held key, only while there is one to reopen", async () => {
+    const app = setup();
+    const offered = [app.isAvailable("tab.reopen")];
+
+    app.setCanReopen(true);
+    offered.push(app.isAvailable("tab.reopen"));
+    await app.run("tab.reopen");
+
+    expect([
+      offered,
+      app.reopened,
+      keysOf("tab.reopen"),
+      commandOf("tab.reopen").once,
+    ]).toStrictEqual([
+      [false, true],
+      ["a"],
+      ["⇧⌘T", "Ctrl+Shift+T", "Ctrl+Shift+T"],
+      true,
+    ]);
+  });
+
+  it("reopens into the main window's selected profile from a tab's own window, but never while Settings has focus or without Meru Pro", async () => {
+    const app = setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+
+    app.setCanReopen(true);
+    await app.profiles.moveToOwnWindow(calendar);
+    await app.profiles.select("b");
+    app.setOwnWindow(calendar);
+
+    const fromWindow = app.isAvailable("tab.reopen");
+
+    await app.run("tab.reopen");
+    app.setOwnWindow(undefined);
+    app.setSettingsFocused(true);
+
+    const fromSettings = app.isAvailable("tab.reopen");
+
+    app.setSettingsFocused(false);
+    app.refuse("workspaceApps");
+
+    expect([
+      fromWindow,
+      app.reopened,
+      fromSettings,
+      app.isAvailable("tab.reopen"),
+    ]).toStrictEqual([true, ["b"], false, false]);
   });
 
   it("moves the selected tab to a window of its own, never a pinned one, and back from that window, selected", async () => {

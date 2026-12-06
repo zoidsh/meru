@@ -393,6 +393,14 @@ export const SHELL_CALLS = {
     request: z.object({ profileId, x: coordinate, y: coordinate }),
     response: z.undefined(),
   },
+  /**
+   * Pops up the menu of the sidebar's empty space, Reopen Closed Tab alone,
+   * at a point of the content area, which main refuses outside it.
+   */
+  openSidebarMenu: {
+    request: z.object({ x: coordinate, y: coordinate }),
+    response: z.undefined(),
+  },
   ...pick(ENTITLEMENT_CALLS, SHELL_ENTITLEMENT_CALL_NAMES),
 } as const satisfies Record<
   ShellCallName,

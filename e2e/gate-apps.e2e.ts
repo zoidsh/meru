@@ -198,6 +198,7 @@ const PRO_ITEMS = [
   ["tab.pin", "Unpin Tab"],
   ["tab.openAtLaunch", "Open at Launch"],
   ["tab.close", "Close Tab"],
+  ["tab.reopen", "Reopen Closed Tab"],
 ] as const;
 
 const menuItems = (app: ElectronApplication) =>

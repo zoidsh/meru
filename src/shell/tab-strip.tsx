@@ -32,7 +32,12 @@ import { AppIcon } from "#shared/app-icon.tsx";
 import { Button, buttonVariants } from "#ui/button.tsx";
 import { ScrollArea } from "#ui/scroll-area.tsx";
 
-import { isKeyMadeMenu, isMenuKey, wholePoint } from "./context-menu.ts";
+import {
+  isKeyMadeMenu,
+  isMenuKey,
+  onEmptySpace,
+  wholePoint,
+} from "./context-menu.ts";
 import { keepFocus } from "./keep-focus.ts";
 import { keepInView } from "./keep-in-view.ts";
 import { OpenAppSidebarButton } from "./open-app.tsx";
@@ -1241,6 +1246,21 @@ export const Sidebar = ({
       value={tabs.selectedTabId}
       onValueChange={(tabId: string) => {
         shellCalls().selectTab({ profileId, tabId });
+      }}
+      onContextMenu={(event: MouseEvent<HTMLElement>) => {
+        if (
+          onEmptySpace({
+            button: event.button,
+            defaultPrevented: event.defaultPrevented,
+            // A pointer's target is an element, an HTML or an SVG one.
+            target: event.target as HTMLElement,
+          })
+        ) {
+          event.preventDefault();
+          shellCalls().openSidebarMenu(
+            wholePoint(event.clientX, event.clientY)
+          );
+        }
       }}
       style={{ width, paddingInline: padding }}
       className="group/sidebar flex min-h-0 shrink-0 flex-col py-3"

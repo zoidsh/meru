@@ -1269,6 +1269,65 @@ test("on macOS closing the main window hides it, the tab's own window still clos
   await expect.poll(() => ownWindowCount(app)).toBe(0);
 });
 
+test("a tab closed with its own window reopens in the main window, and Reopen's key in an own window reopens there too, showing the main window", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, shell } = await launch(launchApp, userDataDir, standIn);
+
+  await clickMenuItem(app, "tab.moveToNewWindow");
+  await expect.poll(() => ownWindowPage(app)).toBe(standIn.calendarUrl);
+  await findTitlebar(app);
+  // macOS's Command+W is the Close role, which calls this close().
+  await closeWindow(app, "own");
+  await expect.poll(() => ownWindowCount(app)).toBe(0);
+  await expect(tab(shell, CALENDAR_TITLE)).toHaveCount(0);
+
+  await clickMenuItem(app, "tab.reopen");
+  await expect(tab(shell, CALENDAR_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  expect(await ownWindowCount(app)).toBe(0);
+  await expect
+    .poll(async () => {
+      const { profiles } = await readState<{
+        profiles: { tabs: (StoredTab & { app: string })[] }[];
+      }>(userDataDir);
+
+      return profiles[0]?.tabs.map(({ app: id, ownWindow }) => ({
+        id,
+        ownWindow,
+      }));
+    })
+    .toStrictEqual([
+      { id: "gmail", ownWindow: undefined },
+      { id: "calendar", ownWindow: undefined },
+      { id: "drive", ownWindow: undefined },
+    ]);
+
+  await clickMenuItem(app, "tab.moveToNewWindow");
+  await expect.poll(() => ownWindowPage(app)).toBe(standIn.calendarUrl);
+  await findTitlebar(app);
+  await tab(shell, DRIVE_TITLE).press("Delete");
+  await expect(tab(shell, DRIVE_TITLE)).toHaveCount(0);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().startsWith("meru-app:"))
+      ?.hide();
+  });
+  await expect.poll(() => mainWindowVisible(app)).toBeFalsy();
+
+  await press(app, standIn.calendarUrl, KEYS.reopenClosedTab);
+  await expect.poll(() => mainWindowVisible(app)).toBeTruthy();
+  await expect(tab(shell, DRIVE_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  expect(await ownWindowPage(app)).toBe(standIn.calendarUrl);
+});
+
 test("a page that crashed in its own window says so there, and reloads on the control", async ({
   launchApp,
   userDataDir,

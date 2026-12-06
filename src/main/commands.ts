@@ -93,6 +93,11 @@ export interface CommandContext {
   /** Whether the sidebar shows. */
   sidebarShown: boolean;
   /**
+   * Whether the selected profile has a closed tab that can open now, which
+   * reading drops the newer ones that cannot.
+   */
+  canReopen: boolean;
+  /**
    * The page of the tab whose own window has focus, else the front tab's,
    * or `null` with none.
    */
@@ -130,6 +135,11 @@ export interface CommandActions {
   selectTab: (key: TabKey) => Promise<unknown>;
   sleepTab: (key: TabKey) => void;
   closeTab: (key: TabKey) => Promise<unknown>;
+  /**
+   * Brings back the profile's newest closed tab that can open, in the main
+   * window, which comes forward.
+   */
+  reopenClosedTab: (profileId: string) => Promise<unknown>;
   setTabPinned: (key: TabKey, pinned: boolean) => Promise<unknown>;
   setTabOpenAtLaunch: (key: TabKey, on: boolean) => Promise<unknown>;
   /** Selects the profile, waking it if it sleeps. */
@@ -844,6 +854,23 @@ export const COMMANDS: readonly Command[] = [
     },
     once: true,
     run: (context, { closeTab }) => closeTab(actingTab(context)),
+  },
+  {
+    id: "tab.reopen",
+    capability: "workspaceApps",
+    title: () => MENU_LABELS.reopenClosedTab(),
+    shortcut: {
+      darwin: "Command+Shift+T",
+      win32: "Control+Shift+T",
+      linux: "Control+Shift+T",
+    },
+    // From any of Meru's windows but Settings, always into the main one.
+    inOwnWindow: true,
+    isAvailable: ({ settingsFocused, canReopen }) =>
+      !settingsFocused && canReopen,
+    once: true,
+    run: ({ state }, { reopenClosedTab }) =>
+      reopenClosedTab(state.selectedProfileId),
   },
   {
     id: "tab.sleep",

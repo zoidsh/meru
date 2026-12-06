@@ -304,6 +304,9 @@ const setup = ({
     doNotDisturbItems: () => [
       { label: "For 5 Minutes", enabled: true, click: () => {} },
     ],
+    sidebarItems: () => [
+      { label: "Reopen Closed Tab", enabled: false, click: () => {} },
+    ],
     log,
   });
 
@@ -1141,6 +1144,27 @@ describe("the sidebar's toggles", () => {
     expect([shell.ran, shell.calls]).toStrictEqual([
       ["sidebar.toggle"],
       [["toggleWidth"]],
+    ]);
+  });
+});
+
+describe("the sidebar's empty-space menu", () => {
+  it("pops up the application menu's item at the point asked for, disabled as it is, refusing one outside the content area", async () => {
+    const shell = setup();
+
+    await shell.handlers.openSidebarMenu({ x: 40, y: 600 });
+    await shell.handlers.openSidebarMenu({ x: 40, y: 5000 });
+
+    expect([
+      shell.menus.map((items) =>
+        items.map(({ label, enabled }) => [label, enabled])
+      ),
+      shell.menuPoints,
+      shell.logged,
+    ]).toStrictEqual([
+      [[["Reopen Closed Tab", false]]],
+      [{ x: 40, y: 600 }],
+      ["sidebar-menu-refused x=40 y=5000"],
     ]);
   });
 });
