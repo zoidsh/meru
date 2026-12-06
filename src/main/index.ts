@@ -752,7 +752,6 @@ const start = async () => {
     selectTab: views.select,
     selectProfile: profiles.select,
     closeInbox: () => {
-      inbox.setOpen(false);
       closeCovering(overlays, downloads);
     },
     revealMainWindow: () => {
