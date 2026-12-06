@@ -685,6 +685,10 @@ test("the tab's own window coming forward gives the keys to its find bar while t
 
   await press(app, standIn.calendarUrl, KEYS.moveToNewWindow);
   await expect.poll(() => ownWindowPage(app)).toBe(calendar.url());
+  // Find goes to the window whose page last gained focus, as a key typed
+  // there reaches it only after; one sent into the page before its focus
+  // arrives opens the main window's bar.
+  await expect.poll(calendarHasFocus).toBeTruthy();
   await press(app, standIn.calendarUrl, KEYS.find);
 
   const document = await findWindowFind(app);
