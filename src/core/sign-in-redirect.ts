@@ -49,7 +49,11 @@ export const signInTarget = (
   return signInUrl(app, signInOrigin);
 };
 
-/** Whether a redirect may be guarded, given the times earlier ones were. */
+/**
+ * Whether a redirect may be guarded, given the times earlier ones were. A
+ * time after `now`, left by a clock set back, is not counted, or it would
+ * hold the guard off until the clock caught up.
+ */
 export const allowsGuard = (times: readonly number[], now: number) =>
-  times.filter((time) => now - time < SIGN_IN_REDIRECT_WINDOW_MS).length <
-  SIGN_IN_REDIRECT_LIMIT;
+  times.filter((time) => time <= now && now - time < SIGN_IN_REDIRECT_WINDOW_MS)
+    .length < SIGN_IN_REDIRECT_LIMIT;

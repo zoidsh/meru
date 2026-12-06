@@ -107,4 +107,10 @@ describe(allowsGuard, () => {
     expect(allowsGuard([0, 10_000, 20_000], 59_999)).toBeFalsy();
     expect(allowsGuard([0, 10_000, 20_000], 60_001)).toBeTruthy();
   });
+
+  it("counts no time after now, as a clock set back leaves", () => {
+    expect(allowsGuard([100_000, 110_000, 120_000], 50_000)).toBeTruthy();
+    expect(allowsGuard([40_000, 45_000, 120_000], 50_000)).toBeTruthy();
+    expect(allowsGuard([40_000, 45_000, 48_000], 50_000)).toBeFalsy();
+  });
 });
