@@ -92,6 +92,10 @@ const fakeDisk = () => {
   const renameFails: string[] = [];
   const writeFails: string[] = [];
   const renames: string[] = [];
+  const folderPaths = new Set<string>();
+  const unreadable = new Set<string>();
+  /** The code `stat` fails with at a path, as under a folder it may not search. */
+  const statFails = new Map<string, string>();
 
   const fileSystem: FileSystem = {
     readFile: (file) => {
@@ -147,9 +151,57 @@ const fakeDisk = () => {
 
       return Promise.resolve();
     },
+    stat: (file) => {
+      const code = statFails.get(file);
+
+      if (code) {
+        return Promise.reject(failure(code, `stat '${file}'`));
+      }
+
+      if (folderPaths.has(file)) {
+        return Promise.resolve({ size: 64, isFile: false });
+      }
+
+      const text = files.get(file);
+
+      return text === undefined
+        ? Promise.reject(failure("ENOENT", `stat '${file}'`))
+        : Promise.resolve({
+            size: Buffer.byteLength(text),
+            isFile: true,
+          });
+    },
+    access: (file) =>
+      unreadable.has(file)
+        ? Promise.reject(failure("EACCES", `access '${file}'`))
+        : Promise.resolve(),
+    createEmpty: (file) => {
+      if (files.has(file) || folderPaths.has(file)) {
+        return Promise.reject(failure("EEXIST", `open '${file}'`));
+      }
+
+      const code = writeFails.shift();
+
+      if (code) {
+        return Promise.reject(failure(code, `open '${file}'`));
+      }
+
+      files.set(file, "");
+
+      return Promise.resolve();
+    },
   };
 
-  return { files, renameFails, writeFails, renames, fileSystem };
+  return {
+    files,
+    renameFails,
+    writeFails,
+    renames,
+    folderPaths,
+    unreadable,
+    statFails,
+    fileSystem,
+  };
 };
 
 /** Whether the promise is still pending once what is due now has run. */
@@ -294,6 +346,76 @@ describe(createTextFile, () => {
     expect(disk.files).toStrictEqual(new Map([[STORE, "second"]]));
   });
 
+  it("tells a missing file, a file and its size in bytes, never reading its text", async () => {
+    const disk = fakeDisk();
+    const file = createTextFile(STORE, disk.fileSystem);
+
+    await expect(file.status()).resolves.toStrictEqual({ kind: "missing" });
+
+    disk.files.set(STORE, "ü{}");
+
+    await expect(file.status()).resolves.toStrictEqual({
+      kind: "file",
+      size: 4,
+    });
+  });
+
+  it("tells a folder in the file's place, a file it may not read and a parent it may not search as unreadable", async () => {
+    const disk = fakeDisk();
+    const file = createTextFile(STORE, disk.fileSystem);
+
+    disk.folderPaths.add(STORE);
+
+    await expect(file.status()).resolves.toStrictEqual({
+      kind: "unreadable",
+    });
+
+    disk.folderPaths.clear();
+    disk.files.set(STORE, "a {}");
+    disk.unreadable.add(STORE);
+
+    await expect(file.status()).resolves.toStrictEqual({
+      kind: "unreadable",
+    });
+
+    disk.statFails.set(STORE, "EACCES");
+
+    await expect(file.status()).resolves.toStrictEqual({
+      kind: "unreadable",
+    });
+  });
+
+  it("creates an empty file where there is none, and never writes over one", async () => {
+    const disk = fakeDisk();
+    const file = createTextFile(STORE, disk.fileSystem);
+
+    await file.createIfMissing();
+
+    expect(disk.files).toStrictEqual(new Map([[STORE, ""]]));
+
+    disk.files.set(STORE, "a { color: red }");
+    await file.createIfMissing();
+
+    expect(disk.files).toStrictEqual(new Map([[STORE, "a { color: red }"]]));
+  });
+
+  it("leaves a folder in the file's place as it is, and fails when the file cannot be created", async () => {
+    const disk = fakeDisk();
+    const file = createTextFile(STORE, disk.fileSystem);
+
+    disk.folderPaths.add(STORE);
+
+    await expect(file.createIfMissing()).resolves.toBeUndefined();
+
+    disk.folderPaths.clear();
+    disk.writeFails.push("EACCES");
+
+    await expect(file.createIfMissing()).rejects.toMatchObject({
+      code: "EACCES",
+    });
+    expect(disk.files).toStrictEqual(new Map());
+  });
+
   it("reads nothing for a missing file", async () => {
     await expect(
       createTextFile(STORE, fakeDisk().fileSystem).read()
@@ -324,6 +446,24 @@ describe("createTextFile on the disk", () => {
     await file.write("one");
     expect(file.readSync()).toBe("one");
     expect(() => createTextFile(made).readSync()).toThrow(/EISDIR/u);
+  });
+
+  it("creates the file empty, keeps one already there, and tells its size and a folder", async () => {
+    const made = await folder();
+    const file = createTextFile(path.join(made, "user.css"));
+
+    await expect(file.status()).resolves.toStrictEqual({ kind: "missing" });
+    await file.createIfMissing();
+    await expect(file.status()).resolves.toStrictEqual({
+      kind: "file",
+      size: 0,
+    });
+    await file.write("a {}");
+    await file.createIfMissing();
+    await expect(file.read()).resolves.toBe("a {}");
+    await expect(createTextFile(made).status()).resolves.toStrictEqual({
+      kind: "unreadable",
+    });
   });
 
   it("removes nothing, and fails nothing, when there is nothing to remove", async () => {

@@ -1,5 +1,13 @@
-import { readFileSync } from "node:fs";
-import { open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { constants, readFileSync } from "node:fs";
+import {
+  access,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 
 import { Mutex, noop, retry } from "es-toolkit";
 
@@ -19,7 +27,16 @@ export interface TextFile {
   write: (contents: string) => Promise<void>;
   /** Renames the file to `newPath`, keeping it. */
   moveTo: (newPath: string) => Promise<void>;
+  /** Whether the file is there and can be read, and its size; never its text. */
+  status: () => Promise<FileStatus>;
+  /** An empty file where there is none; one already there stays as it is. */
+  createIfMissing: () => Promise<void>;
 }
+
+export type FileStatus =
+  | { kind: "missing" }
+  | { kind: "file"; size: number }
+  | { kind: "unreadable" };
 
 /** The calls a `TextFile` makes, taken as an argument so tests can fake them. */
 export interface FileSystem {
@@ -30,6 +47,12 @@ export interface FileSystem {
   rename: (from: string, to: string) => Promise<void>;
   /** Resolves when there was nothing to remove. */
   remove: (path: string) => Promise<void>;
+  /** Rejects with `ENOENT` when nothing is at the path. */
+  stat: (path: string) => Promise<{ size: number; isFile: boolean }>;
+  /** Rejects when the file cannot be read. */
+  access: (path: string) => Promise<void>;
+  /** Rejects with `EEXIST` when something is already at the path. */
+  createEmpty: (path: string) => Promise<void>;
 }
 
 export const nodeFileSystem: FileSystem = {
@@ -39,6 +62,13 @@ export const nodeFileSystem: FileSystem = {
     writeFile(path, contents, { encoding: "utf-8", flush: true }),
   rename,
   remove: (path) => rm(path, { force: true }),
+  stat: async (path) => {
+    const found = await stat(path);
+
+    return { size: found.size, isFile: found.isFile() };
+  },
+  access: (path) => access(path, constants.R_OK),
+  createEmpty: (path) => writeFile(path, "", { flag: "wx" }),
 };
 
 const codeOf = (error: unknown) =>
@@ -113,6 +143,36 @@ export const createTextFile = (
       }
     },
     moveTo: (newPath) => fileSystem.rename(path, newPath),
+    status: async () => {
+      let found: { size: number; isFile: boolean };
+
+      try {
+        found = await fileSystem.stat(path);
+      } catch (error) {
+        return isMissing(error) ? { kind: "missing" } : { kind: "unreadable" };
+      }
+
+      if (!found.isFile) {
+        return { kind: "unreadable" };
+      }
+
+      try {
+        await fileSystem.access(path);
+      } catch {
+        return { kind: "unreadable" };
+      }
+
+      return { kind: "file", size: found.size };
+    },
+    createIfMissing: async () => {
+      try {
+        await fileSystem.createEmpty(path);
+      } catch (error) {
+        if (codeOf(error) !== "EEXIST") {
+          throw error;
+        }
+      }
+    },
   };
 };
 

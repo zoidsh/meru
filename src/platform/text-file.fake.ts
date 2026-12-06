@@ -28,4 +28,20 @@ export const fakeTextFile = (
 
     return Promise.resolve();
   },
+  status: () => {
+    const text = files.get(path);
+
+    return Promise.resolve(
+      text === undefined
+        ? { kind: "missing" }
+        : { kind: "file", size: Buffer.byteLength(text) }
+    );
+  },
+  createIfMissing: () => {
+    if (!files.has(path)) {
+      files.set(path, "");
+    }
+
+    return Promise.resolve();
+  },
 });

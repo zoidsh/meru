@@ -22,6 +22,7 @@ import {
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 
+import { revealInFinder } from "./path-opener.ts";
 import type { AppWindow } from "./window.ts";
 
 const run = promisify(execFile);
@@ -304,9 +305,9 @@ const sharedFiles = (folder: string) => ({
   quarantine,
 });
 
-const revealInFinder = async (file: string, log: Log) => {
+const reveal = async (file: string, log: Log) => {
   try {
-    await run("/usr/bin/open", ["-R", file]);
+    await revealInFinder(file);
   } catch (error) {
     log("download-reveal-failed", { code: scrub.code(error) });
   }
@@ -349,9 +350,7 @@ export const createDownloadFiles = (log: Log): DownloadFiles => ({
   },
   showInFolder: (file) => {
     if (process.platform === "darwin") {
-      // showItemInFolder leaves Finder behind when chosen from a notification,
-      // while Meru is not the frontmost app.
-      void revealInFinder(file, log);
+      void reveal(file, log);
 
       return;
     }

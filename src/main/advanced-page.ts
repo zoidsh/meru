@@ -18,7 +18,7 @@ export interface AdvancedPageDeps {
   hardwareAccelerationAtLaunch: boolean;
   settingsFile: Pick<TextFile, "path" | "read">;
   settings: Pick<SettingsStore, "saveAsIs">;
-  opener: PathOpener;
+  opener: Pick<PathOpener, "open">;
   profiles: Pick<Profiles, "locked"> & { get: () => State };
   /** Delete browsing data's own path, which reloads the profile's pages. */
   deleteBrowsingData: (
