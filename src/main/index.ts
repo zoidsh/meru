@@ -108,8 +108,14 @@ import { wireUnreadCount } from "./wiring/unread-count.ts";
 import { wireUpdateCard } from "./wiring/update-card.ts";
 import { wireUpdates } from "./wiring/updates.ts";
 
-const { apps, signInOrigins, keepAliveUrl, keepAliveTiming, contextMenus } =
-  testBuildSetup();
+const {
+  apps,
+  signInOrigins,
+  landingOrigins,
+  keepAliveUrl,
+  keepAliveTiming,
+  contextMenus,
+} = testBuildSetup();
 
 /** v3's account id, so a profile id is the account id v3 would have made. */
 const newId = () => crypto.randomUUID();
@@ -619,6 +625,7 @@ const start = async () => {
     tabApps,
     appOpening,
     signInOrigins,
+    landingOrigins,
     background,
     systemBrowser: linkOpener,
     network,

@@ -14,6 +14,11 @@ import { FOCUS_RING, paneHandles, paneTabs } from "#core/pane-tree.ts";
 import type { PaneDirection, PaneHandle, PaneTree } from "#core/pane-tree.ts";
 import type { Platform } from "#core/platform.ts";
 import {
+  SIGN_IN_REDIRECT_LIMIT,
+  allowsGuard,
+  signInTarget,
+} from "#core/sign-in-redirect.ts";
+import {
   inOwnWindow,
   hasNoPages,
   knownTabs,
@@ -70,6 +75,8 @@ export interface TabViewsDeps {
   appOpening: (profileId: string) => AppOpening;
   /** Google's sign-in, or the suite's stand-in for it. */
   signInOrigins: readonly string[];
+  /** Google's marketing sites, or the suite's stand-in for them. */
+  landingOrigins: readonly string[];
   background: boolean;
   /** Where a page's links leave Meru, asking first where it should. */
   systemBrowser: SystemBrowser;
@@ -204,6 +211,7 @@ export const createTabViews = ({
   tabApps,
   appOpening,
   signInOrigins,
+  landingOrigins,
   background,
   systemBrowser,
   network,
@@ -669,6 +677,47 @@ export const createTabViews = ({
     log,
   });
 
+  /**
+   * Sends a redirect of the tab's page to Google's marketing sites, as a
+   * signed-out session gets, to sign-in instead, until three in a minute
+   * show sign-in sending it back.
+   */
+  const signInRedirect = (key: string, app: App | undefined) => {
+    const guarded: number[] = [];
+
+    return (url: string) => {
+      const [signInOrigin] = signInOrigins;
+      const target =
+        app && signInOrigin !== undefined
+          ? signInTarget(url, { landingOrigins, signInOrigin, app })
+          : undefined;
+
+      if (target === undefined) {
+        return;
+      }
+
+      const now = Date.now();
+
+      if (!allowsGuard(guarded, now)) {
+        log("sign-in-redirect-loop", { tab: scrub.tab(key) });
+
+        return;
+      }
+
+      guarded.push(now);
+
+      // The newest are all the limit reads, as each is newer than the last.
+      if (guarded.length > SIGN_IN_REDIRECT_LIMIT) {
+        guarded.shift();
+      }
+
+      asked.set(key, target);
+      log("sign-in-redirect", { tab: scrub.tab(key), host: scrub.host(url) });
+
+      return target;
+    };
+  };
+
   const create = (key: string, tabKeyed: TabKey) => {
     const partition = profilePartition(tabKeyed.profileId);
 
@@ -680,6 +729,7 @@ export const createTabViews = ({
     const view = window.addContentView({
       partition,
       muted: findApp(apps, app)?.pageMuted === true,
+      onMainFrameRedirect: signInRedirect(key, findApp(apps, app)),
       backgroundThrottling: false,
       ...(preload !== undefined && {
         preload,

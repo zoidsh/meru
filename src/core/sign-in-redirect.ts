@@ -1,0 +1,55 @@
+import type { App } from "./apps.ts";
+
+/**
+ * Google's marketing sites, which it redirects a signed-out session's app
+ * page to, where there is no way to sign in.
+ */
+export const LANDING_ORIGINS: readonly string[] = [
+  "https://www.google.com",
+  "https://workspace.google.com",
+];
+
+/** Redirects guarded within the window before one is let through as a loop. */
+export const SIGN_IN_REDIRECT_LIMIT = 3;
+
+export const SIGN_IN_REDIRECT_WINDOW_MS = 60_000;
+
+/** Where Google sets a sign-in's cookie for its own origin, `SetSID`. */
+const ACCOUNTS = { origin: "https://www.google.com", path: "/accounts/" };
+
+/**
+ * Google's sign-in for a tab of `app`: Gmail's as v3 had it, any other
+ * app's coming back to the app's home once signed in.
+ */
+export const signInUrl = (app: App, signInOrigin: string) =>
+  app.id === "gmail"
+    ? `${signInOrigin}/ServiceLogin?service=mail`
+    : `${signInOrigin}/ServiceLogin?continue=${encodeURIComponent(app.home)}`;
+
+/** Where a tab's redirect to `url` goes instead, if it is to a landing page. */
+export const signInTarget = (
+  url: string,
+  {
+    landingOrigins,
+    signInOrigin,
+    app,
+  }: { landingOrigins: readonly string[]; signInOrigin: string; app: App }
+) => {
+  const parsed = URL.parse(url);
+
+  if (
+    !parsed ||
+    !landingOrigins.includes(parsed.origin) ||
+    (parsed.origin === ACCOUNTS.origin &&
+      parsed.pathname.startsWith(ACCOUNTS.path))
+  ) {
+    return;
+  }
+
+  return signInUrl(app, signInOrigin);
+};
+
+/** Whether a redirect may be guarded, given the times earlier ones were. */
+export const allowsGuard = (times: readonly number[], now: number) =>
+  times.filter((time) => now - time < SIGN_IN_REDIRECT_WINDOW_MS).length <
+  SIGN_IN_REDIRECT_LIMIT;

@@ -80,6 +80,8 @@ describe("the scrubbers", () => {
     ["mail.google.com", true],
     ["calendar.google.com", true],
     ["accounts.google.com", true],
+    ["www.google.com", true],
+    ["workspace.google.com", true],
     ["api.github.com", true],
     ["meru.so", true],
     ["127.0.0.1", true],

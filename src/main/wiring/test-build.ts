@@ -11,6 +11,7 @@ import type { KeepAliveTiming } from "#core/keep-alive.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
 import { SENDER_ICON_SERVICE } from "#core/sender-icons.ts";
+import { LANDING_ORIGINS } from "#core/sign-in-redirect.ts";
 import { SIGN_IN_ORIGINS } from "#core/window-open.ts";
 import { capturedRelaunch } from "#platform/app.ts";
 import type { AppLifecycle } from "#platform/app.ts";
@@ -109,12 +110,14 @@ import {
 } from "../test-hooks.ts";
 
 /**
- * A JSON object of app ids and the stand-in URL each loads in its place, and
- * under `signIn` the stand-in for sign-in's origin.
+ * A JSON object of app ids and the stand-in URL each loads in its place,
+ * under `signIn` the stand-in for sign-in's origin, and under `landing` the
+ * stand-in for Google's marketing sites.
  */
 const readStandIns = (json: string | undefined) => {
   const urls: Partial<Record<AppId, string>> = {};
   let signIn: string | undefined;
+  let landing: string | undefined;
 
   for (const [id, url] of Object.entries(
     JSON.parse(json ?? "{}") as Record<string, unknown>
@@ -127,15 +130,17 @@ const readStandIns = (json: string | undefined) => {
       urls[id] = url;
     } else if (id === "signIn") {
       signIn = new URL(url).origin;
+    } else if (id === "landing") {
+      landing = new URL(url).origin;
     }
   }
 
-  return { urls, signIn };
+  return { urls, signIn, landing };
 };
 
 /**
- * The apps, sign-in's origins, the keep-alive's page and timing, and the
- * context menus, each the suite's where its build runs.
+ * The apps, sign-in's and the landing pages' origins, the keep-alive's page
+ * and timing, and the context menus, each the suite's where its build runs.
  */
 export const testBuildSetup = () => {
   // The suite's stand-ins for the apps and for sign-in, which only its build
@@ -155,6 +160,9 @@ export const testBuildSetup = () => {
     restorePerformanceGlobal(globalThis);
   }
   const signInOrigins = standIns?.signIn ? [standIns.signIn] : SIGN_IN_ORIGINS;
+  const landingOrigins = standIns?.landing
+    ? [standIns.landing]
+    : LANDING_ORIGINS;
   // The sign-in stand-in's rotation page sets the cookie as Google's does.
   const keepAliveUrl = standIns?.signIn
     ? `${standIns.signIn}/RotateCookiesPage`
@@ -178,7 +186,14 @@ export const testBuildSetup = () => {
     ? createCapturedContextMenus()
     : createContextMenus();
 
-  return { apps, signInOrigins, keepAliveUrl, keepAliveTiming, contextMenus };
+  return {
+    apps,
+    signInOrigins,
+    landingOrigins,
+    keepAliveUrl,
+    keepAliveTiming,
+    contextMenus,
+  };
 };
 
 /**

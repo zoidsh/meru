@@ -67,6 +67,11 @@ export interface ContentViewOptions {
    * Every frame may go anywhere without it.
    */
   onFrameNavigation?: (navigation: FrameNavigation) => "allow" | "deny";
+  /**
+   * Answers each server redirect of the view's main frame with the URL to
+   * load in its place, if any; without an answer it goes where it was sent.
+   */
+  onMainFrameRedirect?: (url: string) => string | undefined;
   /** Child windows show without activating the app, as the shell window does. */
   background: boolean;
   /**
@@ -447,6 +452,28 @@ const guardFrames = (
   webContents.on("will-redirect", guard(true));
 };
 
+const redirectMainFrame = (
+  webContents: WebContents,
+  { onMainFrameRedirect }: ContentViewOptions
+) => {
+  if (!onMainFrameRedirect) {
+    return;
+  }
+
+  webContents.on("will-redirect", (event) => {
+    const answer = event.isMainFrame
+      ? onMainFrameRedirect(event.url)
+      : undefined;
+
+    if (answer !== undefined) {
+      event.preventDefault();
+      webContents.loadURL(answer).catch(() => {
+        // `did-fail-load` reports a failure to the view's events.
+      });
+    }
+  });
+};
+
 /**
  * A sandboxed, context-isolated view for a page Meru does not own, attached to
  * `window`.
@@ -496,6 +523,7 @@ export const addContentView = (
   reportEvents(webContents, options.onEvent);
   routeWindowOpens(webContents, options, children);
   guardFrames(webContents, options);
+  redirectMainFrame(webContents, options);
   window.contentView.addChildView(view);
 
   let owner = window;

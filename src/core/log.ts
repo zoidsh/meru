@@ -2,6 +2,7 @@ import { APP_IDS, APPS } from "./apps.ts";
 import { MERU_PRO_URL } from "./entitlement.ts";
 import { KEEP_ALIVE_URL } from "./keep-alive.ts";
 import { RELEASES_API_URL } from "./releases.ts";
+import { LANDING_ORIGINS } from "./sign-in-redirect.ts";
 import { isTab } from "./state.ts";
 import type { TabEntry } from "./state.ts";
 import type { TabKey } from "./tabs.ts";
@@ -116,6 +117,7 @@ const KNOWN_HOSTS: ReadonlySet<string> = new Set(
   [
     ...APPS.flatMap((app) => app.claims.map((claim) => claim.origin)),
     ...SIGN_IN_ORIGINS,
+    ...LANDING_ORIGINS,
     KEEP_ALIVE_URL,
     MERU_PRO_URL,
     RELEASES_URL,

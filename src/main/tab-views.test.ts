@@ -5,6 +5,7 @@ import type { App, AppOpening } from "#core/apps.ts";
 import type { FoundInPage } from "#core/find.ts";
 import { recordInto } from "#core/log.fake.ts";
 import type { SidebarState } from "#core/sidebar.ts";
+import { LANDING_ORIGINS } from "#core/sign-in-redirect.ts";
 import { gmailTab, knownTabs, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { tabKey } from "#core/tabs.ts";
@@ -83,11 +84,14 @@ const MAIN_HOST = 1;
  */
 const setup = async ({
   state = initial,
+  apps = APPS,
   tabApps,
   appOpening,
   loadsReject = false,
 }: {
   state?: State;
+  /** The registry tab views are given, all of it when absent. */
+  apps?: readonly App[];
   /** Each load rejects as Electron's does, quoting the whole URL. */
   loadsReject?: boolean;
   /** The apps a link may open a tab of, every one when absent. */
@@ -257,12 +261,13 @@ const setup = async ({
         };
       },
     },
-    apps: APPS,
+    apps,
     tabApps: tabApps ?? (() => APPS),
     appOpening:
       appOpening ??
       (() => ({ openAppsInMeru: true, appsInDefaultBrowser: [] })),
     signInOrigins: SIGN_IN_ORIGINS,
+    landingOrigins: LANDING_ORIGINS,
     background: true,
     systemBrowser: {
       open: (url) => {
@@ -390,6 +395,10 @@ const setup = async ({
     },
   };
 };
+
+/** The lines logged as the event `name`. */
+const linesOf = (window: Awaited<ReturnType<typeof setup>>, name: string) =>
+  window.logs.filter((line) => line.startsWith(`${name} `));
 
 describe(createTabViews, () => {
   beforeEach(() => {
@@ -1610,7 +1619,8 @@ describe(createTabViews, () => {
       window.logs.filter((line) => line.startsWith("window-"))
     ).toStrictEqual([
       'window-open-kept url="another site"',
-      'window-open-kept url="another site"',
+      // Google's redirector, whose own host is Meru's to name.
+      "window-open-kept url=www.google.com",
       "window-open-kept url=javascript:",
       "window-open-kept url=drive.google.com",
     ]);
@@ -2259,5 +2269,110 @@ describe(createTabViews, () => {
     expect(window.views.map((view) => view.bounds.at(-1))).toStrictEqual(
       window.views.map(() => ({ x: 8, y: 40, width: 1264, height: 752 }))
     );
+  });
+
+  describe("a redirect of a tab's page to Google's landing page", () => {
+    const LANDING = "https://www.google.com/gmail/about/";
+    const GMAIL_SIGN_IN =
+      "https://accounts.google.com/ServiceLogin?service=mail";
+    const gmail = { profileId: "a", tabId: "gmail" };
+
+    const redirect = (
+      window: Awaited<ReturnType<typeof setup>>,
+      url = LANDING,
+      index = 0
+    ) => window.viewOf("persist:a", index)?.options.onMainFrameRedirect?.(url);
+
+    it("sends Gmail's tab to Gmail's sign-in, as the load it wakes at if put to sleep before that commits", async () => {
+      const window = await setup();
+
+      expect(redirect(window)).toBe(GMAIL_SIGN_IN);
+      expect(linesOf(window, "sign-in-redirect")).toStrictEqual([
+        'sign-in-redirect tab="profile 1 tab 1 gmail" host=www.google.com',
+      ]);
+
+      window.tabs.sleep(gmail);
+      await window.tabs.select(gmail);
+
+      expect(window.viewOf("persist:a")?.loaded).toStrictEqual([GMAIL_SIGN_IN]);
+    });
+
+    it("sends another app's tab to sign-in that comes back to the app's home", async () => {
+      const window = await setup();
+
+      await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+
+      expect(
+        redirect(window, "https://workspace.google.com/products/calendar/", 1)
+      ).toBe(
+        "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fcalendar.google.com"
+      );
+    });
+
+    it("lets a redirect anywhere else through, logging nothing", async () => {
+      const window = await setup();
+
+      expect([
+        redirect(window, "https://accounts.google.com/ServiceLogin"),
+        redirect(window, `${GMAIL}/#inbox`),
+        redirect(window, "https://www.google.com/accounts/SetSID"),
+      ]).toStrictEqual([undefined, undefined, undefined]);
+      expect(linesOf(window, "sign-in-redirect")).toStrictEqual([]);
+    });
+
+    it("lets a redirect through while three were guarded in the last minute, guarding again once the oldest has left it", async () => {
+      const window = await setup();
+      const start = Date.now();
+      const at = (seconds: number) => {
+        vi.setSystemTime(start + seconds * 1000);
+
+        return redirect(window);
+      };
+
+      expect([at(0), at(10), at(20)]).toStrictEqual([
+        GMAIL_SIGN_IN,
+        GMAIL_SIGN_IN,
+        GMAIL_SIGN_IN,
+      ]);
+      expect([at(30), at(40)]).toStrictEqual([undefined, undefined]);
+      expect(linesOf(window, "sign-in-redirect-loop")).toStrictEqual([
+        'sign-in-redirect-loop tab="profile 1 tab 1 gmail"',
+        'sign-in-redirect-loop tab="profile 1 tab 1 gmail"',
+      ]);
+      // Had the refused two counted, those at 30 and 40 s would still fill it.
+      expect(at(60.001)).toBe(GMAIL_SIGN_IN);
+      expect(linesOf(window, "sign-in-redirect")).toHaveLength(4);
+    });
+
+    it("starts a new view of the tab, after it slept, with none guarded", async () => {
+      const window = await setup();
+
+      expect([
+        redirect(window),
+        redirect(window),
+        redirect(window),
+      ]).toStrictEqual([GMAIL_SIGN_IN, GMAIL_SIGN_IN, GMAIL_SIGN_IN]);
+
+      window.tabs.sleep(gmail);
+      await window.tabs.select(gmail);
+
+      expect([
+        redirect(window),
+        redirect(window),
+        redirect(window),
+      ]).toStrictEqual([GMAIL_SIGN_IN, GMAIL_SIGN_IN, GMAIL_SIGN_IN]);
+      expect(redirect(window)).toBeUndefined();
+    });
+
+    it("leaves the tab of an app its registry does not have unguarded", async () => {
+      const window = await setup({
+        apps: APPS.filter((app) => app.id !== "calendar"),
+      });
+
+      await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+
+      expect(window.viewOf("persist:a", 1)).toBeDefined();
+      expect(redirect(window, LANDING, 1)).toBeUndefined();
+    });
   });
 });
