@@ -162,6 +162,7 @@ test("a right-click on a tab pops up its native menu at the pointer in the main 
     "Open in Default Browser",
     "—",
     "Pin",
+    "Open Calendar Links Here [ ]",
     `Bookmark Tab ${ACCELERATORS.bookmark}`,
     "—",
     `Split Right ${ACCELERATORS.splitRight}`,
