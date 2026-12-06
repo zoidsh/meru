@@ -334,6 +334,7 @@ const setup = async ({
     handleKey: () => false,
     handleWindowKey: () => false,
     onWheelZoom: noop,
+    onWindowNavigated: noop,
     preloadFor: (app) =>
       app === "gmail" ? "/app/preload-gmail.cjs" : undefined,
     prepareSession: (partition) => {

@@ -341,9 +341,9 @@ export const wireMenu = ({
   focus.onFocused(menu.refresh);
   onSettingsFocusChange(menu.refresh);
   settingsPages.onChange(menu.refresh);
-  // A window a page opened taking the keys, or loading Gmail, which it
-  // zooms, or another page, which it does not.
-  zoomPages.onChange(menu.refresh);
+  // A window a page opened taking the keys, which zooms only while it shows
+  // Gmail; its loading of another page is told through the views.
+  zoomPages.onFocusChange(menu.refresh);
   // A tab reopened, a list forgotten, or an app sent to the browser, changes
   // what Reopen Closed Tab can bring back; a close refreshes through the
   // profiles' change, which follows its record.

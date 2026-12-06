@@ -649,6 +649,10 @@ const start = async () => {
     onWheelZoom: (change, from) => {
       void zoom(change, from);
     },
+    // A window that loads Gmail, or leaves it, changes whether zoom is
+    // offered; none opens before the menu exists.
+    // oxlint-disable-next-line no-use-before-define -- as the views' keys
+    onWindowNavigated: () => menu.refresh(),
     preloadFor: (app) => preloads.get(app),
     prepareSession,
     updatePages: profiles.updatePages,
@@ -873,6 +877,8 @@ const start = async () => {
     onWheelZoom: (change, from) => {
       void zoom(change, from);
     },
+    // oxlint-disable-next-line no-use-before-define -- as its keys
+    onWindowNavigated: () => menu.refresh(),
     profiles,
     views,
     senders,

@@ -78,6 +78,7 @@ export const wireComposeWindows = ({
   background,
   handleWindowKey,
   onWheelZoom,
+  onWindowNavigated,
   profiles,
   views,
   senders,
@@ -91,6 +92,8 @@ export const wireComposeWindows = ({
   handleWindowKey: (input: KeyInput, from: number) => boolean;
   /** Zooms what the window shows, for Ctrl with the wheel. */
   onWheelZoom: (change: "in" | "out", from: number) => void;
+  /** Told as the window loads a new document. */
+  onWindowNavigated: () => void;
   profiles: Pick<Profiles, "get" | "onChange">;
   views: Pick<
     ReturnType<typeof createTabViews>,
@@ -114,6 +117,7 @@ export const wireComposeWindows = ({
     background,
     handleWindowKey,
     onWheelZoom,
+    onWindowNavigated,
     log,
   });
 

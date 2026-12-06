@@ -423,6 +423,9 @@ const composing = (initial: State) => {
     onWheelZoom: (change, from) => {
       wheels.push(`${change} ${from}`);
     },
+    onWindowNavigated: () => {
+      wheels.push("navigated");
+    },
     log: silentLog,
   });
 
@@ -475,18 +478,19 @@ describe(createComposeWindows, () => {
     expect(registered).toStrictEqual([[7, { role: "child-window", ...gmail }]]);
   });
 
-  it("hands each key the window or one it opens hears to the menu's keys, and each zoom of the wheel over one to zoom, with the web contents that heard it", () => {
+  it("hands each key the window or one it opens hears to the menu's keys, each zoom of the wheel over one to zoom, with the web contents that heard it, and tells of each new document one loads", () => {
     const { windows, opened, keys, wheels } = composing(THREE);
 
     windows.open("c", LINK);
     opened[0]?.onWheelZoom("in", 7);
+    opened[0]?.onWindowNavigated();
 
     expect([
       opened[0]?.onWindowKey(commandKey("="), 7),
       opened[0]?.onWindowKey(commandKey("a"), 8),
       keys,
       wheels,
-    ]).toStrictEqual([true, false, ["= 7", "a 8"], ["in 7"]]);
+    ]).toStrictEqual([true, false, ["= 7", "a 8"], ["in 7", "navigated"]]);
   });
 
   it("opens the window and each it opens at the factor of the profile the link resolved to for where each is", () => {

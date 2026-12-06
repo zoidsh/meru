@@ -53,6 +53,11 @@ export interface ContentViewOptions {
    */
   childZoomFactor: (url: string) => number;
   /**
+   * Told after a window the page, or a window it opened, shows sets its
+   * factor for a new document, which may change whether it zooms.
+   */
+  onWindowNavigated: () => void;
+  /**
    * Answers each window the page asks to open, and each one a window it opened
    * asks for in turn. An allowed one opens in the session as a window of its
    * own, never attached to the view's, so hiding that leaves it; it closes
@@ -283,10 +288,14 @@ const zoomGestures = (
 /** Sets the window's page to its factor at each new document it loads. */
 const followZoom = (
   webContents: WebContents,
-  childZoomFactor: ContentViewOptions["childZoomFactor"]
+  {
+    childZoomFactor,
+    onWindowNavigated,
+  }: Pick<ContentViewOptions, "childZoomFactor" | "onWindowNavigated">
 ) => {
   webContents.on("did-navigate", (_event, url) => {
     webContents.setZoomFactor(childZoomFactor(url));
+    onWindowNavigated();
   });
 };
 
@@ -300,6 +309,7 @@ const routeWindowOpens = (
     | "onWebContents"
     | "childPreload"
     | "childZoomFactor"
+    | "onWindowNavigated"
     | "onWindowKey"
     | "onWheelZoom"
   >,
@@ -346,7 +356,7 @@ const routeWindowOpens = (
     child.once("closed", () => children.delete(child));
     trackDestroyed(child.webContents, "child-window", onWebContents, url);
     guardNavigation(child, onChildNavigation);
-    followZoom(child.webContents, childZoomFactor);
+    followZoom(child.webContents, options);
     // The application menu's keys reach main from it only on macOS, so
     // every platform hears here those `onWindowKey` takes, and handled ones
     // go no further; the rest go on to the page and, on macOS, the menu.
@@ -370,6 +380,7 @@ export type SessionWindowOptions = Pick<
   | "preload"
   | "childPreload"
   | "childZoomFactor"
+  | "onWindowNavigated"
   | "onWindowKey"
   | "onWheelZoom"
   | "onWindowOpen"
@@ -423,7 +434,7 @@ export const openSessionWindow = (
 
   trackDestroyed(window.webContents, "child-window", onWebContents, url);
   guardNavigation(window, options.onChildNavigation);
-  followZoom(window.webContents, childZoomFactor);
+  followZoom(window.webContents, options);
   hearKeys(window.webContents, options.onWindowKey);
   zoomGestures(window.webContents, options.onWheelZoom);
   window.removeMenu();
