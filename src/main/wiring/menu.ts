@@ -1,3 +1,4 @@
+import type { App } from "#core/apps.ts";
 import type { Log } from "#core/log.ts";
 import { coversPage } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
@@ -6,6 +7,7 @@ import type { TabKey } from "#core/tabs.ts";
 import { i18n } from "#i18n/index.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import { setApplicationMenu } from "#platform/menu.ts";
+import { zoomPages } from "#platform/zoom.ts";
 
 import { createApplicationMenu } from "../application-menu.ts";
 import type { Bookmarks } from "../bookmarks.ts";
@@ -25,13 +27,19 @@ import type { OpenApp } from "../open-app.ts";
 import type { Overlays } from "../overlay.ts";
 import type { Profiles } from "../profiles.ts";
 import { createSavedSearchesOverlay } from "../saved-searches-overlay.ts";
+import type { SenderRegistry } from "../senders.ts";
 import type { SettingsPages } from "../settings-pages.ts";
 import type { SettingsStore } from "../settings.ts";
 import type { createShellWindow } from "../shell-window.ts";
 import type { Sidebar } from "../sidebar.ts";
 import type { createTabViews } from "../tab-views.ts";
 import { revealWindow } from "../windows.ts";
-import { createZoom, zoomTarget } from "../zoom.ts";
+import {
+  createApplyZoom,
+  createZoom,
+  createZoomFocus,
+  zoomTarget,
+} from "../zoom.ts";
 
 /** The role's own key on Windows and Linux, Ctrl+Shift+I, is the unified inbox's. */
 const devToolsAccelerator = (platform: Platform) =>
@@ -48,6 +56,8 @@ export const wireMenu = ({
   background,
   lifecycle,
   shell,
+  apps,
+  senders,
   profiles,
   views,
   overlays,
@@ -97,6 +107,10 @@ export const wireMenu = ({
   background: boolean;
   lifecycle: ReturnType<typeof createAppLifecycle>;
   shell: ReturnType<typeof createShellWindow>;
+  /** The registry, or the suite's stand-ins for it, which say what a window shows. */
+  apps: readonly App[];
+  /** What each web contents is, which says which window has the keys. */
+  senders: Pick<SenderRegistry, "identify">;
   profiles: Profiles;
   views: ReturnType<typeof createTabViews>;
   overlays: Overlays;
@@ -159,17 +173,21 @@ export const wireMenu = ({
     log,
   });
 
+  const zoomFocus = createZoomFocus({
+    settingsFocused,
+    ownWindow: focusedOwnWindow,
+    identify: senders.identify,
+    pages: zoomPages,
+  });
   const zoom = createZoom({
-    target: () =>
-      zoomTarget({
-        focus: () =>
-          settingsFocused()
-            ? { kind: "settings" }
-            : { kind: "tabs", ownWindow: focusedOwnWindow() },
-        tabTarget: views.zoomTarget,
-      }),
+    target: (from) =>
+      zoomTarget(zoomFocus(from), { apps, tabTarget: views.zoomTarget }),
     setZoom: profiles.setZoom,
-    apply: views.applyZoom,
+    apply: createApplyZoom({
+      views,
+      identify: senders.identify,
+      pages: zoomPages,
+    }),
     log,
   });
 

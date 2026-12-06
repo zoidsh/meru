@@ -387,6 +387,10 @@ const composing = (initial: State) => {
         return "allow";
       },
     },
+    windowZoom: (profileId, url) =>
+      profileId === "c" && url.startsWith("https://mail.google.com/")
+        ? 1.25
+        : 1,
     senders: {
       register: (id, identity) => {
         registered.push([id, identity]);
@@ -445,6 +449,17 @@ describe(createComposeWindows, () => {
       [gmail, "https://mail.google.com/mail/u/0/"],
     ]);
     expect(registered).toStrictEqual([[7, { role: "child-window", ...gmail }]]);
+  });
+
+  it("opens the window and each it opens at the factor of the profile the link resolved to for where each is", () => {
+    const { windows, opened } = composing(THREE);
+
+    windows.open("c", LINK);
+
+    expect([
+      opened[0]?.childZoomFactor(opened[0].url),
+      opened[0]?.childZoomFactor("https://example.com/"),
+    ]).toStrictEqual([1.25, 1]);
   });
 
   it("registers the window and each pop-up it opens with the URL each was opened for, so a compose pop-out from it is known for one", () => {

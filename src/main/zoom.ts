@@ -1,20 +1,67 @@
+import type { App } from "#core/apps.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { TabKey } from "#core/tabs.ts";
+import { windowZoomApp } from "#core/zoom.ts";
 import type { ZoomChange, ZoomTarget } from "#core/zoom.ts";
+import type { ZoomPages } from "#platform/zoom.ts";
+
+import type { SenderRegistry } from "./senders.ts";
 
 /** What has the keys, as zoom tells it apart. */
 export type ZoomFocus =
   /** The Settings window, which never zooms. */
   | { kind: "settings" }
   /**
+   * A window a page of the profile opened, or Meru's compose window for it,
+   * showing `url`.
+   */
+  | { kind: "window"; profileId: string; url: string }
+  /**
    * The main window or a tab's own window, `ownWindow` naming the latter's
    * tab: its page, or the shell's document beside or over it.
    */
   | { kind: "tabs"; ownWindow: TabKey | undefined };
 
+export interface ZoomFocusDeps {
+  /** Whether the Settings window has the keys. */
+  settingsFocused: () => boolean;
+  /** The tab whose own window has the keys, its page or one of its documents. */
+  ownWindow: () => TabKey | undefined;
+  identify: SenderRegistry["identify"];
+  pages: Pick<ZoomPages, "focusedId" | "url">;
+}
+
+/**
+ * What has the keys: the web contents `from` names, where a key was heard,
+ * else the one the system says is focused.
+ */
+export const createZoomFocus =
+  ({ settingsFocused, ownWindow, identify, pages }: ZoomFocusDeps) =>
+  (from?: number): ZoomFocus => {
+    const id = from ?? pages.focusedId();
+    const identity = id === undefined ? undefined : identify(id);
+
+    if (identity?.role === "child-window" && id !== undefined) {
+      return {
+        kind: "window",
+        profileId: identity.profileId,
+        url: pages.url(id) ?? "",
+      };
+    }
+
+    if (
+      identity?.role === "settings" ||
+      (from === undefined && settingsFocused())
+    ) {
+      return { kind: "settings" };
+    }
+
+    return { kind: "tabs", ownWindow: ownWindow() };
+  };
+
 export interface ZoomTargetDeps {
-  focus: () => ZoomFocus;
+  apps: readonly App[];
   /**
    * Whose zoom the page of the tab `ownWindow` names takes, or the main
    * window's front tab's; nothing for a tab with no page.
@@ -23,21 +70,69 @@ export interface ZoomTargetDeps {
 }
 
 /**
- * Whose factor a zoom changes now: the app of the page in front of where
- * the focus is, in its profile. A shell document never zooms, since its view
- * does not grow with it; the page it serves does instead.
+ * Whose factor a zoom changes with `focus` holding the keys: the app of the
+ * page in front of it, in its profile. A shell document never zooms, since
+ * its view does not grow with it; the page it serves does instead. A window
+ * a page opened zooms its profile's Gmail while it shows Gmail, and nothing
+ * otherwise; Settings never zooms.
  */
-export const zoomTarget = ({
-  focus,
-  tabTarget,
-}: ZoomTargetDeps): ZoomTarget | undefined => {
-  const focused = focus();
+export const zoomTarget = (
+  focus: ZoomFocus,
+  { apps, tabTarget }: ZoomTargetDeps
+): ZoomTarget | undefined => {
+  switch (focus.kind) {
+    case "window": {
+      const appId = windowZoomApp(apps, focus.url);
 
-  return focused.kind === "tabs" ? tabTarget(focused.ownWindow) : undefined;
+      return appId === undefined
+        ? undefined
+        : { profileId: focus.profileId, appId };
+    }
+    case "tabs": {
+      return tabTarget(focus.ownWindow);
+    }
+    default: {
+      return undefined;
+    }
+  }
 };
 
+export interface ApplyZoomDeps {
+  views: {
+    /** Sets each of the profile's tabs' pages to its app's factor. */
+    applyZoom: (profileId: string) => void;
+    /** The factor of a window of the profile at `url`. */
+    windowZoom: (profileId: string, url: string) => number;
+  };
+  identify: SenderRegistry["identify"];
+  pages: Pick<ZoomPages, "ids" | "url" | "setZoomFactor">;
+}
+
+/**
+ * Sets every page of the profile to its app's factor as stored now: its
+ * tabs' pages, and the windows its pages and Meru opened for it.
+ */
+export const createApplyZoom =
+  ({ views, identify, pages }: ApplyZoomDeps) =>
+  (profileId: string) => {
+    views.applyZoom(profileId);
+
+    for (const id of pages.ids()) {
+      const identity = identify(id);
+      const url = pages.url(id);
+
+      if (
+        identity?.role === "child-window" &&
+        identity.profileId === profileId &&
+        url !== undefined
+      ) {
+        pages.setZoomFactor(id, views.windowZoom(profileId, url));
+      }
+    }
+  };
+
 export interface ZoomDeps {
-  target: () => ZoomTarget | undefined;
+  target: (from?: number) => ZoomTarget | undefined;
   /** Steps the app's factor in the profile; says whether it changed. */
   setZoom: (
     profileId: string,
@@ -51,12 +146,13 @@ export interface ZoomDeps {
 
 /**
  * Actual Size, Zoom In and Zoom Out: steps the factor of the app in front of
- * the focus for its profile, kept, and sets every page of it to that.
+ * the focus, or of the web contents `from` names, for its profile, kept, and
+ * sets every page of it to that.
  */
 export const createZoom =
   ({ target, setZoom, apply, log }: ZoomDeps) =>
-  async (change: ZoomChange) => {
-    const zoomed = target();
+  async (change: ZoomChange, from?: number) => {
+    const zoomed = target(from);
 
     if (!zoomed) {
       return;

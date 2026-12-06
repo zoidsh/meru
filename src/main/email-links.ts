@@ -211,6 +211,7 @@ export const createComposeWindows = ({
   openWindow,
   prepareSession,
   windowOpening,
+  windowZoom,
   senders,
   state,
   gmailHome,
@@ -229,6 +230,8 @@ export const createComposeWindows = ({
     ) => WindowOpenAnswer;
     onChildNavigation: (key: TabKey, url: string) => "allow" | "deny";
   };
+  /** The factor of a window of the profile at `url`, its own included. */
+  windowZoom: (profileId: string, url: string) => number;
   senders: Pick<SenderRegistry, "register">;
   state: () => State;
   gmailHome: string;
@@ -274,6 +277,7 @@ export const createComposeWindows = ({
         ...(preload !== undefined && { preload }),
         url: composeUrl(gmailHome, mailto),
         background,
+        childZoomFactor: (url) => windowZoom(profileId, url),
         onWindowOpen: (url, asked) =>
           windowOpening.onWindowOpen(key, url, asked),
         onChildNavigation: (url) => windowOpening.onChildNavigation(key, url),

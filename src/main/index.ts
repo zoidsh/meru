@@ -935,6 +935,8 @@ const start = async () => {
     background,
     lifecycle,
     shell,
+    apps,
+    senders,
     profiles,
     views,
     overlays,

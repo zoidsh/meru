@@ -698,6 +698,30 @@ describe(createTabViews, () => {
     ]);
   });
 
+  it("opens a window a page opens at its profile's Gmail factor while it shows Gmail, and at 100% elsewhere, whichever tab opened it", async () => {
+    const zoomed: State = {
+      ...initial,
+      profiles: initial.profiles.map((profile) =>
+        profile.id === "a"
+          ? { ...profile, zoom: { gmail: 1.25, calendar: 2 } }
+          : profile
+      ),
+    };
+    const window = await setup({ state: zoomed });
+
+    await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+
+    const { childZoomFactor } = window.viewOf("persist:a", 1)?.options ?? {};
+
+    expect([
+      childZoomFactor?.(`${GMAIL}/popout?ver=1`),
+      childZoomFactor?.(CALENDAR),
+      childZoomFactor?.("https://accounts.google.com/signin"),
+      childZoomFactor?.("about:blank"),
+      window.tabs.windowZoom("b", `${GMAIL}/popout?ver=1`),
+    ]).toStrictEqual([1.25, 1, 1, 1, 1]);
+  });
+
   it("sets each page of the profile to its app's factor as stored now, leaving the other profiles' pages", async () => {
     const window = await setup();
     const gmail = window.viewOf("persist:a");

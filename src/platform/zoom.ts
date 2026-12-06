@@ -1,3 +1,5 @@
+import { webContents } from "electron";
+
 /**
  * The `webPreferences` of a page Meru zooms, opening at `zoomFactor`.
  * Isolated, Chromium keeps the page's zoom to that page through every
@@ -8,3 +10,24 @@ export const isolatedZoom = (zoomFactor: number) => ({
   zoomMode: "isolated",
   zoomFactor,
 });
+
+const live = (webContentsId: number) => {
+  const contents = webContents.fromId(webContentsId);
+
+  return contents && !contents.isDestroyed() ? contents : undefined;
+};
+
+/** The pages Meru zooms that it reaches by id: the windows pages open. */
+export const zoomPages = {
+  /** The web contents with the keys, if any of the app's has them. */
+  focusedId: () => webContents.getFocusedWebContents()?.id,
+  /** Every web contents of the app now. */
+  ids: () => webContents.getAllWebContents().map(({ id }) => id),
+  /** Where the page is now; nothing once it is gone. */
+  url: (webContentsId: number) => live(webContentsId)?.getURL(),
+  setZoomFactor: (webContentsId: number, factor: number) => {
+    live(webContentsId)?.setZoomFactor(factor);
+  },
+};
+
+export type ZoomPages = typeof zoomPages;

@@ -48,6 +48,11 @@ export interface ContentViewOptions {
    */
   childPreload?: (url: string) => string | undefined;
   /**
+   * The zoom factor of a window the page, or a window it opened, shows at
+   * `url`, asked as it opens and at each new document it loads.
+   */
+  childZoomFactor: (url: string) => number;
+  /**
    * Answers each window the page asks to open, and each one a window it opened
    * asks for in turn. An allowed one opens in the session as a window of its
    * own, never attached to the view's, so hiding that leaves it; it closes
@@ -232,6 +237,16 @@ const guardNavigation = (
   });
 };
 
+/** Sets the window's page to its factor at each new document it loads. */
+const followZoom = (
+  webContents: WebContents,
+  childZoomFactor: ContentViewOptions["childZoomFactor"]
+) => {
+  webContents.on("did-navigate", (_event, url) => {
+    webContents.setZoomFactor(childZoomFactor(url));
+  });
+};
+
 const routeWindowOpens = (
   webContents: WebContents,
   options: Pick<
@@ -241,6 +256,7 @@ const routeWindowOpens = (
     | "background"
     | "onWebContents"
     | "childPreload"
+    | "childZoomFactor"
   >,
   children: Set<BrowserWindow>
 ) => {
@@ -250,6 +266,7 @@ const routeWindowOpens = (
     background,
     onWebContents,
     childPreload,
+    childZoomFactor,
   } = options;
 
   webContents.setWindowOpenHandler(({ url, disposition, features }) => {
@@ -270,7 +287,10 @@ const routeWindowOpens = (
       overrideBrowserWindowOptions: {
         show: !background,
         // Merged over what the child inherits, which keeps the sandbox.
-        ...(preload !== undefined && { webPreferences: { preload } }),
+        webPreferences: {
+          ...(preload !== undefined && { preload }),
+          ...isolatedZoom(childZoomFactor(url)),
+        },
       },
     };
   });
@@ -279,6 +299,7 @@ const routeWindowOpens = (
     child.once("closed", () => children.delete(child));
     trackDestroyed(child.webContents, "child-window", onWebContents, url);
     guardNavigation(child, onChildNavigation);
+    followZoom(child.webContents, childZoomFactor);
     // Windows and Linux would give it the app's menu, whose commands act on
     // the main window.
     child.removeMenu();
@@ -296,6 +317,7 @@ export type SessionWindowOptions = Pick<
   | "partition"
   | "preload"
   | "childPreload"
+  | "childZoomFactor"
   | "onWindowOpen"
   | "onChildNavigation"
   | "background"
@@ -322,8 +344,15 @@ const SESSION_WINDOW_SIZE = { width: 800, height: 600 };
 export const openSessionWindow = (
   options: SessionWindowOptions
 ): SessionWindow => {
-  const { partition, preload, background, url, onWebContents, onClosed } =
-    options;
+  const {
+    partition,
+    preload,
+    background,
+    url,
+    onWebContents,
+    onClosed,
+    childZoomFactor,
+  } = options;
   const children = new Set<BrowserWindow>();
   const window = new BrowserWindow({
     ...SESSION_WINDOW_SIZE,
@@ -331,6 +360,7 @@ export const openSessionWindow = (
     webPreferences: {
       partition,
       ...(preload !== undefined && { preload }),
+      ...isolatedZoom(childZoomFactor(url)),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -339,6 +369,7 @@ export const openSessionWindow = (
 
   trackDestroyed(window.webContents, "child-window", onWebContents, url);
   guardNavigation(window, options.onChildNavigation);
+  followZoom(window.webContents, childZoomFactor);
   window.removeMenu();
 
   if (background) {

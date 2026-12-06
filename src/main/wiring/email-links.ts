@@ -85,7 +85,10 @@ export const wireComposeWindows = ({
 }: {
   background: boolean;
   profiles: Pick<Profiles, "get" | "onChange">;
-  views: Pick<ReturnType<typeof createTabViews>, "windowOpening">;
+  views: Pick<
+    ReturnType<typeof createTabViews>,
+    "windowOpening" | "windowZoom"
+  >;
   senders: Pick<SenderRegistry, "register">;
   prepareSession: (partition: string) => void;
   gmailHome: string;
@@ -96,6 +99,7 @@ export const wireComposeWindows = ({
     openWindow: openSessionWindow,
     prepareSession,
     windowOpening: views.windowOpening,
+    windowZoom: views.windowZoom,
     senders,
     state: profiles.get,
     gmailHome,

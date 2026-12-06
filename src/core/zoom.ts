@@ -147,3 +147,23 @@ export interface ZoomTarget {
   profileId: string;
   appId: string;
 }
+
+/**
+ * The app whose zoom a window a page opened, or Meru's compose window,
+ * takes at `url`: Gmail's on a Gmail page; none on any other, which does
+ * not zoom.
+ */
+export const windowZoomApp = (apps: readonly App[], url: string) =>
+  appForUrl(apps, url)?.id === "gmail" ? "gmail" : undefined;
+
+/** The factor such a window shows at `url` in the profile. */
+export const windowZoom = (
+  apps: readonly App[],
+  state: State,
+  profileId: string,
+  url: string
+) => {
+  const app = windowZoomApp(apps, url);
+
+  return app === undefined ? 1 : profileZoom(state, profileId, app);
+};

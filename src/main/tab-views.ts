@@ -33,7 +33,7 @@ import type { OpenedTab, OpenHow, PageUpdate, TabKey } from "#core/tabs.ts";
 import { placeShown, planViews } from "#core/views.ts";
 import type { ViewPlan } from "#core/views.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
-import { profileZoom, zoomAppFor } from "#core/zoom.ts";
+import { profileZoom, windowZoom, zoomAppFor } from "#core/zoom.ts";
 import type { ZoomTarget } from "#core/zoom.ts";
 import type {
   ContentView,
@@ -819,6 +819,8 @@ export const createTabViews = ({
       partition,
       muted: registered?.pageMuted === true,
       zoomFactor: zoomOf(tabKeyed, ""),
+      childZoomFactor: (url: string) =>
+        windowZoom(apps, state(), tabKeyed.profileId, url),
       onMainFrameRedirect: signInRedirect(key, registered),
       letsUnload: () => linkWaiting.has(key) || linkLoading.has(key),
       backgroundThrottling: false,
@@ -1415,6 +1417,12 @@ export const createTabViews = ({
         }
       }
     },
+    /**
+     * The factor of a window a page of the profile opened, or Meru's compose
+     * window, at `url`: the profile's Gmail factor on a Gmail page, else 1.
+     */
+    windowZoom: (profileId: string, url: string) =>
+      windowZoom(apps, state(), profileId, url),
     /** The tabs whose views are in their own windows. */
     windowTabs: (): TabKey[] => [...inWindows.values()].map(({ key }) => key),
     /** Whether the tab's page is in its own window and shows there. */

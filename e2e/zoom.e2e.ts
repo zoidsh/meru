@@ -21,7 +21,7 @@ import { KEYS } from "./lib/keys.ts";
 import type { Key } from "./lib/keys.ts";
 import { emitSettingsFocus, openSettings } from "./lib/settings.ts";
 import type { StandIn } from "./lib/stand-in.ts";
-import { DOCS_FILE_PATH, NEXT_WEEK_PATH } from "./lib/stand-in.ts";
+import { DOCS_FILE_PATH, NEXT_WEEK_PATH, POPOUT_PATH } from "./lib/stand-in.ts";
 
 interface StoredState {
   profiles: { id: string; zoom?: unknown }[];
@@ -351,4 +351,45 @@ test("the free version zooms Gmail's tab and keeps its factor", async ({
       Object.values(await storedZoom(userDataDir)).filter(Boolean)
     )
     .toStrictEqual([{ gmail: 1.1 }]);
+});
+
+test("Gmail's pop-out opens at the profile's Gmail factor and follows it, and a pop-up on another site stays at 100%", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "one",
+        name: "Default",
+        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
+        selectedTabId: "gmail",
+        zoom: { gmail: 1.1 },
+      },
+    ],
+    selectedProfileId: "one",
+  });
+
+  const app = await launchApp();
+  const gmail = await findPage(app, standIn.url);
+  const popoutUrl = `${standIn.url}${POPOUT_PATH.slice(1)}`;
+
+  await gmail.getByRole("button", { name: "Pop out compose" }).click();
+  await findPage(app, popoutUrl);
+  await gmail.getByRole("link", { name: "Open a pop-up" }).click();
+  await findPage(app, standIn.popupUrl);
+
+  expect([
+    await zoomsOf(app, popoutUrl),
+    await zoomsOf(app, standIn.popupUrl),
+  ]).toStrictEqual([[1.1], [1]]);
+
+  // Gmail's tab and its pop-out, whose URL starts with the tab's.
+  await clickMenuItem(app, "view.zoomIn");
+  await expect.poll(() => zoomsOf(app, popoutUrl)).toStrictEqual([1.25]);
+  expect([
+    await zoomsOf(app, standIn.url),
+    await zoomsOf(app, standIn.popupUrl),
+  ]).toStrictEqual([[1.25, 1.25], [1]]);
 });
