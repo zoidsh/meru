@@ -18,6 +18,7 @@ import {
   NEXT_WEEK_PATH,
   STAND_IN_TITLE,
 } from "./lib/stand-in.ts";
+import type { StandIn } from "./lib/stand-in.ts";
 
 interface SavedState {
   profiles: {
@@ -679,4 +680,60 @@ test("with Open in the background, each profile's Gmail view draws once the hidd
   await expect
     .poll(() => gmailPaints(app, standIn.url, "b"))
     .toStrictEqual(PAINTS);
+});
+
+/** Gmail, pinned, then Calendar and Drive, with Calendar selected. */
+const writeThreeTabs = (userDataDir: string, standIn: StandIn) =>
+  writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: CALENDAR_TITLE,
+          },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: DRIVE_TITLE },
+        ],
+        selectedTabId: "c",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+test("a middle click closes a tab that can close, focus staying where it was, and does nothing on a pinned one", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeThreeTabs(userDataDir, standIn);
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+
+  await expect(tabs(shell)).toHaveText([
+    STAND_IN_TITLE,
+    CALENDAR_TITLE,
+    DRIVE_TITLE,
+  ]);
+  await tab(shell, CALENDAR_TITLE).focus();
+
+  await tab(shell, DRIVE_TITLE).click({ button: "middle" });
+  await expect(tabs(shell)).toHaveText([STAND_IN_TITLE, CALENDAR_TITLE]);
+  await expect(tab(shell, CALENDAR_TITLE)).toBeFocused();
+  await expect(tab(shell, CALENDAR_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+
+  await tab(shell, STAND_IN_TITLE).click({ button: "middle" });
+  await expect(tabs(shell)).toHaveText([STAND_IN_TITLE, CALENDAR_TITLE]);
+  await expect(tab(shell, CALENDAR_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
 });

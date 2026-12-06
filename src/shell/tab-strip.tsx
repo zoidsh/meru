@@ -364,6 +364,8 @@ interface TabButtonProps {
     onPointerLeave: () => void;
   };
   onDelete: (tab: HTMLElement) => void;
+  /** Closes the tab, focus staying where it is, as a middle click does. */
+  onClose: () => void;
   /** Starts dragging the tab, should the pointer move far enough. */
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
   /** Whether a click ends a drag rather than selecting. */
@@ -392,6 +394,7 @@ const TabButton = ({
   signedOut,
   hover,
   onDelete,
+  onClose,
   onPointerDown,
   isDragClick,
   onMoveBy,
@@ -435,6 +438,19 @@ const TabButton = ({
         openTabMenu(profileId, tab.id, event.clientX, event.clientY);
       }}
       onPointerDown={onPointerDown}
+      // A middle press would otherwise take focus to the tab it closes, and
+      // on Windows and Linux start scrolling by the pointer.
+      onMouseDown={(event: MouseEvent<HTMLElement>) => {
+        if (event.button === 1) {
+          event.preventDefault();
+        }
+      }}
+      onAuxClick={(event: MouseEvent<HTMLElement>) => {
+        if (event.button === 1 && !tab.pinned) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
       onClick={(event) => {
         if (isDragClick()) {
           event.preventBaseUIHandler();
@@ -1126,6 +1142,9 @@ export const Sidebar = ({
       hover={hover(tab.id)}
       onDelete={(element) => {
         neighbourOf(element)?.focus();
+        close(tab.id);
+      }}
+      onClose={() => {
         close(tab.id);
       }}
       onPointerDown={(event) => {
