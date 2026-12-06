@@ -47,6 +47,7 @@ import {
 } from "#core/state.ts";
 import type { DoNotDisturb, State } from "#core/state.ts";
 import { GMAIL_SHORTCUTS_URL, MERU_WEBSITE_URL } from "#core/support.ts";
+import type { TabStatus } from "#core/tab-machine.ts";
 import {
   adjacentTab,
   canCloseTab,
@@ -59,6 +60,7 @@ import type { Navigation } from "#platform/content-view.ts";
 
 import { MENU_LABELS } from "./menu-labels.ts";
 import type { SupportTopic } from "./support.ts";
+import { isWhereTabIs } from "./tab-views.ts";
 
 /** What a command decides from: main's state as it is now. */
 export interface CommandContext {
@@ -129,6 +131,11 @@ export interface CommandContext {
    * has a page, loading or failed included.
    */
   zoomable: boolean;
+  /**
+   * The query of the search the selected profile's front tab shows, read
+   * from its page now, while that tab is its Gmail; else `undefined`.
+   */
+  search: string | undefined;
 }
 
 /** What commands do, each through the module that owns it. */
@@ -241,6 +248,7 @@ export const NO_PAGE = {
   canFindAgain: false,
   bookmarked: undefined,
   zoomable: false,
+  search: undefined,
 } as const satisfies Partial<CommandContext>;
 
 /** Whether the command can run now, in the window that has focus. */
@@ -362,15 +370,26 @@ const hasOtherProfile = ({ state }: CommandContext) =>
 
 /**
  * The query of the search the selected profile's Gmail tab shows while it is
- * the tab in front, as main last heard its URL.
+ * the tab in front. The page's own URL is read, since state's follows it only
+ * as often as the page writer saves; a tab with no page falls back to
+ * state's, and an error page or a crashed one shows no search.
  */
-export const currentSearch = (state: State) => {
+export const currentSearch = (
+  state: State,
+  page: (key: TabKey) => { status: TabStatus; url: string | undefined }
+) => {
   const profile = selectedProfile(state);
   const tab = knownTabs(profile).find(
     (candidate) => candidate.id === profile.selectedTabId
   );
 
-  return tab?.app === "gmail" ? searchQueryOf(tab.url) : undefined;
+  if (tab?.app !== "gmail") {
+    return;
+  }
+
+  const { status, url } = page({ profileId: profile.id, tabId: tab.id });
+
+  return isWhereTabIs(status) ? searchQueryOf(url ?? tab.url) : undefined;
 };
 
 const navigateTo =
@@ -1132,21 +1151,14 @@ export const COMMANDS: readonly Command[] = [
         comment:
           "Menu item in the Saved Searches menu that keeps the search Gmail shows now, to run again later",
       }),
-    isAvailable: ({ state }) => {
-      const query = currentSearch(state);
-
-      return (
-        query !== undefined &&
-        savedSearchRefusal(state, state.selectedProfileId, query) === undefined
-      );
-    },
-    run: ({ state }, { addSavedSearch }) => {
-      const query = currentSearch(state);
-
-      return query === undefined
+    isAvailable: ({ state, inboxOpen, search }) =>
+      !inboxOpen &&
+      search !== undefined &&
+      savedSearchRefusal(state, state.selectedProfileId, search) === undefined,
+    run: ({ state, inboxOpen, search }, { addSavedSearch }) =>
+      inboxOpen || search === undefined
         ? Promise.resolve()
-        : addSavedSearch(state.selectedProfileId, query);
-    },
+        : addSavedSearch(state.selectedProfileId, search),
   },
   {
     id: "doNotDisturb.toggle",

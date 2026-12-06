@@ -71,6 +71,66 @@ const isSameDocument = (view: Page) =>
 
 const hashOf = (view: Page) => view.evaluate(() => location.hash);
 
+/**
+ * From main, once the page writer has been idle past its 1,000 ms interval,
+ * moves Gmail's page to `from`, which the writer then saves at once, and
+ * then to `to`, and says whether Save Current Search came to be `enabled`
+ * within 900 ms and how many milliseconds after the move to `to` it did. The
+ * writer saves `to` only about a second after `from`, so a menu that reads
+ * state's URL takes that second.
+ */
+const timeSaveAfter = (
+  app: ElectronApplication,
+  url: string,
+  move: { from: string; to: string; enabled: boolean }
+) =>
+  app.evaluate(
+    async ({ Menu, webContents }, { pageUrl, from, to, enabled }) => {
+      const { setTimeout: wait } = process.getBuiltinModule(
+        "node:timers/promises"
+      );
+      const view = webContents
+        .getAllWebContents()
+        .find((candidate) => candidate.getURL().startsWith(pageUrl));
+
+      if (!view) {
+        throw new Error("No Gmail page");
+      }
+
+      const saveEnabled = () =>
+        Menu.getApplicationMenu()?.getMenuItemById("savedSearch.save")
+          ?.enabled === true;
+      const moveTo = (hash: string) =>
+        view.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`);
+
+      await wait(1100);
+      await moveTo(from);
+
+      const settled = Date.now() + 2000;
+
+      while (
+        (saveEnabled() === enabled || !view.getURL().endsWith(from)) &&
+        Date.now() < settled
+      ) {
+        // oxlint-disable-next-line no-await-in-loop -- one look after another
+        await wait(10);
+      }
+
+      const before = saveEnabled();
+      const start = Date.now();
+
+      await moveTo(to);
+
+      while (saveEnabled() !== enabled && Date.now() - start < 900) {
+        // oxlint-disable-next-line no-await-in-loop -- one look after another
+        await wait(10);
+      }
+
+      return { before, after: saveEnabled(), elapsed: Date.now() - start };
+    },
+    { pageUrl: url, ...move }
+  );
+
 test("Compose and Gmail Settings move the open page by its hash, never loading it again", async ({
   app,
   standIn,
@@ -248,6 +308,46 @@ test("saves the search Gmail shows, quote and all, runs it from the menu exactly
 
   await expect.poll(() => readSaved(userDataDir)).toStrictEqual([]);
   await expect.poll(() => savedSearchItems(app)).toStrictEqual([]);
+});
+
+test("Save Current Search is disabled as soon as Gmail's page leaves the search, not once the stored URL follows", async ({
+  app,
+  standIn,
+}) => {
+  await findPage(app, standIn.url);
+
+  const timing = await timeSaveAfter(app, standIn.url, {
+    from: "#search/a",
+    to: "#inbox",
+    enabled: false,
+  });
+
+  test.info().annotations.push({
+    type: "elapsed",
+    description: `${timing.elapsed} ms`,
+  });
+  expect(timing).toMatchObject({ before: true, after: false });
+  expect(timing.elapsed).toBeLessThan(500);
+});
+
+test("Save Current Search is enabled as soon as Gmail's page shows a search, not once the stored URL follows", async ({
+  app,
+  standIn,
+}) => {
+  await findPage(app, standIn.url);
+
+  const timing = await timeSaveAfter(app, standIn.url, {
+    from: "#label/x",
+    to: "#search/b",
+    enabled: true,
+  });
+
+  test.info().annotations.push({
+    type: "elapsed",
+    description: `${timing.elapsed} ms`,
+  });
+  expect(timing).toMatchObject({ before: false, after: true });
+  expect(timing.elapsed).toBeLessThan(500);
 });
 
 test("inserts the user styles file into Gmail's page alone, read again at each load", async ({

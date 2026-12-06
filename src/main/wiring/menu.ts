@@ -12,7 +12,7 @@ import { zoomPages } from "#platform/zoom.ts";
 import { createApplicationMenu } from "../application-menu.ts";
 import type { Bookmarks } from "../bookmarks.ts";
 import type { ClosedTabs } from "../closed-tabs.ts";
-import { NO_PAGE } from "../commands.ts";
+import { currentSearch, NO_PAGE } from "../commands.ts";
 import type { CommandActions } from "../commands.ts";
 import type { createDoNotDisturb } from "../do-not-disturb.ts";
 import type { Downloads } from "../downloads.ts";
@@ -239,6 +239,10 @@ export const wireMenu = ({
             canFindAgain: find.canGoOn(ownWindow),
             bookmarked: bookmarks.acting(ownWindow),
             zoomable: target() !== undefined,
+            search: currentSearch(state, (key) => ({
+              status: views.status(key),
+              url: views.page(key)?.url,
+            })),
           };
     },
     actions: {

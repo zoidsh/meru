@@ -306,6 +306,7 @@ const labels = (
       canFindAgain: false,
       bookmarked: undefined,
       zoomable: false,
+      search: undefined,
       ...context,
     },
     "en-GB",

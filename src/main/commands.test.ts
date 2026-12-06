@@ -8,6 +8,8 @@ import { silentLog } from "#core/log.fake.ts";
 import { savedSearches } from "#core/saved-searches.ts";
 import { gmailTab, isAsleep, isTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
+import type { TabStatus } from "#core/tab-machine.ts";
+import { tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Navigation } from "#platform/content-view.ts";
 
@@ -44,6 +46,11 @@ const keysOf = (id: string) =>
 
     return accelerator && formatAccelerator(accelerator, platform);
   });
+
+interface Page {
+  status: TabStatus;
+  url: string | undefined;
+}
 
 /** The real profiles, saving nowhere, behind the actions. */
 const setup = (initial: State = twoProfiles) => {
@@ -89,6 +96,10 @@ const setup = (initial: State = twoProfiles) => {
   const helped: string[] = [];
   let canReopen = false;
   const reopened: string[] = [];
+  /** Each tab's view, by `tabKey`; a tab missing has none, as asleep. */
+  const pages = new Map<string, Page>();
+  const pageOf = (key: TabKey): Page =>
+    pages.get(tabKey(key)) ?? { status: { kind: "unloaded" }, url: undefined };
   const actions: CommandActions = {
     reopenClosedTab: (profileId) => {
       reopened.push(profileId);
@@ -183,8 +194,9 @@ const setup = (initial: State = twoProfiles) => {
     setDownloadsOpen: () => {},
   };
   const context = (): CommandContext => {
+    const state = profiles.get();
     const base = {
-      state: profiles.get(),
+      state,
       ownWindow: settingsFocused ? undefined : ownWindow,
       settingsFocused,
       settingsHistory: settingsFocused ? settingsHistory : undefined,
@@ -210,6 +222,7 @@ const setup = (initial: State = twoProfiles) => {
           canFindAgain,
           bookmarked,
           zoomable: true,
+          search: currentSearch(state, pageOf),
         };
   };
 
@@ -261,6 +274,13 @@ const setup = (initial: State = twoProfiles) => {
     },
     setGmailReady: (next: boolean) => {
       gmailReady = next;
+    },
+    /** Gives the tab's view this status and URL. */
+    setPage: (tabId: string, next: Page) => {
+      pages.set(tabKey({ profileId: "a", tabId }), next);
+    },
+    setInboxOpen: (open: boolean) => {
+      inboxOpen = open;
     },
     context,
     actions,
@@ -1301,6 +1321,17 @@ const gmailAt = (url: string, selectedTabId = "gmail"): State => ({
 
 const INBOX = "https://mail.google.com/mail/u/0/";
 
+const noView = (): Page => ({ status: { kind: "unloaded" }, url: undefined });
+
+const LIVE: TabStatus = { kind: "live" };
+
+const FAILED = {
+  kind: "failed",
+  reason: { name: "ERR_INTERNET_DISCONNECTED", code: -106 },
+  attempt: 1,
+  retrying: false,
+} as const satisfies TabStatus;
+
 describe("the Mail menu's commands", () => {
   it("sends the selected profile's Gmail to compose and to its settings", async () => {
     const app = setup();
@@ -1342,11 +1373,90 @@ describe("the Mail menu's commands", () => {
   });
 
   it("reads the search the selected profile's Gmail shows while it is in front", () => {
-    expect(currentSearch(gmailAt(`${INBOX}#search/subject%3A%22a+b%22`))).toBe(
-      'subject:"a b"'
-    );
-    expect(currentSearch(gmailAt(`${INBOX}#inbox`))).toBeUndefined();
-    expect(currentSearch(gmailAt(`${INBOX}#search/x`, "c1"))).toBeUndefined();
+    expect(
+      currentSearch(gmailAt(`${INBOX}#search/subject%3A%22a+b%22`), noView)
+    ).toBe('subject:"a b"');
+    expect(currentSearch(gmailAt(`${INBOX}#inbox`), noView)).toBeUndefined();
+    expect(
+      currentSearch(gmailAt(`${INBOX}#search/x`, "c1"), noView)
+    ).toBeUndefined();
+  });
+
+  it("reads the search from the page, which state's URL follows a moment later", async () => {
+    const app = setup(gmailAt(`${INBOX}#search/a`));
+
+    app.setPage("gmail", { status: LIVE, url: `${INBOX}#search/b` });
+
+    expect(app.context().search).toBe("b");
+
+    await app.run("savedSearch.save");
+
+    expect(savedSearches(app.profiles.get(), "a")).toStrictEqual([
+      { id: "new", query: "b" },
+    ]);
+  });
+
+  it("offers no save once the page has left the search state still holds", async () => {
+    const app = setup(gmailAt(`${INBOX}#search/a`));
+
+    app.setPage("gmail", { status: LIVE, url: `${INBOX}#inbox` });
+
+    expect(app.isAvailable("savedSearch.save")).toBeFalsy();
+
+    await app.run("savedSearch.save");
+
+    expect(savedSearches(app.profiles.get(), "a")).toStrictEqual([]);
+  });
+
+  it("reads state's URL for a Gmail tab with no page", () => {
+    const app = setup(gmailAt(`${INBOX}#search/a`));
+
+    expect(app.context().search).toBe("a");
+    expect(app.isAvailable("savedSearch.save")).toBeTruthy();
+  });
+
+  it.each<[string, TabStatus]>([
+    ["a crashed page", { kind: "crashed", reason: "crashed" }],
+    ["a failed load not being retried", FAILED],
+  ])(
+    "offers no save from %s, though its URL names a search",
+    (_name, status) => {
+      const app = setup(gmailAt(`${INBOX}#search/a`));
+
+      app.setPage("gmail", { status, url: `${INBOX}#search/a` });
+
+      expect(app.context().search).toBeUndefined();
+      expect(app.isAvailable("savedSearch.save")).toBeFalsy();
+    }
+  );
+
+  it("reads the search from a failed load while it is retried", () => {
+    const app = setup(gmailAt(`${INBOX}#inbox`));
+
+    app.setPage("gmail", {
+      status: { ...FAILED, retrying: true },
+      url: `${INBOX}#search/a`,
+    });
+
+    expect(app.context().search).toBe("a");
+    expect(app.isAvailable("savedSearch.save")).toBeTruthy();
+  });
+
+  it("offers no save, and saves nothing, while the unified inbox covers Gmail", async () => {
+    const app = setup(gmailAt(`${INBOX}#search/a`));
+
+    app.setPage("gmail", { status: LIVE, url: `${INBOX}#search/a` });
+    app.setInboxOpen(true);
+
+    expect(app.isAvailable("savedSearch.save")).toBeFalsy();
+
+    await app.run("savedSearch.save");
+
+    expect(savedSearches(app.profiles.get(), "a")).toStrictEqual([]);
+
+    app.setInboxOpen(false);
+
+    expect(app.isAvailable("savedSearch.save")).toBeTruthy();
   });
 
   it("saves the current search once, for the selected profile alone", async () => {

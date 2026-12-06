@@ -45,6 +45,7 @@ const contextOf = (): CommandContext => ({
   canFindAgain: false,
   bookmarked: undefined,
   zoomable: true,
+  search: undefined,
 });
 
 const template = (platform: Platform, context = contextOf()) =>
@@ -780,6 +781,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
       canFindAgain: false,
       bookmarked: undefined,
       zoomable,
+      search: undefined,
     }),
     actions,
     locale: () => "en",

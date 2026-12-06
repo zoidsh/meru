@@ -8,13 +8,14 @@ import {
   findOverlayDocument,
   isDrawn,
   readListHighlight,
+  readMenuItem,
   readState,
   shownViews,
   test,
   writeSettings,
   writeState,
 } from "./lib/app.ts";
-import { openProfiles, openSettings } from "./lib/settings.ts";
+import { gmailOf, openProfiles, openSettings } from "./lib/settings.ts";
 import {
   THEMES,
   emulateTheme,
@@ -204,6 +205,33 @@ test("lists every profile's mail newest first in an overlay over the page, says 
   await expect(grid(overlay)).toBeHidden();
   await expect.poll(() => overlayShown(app)).toBeFalsy();
   await expect(shell.getByRole("button", { name: "Reload" })).toBeEnabled();
+});
+
+test("offers Save Current Search for the search Gmail shows only while the inbox is closed over it", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app } = await launch(launchApp, userDataDir, standIn);
+  const view = await gmailOf(app, standIn, "p0");
+  const save = () => readMenuItem(app, "savedSearch.save");
+
+  await view.evaluate(() => {
+    location.hash = "#search/budget";
+  });
+  await expect.poll(save).toMatchObject({ enabled: true });
+
+  await clickMenuItem(app, "inbox.toggle");
+  await expect
+    .poll(() => readMenuItem(app, "inbox.toggle"))
+    .toMatchObject({ checked: true });
+  await expect.poll(save).toMatchObject({ enabled: false });
+
+  await clickMenuItem(app, "inbox.toggle");
+  await expect
+    .poll(() => readMenuItem(app, "inbox.toggle"))
+    .toMatchObject({ checked: false });
+  await expect.poll(save).toMatchObject({ enabled: true });
 });
 
 test("Add profile in Settings closes an open inbox, as a page's Add another account does, since the new profile is selected", async ({
