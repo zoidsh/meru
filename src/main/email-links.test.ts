@@ -415,7 +415,7 @@ const composing = (initial: State) => {
     state: () => state,
     gmailHome: "https://mail.google.com/mail/u/0",
     background: false,
-    handleKey: (input, from) => {
+    handleWindowKey: (input, from) => {
       keys.push(`${input.key} ${from}`);
 
       return input.key === "=";
@@ -482,8 +482,8 @@ describe(createComposeWindows, () => {
     opened[0]?.onWheelZoom("in", 7);
 
     expect([
-      opened[0]?.onKey(commandKey("="), 7),
-      opened[0]?.onKey(commandKey("a"), 8),
+      opened[0]?.onWindowKey(commandKey("="), 7),
+      opened[0]?.onWindowKey(commandKey("a"), 8),
       keys,
       wheels,
     ]).toStrictEqual([true, false, ["= 7", "a 8"], ["in 7"]]);

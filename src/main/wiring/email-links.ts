@@ -76,7 +76,7 @@ export const registerAsMailApp = async (
  */
 export const wireComposeWindows = ({
   background,
-  handleKey,
+  handleWindowKey,
   onWheelZoom,
   profiles,
   views,
@@ -87,8 +87,8 @@ export const wireComposeWindows = ({
   log,
 }: {
   background: boolean;
-  /** Runs the shortcut a key in the window is, as in a tab's page. */
-  handleKey: (input: KeyInput, from: number) => boolean;
+  /** Runs the zoom or command a key in the window is, as in a pop-out. */
+  handleWindowKey: (input: KeyInput, from: number) => boolean;
   /** Zooms what the window shows, for Ctrl with the wheel. */
   onWheelZoom: (change: "in" | "out", from: number) => void;
   profiles: Pick<Profiles, "get" | "onChange">;
@@ -112,7 +112,7 @@ export const wireComposeWindows = ({
     gmailHome,
     ...(preload !== undefined && { preload }),
     background,
-    handleKey,
+    handleWindowKey,
     onWheelZoom,
     log,
   });

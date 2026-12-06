@@ -461,6 +461,92 @@ test("Gmail's pop-out opens at the profile's Gmail factor, Zoom In's key in it z
   ]).toStrictEqual([[1], { one: { gmail: 1.5 } }]);
 });
 
+/** Marks every page of the stand-in, so a reload shows as a mark gone. */
+const markPages = (app: ElectronApplication, prefix: string) =>
+  app.evaluate(
+    ({ webContents }, wanted) =>
+      Promise.all(
+        webContents
+          .getAllWebContents()
+          .filter((candidate) => candidate.getURL().startsWith(wanted))
+          .map((page) =>
+            page.executeJavaScript("window.meruTestMark = true; true")
+          )
+      ),
+    prefix
+  );
+
+/** Whether each page whose URL starts with `prefix` keeps its mark, by URL. */
+const marksOf = (app: ElectronApplication, prefix: string) =>
+  app.evaluate(
+    async ({ webContents }, wanted) =>
+      Object.fromEntries(
+        await Promise.all(
+          webContents
+            .getAllWebContents()
+            .filter((candidate) => candidate.getURL().startsWith(wanted))
+            .map(async (page) => [
+              page.getURL().slice(wanted.length),
+              (await page.executeJavaScript(
+                "window.meruTestMark === true"
+              )) as boolean,
+            ])
+        )
+      ),
+    prefix
+  );
+
+test("in Gmail's pop-out Reopen Closed Tab's key reopens the closed tab, and Close Tab's and Reload's keys leave the main window as it was", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "one",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c1", app: "calendar", url: standIn.calendarUrl, title: "" },
+          {
+            id: "c2",
+            app: "calendar",
+            url: `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`,
+            title: "",
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "one",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, SHELL_URL);
+  const gmail = await findPage(app, standIn.url);
+  const popoutUrl = `${standIn.url}${POPOUT_PATH.slice(1)}`;
+
+  await gmail.getByRole("button", { name: "Pop out compose" }).click();
+  await findPage(app, popoutUrl);
+
+  await selectTab(shell, 2);
+  await clickMenuItem(app, "tab.close");
+  await expect(tabs(shell)).toHaveCount(2);
+  await selectTab(shell, 1);
+  await findPage(app, standIn.calendarUrl);
+  await markPages(app, standIn.calendarUrl);
+
+  await press(app, popoutUrl, KEYS.closeTab);
+  await press(app, popoutUrl, KEYS.reload);
+  await press(app, popoutUrl, KEYS.reopenClosedTab);
+
+  // The reopened tab, selected, marks that every key before it was heard.
+  await expect(tabs(shell)).toHaveCount(3);
+  await expect(tabs(shell).nth(2)).toHaveAttribute("aria-selected", "true");
+  expect(await marksOf(app, standIn.calendarUrl)).toMatchObject({ "": true });
+});
+
 const zoomItemsEnabled = (app: ElectronApplication) =>
   app.evaluate(({ Menu }) =>
     ["view.resetZoom", "view.zoomIn", "view.zoomOut"].map(

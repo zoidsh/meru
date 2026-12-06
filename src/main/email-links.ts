@@ -217,7 +217,7 @@ export const createComposeWindows = ({
   gmailHome,
   preload,
   background,
-  handleKey,
+  handleWindowKey,
   onWheelZoom,
   log,
 }: {
@@ -240,8 +240,8 @@ export const createComposeWindows = ({
   /** Gmail's preload, which the compose window's own page gets. */
   preload?: string;
   background: boolean;
-  /** Runs the shortcut a key in the window, or one it opens, is. */
-  handleKey: SessionWindowOptions["onKey"];
+  /** Runs the zoom or command a key in the window, or one it opens, is. */
+  handleWindowKey: SessionWindowOptions["onWindowKey"];
   /** Zooms what the window, or one it opens, shows, for Ctrl with the wheel. */
   onWheelZoom: SessionWindowOptions["onWheelZoom"];
   log: Log;
@@ -284,7 +284,7 @@ export const createComposeWindows = ({
         url: composeUrl(gmailHome, mailto),
         background,
         childZoomFactor: (url) => windowZoom(profileId, url),
-        onKey: handleKey,
+        onWindowKey: handleWindowKey,
         onWheelZoom,
         onWindowOpen: (url, asked) =>
           windowOpening.onWindowOpen(key, url, asked),

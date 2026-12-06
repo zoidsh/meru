@@ -117,10 +117,12 @@ export interface TabViewsDeps {
   /** Answers Google's "Add another account". */
   addProfile: () => Promise<unknown>;
   /**
-   * Runs the shortcut a key in a page, or in a window it opened, is, if it
-   * is one; `from` names the web contents that heard it.
+   * Runs the shortcut a key in a page is, if it is one; `from` names the
+   * web contents that heard it.
    */
   handleKey: (input: KeyInput, from: number) => boolean;
+  /** As `handleKey`, for a key in a window a page opened. */
+  handleWindowKey: (input: KeyInput, from: number) => boolean;
   /**
    * Zooms what the web contents `from` shows, a page or a window it opened,
    * for a notch of Ctrl with the wheel over it.
@@ -242,6 +244,7 @@ export const createTabViews = ({
   newId,
   addProfile,
   handleKey,
+  handleWindowKey,
   onWheelZoom,
   preloadFor,
   prepareSession,
@@ -877,6 +880,7 @@ export const createTabViews = ({
         onEvent(key, tabKeyed, event);
       },
       onKey: handleKey,
+      onWindowKey: handleWindowKey,
       onWheelZoom,
       // A press, below, selects the pane; focus alone does not.
       onFocus: () => {

@@ -643,6 +643,8 @@ const start = async () => {
     // them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the views' commands
     handleKey: (input, from) => menu.handleKey(input, from),
+    // oxlint-disable-next-line no-use-before-define -- as the views' keys
+    handleWindowKey: (input, from) => menu.handleWindowKey(input, from),
     // oxlint-disable-next-line no-use-before-define -- no wheel reaches a view before the menu exists
     onWheelZoom: (change, from) => {
       void zoom(change, from);
@@ -866,7 +868,7 @@ const start = async () => {
     // No compose window opens before the menu below exists, as nothing
     // between them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the window's keys
-    handleKey: (input, from) => menu.handleKey(input, from),
+    handleWindowKey: (input, from) => menu.handleWindowKey(input, from),
     // oxlint-disable-next-line no-use-before-define -- as its keys
     onWheelZoom: (change, from) => {
       void zoom(change, from);

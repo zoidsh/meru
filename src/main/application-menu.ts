@@ -132,6 +132,13 @@ export const builtInLabel = (
 };
 
 /** The numeric keypad's plus and minus, which zoom and are listed nowhere. */
+/**
+ * The commands whose keys a window a page opened, or Meru's compose window,
+ * runs besides zoom: Reopen Closed Tab, which brings a tab back to the main
+ * window and is harmless from any window.
+ */
+const WINDOW_COMMANDS: ReadonlySet<string> = new Set(["tab.reopen"]);
+
 const KEYPAD_ZOOM = [
   ["CommandOrControl+numadd", "in"],
   ["CommandOrControl+numsub", "out"],
@@ -806,6 +813,46 @@ export const createApplicationMenu = ({
 
   build(true);
 
+  /**
+   * Runs the available command `allowed` takes whose shortcut the key is,
+   * or zooms what the web contents `from` shows. Says whether it was one; a
+   * held key repeating a command that runs once is one, run no further.
+   */
+  const handleKey = (
+    input: KeyInput,
+    from: number | undefined,
+    allowed: (command: Command) => boolean
+  ) => {
+    const current = context();
+    const command = commands().find((candidate) => {
+      const shortcut = candidate.shortcut?.[platform];
+
+      return (
+        allowed(candidate) &&
+        shortcut !== undefined &&
+        matchesAccelerator(shortcut, input, platform === "darwin") &&
+        isCommandAvailable(candidate, current)
+      );
+    });
+
+    if (command && !(input.isAutoRepeat && command.once)) {
+      run(command);
+    }
+
+    const zoomed =
+      command === undefined
+        ? zoomKeys(platform).find(([accelerator]) =>
+            matchesAccelerator(accelerator, input, platform === "darwin")
+          )
+        : undefined;
+
+    if (zoomed) {
+      zoom(zoomed[1], from);
+    }
+
+    return command !== undefined || zoomed !== undefined;
+  };
+
   return {
     /**
      * Runs the command with `id`, a saved search's among them, as its menu
@@ -865,40 +912,17 @@ export const createApplicationMenu = ({
       build(false);
     },
     /**
-     * Runs the available command whose shortcut a key in a page is, or
-     * zooms what the web contents `from`, which heard it, shows, since the
-     * menu hears only what reaches it, which focus inside a page's view does
-     * not promise. Says whether it was one; a held key repeating a command
-     * that runs once is one, run no further.
+     * Runs the command or zoom a key in a page is, since the menu hears only
+     * what reaches it, which focus inside a page's view does not promise.
      */
-    handleKey: (input: KeyInput, from?: number) => {
-      const current = context();
-      const command = commands().find((candidate) => {
-        const shortcut = candidate.shortcut?.[platform];
-
-        return (
-          shortcut !== undefined &&
-          matchesAccelerator(shortcut, input, platform === "darwin") &&
-          isCommandAvailable(candidate, current)
-        );
-      });
-
-      if (command && !(input.isAutoRepeat && command.once)) {
-        run(command);
-      }
-
-      const zoomed =
-        command === undefined
-          ? zoomKeys(platform).find(([accelerator]) =>
-              matchesAccelerator(accelerator, input, platform === "darwin")
-            )
-          : undefined;
-
-      if (zoomed) {
-        zoom(zoomed[1], from);
-      }
-
-      return command !== undefined || zoomed !== undefined;
-    },
+    handleKey: (input: KeyInput, from?: number) =>
+      handleKey(input, from, () => true),
+    /**
+     * As `handleKey`, for a window a page opened or Meru's compose window:
+     * only the zoom keys and the commands of `WINDOW_COMMANDS`, since every
+     * other command acts on the main window behind it.
+     */
+    handleWindowKey: (input: KeyInput, from: number) =>
+      handleKey(input, from, ({ id }) => WINDOW_COMMANDS.has(id)),
   };
 };

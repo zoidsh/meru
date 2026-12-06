@@ -1,6 +1,7 @@
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it } from "vitest";
 
+import type { KeyInput } from "#core/accelerator.ts";
 import { BUILT_IN_SHORTCUTS } from "#core/built-in-shortcuts.ts";
 import type { BuiltInShortcutId } from "#core/built-in-shortcuts.ts";
 import { searchHash } from "#core/gmail-hash.ts";
@@ -1086,6 +1087,67 @@ describe(createApplicationMenu, () => {
       [false, false],
       [true, true, true, true],
       ["a"],
+    ]);
+  });
+
+  it("runs from a window a page opened only the zoom keys and Reopen Closed Tab's, leaving every other command's key to the page", async () => {
+    const app = setup();
+
+    app.setCanReopen(true);
+    app.setState({
+      ...oneProfile,
+      profiles: [
+        {
+          ...newProfile("a", "Default"),
+          tabs: [gmailTab(), { id: "c1", app: "calendar", url: "", title: "" }],
+        },
+      ],
+    });
+
+    const press = (
+      key: string,
+      code: string,
+      modifiers: Partial<KeyInput> = {}
+    ) =>
+      app.menu.handleWindowKey(
+        {
+          type: "keyDown",
+          key,
+          code,
+          control: false,
+          shift: false,
+          alt: false,
+          meta: true,
+          isAutoRepeat: false,
+          ...modifiers,
+        },
+        5
+      );
+
+    const handled = [
+      press("t", "KeyT", { shift: true }),
+      press("=", "Equal"),
+      press("+", "NumpadAdd"),
+      // Reload, the next tab and Settings, which act on the main window.
+      press("r", "KeyR", { control: true, shift: true, meta: false }),
+      press("Tab", "Tab", { control: true, meta: false }),
+      press(",", "Comma"),
+    ];
+
+    await Promise.resolve();
+
+    expect([
+      handled,
+      app.reopened,
+      app.zoomed,
+      app.reloads(),
+      app.selected,
+    ]).toStrictEqual([
+      [true, true, true, false, false, false],
+      ["a"],
+      ["in from 5", "in from 5"],
+      0,
+      [],
     ]);
   });
 

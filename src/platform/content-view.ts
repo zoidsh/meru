@@ -96,11 +96,13 @@ export interface ContentViewOptions {
   /** Told of the view's own page, never of its child windows'. */
   onEvent: (event: ContentViewEvent) => void;
   /**
-   * Hears each key before the page does, in the view's page and in every
-   * window it opens, with the id of the web contents that heard it; one it
-   * says it handled goes no further, to the page or to the application menu.
+   * Hears each key before the page does, in the view's page, with the id of
+   * its web contents; one it says it handled goes no further, to the page or
+   * to the application menu.
    */
   onKey: (input: KeyInput, webContentsId: number) => boolean;
+  /** As `onKey`, for each key in every window the page opens. */
+  onWindowKey: (input: KeyInput, webContentsId: number) => boolean;
   /**
    * Told of each notch of Ctrl with the wheel over the view's page or a
    * window it opens, on Windows and Linux, with the id of the web contents
@@ -298,7 +300,7 @@ const routeWindowOpens = (
     | "onWebContents"
     | "childPreload"
     | "childZoomFactor"
-    | "onKey"
+    | "onWindowKey"
     | "onWheelZoom"
   >,
   children: Set<BrowserWindow>
@@ -310,7 +312,7 @@ const routeWindowOpens = (
     onWebContents,
     childPreload,
     childZoomFactor,
-    onKey,
+    onWindowKey,
     onWheelZoom,
   } = options;
 
@@ -346,8 +348,9 @@ const routeWindowOpens = (
     guardNavigation(child, onChildNavigation);
     followZoom(child.webContents, childZoomFactor);
     // The application menu's keys reach main from it only on macOS, so
-    // every platform hears them here, and handled ones go no further.
-    hearKeys(child.webContents, onKey);
+    // every platform hears here those `onWindowKey` takes, and handled ones
+    // go no further; the rest go on to the page and, on macOS, the menu.
+    hearKeys(child.webContents, onWindowKey);
     zoomGestures(child.webContents, onWheelZoom);
     // Windows and Linux would give it the app's menu, whose commands act on
     // the main window.
@@ -367,7 +370,7 @@ export type SessionWindowOptions = Pick<
   | "preload"
   | "childPreload"
   | "childZoomFactor"
-  | "onKey"
+  | "onWindowKey"
   | "onWheelZoom"
   | "onWindowOpen"
   | "onChildNavigation"
@@ -421,7 +424,7 @@ export const openSessionWindow = (
   trackDestroyed(window.webContents, "child-window", onWebContents, url);
   guardNavigation(window, options.onChildNavigation);
   followZoom(window.webContents, childZoomFactor);
-  hearKeys(window.webContents, options.onKey);
+  hearKeys(window.webContents, options.onWindowKey);
   zoomGestures(window.webContents, options.onWheelZoom);
   window.removeMenu();
 
