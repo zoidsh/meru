@@ -1,4 +1,7 @@
+import type { Capability } from "#core/entitlement.ts";
+import type { TitlebarAppsPlacement } from "#core/settings.ts";
 import {
+  holdsSidebarOpen,
   keepsOverride,
   sidebarState,
   sidebarTabs,
@@ -18,21 +21,40 @@ export interface SidebarDeps {
     get: () => boolean;
     onChange: (listener: () => void) => void;
   };
+  /** The Google app buttons' Placement, as it is now, and each change of it. */
+  placement: {
+    get: () => TitlebarAppsPlacement;
+    onChange: (listener: () => void) => void;
+  };
+  /** What this run may use, and each change of the license. */
+  entitlement: {
+    can: (capability: Capability) => boolean;
+    onChange: (listener: () => void) => void;
+  };
 }
 
 /**
  * The window's sidebar: the rule over the selected profile's tabs it lists,
- * with the choices made by hand, held in memory until those tabs change.
- * Listeners hear each change of the state it comes to.
+ * held open under Placement Sidebar, with the choices made by hand, held in
+ * memory until those tabs change. Listeners hear each change of the state
+ * it comes to.
  */
-export const createSidebar = ({ profiles, showWindows }: SidebarDeps) => {
+export const createSidebar = ({
+  profiles,
+  showWindows,
+  placement,
+  entitlement,
+}: SidebarDeps) => {
   let override: SidebarOverride = {};
   let previous = profiles.get();
   let shows = showWindows.get();
+  const heldNow = () =>
+    holdsSidebarOpen(placement.get(), entitlement.can("workspaceApps"));
+  let held = heldNow();
   const listeners = new Set<() => void>();
 
   const current = (): SidebarState =>
-    sidebarState(sidebarTabs(profiles.get(), shows), override);
+    sidebarState(sidebarTabs(profiles.get(), shows), override, held);
 
   const change = (next: SidebarOverride, before: SidebarState) => {
     override = next;
@@ -45,7 +67,7 @@ export const createSidebar = ({ profiles, showWindows }: SidebarDeps) => {
   };
 
   profiles.onChange((next) => {
-    const before = sidebarState(sidebarTabs(previous, shows), override);
+    const before = sidebarState(sidebarTabs(previous, shows), override, held);
     const kept = keepsOverride(previous, next, shows);
 
     previous = next;
@@ -57,6 +79,16 @@ export const createSidebar = ({ profiles, showWindows }: SidebarDeps) => {
     shows = showWindows.get();
     change(override, before);
   });
+
+  const followHold = () => {
+    const before = current();
+
+    held = heldNow();
+    change(override, before);
+  };
+
+  placement.onChange(followHold);
+  entitlement.onChange(followHold);
 
   return {
     current,

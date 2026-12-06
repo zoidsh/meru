@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  holdsSidebarOpen,
   keepsOverride,
   sidebarRule,
   sidebarState,
@@ -42,6 +43,35 @@ describe(sidebarRule, () => {
       sidebarRule(onePinned),
       sidebarRule([{ ...gmailTab() }]),
     ]).toStrictEqual(["narrow", "hidden"]);
+  });
+});
+
+describe(holdsSidebarOpen, () => {
+  it("holds the sidebar open under Placement Sidebar only, and only with workspaceApps", () => {
+    expect([
+      holdsSidebarOpen("sidebar", true),
+      holdsSidebarOpen("sidebar", false),
+      holdsSidebarOpen("auto", true),
+      holdsSidebarOpen("titlebar", true),
+    ]).toStrictEqual([true, false, false, false]);
+  });
+
+  it("keeps one tab or none narrow while held, whatever apps the profile chose, and leaves the rest of the rule as it is", () => {
+    expect([
+      sidebarRule([], true),
+      sidebarRule(apps("gmail"), true),
+      sidebarRule(apps("gmail", "calendar"), true),
+      sidebarRule(apps("gmail", "docs", "docs"), true),
+    ]).toStrictEqual(["narrow", "narrow", "narrow", "wide"]);
+  });
+
+  it("still hides by the title bar's toggle while held, and shows again at the held width", () => {
+    const hidden = toggleShown(sidebarState(apps("gmail"), {}, true), {});
+
+    expect([
+      sidebarState(apps("gmail"), hidden, true),
+      sidebarState(apps("gmail"), toggleShown("hidden", hidden), true),
+    ]).toStrictEqual(["hidden", "narrow"]);
   });
 });
 

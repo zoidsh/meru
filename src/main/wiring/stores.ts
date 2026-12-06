@@ -98,6 +98,13 @@ export const wireStores = async ({
         settings.onChange("showWindowsInSidebar", listener);
       },
     },
+    placement: {
+      get: () => settings.get("titlebarAppsPlacement"),
+      onChange: (listener) => {
+        settings.onChange("titlebarAppsPlacement", listener);
+      },
+    },
+    entitlement,
   });
   const doNotDisturb = createDoNotDisturb({
     profiles,

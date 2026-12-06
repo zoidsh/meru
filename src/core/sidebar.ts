@@ -2,6 +2,7 @@ import { isEqual } from "es-toolkit";
 
 import { listedTabs } from "./drawn-tabs.ts";
 import type { Platform } from "./platform.ts";
+import type { TitlebarAppsPlacement } from "./settings.ts";
 import { isPinned, knownTabs, selectedProfile } from "./state.ts";
 import type { State, Tab } from "./state.ts";
 import { titlebarStart } from "./titlebar.ts";
@@ -39,12 +40,25 @@ export interface SidebarOverride {
 }
 
 /**
- * Hidden for one tab or none, wide while some app has two or more tabs that
- * are not pinned, narrow otherwise.
+ * Whether the rule keeps the sidebar open for one tab or none: under
+ * Placement Sidebar, where the Google app buttons live, whether or not the
+ * profile has any, but only on a run that can show the sidebar at all.
  */
-export const sidebarRule = (tabs: readonly Tab[]): SidebarState => {
+export const holdsSidebarOpen = (
+  placement: TitlebarAppsPlacement,
+  canUseApps: boolean
+) => placement === "sidebar" && canUseApps;
+
+/**
+ * Hidden for one tab or none, or narrow while held open; wide while some
+ * app has two or more tabs that are not pinned, narrow otherwise.
+ */
+export const sidebarRule = (
+  tabs: readonly Tab[],
+  held = false
+): SidebarState => {
   if (tabs.length <= 1) {
-    return "hidden";
+    return held ? "narrow" : "hidden";
   }
 
   const unpinned = tabs.filter((tab) => !isPinned(tab));
@@ -56,9 +70,10 @@ export const sidebarRule = (tabs: readonly Tab[]): SidebarState => {
 /** The rule, as the person's choices override it; shown by hand, at least narrow. */
 export const sidebarState = (
   tabs: readonly Tab[],
-  override: SidebarOverride
+  override: SidebarOverride,
+  held = false
 ): SidebarState => {
-  const rule = sidebarRule(tabs);
+  const rule = sidebarRule(tabs, held);
 
   if (override.shown === false || (rule === "hidden" && !override.shown)) {
     return "hidden";

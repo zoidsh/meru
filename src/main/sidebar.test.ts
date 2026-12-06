@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { TitlebarAppsPlacement } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
 import type { State, Tab } from "#core/state.ts";
 
@@ -13,11 +14,22 @@ const withTabs = (tabs: Tab[], selectedProfileId = "a"): State => ({
 
 const calendar = { id: "c1", app: "calendar", url: "", title: "" };
 
-const setup = (initial: State, showsWindows = true) => {
+const setup = (
+  initial: State,
+  showsWindows = true,
+  {
+    placed = "auto",
+    pro = true,
+  }: { placed?: TitlebarAppsPlacement; pro?: boolean } = {}
+) => {
   let state = initial;
   let shows = showsWindows;
+  let placement = placed;
+  let canUseApps = pro;
   const listeners: ((next: State) => void)[] = [];
   const settingListeners: (() => void)[] = [];
+  const placementListeners: (() => void)[] = [];
+  const licenseListeners: (() => void)[] = [];
   const sidebar = createSidebar({
     profiles: {
       get: () => state,
@@ -29,6 +41,18 @@ const setup = (initial: State, showsWindows = true) => {
       get: () => shows,
       onChange: (listener) => {
         settingListeners.push(listener);
+      },
+    },
+    placement: {
+      get: () => placement,
+      onChange: (listener) => {
+        placementListeners.push(listener);
+      },
+    },
+    entitlement: {
+      can: (capability) => capability === "workspaceApps" && canUseApps,
+      onChange: (listener) => {
+        licenseListeners.push(listener);
       },
     },
   });
@@ -52,6 +76,20 @@ const setup = (initial: State, showsWindows = true) => {
       shows = on;
 
       for (const listener of settingListeners) {
+        listener();
+      }
+    },
+    place: (next: TitlebarAppsPlacement) => {
+      placement = next;
+
+      for (const listener of placementListeners) {
+        listener();
+      }
+    },
+    license: (on: boolean) => {
+      canUseApps = on;
+
+      for (const listener of licenseListeners) {
         listener();
       }
     },
@@ -129,5 +167,49 @@ describe(createSidebar, () => {
       "wide",
       4,
     ]);
+  });
+
+  it("holds one tab open narrow under Placement Sidebar, following Placement and the license as they change", () => {
+    const window = setup(withTabs([gmailTab()]), true, { pro: false });
+
+    window.place("sidebar");
+    expect([window.sidebar.current(), window.heard()]).toStrictEqual([
+      "hidden",
+      0,
+    ]);
+
+    window.license(true);
+    expect([window.sidebar.current(), window.heard()]).toStrictEqual([
+      "narrow",
+      1,
+    ]);
+
+    window.place("titlebar");
+    expect([window.sidebar.current(), window.heard()]).toStrictEqual([
+      "hidden",
+      2,
+    ]);
+
+    window.place("sidebar");
+    window.license(false);
+    expect([window.sidebar.current(), window.heard()]).toStrictEqual([
+      "hidden",
+      4,
+    ]);
+  });
+
+  it("lets the title bar's toggle hide a held sidebar until a tab opens or closes, and keeps that choice as Placement changes", () => {
+    const window = setup(withTabs([gmailTab()]), true, { placed: "sidebar" });
+
+    window.sidebar.toggleShown();
+    expect(window.sidebar.current()).toBe("hidden");
+
+    window.place("auto");
+    window.place("sidebar");
+    expect(window.sidebar.current()).toBe("hidden");
+
+    window.set(withTabs([gmailTab(), calendar]));
+    window.set(withTabs([gmailTab()]));
+    expect(window.sidebar.current()).toBe("narrow");
   });
 });
