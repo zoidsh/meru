@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { APPS, findApp } from "./apps.ts";
 import type { App } from "./apps.ts";
+import { closedTab, reopenClosedTab } from "./closed-tabs.ts";
 import {
   decodeState,
   gmailTab,
   isAsleep,
   isTab,
+  linksTab,
   newProfile,
+  opensLinks,
+  removeProfile,
   sleepProfile,
 } from "./state.ts";
 import type { State, Tab } from "./state.ts";
@@ -19,7 +23,9 @@ import {
   moveToOwnWindow,
   openTab,
   selectTab,
+  separateTab,
   setOpenAtLaunch,
+  setOpensLinks,
   setOwnWindowBounds,
   setPinned,
   setSleepWhenIdle,
@@ -937,5 +943,177 @@ describe("a tab in its own window", () => {
       moved(slept),
       tabsOf(slept)?.tabs.find((each) => each.id === "c1")?.windowBounds,
     ]).toStrictEqual([[[], "gmail"], bounds]);
+  });
+});
+
+/** Each tab of profile `p` that reads as its app's links tab. */
+const marked = (next: State | undefined, profileId = "p") => {
+  const profile = tabsOf(next, profileId);
+
+  return profile?.tabs
+    .filter((each) => opensLinks(profile, each))
+    .map((each) => each.id);
+};
+
+/** Each tab of profile `p` whose stored entry holds the key. */
+const keyed = (next: State | undefined, profileId = "p") =>
+  tabsOf(next, profileId)
+    ?.tabs.filter((each) => "opensLinks" in each)
+    .map((each) => `${each.id}=${String(each.opensLinks)}`);
+
+const calendars = (...marks: (boolean | string | undefined)[]): State => {
+  const current = state(
+    marks.map((mark, index) => ({
+      ...tab(`c${index + 1}`, "calendar"),
+      ...(mark !== undefined && { opensLinks: mark }),
+    }))
+  );
+
+  return {
+    ...current,
+    profiles: current.profiles.map((profile) =>
+      profile.id === "q"
+        ? {
+            ...profile,
+            tabs: [
+              ...profile.tabs,
+              { ...tab("qc", "calendar"), opensLinks: true },
+            ],
+          }
+        : profile
+    ),
+  };
+};
+
+describe(setOpensLinks, () => {
+  it("marks the tab and takes the key from every other tab of its app in the profile, hand-edited extras included, leaving other apps and profiles", () => {
+    const current = {
+      ...calendars(true, undefined, true, "yes"),
+    };
+    const withDrive = {
+      ...current,
+      profiles: current.profiles.map((profile) =>
+        profile.id === "p"
+          ? {
+              ...profile,
+              tabs: [
+                ...profile.tabs,
+                { ...tab("d1", "drive"), opensLinks: true },
+              ],
+            }
+          : profile
+      ),
+    };
+    const next = setOpensLinks(withDrive, key("c2"), true);
+
+    expect([marked(next), keyed(next), marked(next, "q")]).toStrictEqual([
+      ["c2", "d1"],
+      ["c2=true", "d1=true"],
+      ["qc"],
+    ]);
+  });
+
+  it("unmarks the tab, leaving the app with no links tab in the profile though a hand edit marked another", () => {
+    const next = setOpensLinks(calendars(true, true), key("c1"), false);
+
+    expect([marked(next), keyed(next), marked(next, "q")]).toStrictEqual([
+      [],
+      [],
+      ["qc"],
+    ]);
+  });
+
+  it("changes nothing for Gmail's tab, a missing one, or one that already reads so", () => {
+    const current = calendars(true, undefined);
+
+    expect([
+      setOpensLinks(current, key("gmail"), true),
+      setOpensLinks(current, key("gone"), true),
+      setOpensLinks(current, key("c1"), true),
+      setOpensLinks(current, key("c2"), false),
+    ]).toStrictEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it("reads the mark against the app the tab was opened as, whatever page it shows", () => {
+    const current = calendars(true);
+    const elsewhere = updatePages(current, [
+      { ...key("c1"), url: "https://drive.google.com/drive/my-drive" },
+    ]);
+    const profile = tabsOf(elsewhere);
+
+    expect([
+      profile && linksTab(profile, "calendar")?.id,
+      profile && linksTab(profile, "drive")?.id,
+    ]).toStrictEqual(["c1", undefined]);
+  });
+
+  it("keeps the mark through a move to its own window and back, a split and its end, a pin and an unpin, and a profile's sleep", () => {
+    const current = calendars(undefined, true);
+    const steps: [string, (each: State) => State | undefined][] = [
+      ["own window", (each) => moveToOwnWindow(each, key("c2"))],
+      ["main window", (each) => moveToMainWindow(each, key("c2"), true)],
+      // Beside the selected c2, which joins the split.
+      ["split", (each) => splitTab(each, key("c1"), "row")],
+      ["separate", (each) => separateTab(each, key("c2"))],
+      ["pin", (each) => setPinned(each, key("c2"), true)],
+      ["unpin", (each) => setPinned(each, key("c2"), false)],
+      ["sleep", (each) => sleepProfile(each, "p")],
+    ];
+    const seen: [string, string[] | undefined][] = [];
+    let next: State | undefined = current;
+
+    for (const [name, step] of steps) {
+      next &&= step(next);
+      seen.push([name, marked(next)]);
+    }
+
+    expect(seen).toStrictEqual(steps.map(([name]) => [name, ["c2"]]));
+  });
+
+  it("is not copied by Duplicate, and opens a link's new tab at the end of the list", () => {
+    const current = calendars(true, undefined);
+    const duplicated = openTab(
+      current,
+      "p",
+      app("calendar"),
+      "https://calendar.google.com/1",
+      () => "copy",
+      "c1"
+    )?.state;
+    const linked = openTab(
+      current,
+      "p",
+      app("calendar"),
+      "https://calendar.google.com/2",
+      () => "link"
+    )?.state;
+
+    expect([marked(duplicated), ids(duplicated)?.[0]]).toStrictEqual([
+      ["c1"],
+      ["gmail", "c1", "copy", "c2"],
+    ]);
+    expect(ids(linked)?.[0]).toStrictEqual(["gmail", "c1", "c2", "link"]);
+  });
+
+  it("goes with its tab when closed, a reopened one coming back unmarked, and with its profile when removed", () => {
+    const current = calendars(true, undefined);
+    const removed = { ...tab("c1", "calendar"), opensLinks: true };
+    const closed = closeTab(current, key("c1"));
+    const reopened =
+      closed &&
+      reopenClosedTab(
+        closed,
+        "p",
+        closedTab({ tab: removed, index: 1 }, removed.url),
+        "back"
+      );
+
+    expect([
+      marked(closed),
+      ids(reopened)?.[0],
+      marked(reopened),
+    ]).toStrictEqual([[], ["gmail", "back", "c2"], []]);
+    expect(marked(removeProfile(current, "p"), "q")).toStrictEqual(["qc"]);
+    expect(tabsOf(removeProfile(current, "p"), "p")).toBeUndefined();
   });
 });

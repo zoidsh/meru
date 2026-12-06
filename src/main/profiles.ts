@@ -69,6 +69,7 @@ import {
   selectTab,
   separateTab,
   setOpenAtLaunch,
+  setOpensLinks,
   setOwnWindowBounds,
   setPinned,
   setSleepWhenIdle,
@@ -583,6 +584,13 @@ export const createProfiles = ({
     setSleepWhenIdle: gated(
       "workspaceApps",
       (current, key: TabKey, on: boolean) => setSleepWhenIdle(current, key, on)
+    ),
+    /**
+     * Makes the tab its profile's links tab for its app, taking the mark
+     * from any other, or no tab that.
+     */
+    setOpensLinks: gated("workspaceApps", (current, key: TabKey, on: boolean) =>
+      setOpensLinks(current, key, on)
     ),
     updatePages: (updates: PageUpdate[]) =>
       exclusive(() => commit(updatePages(state, updates))),

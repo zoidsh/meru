@@ -8,7 +8,7 @@ import { isWebUrl } from "./google-redirect.ts";
 import { canMarkSleepWhenIdle, marksSleepWhenIdle } from "./idle-sleep.ts";
 import type { SleepIdleTabs } from "./settings.ts";
 import { isInSplit, isMaximized, splitPanes } from "./split.ts";
-import { inOwnWindow, isPinned } from "./state.ts";
+import { canOpenLinks, inOwnWindow, isPinned, opensLinks } from "./state.ts";
 import type { Profile, State, Tab } from "./state.ts";
 import { canCloseTab, canMoveToOwnWindow, closeTab, findTab } from "./tabs.ts";
 import type { TabKey } from "./tabs.ts";
@@ -26,6 +26,7 @@ export const TAB_MENU_ITEMS = [
   "pin",
   "unpin",
   "openAtLaunch",
+  "opensLinks",
   "bookmark",
   "removeBookmark",
   "splitRight",
@@ -121,7 +122,9 @@ const bookmarkItems = (bookmarked: boolean | undefined): Item[] =>
  * not shown. A tab with a page offers Sleep, one without, asleep, Wake;
  * while `sleepIdleTabs` is "chosen", Sleep When Idle follows, a checkbox,
  * for any tab but Gmail's. Reload wakes one asleep. Duplicate needs an app that can have more than
- * one tab; a pinned tab has Unpin, Open at Launch and no Close tab. Bookmark
+ * one tab; a pinned tab has Unpin, Open at Launch and no Close tab. Open
+ * <app> Links Here, a checkbox, is there for any app but Gmail, in the main
+ * window or its own. Bookmark
  * tab or Remove bookmark is there while the page can be bookmarked. Split
  * right and Split down split beside the tab, starting a split where it is in
  * none; Maximize pane, or Restore panes while its split is maximized, and
@@ -176,6 +179,9 @@ export const tabMenu = (
       item(pinned ? "unpin" : "pin", !own, { command: "tab.pin" }),
       ...(pinned
         ? [item("openAtLaunch", true, { checked: tab.openAtLaunch === true })]
+        : []),
+      ...(canOpenLinks(tab)
+        ? [item("opensLinks", true, { checked: opensLinks(profile, tab) })]
         : []),
       ...bookmarkItems(page.bookmarked),
     ],

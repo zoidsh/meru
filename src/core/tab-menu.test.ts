@@ -120,6 +120,7 @@ describe(tabMenu, () => {
       "openInBrowser",
       "|",
       "pin",
+      "opensLinks unchecked",
       "|",
       "splitRight",
       "splitDown",
@@ -132,6 +133,39 @@ describe(tabMenu, () => {
       "closeOthers",
       "closeBelow",
     ]);
+  });
+
+  it("offers Open <app> Links Here after Open at Launch and before the bookmark item, checked by the links tab alone, for any app but Gmail, and in its own window too", () => {
+    const current = state([
+      { ...tab("c1", "calendar", true), openAtLaunch: true },
+      { ...tab("c2", "calendar"), opensLinks: true },
+      { ...tab("c3", "calendar"), opensLinks: true },
+      { ...tab("w", "docs"), ownWindow: true },
+    ]);
+    const [profile] = current.profiles;
+
+    if (profile) {
+      profile.tabs[0] = { ...gmailTab(), opensLinks: true };
+    }
+
+    const group = (tabId: string) =>
+      offered(current, tabId)?.filter((each) =>
+        /^(?:pin|unpin|openAtLaunch|opensLinks|bookmark)/u.test(each)
+      );
+
+    expect({
+      pinned: group("c1"),
+      marked: group("c2"),
+      extra: group("c3"),
+      ownWindow: group("w"),
+      gmail: group("gmail"),
+    }).toStrictEqual({
+      pinned: ["unpin", "openAtLaunch on", "opensLinks unchecked", "bookmark"],
+      marked: ["pin", "opensLinks on", "bookmark"],
+      extra: ["pin", "opensLinks unchecked", "bookmark"],
+      ownWindow: ["pin off", "opensLinks unchecked", "bookmark"],
+      gmail: ["unpin", "openAtLaunch on", "bookmark"],
+    });
   });
 
   it("offers Sleep When Idle after Sleep or Wake only under Tabs you choose, checked by the tab's mark, never for Gmail's tab or one in its own window", () => {
@@ -209,6 +243,7 @@ describe(tabMenu, () => {
       copyUrl: null,
       openInBrowser: null,
       pin: "tab.pin",
+      opensLinks: null,
       bookmark: "tab.bookmark",
       splitRight: "tab.splitRight",
       splitDown: "tab.splitDown",
@@ -231,6 +266,7 @@ describe(tabMenu, () => {
       "openInBrowser",
       "|",
       "pin off",
+      "opensLinks unchecked",
       "bookmark",
       "|",
       "splitRight off",

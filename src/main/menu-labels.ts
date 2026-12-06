@@ -32,6 +32,12 @@ export const MENU_LABELS = {
       comment:
         "Checkbox menu item, in the Tabs menu and a pinned tab's context menu: whether the tab loads when Meru starts rather than when first selected",
     }),
+  openLinksHere: (app: string) =>
+    t({
+      message: `Open ${app} Links Here`,
+      comment:
+        "Checkbox in a tab's context menu that makes links to this Google app open in this tab instead of a new one; {app} is the name of a Google app, such as Calendar or Docs, which is not translated",
+    }),
   bookmarkTab: () =>
     t({
       message: "Bookmark Tab",

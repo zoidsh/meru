@@ -27,10 +27,12 @@ import {
   isPinned,
   isTab,
   knownTabs,
+  linksTab,
   moveProfile,
   newProfile,
   nextProfileName,
   opensAtLaunch,
+  opensLinks,
   ownWindowBounds,
   partitionProfileId,
   profilePartition,
@@ -349,6 +351,47 @@ describe("decoding tabs", () => {
         { ...tab("t3", "calendar"), ownWindow: true, pinned: true },
       ].map(inOwnWindow)
     ).toStrictEqual([true, false, false]);
+  });
+
+  it("reads a tab as its app's links tab only for opensLinks true, never Gmail's, and only the first of an app in stored order", () => {
+    const profile = {
+      tabs: [
+        { ...gmailTab(), opensLinks: true },
+        { ...tab("c1", "calendar"), opensLinks: "yes" },
+        { ...tab("c2", "calendar"), opensLinks: true },
+        { ...tab("c3", "calendar"), opensLinks: true },
+        tab("d1", "drive"),
+        { ...tab("x1", "later-app"), opensLinks: true },
+      ],
+    };
+
+    expect(
+      knownTabs(profile).map((each) => [each.id, opensLinks(profile, each)])
+    ).toStrictEqual([
+      ["gmail", false],
+      ["c1", false],
+      ["c2", true],
+      ["c3", false],
+      ["d1", false],
+    ]);
+    expect(
+      ["gmail", "calendar", "drive", "later-app"].map(
+        (app) => linksTab(profile, app)?.id
+      )
+    ).toStrictEqual([undefined, "c2", undefined, undefined]);
+  });
+
+  it("writes every opensLinks back as found, read or not", () => {
+    const tabs = [
+      { ...gmailTab(), opensLinks: true },
+      { ...tab("c1", "calendar"), opensLinks: "yes" },
+      { ...tab("c2", "calendar"), opensLinks: true },
+      { ...tab("c3", "calendar"), opensLinks: true },
+    ];
+
+    expect(
+      rewrite(fileWith(tabs), (state) => state).profiles[0]?.tabs
+    ).toStrictEqual(tabs);
   });
 
   it("names a profile's Gmail tab only while it is in its own window", () => {

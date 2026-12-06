@@ -9,7 +9,8 @@ import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { PaneDirection } from "#core/pane-tree.ts";
 import type { SleepIdleTabs } from "#core/settings.ts";
-import type { State } from "#core/state.ts";
+import { opensLinks } from "#core/state.ts";
+import type { State, Tab } from "#core/state.ts";
 import {
   duplicatePlace,
   ownWindowMenu,
@@ -45,6 +46,7 @@ export interface TabMenuDeps {
     Profiles,
     | "setPinned"
     | "setOpenAtLaunch"
+    | "setOpensLinks"
     | "setSleepWhenIdle"
     | "closeTab"
     | "closeOtherTabs"
@@ -86,8 +88,11 @@ export interface TabMenuDeps {
   log: Log;
 }
 
-/** Each item's label, in the person's language as it is when called. */
-const LABELS: Record<TabMenuItemId, () => string> = {
+/**
+ * Each item's label, in the person's language as it is when called; Open
+ * <app> Links Here's names the tab's app.
+ */
+const LABELS: Record<TabMenuItemId, (app: string) => string> = {
   sleep: () =>
     t({
       message: "Sleep",
@@ -128,6 +133,7 @@ const LABELS: Record<TabMenuItemId, () => string> = {
         "Item of a pinned tab's context menu that unpins it, so it can close",
     }),
   openAtLaunch: MENU_LABELS.openAtLaunch,
+  opensLinks: MENU_LABELS.openLinksHere,
   bookmark: MENU_LABELS.bookmarkTab,
   removeBookmark: MENU_LABELS.removeBookmark,
   splitRight: MENU_LABELS.splitRight,
@@ -151,8 +157,6 @@ const LABELS: Record<TabMenuItemId, () => string> = {
         "Item of a tab's context menu that closes the tabs below it in the sidebar but pinned ones",
     }),
 };
-
-const label = (id: TabMenuItemId) => LABELS[id]();
 
 /**
  * A tab's context menu, from its row or tile in the main window's sidebar,
@@ -221,6 +225,29 @@ export const createTabMenu = ({
     }
   };
 
+  /** Turns a checkbox item the other way, or gives nothing for any other item. */
+  const tick = (item: TabMenuItemId, key: TabKey, tab: Tab) => {
+    switch (item) {
+      case "openAtLaunch": {
+        return profiles.setOpenAtLaunch(key, tab.openAtLaunch !== true);
+      }
+      case "sleepWhenIdle": {
+        return profiles.setSleepWhenIdle(key, !marksSleepWhenIdle(tab));
+      }
+      case "opensLinks": {
+        const profile = state().profiles.find(({ id }) => id === key.profileId);
+
+        return profiles.setOpensLinks(
+          key,
+          !(profile !== undefined && opensLinks(profile, tab))
+        );
+      }
+      default: {
+        return null;
+      }
+    }
+  };
+
   const act = async (item: TabMenuItemId, key: TabKey) => {
     const tab = findTab(state(), key);
 
@@ -228,7 +255,7 @@ export const createTabMenu = ({
       return;
     }
 
-    const placing = placeTab(item, key);
+    const placing = placeTab(item, key) ?? tick(item, key, tab);
     const url = pageUrl(key) ?? tab.url;
 
     if (placing) {
@@ -275,14 +302,6 @@ export const createTabMenu = ({
       case "bookmark":
       case "removeBookmark": {
         await bookmarks.toggle(key, true);
-        break;
-      }
-      case "openAtLaunch": {
-        await profiles.setOpenAtLaunch(key, tab.openAtLaunch !== true);
-        break;
-      }
-      case "sleepWhenIdle": {
-        await profiles.setSleepWhenIdle(key, !marksSleepWhenIdle(tab));
         break;
       }
       case "close": {
@@ -345,9 +364,12 @@ export const createTabMenu = ({
       return;
     }
 
+    // Google's product name, which is not translated.
+    const app = findApp(apps, findTab(state(), key)?.app ?? "")?.name ?? "";
+
     target.showContextMenu(
       nativeMenu(entries, {
-        label,
+        label: (item) => LABELS[item](app),
         accelerator,
         choose: (item) => choose(current, item, key),
       }),

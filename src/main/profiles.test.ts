@@ -637,6 +637,7 @@ describe("tabs, splits and bookmarks without Meru Pro", () => {
             url: "https://calendar.google.com/",
             title: "",
             pinned: true,
+            opensLinks: true,
           },
           {
             id: "d1",
@@ -709,10 +710,11 @@ describe("tabs, splits and bookmarks without Meru Pro", () => {
       profiles.setPinned(gmailKey, false),
       profiles.setSleepWhenIdle(gmailKey, true),
       profiles.toggleBookmark("a", page).then((now) => now !== undefined),
+      profiles.setOpensLinks({ profileId: "a", tabId: "d1" }, true),
     ]);
   };
 
-  it("opens, unpins, marks Sleep When Idle, splits and bookmarks nothing on the free version, and writes nothing, where a licensed run makes each change", async () => {
+  it("opens, unpins, marks Sleep When Idle, splits, bookmarks and marks a links tab nothing on the free version, and writes nothing, where a licensed run makes each change", async () => {
     const free = setupGated(stored, refused);
     const licensed = setupGated(stored, []);
 
@@ -721,9 +723,9 @@ describe("tabs, splits and bookmarks without Meru Pro", () => {
       free.saved,
       await tryEach(licensed.profiles),
     ]).toStrictEqual([
-      [false, false, false, false, false],
+      [false, false, false, false, false, false],
       [],
-      [true, true, true, true, true],
+      [true, true, true, true, true, true],
     ]);
   });
 
@@ -769,6 +771,7 @@ describe("tabs, splits and bookmarks without Meru Pro", () => {
       written?.profiles[0]?.selectedTabId,
       written?.profiles[0]?.splits,
       written?.profiles[0]?.bookmarks,
+      written?.profiles[0]?.tabs[1],
     ]).toStrictEqual([
       "gmail",
       1,
@@ -776,7 +779,9 @@ describe("tabs, splits and bookmarks without Meru Pro", () => {
       "d1",
       stored.profiles[0]?.splits,
       stored.profiles[0]?.bookmarks,
+      stored.profiles[0]?.tabs[1],
     ]);
+    expect(written?.profiles[0]?.tabs[1]).toMatchObject({ opensLinks: true });
   });
 
   it("brings the tabs, the split and the bookmark back at once with a license", () => {

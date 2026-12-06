@@ -117,6 +117,7 @@ const setup = ({
     profiles: {
       setPinned: (each, pinned) => recorded("pinned")(key(each), pinned),
       setOpenAtLaunch: (each, on) => recorded("openAtLaunch")(key(each), on),
+      setOpensLinks: (each, on) => recorded("opensLinks")(key(each), on),
       setSleepWhenIdle: (each, on) => recorded("sleepWhenIdle")(key(each), on),
       closeTab: (each) => recorded("close")(key(each)),
       closeOtherTabs: (each, shows) =>
@@ -209,6 +210,7 @@ describe(createTabMenu, () => {
       "Open in Default Browser",
       "—",
       "Pin",
+      "Open Calendar Links Here [ ]",
       "Bookmark Tab Control+Alt+Shift+D",
       "—",
       "Split Right Control+Alt+Shift+V",
@@ -270,6 +272,38 @@ describe(createTabMenu, () => {
     await expect(choose("c", "Sleep When Idle")).resolves.toStrictEqual([
       ["sleepWhenIdle", "p/c", false],
     ]);
+  });
+
+  it("names Open <app> Links Here by the tab's app, checked while it is the links tab, which choosing it turns the other way, and offers it for a tab in its own window", async () => {
+    const { menu, popups, choose, setState } = setup();
+
+    menu.open(at("x"));
+
+    expect(labels(popups.at(-1))).toContain("Open Drive Links Here [ ]");
+    await expect(
+      choose("c", "Open Calendar Links Here")
+    ).resolves.toStrictEqual([["opensLinks", "p/c", true]]);
+    await expect(choose("w", "Open Docs Links Here")).resolves.toStrictEqual([
+      ["opensLinks", "p/w", true],
+    ]);
+
+    setState({
+      ...initial,
+      profiles: initial.profiles.map((profile) => ({
+        ...profile,
+        tabs: profile.tabs.map((entry) =>
+          "id" in entry && entry.id === "c"
+            ? { ...entry, opensLinks: true }
+            : entry
+        ),
+      })),
+    });
+    menu.open(at("c"));
+
+    expect(labels(popups.at(-1))).toContain("Open Calendar Links Here [x]");
+    await expect(
+      choose("c", "Open Calendar Links Here")
+    ).resolves.toStrictEqual([["opensLinks", "p/c", false]]);
   });
 
   it("runs each item on the menu's tab, which need not be selected", async () => {

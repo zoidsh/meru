@@ -215,6 +215,28 @@ export const opensAtLaunch = (tab: Tab) =>
 export const inOwnWindow = (tab: Tab) =>
   tab.ownWindow === true && !isPinned(tab);
 
+/** Whether the tab can open its app's links: any app's but a single-instance one's, Gmail's. */
+export const canOpenLinks = (tab: Tab) =>
+  APPS.some((app) => app.id === tab.app && !app.singleInstance);
+
+/**
+ * The profile's tab that opens `app`'s links, if any: the first in stored
+ * order with `opensLinks: true`, whatever page it shows. Any other value, or
+ * the key on another tab of the app, reads as not marked and stays as found
+ * until the mark changes.
+ */
+export const linksTab = (
+  profile: Pick<Profile, "tabs">,
+  app: string
+): Tab | undefined =>
+  knownTabs(profile).find(
+    (tab) => tab.app === app && tab.opensLinks === true && canOpenLinks(tab)
+  );
+
+/** Whether the tab is its profile's links tab for its app. */
+export const opensLinks = (profile: Pick<Profile, "tabs">, tab: Tab) =>
+  linksTab(profile, tab.app)?.id === tab.id;
+
 /** The profile's Gmail tab while it is in its own window, which shows its mail there. */
 export const gmailOwnWindow = (
   state: State,

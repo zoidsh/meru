@@ -17,10 +17,12 @@ import {
 } from "./split.ts";
 import {
   GMAIL_TAB_ID,
+  canOpenLinks,
   inOwnWindow,
   isPinned,
   isTab,
   knownTabs,
+  opensLinks,
   withSplit,
 } from "./state.ts";
 import type { Profile, State, Tab } from "./state.ts";
@@ -423,6 +425,42 @@ export const setSleepWhenIdle = (state: State, key: TabKey, on: boolean) =>
     }
 
     return on ? { ...rest, sleepWhenIdle: true } : rest;
+  });
+
+/**
+ * Makes the tab its profile's links tab for its app, or no tab that. Either
+ * takes the key from every other tab of the app in the profile, extras a
+ * hand edit left included, so after unmarking the app has no links tab.
+ * Nothing for Gmail's tab, one not shown, or one that already reads so.
+ */
+export const setOpensLinks = (
+  state: State,
+  { profileId, tabId }: TabKey,
+  on: boolean
+): State | undefined =>
+  updateProfile(state, profileId, (profile) => {
+    const tab = knownTabs(profile).find((candidate) => candidate.id === tabId);
+
+    if (!tab || !canOpenLinks(tab) || opensLinks(profile, tab) === on) {
+      return;
+    }
+
+    return {
+      ...profile,
+      tabs: profile.tabs.map((entry) => {
+        if (!isTab(entry) || entry.app !== tab.app) {
+          return entry;
+        }
+
+        const { opensLinks: _mark, ...rest } = entry;
+
+        if (on && entry === tab) {
+          return { ...rest, opensLinks: true };
+        }
+
+        return "opensLinks" in entry ? rest : entry;
+      }),
+    };
   });
 
 /** Keeps where the tab's own window is. Nothing when it is there already. */
