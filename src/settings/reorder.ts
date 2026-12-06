@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { noop } from "es-toolkit";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
 
 /** Where a dragged row would land: above or below the row under the pointer. */
@@ -67,11 +67,18 @@ export const useReorder = <Id extends string>({
   // drops the focus.
   const refocus = useRef<{ id: Id; toIndex: number }>(undefined);
 
-  useEffect(() => {
+  // In the commit itself: a dialog puts focus back on itself a microtask
+  // after the focused element leaves, ahead of a passive effect.
+  useLayoutEffect(() => {
     const moved = refocus.current;
 
     if (moved && ids[moved.toIndex] === moved.id) {
-      handles.current.get(moved.id)?.focus();
+      const handle = handles.current.get(moved.id);
+
+      handle?.focus();
+      // A handle whose row stayed put while the others moved keeps its focus,
+      // and focusing it again scrolls nothing.
+      handle?.scrollIntoView({ block: "nearest" });
       refocus.current = undefined;
     }
   }, [ids]);
@@ -103,6 +110,8 @@ export const useReorder = <Id extends string>({
     announcement: announced,
     /** Whether a drag is running, so Escape ends it rather than the dialog. */
     dragging: dragged !== undefined,
+    /** The row's handle, while it shows. */
+    handleOf: (id: Id) => handles.current.get(id),
     /** Spread on the row, which a dragged handle drops on. */
     row: (id: Id) => ({
       draggable: draggable === id,

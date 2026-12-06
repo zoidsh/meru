@@ -672,7 +672,7 @@ const menuSearches = (app: ElectronApplication) =>
     return labels;
   });
 
-test("the free version lists no saved search and saves none, shows Add search and the title bar switch as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
+test("the free version lists no saved search and saves none, shows Manage… and the title bar switch as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -725,13 +725,13 @@ test("the free version lists no saved search and saves none, shows Add search an
   await profileRow(page, "Home").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
   await expect(
-    page.getByRole("button", { name: "Add search", exact: true })
+    page.getByRole("button", { name: "Manage saved searches", exact: true })
   ).toBeDisabled();
-  await expect(badgeOf(page, "Add search")).toBeVisible();
+  await expect(badgeOf(page, "Manage saved searches")).toBeVisible();
   await expect(page.getByRole("group", { name: "Files" })).toHaveCount(0);
   await expect(
     page.getByText("You haven't saved any searches yet.")
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     readState<{ profiles: { savedSearches?: unknown }[] }>(userDataDir)
   ).resolves.toMatchObject({ profiles: [{ savedSearches: searches }] });
@@ -1101,7 +1101,10 @@ test.describe("shots", () => {
     await openProfiles(page);
     await profileRow(page, "Home").click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
-    await shoot("settings-profile-page", badgeOf(page, "Add search"));
+    await shoot(
+      "settings-profile-page",
+      badgeOf(page, "Manage saved searches")
+    );
 
     for (const theme of THEMES) {
       // oxlint-disable-next-line no-await-in-loop -- one theme at a time

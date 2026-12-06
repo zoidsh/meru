@@ -48,6 +48,11 @@ msgstr "{count, plural, one {# new message} other {# new messages}}"
 msgid "{count, plural, one {# override} other {# overrides}}"
 msgstr "{count, plural, one {# override} other {# overrides}}"
 
+#. How many saved searches a profile has, in its Saved searches card in Settings; the list itself opens with Manage…
+#: src/settings/saved-searches-card.tsx
+msgid "{count, plural, one {# saved search} other {# saved searches}}"
+msgstr "{count, plural, one {# saved search} other {# saved searches}}"
+
 #. Read out by a screen reader for the unread badge on Meru's taskbar button on Windows
 #: src/main/badge.ts
 msgid "{count, plural, one {# unread message} other {# unread messages}}"
@@ -230,6 +235,11 @@ msgstr "{saved} · {when}"
 msgid "{share} downloaded"
 msgstr "{share} downloaded"
 
+#. Read by screen readers after a saved search is moved in Settings' Saved searches dialog; {place} is its new place from 1 and {count} how many saved searches there are; {shown} is the search's name, or its query when it has none
+#: src/settings/saved-searches-dialog.tsx
+msgid "{shown} is now {place} of {count} in your saved searches."
+msgstr "{shown} is now {place} of {count} in your saved searches."
+
 #. A window of quiet hours in the Settings caption naming the value under All profiles; {start} and {end} are times such as 22:00 and 07:00, {days} when, such as every day or weekdays
 #: src/settings/scope.ts
 msgid "{start}–{end} {days}"
@@ -381,12 +391,12 @@ msgid "Add profile"
 msgstr "Add profile"
 
 #. Name of the group of fields in Settings that adds a saved search to a profile
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Add saved search"
 msgstr "Add saved search"
 
 #. Button on a profile's page in Settings that opens the fields to add a saved search
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Add search"
 msgstr "Add search"
 
@@ -701,7 +711,7 @@ msgstr "Cached images and files"
 #: src/main/profile-copy.ts
 #: src/main/reset-meru.ts
 #: src/settings/delete-browsing-data.tsx
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 #: src/shared/license-dialog.tsx
 #: src/shell/profile-question.tsx
 #: src/shell/screen-picker.tsx
@@ -1268,9 +1278,11 @@ msgid "Dock"
 msgstr "Dock"
 
 #. Button that closes the Always open in your default browser dialog in Settings
+#. Button that closes the Saved searches or Bookmarks dialog of a profile in Settings
 #. Button that closes the Trusted sites dialog in Settings
 #. Button that closes the What's new dialog in Settings
 #: src/settings/apps-in-browser-dialog.tsx
+#: src/settings/list-dialog.tsx
 #: src/settings/trusted-sites-dialog.tsx
 #: src/settings/whats-new-dialog.tsx
 msgid "Done"
@@ -1336,6 +1348,12 @@ msgctxt "Google app buttons"
 msgid "Drag to reorder."
 msgstr "Drag to reorder."
 
+#. Shown under the list in Settings' Saved searches dialog while it has two or more searches; the handle before each also moves it with the up and down arrows
+#: src/settings/saved-searches-dialog.tsx
+msgctxt "saved searches"
+msgid "Drag to reorder."
+msgstr "Drag to reorder."
+
 #. Name of a notification sound, picked in Settings
 #: src/settings/notifications-page.tsx
 msgid "Drop"
@@ -1372,7 +1390,7 @@ msgid "Enter"
 msgstr "Enter"
 
 #. Shown under the Search field in Settings when Save is pressed with it empty
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Enter a search."
 msgstr "Enter a search."
 
@@ -1702,7 +1720,7 @@ msgid "Label name"
 msgstr "Label name"
 
 #. Example Gmail query in the empty Search field of a new saved search; Gmail's operators (label:, is:) stay as they are, the label name may be translated
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "label:receipts is:unread"
 msgstr "label:receipts is:unread"
 
@@ -1851,14 +1869,21 @@ msgstr "Mail"
 msgid "Manage Google apps that open in your default browser"
 msgstr "Manage Google apps that open in your default browser"
 
+#. Accessible name of the Manage… button in a profile's Saved searches card in Settings, which opens the list of its saved searches
+#: src/settings/saved-searches-dialog.tsx
+msgid "Manage saved searches"
+msgstr "Manage saved searches"
+
 #. Accessible name of the Manage… button in Settings that opens the list of sites whose links open without asking
 #: src/settings/trusted-sites-dialog.tsx
 msgid "Manage trusted sites"
 msgstr "Manage trusted sites"
 
+#. Button of a profile's Saved searches or Bookmarks card in Settings that opens the list in a dialog
 #. Button of the Always open in your default browser row in Settings that opens the list of Google apps to choose from
 #. Button of the Trusted sites row in Settings that opens the list of sites whose links open without asking
 #: src/settings/apps-in-browser-dialog.tsx
+#: src/settings/list-dialog.tsx
 #: src/settings/trusted-sites-dialog.tsx
 msgid "Manage…"
 msgstr "Manage…"
@@ -2124,6 +2149,11 @@ msgstr "Move {app}"
 msgid "Move {name}"
 msgstr "Move {name}"
 
+#. Accessible name of the handle before a saved search in Settings' Saved searches dialog, which moves it by dragging or the up and down arrows; {shown} is the search's name, or its query when it has none
+#: src/settings/saved-searches-dialog.tsx
+msgid "Move {shown}"
+msgstr "Move {shown}"
+
 #. Menu item, in the Tabs menu, a tab's context menu and More options of a tab's own window, that puts its page back in the main window and closes that window
 #: src/main/menu-labels.ts
 msgid "Move to Main Window"
@@ -2147,14 +2177,14 @@ msgstr "Moved or deleted"
 #. Label of a profile's name on its page in Settings
 #. Label of the field in Settings that takes the name of a new saved search
 #: src/settings/profile-page.tsx
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Name"
 msgstr "Name"
 
 #. Accessible name of the field in Settings' Label colors card holding a Gmail label's name; {shown} is the label's name, or New label while it has none
 #. Name of the field that renames a saved search in Settings; shown is its name, else its Gmail query
 #: src/settings/label-colors-card.tsx
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Name of {shown}"
 msgstr "Name of {shown}"
 
@@ -2575,7 +2605,7 @@ msgid "Option"
 msgstr "Option"
 
 #. Placeholder of the Name field of a new saved search in Settings, which may stay empty
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Optional"
 msgstr "Optional"
 
@@ -2749,7 +2779,7 @@ msgstr "Reload"
 #: src/main/profile-copy.ts
 #: src/settings/label-colors-card.tsx
 #: src/settings/quiet-hours-field.tsx
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 #: src/settings/trusted-sites-dialog.tsx
 msgid "Remove"
 msgstr "Remove"
@@ -2772,7 +2802,7 @@ msgstr "Remove {name}?"
 #. Button in Settings that removes a saved search at once; shown is its name, else its Gmail query
 #. Button in Settings' Label colors card that removes a label's color at once; {shown} is the Gmail label's name, or New label while it has none
 #: src/settings/label-colors-card.tsx
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Remove {shown}"
 msgstr "Remove {shown}"
 
@@ -2825,12 +2855,12 @@ msgid "Remove…"
 msgstr "Remove…"
 
 #. Tooltip of the button in Settings that renames a saved search
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Rename"
 msgstr "Rename"
 
 #. Button in Settings that renames a saved search; shown is its name, else its Gmail query
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Rename {shown}"
 msgstr "Rename {shown}"
 
@@ -2945,7 +2975,7 @@ msgstr "Same as All profiles."
 #. Button beside Device name on the Meru Pro page of Settings that sends the name to the license
 #. Button in Settings that adds the saved search typed above
 #: src/settings/pro-page.tsx
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Save"
 msgstr "Save"
 
@@ -3036,7 +3066,7 @@ msgid "Scroll profiles right"
 msgstr "Scroll profiles right"
 
 #. Label of the field in Settings that takes the Gmail query of a new saved search
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "Search"
 msgstr "Search"
 
@@ -3754,7 +3784,7 @@ msgid "This license key can't be used anymore. Contact support if you need help.
 msgstr "This license key can't be used anymore. Contact support if you need help."
 
 #. Shown under the Search field in Settings when the profile cannot keep another saved search; {most} is how many a profile can keep
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "This profile has {most} saved searches, the most it can keep."
 msgstr "This profile has {most} saved searches, the most it can keep."
 
@@ -3764,7 +3794,7 @@ msgid "This profile is disabled. You're still signed in, but Meru isn't checking
 msgstr "This profile is disabled. You're still signed in, but Meru isn't checking its mail."
 
 #. Shown under the Search field in Settings when the search cannot be saved for another reason
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "This search can't be saved."
 msgstr "This search can't be saved."
 
@@ -4220,7 +4250,9 @@ msgid "You haven't added any label colors yet."
 msgstr "You haven't added any label colors yet."
 
 #. Shown in the Saved searches card on a profile's page in Settings while it has none
+#. Shown in the Saved searches card on a profile's page in Settings while it has none
 #: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "You haven't saved any searches yet."
 msgstr "You haven't saved any searches yet."
 
@@ -4285,7 +4317,7 @@ msgid "You're using the free version. Upgrade to get every feature."
 msgstr "You're using the free version. Upgrade to get every feature."
 
 #. Shown under the Search field in Settings when the profile has a saved search with the same Gmail query
-#: src/settings/saved-searches-card.tsx
+#: src/settings/saved-searches-dialog.tsx
 msgid "You've already saved this search."
 msgstr "You've already saved this search."
 

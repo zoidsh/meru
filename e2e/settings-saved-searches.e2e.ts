@@ -41,6 +41,33 @@ const openHome = async (app: ElectronApplication) => {
   return page;
 };
 
+const manage = (page: Page) =>
+  page.getByRole("button", { name: "Manage saved searches" });
+
+const dialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Saved searches" });
+
+/** Opens the Saved searches dialog from the card's Manage…. */
+const openDialog = async (page: Page) => {
+  await manage(page).click();
+  await expect(dialog(page)).toBeVisible();
+
+  return dialog(page);
+};
+
+/**
+ * The card's line saying how many searches the profile has, which describes
+ * Manage…; found even while the dialog hides the page from the
+ * accessibility tree.
+ */
+const expectCount = (page: Page, line: string) =>
+  expect(
+    page.getByRole("button", {
+      name: "Manage saved searches",
+      includeHidden: true,
+    })
+  ).toHaveAccessibleDescription(line);
+
 /** The labels of the Mail menu's items that run a saved search, in order. */
 const menuSearches = (app: ElectronApplication) =>
   app.evaluate(({ Menu }) => {
@@ -76,11 +103,16 @@ const row = (page: Page, shown: string) =>
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+const handle = (page: Page, shown: string) => button(page, `Move ${shown}`);
+
 const addForm = (page: Page) =>
   page.getByRole("group", { name: "Add saved search" });
 
 const searchField = (page: Page) =>
   addForm(page).getByRole("textbox", { name: "Search" });
+
+const nameOf = (page: Page, shown: string) =>
+  page.getByRole("textbox", { name: `Name of ${shown}` });
 
 const add = async (page: Page, query: string, name?: string) => {
   await button(page, "Add search").click();
@@ -94,7 +126,17 @@ const add = async (page: Page, query: string, name?: string) => {
   await addForm(page).getByRole("button", { name: "Save" }).click();
 };
 
-test("adds a search with and without a name, which the Mail menu lists and a restart keeps", async ({
+/** The rows' names, else queries, in the order the dialog lists them. */
+const listed = (page: Page) =>
+  dialog(page)
+    .getByRole("button", { name: /^Rename /u })
+    .evaluateAll((buttons) =>
+      buttons.map((each) =>
+        (each.getAttribute("aria-label") ?? "").replace(/^Rename /u, "")
+      )
+    );
+
+test("adds a search with and without a name, which the card counts, the Mail menu lists and a restart keeps", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -104,37 +146,46 @@ test("adds a search with and without a name, which the Mail menu lists and a res
   const first = await launchApp();
   const page = await openHome(first);
 
+  await expectCount(page, "You haven't saved any searches yet.");
+  await openDialog(page);
+  await expect(button(page, "Add search")).toBeFocused();
   await expect(
-    page.getByText("You haven't saved any searches yet.")
+    dialog(page).getByText("You haven't saved any searches yet.")
   ).toBeVisible();
 
   await add(page, " is:unread ");
   await expect(button(page, "Add search")).toBeFocused();
+  await expectCount(page, "1 saved search");
   await add(page, "has:attachment", " Files ");
   await expect(button(page, "Add search")).toBeFocused();
+  await add(page, "in:sent");
+  await expectCount(page, "3 saved searches");
 
   await expect(row(page, "is:unread")).toBeVisible();
   await expect(row(page, "Files")).toContainText("has:attachment");
   await expect(row(page, "is:unread")).not.toContainText("has:attachment");
   await expect
     .poll(() => menuSearches(first))
-    .toStrictEqual(["is:unread", "Files"]);
+    .toStrictEqual(["is:unread", "Files", "in:sent"]);
   await expect
     .poll(() => readSaved(userDataDir))
     .toMatchObject([
       { query: "is:unread" },
       { query: "has:attachment", label: "Files" },
+      { query: "in:sent" },
     ]);
   await first.close();
 
   const second = await launchApp();
   const again = await openHome(second);
 
+  await expectCount(again, "3 saved searches");
+  await openDialog(again);
   await expect(button(again, "Rename is:unread")).toBeVisible();
   await expect(row(again, "Files")).toContainText("has:attachment");
   await expect
     .poll(() => menuSearches(second))
-    .toStrictEqual(["is:unread", "Files"]);
+    .toStrictEqual(["is:unread", "Files", "in:sent"]);
 });
 
 test("refuses an empty and a repeated search with the reason under Search, and Cancel adds nothing", async ({
@@ -147,6 +198,7 @@ test("refuses an empty and a repeated search with the reason under Search, and C
   const app = await launchApp();
   const page = await openHome(app);
 
+  await openDialog(page);
   await add(page, "   ");
 
   const reason = addForm(page).getByRole("alert");
@@ -173,7 +225,7 @@ test("refuses an empty and a repeated search with the reason under Search, and C
   ]);
 });
 
-test("renames by Enter and by leaving the field, keeps the name on Escape, clears it when empty, and Remove moves focus on", async ({
+test("renames by Enter and by leaving the field, keeps the name on Escape with the dialog open, clears it when empty, and Remove moves focus on", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -186,33 +238,42 @@ test("renames by Enter and by leaving the field, keeps the name on Escape, clear
 
   const app = await launchApp();
   const page = await openHome(app);
-  const nameOf = (shown: string) =>
-    page.getByRole("textbox", { name: `Name of ${shown}` });
 
+  await openDialog(page);
   await button(page, "Rename is:unread").click();
-  await expect(nameOf("is:unread")).toBeFocused();
-  await expect(nameOf("is:unread")).toHaveAttribute("placeholder", "is:unread");
-  await nameOf("is:unread").fill("Unread");
-  await nameOf("is:unread").press("Enter");
+  await expect(nameOf(page, "is:unread")).toBeFocused();
+  await expect(nameOf(page, "is:unread")).toHaveAttribute(
+    "placeholder",
+    "is:unread"
+  );
+  await nameOf(page, "is:unread").fill("Unread");
+  await nameOf(page, "is:unread").press("Enter");
   await expect(button(page, "Rename Unread")).toBeFocused();
   await expect(row(page, "Unread")).toContainText("is:unread");
 
+  // Escape in the field is the field's: the dialog stays, and a second
+  // Escape, on Rename, closes it.
   await button(page, "Rename Files").click();
-  await nameOf("Files").fill("Attachments");
-  await nameOf("Files").press("Escape");
+  await nameOf(page, "Files").fill("Attachments");
+  await nameOf(page, "Files").press("Escape");
   await expect(button(page, "Rename Files")).toBeFocused();
   await expect(row(page, "Files")).toBeVisible();
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(manage(page)).toBeFocused();
+  await openDialog(page);
 
   await button(page, "Rename Files").click();
-  await nameOf("Files").fill("Documents");
-  await nameOf("Files").press("Tab");
+  await nameOf(page, "Files").fill("Documents");
+  await nameOf(page, "Files").press("Tab");
   await expect(row(page, "Documents")).toBeVisible();
 
   // Sent before the rename below, so its menu shows whether it removed one.
   await button(page, "Remove Unread").dispatchEvent("click", { detail: 2 });
   await button(page, "Rename Documents").click();
-  await nameOf("Documents").fill("");
-  await nameOf("Documents").press("Enter");
+  await nameOf(page, "Documents").fill("");
+  await nameOf(page, "Documents").press("Enter");
   await expect(row(page, "has:attachment")).toBeVisible();
   await expect
     .poll(() => menuSearches(app))
@@ -229,9 +290,14 @@ test("renames by Enter and by leaving the field, keeps the name on Escape, clear
     .poll(() => readSaved(userDataDir))
     .toStrictEqual([{ id: "b", query: "has:attachment" }]);
   await expect.poll(() => menuSearches(app)).toStrictEqual(["has:attachment"]);
+  // One search has no handle and no line about dragging.
+  await expect(
+    dialog(page).getByRole("button", { name: /^Move /u })
+  ).toHaveCount(0);
+  await expect(dialog(page).getByText("Drag to reorder.")).toHaveCount(0);
 });
 
-test("removing the last row with the add form open focuses Search, and Save or Cancel then focuses Add search", async ({
+test("removing the last row with the add form open focuses Search, Save or Cancel then focuses Add search, and Escape in the fields keeps the dialog", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -244,6 +310,7 @@ test("removing the last row with the add form open focuses Search, and Save or C
   const app = await launchApp();
   const page = await openHome(app);
 
+  await openDialog(page);
   await button(page, "Add search").click();
   await button(page, "Remove in:sent").click();
   await expect(row(page, "in:sent")).toHaveCount(0);
@@ -265,6 +332,7 @@ test("removing the last row with the add form open focuses Search, and Save or C
   await expect(searchField(page)).toBeFocused();
   await searchField(page).press("Escape");
   await expect(button(page, "Add search")).toBeFocused();
+  await expect(dialog(page)).toBeVisible();
 });
 
 test("a long query shows two lines, the whole of it in its title", async ({
@@ -290,13 +358,15 @@ test("a long query shows two lines, the whole of it in its title", async ({
           Number(getComputedStyle(element).lineHeight.replace("px", ""))
       );
 
+  await openDialog(page);
+
   expect([
     Math.round(await lines(query)),
     Math.round(await lines("Long")),
   ]).toStrictEqual([2, 2]);
 });
 
-test("a search saved from Gmail's menu shows on the open page", async ({
+test("a search saved from Gmail's menu shows in the open dialog and the card's count", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -307,6 +377,7 @@ test("a search saved from Gmail's menu shows on the open page", async ({
   const view = await findPage(app, standIn.url);
   const page = await openHome(app);
 
+  await openDialog(page);
   await view.evaluate(() => {
     location.hash = "#search/is%3Astarred";
   });
@@ -322,12 +393,202 @@ test("a search saved from Gmail's menu shows on the open page", async ({
   await clickMenuItem(app, "savedSearch.save");
 
   await expect(row(page, "is:starred")).toBeVisible();
+  await expectCount(page, "1 saved search");
+});
+
+test("Manage… opens the dialog on its first handle; Escape, Done and a press outside close it back onto Manage…, and Done keeps a name being typed", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await seed(userDataDir, standIn, [
+    { id: "a", query: "is:unread" },
+    { id: "b", query: "in:sent" },
+  ]);
+
+  const app = await launchApp();
+  const page = await openHome(app);
+
+  await openDialog(page);
+  await expect(dialog(page)).toHaveAccessibleDescription(
+    "Open these from the title bar or from Saved Searches in the Mail menu."
+  );
+  await expect(handle(page, "is:unread")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(manage(page)).toBeFocused();
+
+  await openDialog(page);
+  await button(page, "Done").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(manage(page)).toBeFocused();
+
+  await openDialog(page);
+  await page.mouse.click(4, 4);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(manage(page)).toBeFocused();
+
+  await openDialog(page);
+  await button(page, "Rename in:sent").click();
+  await nameOf(page, "in:sent").fill("Sent");
+  await button(page, "Done").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect
+    .poll(() => readSaved(userDataDir))
+    .toStrictEqual([
+      { id: "a", query: "is:unread" },
+      { id: "b", query: "in:sent", label: "Sent" },
+    ]);
+});
+
+test("a handle moves its search with the arrow keys, keeping focus, saying so, saving a name being typed and leaving the add fields below; the Mail menu follows", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await seed(userDataDir, standIn, [
+    { id: "a", query: "is:unread" },
+    { id: "b", query: "has:attachment", label: "Files" },
+    { id: "c", query: "in:sent" },
+  ]);
+
+  const app = await launchApp();
+  const page = await openHome(app);
+
+  await openDialog(page);
+  await expect(handle(page, "is:unread")).toHaveAccessibleDescription(
+    "Drag to reorder."
+  );
+  // A press on the handle that never drags leaves its row as it was.
+  await handle(page, "is:unread").click();
+  expect(
+    await handle(page, "is:unread").evaluate(
+      (element) => element.parentElement?.draggable
+    )
+  ).toBeFalsy();
+  await handle(page, "is:unread").press("ArrowDown");
+  await expect
+    .poll(() => listed(page))
+    .toStrictEqual(["Files", "is:unread", "in:sent"]);
+  await expect(handle(page, "is:unread")).toBeFocused();
+  await expect(dialog(page).getByRole("status")).toHaveText(
+    "is:unread is now 2 of 3 in your saved searches."
+  );
+  await expect
+    .poll(() => menuSearches(app))
+    .toStrictEqual(["Files", "is:unread", "in:sent"]);
+  await handle(page, "is:unread").press("ArrowDown");
+  await handle(page, "is:unread").press("ArrowDown");
+  await expect
+    .poll(() => listed(page))
+    .toStrictEqual(["Files", "in:sent", "is:unread"]);
+
+  // A name being typed is saved as its handle takes focus, then it moves.
+  await button(page, "Rename in:sent").click();
+  await nameOf(page, "in:sent").fill("Sent");
+  await handle(page, "in:sent").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect
+    .poll(() => listed(page))
+    .toStrictEqual(["Sent", "Files", "is:unread"]);
+  await expect(handle(page, "Sent")).toBeFocused();
+
+  // The add fields stay open, under the list.
+  await button(page, "Add search").click();
+  await searchField(page).fill("is:starred");
+  await handle(page, "Files").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect
+    .poll(() => listed(page))
+    .toStrictEqual(["Files", "Sent", "is:unread"]);
+  await expect(searchField(page)).toHaveValue("is:starred");
+
+  const under = await Promise.all([
+    row(page, "is:unread").boundingBox(),
+    addForm(page).boundingBox(),
+  ]);
+
+  expect((under[1]?.y ?? 0) > (under[0]?.y ?? 0)).toBeTruthy();
+  await expect
+    .poll(() => readSaved(userDataDir))
+    .toStrictEqual([
+      { id: "b", query: "has:attachment", label: "Files" },
+      { id: "c", query: "in:sent", label: "Sent" },
+      { id: "a", query: "is:unread" },
+    ]);
+});
+
+const twelve = Array.from({ length: 12 }, (_, at) => ({
+  id: `s${at}`,
+  query: `label:list-${at + 1}`,
+}));
+
+test("twelve searches scroll inside the dialog under its title, over Add search, and a row moved past the bottom stays in view", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await seed(userDataDir, standIn, twelve);
+
+  const app = await launchApp();
+  const page = await openHome(app);
+
+  await openDialog(page);
+  await expect(handle(page, "label:list-1")).toBeFocused();
+
+  /** Whether the focused handle sits wholly inside the list's scrolling box. */
+  const focusedInView = () =>
+    page.evaluate(() => {
+      const focused = document.activeElement;
+      const box = focused
+        ?.closest("[data-slot=scroll-area-viewport]")
+        ?.getBoundingClientRect();
+      const own = focused?.getBoundingClientRect();
+
+      return (
+        box !== undefined &&
+        own !== undefined &&
+        own.top >= box.top &&
+        own.bottom <= box.bottom
+      );
+    });
+
+  expect(
+    await handle(page, "label:list-1").evaluate((element) => {
+      const viewport = element.closest("[data-slot=scroll-area-viewport]");
+
+      return viewport !== null && viewport.scrollHeight > viewport.clientHeight;
+    })
+  ).toBeTruthy();
+  await expect(
+    dialog(page).getByRole("heading", { name: "Saved searches" })
+  ).toBeInViewport();
+  await expect(button(page, "Add search")).toBeInViewport();
+  await expect(button(page, "Done")).toBeInViewport();
+
+  // The last handle wholly in view, moved down a place past the bottom.
+  const last = await handle(page, "label:list-1").evaluate((element) => {
+    const viewport = element.closest("[data-slot=scroll-area-viewport]");
+    const bottom = viewport?.getBoundingClientRect().bottom ?? 0;
+
+    return [
+      ...(viewport?.querySelectorAll("button[aria-label^='Move ']") ?? []),
+    ]
+      .findLast((each) => each.getBoundingClientRect().bottom <= bottom)
+      ?.getAttribute("aria-label")
+      ?.replace(/^Move /u, "");
+  });
+
+  await handle(page, last ?? "").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(handle(page, last ?? "")).toBeFocused();
+  await expect.poll(focusedInView).toBeTruthy();
 });
 
 test.describe("shots", () => {
   test.beforeEach(onlyWithShots);
 
-  test("the card empty, with named and unnamed searches, and the add form refusing a repeat, light and dark", async ({
+  test("the card empty and with three, the dialog with named and unnamed searches and handles, with a long list, and with the add form refusing a repeat, light and dark", async ({
     launchApp,
     standIn,
     userDataDir,
@@ -340,9 +601,7 @@ test.describe("shots", () => {
       name: "Saved searches",
       exact: true,
     });
-    const shoot = async (surface: string, shown = card) => {
-      await shown.scrollIntoViewIfNeeded();
-
+    const shoot = async (surface: string) => {
       for (const theme of THEMES) {
         // oxlint-disable-next-line no-await-in-loop -- one theme at a time
         await emulateTheme(app, theme);
@@ -351,21 +610,36 @@ test.describe("shots", () => {
       }
     };
 
-    await shoot("settings-saved-searches-empty");
+    await card.scrollIntoViewIfNeeded();
+    await shoot("settings-saved-searches-card-empty");
 
+    await openDialog(page);
     await add(page, "is:unread");
     await add(page, "has:attachment larger:10M", "Big attachments");
     await add(page, 'from:billing@example.com subject:"invoice"', "Invoices");
     await expect(row(page, "Invoices")).toBeVisible();
-    await shoot("settings-saved-searches");
+    await shoot("settings-saved-searches-dialog");
 
     await add(page, "is:unread");
     await expect(addForm(page).getByRole("alert")).toHaveText(
       "You've already saved this search."
     );
-    await shoot(
-      "settings-saved-searches-add-refused",
-      addForm(page).getByRole("button", { name: "Save" })
-    );
+    await shoot("settings-saved-searches-dialog-add-refused");
+
+    await button(page, "Done").click();
+    await expect(dialog(page)).toHaveCount(0);
+    await card.scrollIntoViewIfNeeded();
+    await shoot("settings-saved-searches-card");
+
+    await openDialog(page);
+
+    for (const search of twelve) {
+      // oxlint-disable-next-line no-await-in-loop -- one add after another
+      await add(page, search.query);
+    }
+
+    await expectCount(page, "15 saved searches");
+    await handle(page, "is:unread").focus();
+    await shoot("settings-saved-searches-dialog-long");
   });
 });
