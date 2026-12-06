@@ -1,12 +1,25 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Page } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 
 import { DAY } from "#core/entitlement.ts";
 
-import { NO_TRIAL, expect, findPage, test, writeSettings } from "./lib/app.ts";
-import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
+import {
+  NO_TRIAL,
+  expect,
+  findPage,
+  readState,
+  test,
+  writeSettings,
+} from "./lib/app.ts";
+import {
+  emitSettingsFocus,
+  openSection,
+  openSettings,
+  seedProfiles,
+  switchNamed,
+} from "./lib/settings.ts";
 import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
 import { GMAIL_PARTS } from "./lib/stand-in.ts";
 
@@ -346,6 +359,218 @@ test("with codes off the three rows under it are disabled and say why, and come 
   });
 });
 
+const USER_STYLES_DESCRIPTION =
+  "Add your own CSS to change how Gmail looks. Changes show the next time Gmail loads.";
+
+const userStylesFile = (userDataDir: string) =>
+  path.join(userDataDir, "gmail-user-styles.css");
+
+const openInEditor = (page: Page) =>
+  page.getByRole("button", { name: "Open in editor" });
+
+const showInFolder = (page: Page) =>
+  page.getByRole("button", { name: "Show in folder" });
+
+/** What the suite's path opener would have opened and shown. */
+const capturedPaths = (app: ElectronApplication) =>
+  app.evaluate(
+    () =>
+      Reflect.get(globalThis, "meruTestPathOpener") as {
+        opened: string[];
+        revealed: string[];
+      }
+  );
+
+const selectedProfile = async (userDataDir: string) => {
+  const { selectedProfileId } = await readState<{
+    selectedProfileId: string;
+  }>(userDataDir);
+
+  return selectedProfileId;
+};
+
+test("User styles sits alone in a last group, Advanced, and its buttons create the file empty, then open and show it, leaving the main window's profile as it was", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const file = userStylesFile(userDataDir);
+
+  await seedProfiles(userDataDir, standIn, ["Work", "Home"], 1);
+
+  const app = await launchApp();
+  const page = await openSettings(app);
+
+  await openGmail(page);
+
+  // Each card's legend, which names its group, in the page's order.
+  const legends = await page
+    .getByRole("main")
+    .evaluate((main) =>
+      [...main.querySelectorAll("legend")].map((legend) => legend.textContent)
+    );
+
+  expect(legends.slice(-2)).toStrictEqual(["Verification codes", "Advanced"]);
+  await expect(
+    page.getByRole("group", { name: "Advanced" }).getByRole("button")
+  ).toHaveText(["Open in editor", "Show in folder"]);
+  await expect(page.getByText("User styles", { exact: true })).toBeVisible();
+  await expect(openInEditor(page)).toHaveAccessibleDescription(
+    USER_STYLES_DESCRIPTION
+  );
+  await expect(showInFolder(page)).toHaveAccessibleDescription(
+    USER_STYLES_DESCRIPTION
+  );
+  await expect(access(file)).rejects.toMatchObject({ code: "ENOENT" });
+
+  await openInEditor(page).click();
+  await expect
+    .poll(() => capturedPaths(app))
+    .toStrictEqual({
+      opened: [file],
+      revealed: [],
+    });
+  await expect(readFile(file, "utf-8")).resolves.toBe("");
+
+  await writeFile(file, "a { color: red }");
+  await showInFolder(page).click();
+  await showInFolder(page).click();
+  await expect
+    .poll(() => capturedPaths(app))
+    .toStrictEqual({
+      opened: [file],
+      revealed: [file, file],
+    });
+  await expect(readFile(file, "utf-8")).resolves.toBe("a { color: red }");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(selectedProfile(userDataDir)).resolves.toBe("home");
+});
+
+test("User styles warns of a file over 256 KB once Settings comes forward, and tells a file it cannot read", async ({
+  app,
+  userDataDir,
+}) => {
+  const file = userStylesFile(userDataDir);
+  const page = await openSettings(app);
+  const warning = "This file is over 256 KB, which can slow Gmail down.";
+
+  await openGmail(page);
+  await writeFile(file, "a".repeat(300 * 1024));
+  await emitSettingsFocus(app, "blur");
+  await emitSettingsFocus(app, "focus");
+  await expect(openInEditor(page)).toHaveAccessibleDescription(
+    `${USER_STYLES_DESCRIPTION} ${warning}`
+  );
+
+  await writeFile(file, "a".repeat(256 * 1024));
+  await emitSettingsFocus(app, "blur");
+  await emitSettingsFocus(app, "focus");
+  await expect(openInEditor(page)).toHaveAccessibleDescription(
+    USER_STYLES_DESCRIPTION
+  );
+
+  // Windows' file modes take no read permission away.
+  if (process.platform !== "win32") {
+    await chmod(file, 0o000);
+    await emitSettingsFocus(app, "blur");
+    await emitSettingsFocus(app, "focus");
+    await expect(openInEditor(page)).toHaveAccessibleDescription(
+      `${USER_STYLES_DESCRIPTION} Meru can't read this file.`
+    );
+
+    await openInEditor(page).click();
+    await expect(page.getByRole("alert")).toHaveText("Couldn't open the file.");
+    await chmod(file, 0o600);
+  }
+
+  await expect.poll(() => capturedPaths(app)).toMatchObject({ opened: [] });
+});
+
+test("User styles opens no folder in the file's place, says it couldn't open the file until the page is left, and still shows it", async ({
+  app,
+  userDataDir,
+}) => {
+  const file = userStylesFile(userDataDir);
+
+  await mkdir(file);
+
+  const page = await openSettings(app);
+  const error = "Couldn't open the file.";
+
+  await openGmail(page);
+  await openInEditor(page).click();
+  await expect(page.getByRole("alert")).toHaveText(error);
+  await expect(openInEditor(page)).toHaveAccessibleDescription(
+    `${USER_STYLES_DESCRIPTION} Meru can't read this file. ${error}`
+  );
+  await expect(showInFolder(page)).toHaveAccessibleDescription(
+    `${USER_STYLES_DESCRIPTION} Meru can't read this file. ${error}`
+  );
+
+  await openSection(page, "General");
+  await openGmail(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await showInFolder(page).click();
+  await expect
+    .poll(() => capturedPaths(app))
+    .toStrictEqual({
+      opened: [],
+      revealed: [file],
+    });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("on the free version User styles is a Pro row, disabled, creating nothing, and a license enables it at once", async ({
+  launchApp,
+  userDataDir,
+}) => {
+  const file = userStylesFile(userDataDir);
+
+  // A trial the entitlement's stand-in remembers as ended.
+  await writeFile(
+    path.join(userDataDir, "entitlement-stub.json"),
+    JSON.stringify({ trialStartedAt: Date.now() - 15 * DAY, licenses: {} })
+  );
+  await writeFile(file, "a".repeat(300 * 1024));
+
+  const app = await launchApp(NO_TRIAL);
+  const page = await openSettings(app);
+
+  await openGmail(page);
+  await expect(openInEditor(page)).toBeDisabled();
+  await expect(showInFolder(page)).toBeDisabled();
+  await expect(openInEditor(page)).toHaveAccessibleDescription(
+    USER_STYLES_DESCRIPTION
+  );
+  await expect(
+    page.getByRole("button", { name: "Meru Pro User styles", exact: true })
+  ).toBeVisible();
+
+  await openSection(page, "Meru Pro");
+  await page.getByRole("button", { name: "Enter license key…" }).click();
+  await page
+    .getByRole("textbox", { name: "License key" })
+    .fill("MERU-TEST-AAAA-BBBB-CCCC-7Q2K");
+  await page.getByRole("button", { name: "Activate" }).click();
+  await expect(
+    page.getByRole("button", { name: "Change license key" })
+  ).toBeVisible();
+
+  await openGmail(page);
+  await expect(openInEditor(page)).toBeEnabled();
+  await expect(showInFolder(page)).toBeEnabled();
+  await expect(openInEditor(page)).toHaveAccessibleDescription(
+    `${USER_STYLES_DESCRIPTION} This file is over 256 KB, which can slow Gmail down.`
+  );
+  await expect
+    .poll(() => capturedPaths(app))
+    .toStrictEqual({
+      opened: [],
+      revealed: [],
+    });
+});
+
 test("the keyboard reaches every control in the page's order", async ({
   app,
 }) => {
@@ -354,6 +579,8 @@ test("the keyboard reaches every control in the page's order", async ({
     ...SWITCHES.map(([label]) => switchNamed(page, label)),
     copyMode(page),
     afterCopy(page),
+    openInEditor(page),
+    showInFolder(page),
   ];
 
   await openGmail(page);

@@ -25,6 +25,7 @@ const connect = () => {
     "general",
     "trustedSites",
     "advanced",
+    "userStylesFile",
     "about",
     "updates",
     "shortcuts",

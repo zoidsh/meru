@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { useState } from "react";
 
 import type { GMAIL_PAGE_KEYS, SettingChange } from "#contract/settings.ts";
 import {
@@ -9,6 +10,7 @@ import type {
   VerificationCodeAfterCopy,
   VerificationCodeCopyMode,
 } from "#core/settings.ts";
+import { Button } from "#ui/button.tsx";
 import {
   Select,
   SelectContent,
@@ -454,6 +456,126 @@ export const GmailPage = () => {
           ]}
         </Rows>
       </SettingGroup>
+      <SettingGroup
+        title={t({
+          message: "Advanced",
+          context: "Gmail page group",
+          comment:
+            "Title of the last group of Settings on the Gmail page, holding the row for the person's own CSS for Gmail",
+        })}
+      >
+        <Rows>{[<UserStylesRow key="userStyles" />]}</Rows>
+      </SettingGroup>
     </SettingGroups>
+  );
+};
+
+/**
+ * The person's own CSS for Gmail: opened in their editor or shown in its
+ * folder, with what main last found of the file.
+ */
+const UserStylesRow = () => {
+  const { t } = useLingui();
+  const file = useSettingsState("userStylesFile");
+  const pro = useNeedsPro().capability("userStyles");
+  // The renderer's own, so it goes as the page or the window does.
+  const [failed, setFailed] = useState(false);
+
+  const description = [
+    t({
+      message:
+        "Add your own CSS to change how Gmail looks. Changes show the next time Gmail loads.",
+      comment:
+        "Description of the User styles row in Settings; the CSS file is applied to Gmail each time its page loads, so a Reload of Gmail's tab shows a change",
+    }),
+  ];
+
+  if (file === "large") {
+    description.push(
+      t({
+        message: "This file is over 256 KB, which can slow Gmail down.",
+        comment:
+          "Added to the User styles row's description in Settings while the person's CSS file for Gmail is larger than 256 kilobytes; Meru still applies it; KB is kilobytes",
+      })
+    );
+  }
+
+  if (file === "unreadable") {
+    description.push(
+      t({
+        message: "Meru can't read this file.",
+        comment:
+          "Added to the User styles row's description in Settings while the person's CSS file for Gmail exists but Meru is not allowed to read it, so Gmail gets none of it",
+      })
+    );
+  }
+
+  const open = async (show: "editor" | "folder") => {
+    setFailed(false);
+
+    const opened = await settingsCalls()
+      .openUserStyles({ show })
+      .then((answer) => answer.opened)
+      .catch(() => false);
+
+    setFailed(!opened);
+  };
+
+  return (
+    <SettingRow
+      label={t({
+        message: "User styles",
+        comment:
+          "Label of the row in Settings for the person's own CSS file, which Meru applies to Gmail's page",
+      })}
+      description={description.join(" ")}
+      error={
+        failed
+          ? t({
+              message: "Couldn't open the file.",
+              comment:
+                "Shown under the User styles row in Settings when the CSS file could not be created, opened or shown",
+            })
+          : undefined
+      }
+      disabled={pro}
+      pro={pro}
+    >
+      {(ids) => (
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pro}
+            aria-describedby={ids.description || undefined}
+            onClick={() => {
+              void open("editor");
+            }}
+          >
+            {t({
+              message: "Open in editor",
+              comment:
+                "Button in Settings that opens the person's CSS file for Gmail in the app their system uses for CSS files, creating the file if it does not exist",
+            })}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pro}
+            aria-describedby={ids.description || undefined}
+            onClick={() => {
+              void open("folder");
+            }}
+          >
+            {t({
+              message: "Show in folder",
+              context: "user styles",
+              comment:
+                "Button in Settings that shows the person's CSS file for Gmail in Finder, File Explorer or the file manager, creating the file if it does not exist",
+            })}
+          </Button>
+        </div>
+      )}
+    </SettingRow>
   );
 };

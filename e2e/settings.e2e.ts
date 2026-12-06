@@ -17,6 +17,7 @@ import {
   confirmRemovals,
   emitSettingsFocus,
   menuEnabled,
+  openSection,
   openSettings,
   scopeTab,
   seedProfiles,
@@ -1420,6 +1421,27 @@ test.describe("shots", () => {
       });
       // oxlint-disable-next-line no-await-in-loop -- one after another
       await page.mouse.move(0, 0);
+    }
+  });
+
+  test("the Gmail page's Advanced group, light and dark", async ({ app }) => {
+    const page = await openSettings(app);
+
+    await openSection(page, "Gmail");
+
+    const group = page.getByRole("group", { name: "Advanced" });
+
+    await group.evaluate((element) => {
+      element.scrollIntoView({ block: "center" });
+    });
+
+    for (const theme of THEMES) {
+      // oxlint-disable-next-line no-await-in-loop -- one theme at a time
+      await emulateTheme(app, theme);
+      // oxlint-disable-next-line no-await-in-loop -- one theme at a time
+      await page.screenshot({
+        path: shotPath("settings-gmail-advanced", theme),
+      });
     }
   });
 });
