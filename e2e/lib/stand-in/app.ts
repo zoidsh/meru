@@ -30,6 +30,7 @@ import {
   GMAIL_MARKUP,
   GMAIL_PARTS,
   STAND_IN_TITLE,
+  composeMarkup,
   inboxRowMarkup,
   refreshMarkup,
 } from "./gmail-page.ts";
@@ -360,6 +361,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     <a href="${links.drive}" target="_blank">Open Drive</a>
     <textarea aria-label="${DRAFT_LABEL}"></textarea>
     ${inboxRowMarkup(inboxCount)}
+    ${composeMarkup(POPOUT_PATH)}
     ${GMAIL_MARKUP.replace("REFRESH_CONTROL", refreshMarkup(refreshAct))}
     ${inboxType === undefined ? "" : `<script>Object.defineProperty(window, "GM_INBOX_TYPE", { get: () => (${inboxType}) });</script>`}`
       );
@@ -370,6 +372,7 @@ export const startStandIn = async (): Promise<StandIn> => {
         [POPOUT_PATH]: page(
           POPOUT_TITLE,
           `${OPENER_LINE}
+    ${composeMarkup(POPOUT_PATH)}
     <button type="button" onclick="window.close()">Send</button>
     <a href="${ELSEWHERE_URL}">Leave for another site</a>`
         ),

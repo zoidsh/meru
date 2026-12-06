@@ -50,6 +50,7 @@ export const HOOK_NAMES = [
   "clipped",
   "replyRow",
   "unreadCount",
+  "composeButton",
 ] as const;
 
 export type HookName = (typeof HOOK_NAMES)[number];
@@ -70,6 +71,7 @@ export const GMAIL_FEATURES = [
   "showSenderIcons",
   "loadClippedMessages",
   "replyForwardInPopOut",
+  "openComposeInNewWindow",
 ] as const satisfies readonly SettingKey[];
 
 export type GmailFeature = (typeof GMAIL_FEATURES)[number];

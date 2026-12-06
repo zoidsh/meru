@@ -18,6 +18,7 @@ describe(gmailFeatures, () => {
       showSenderIcons: true,
       loadClippedMessages: true,
       replyForwardInPopOut: true,
+      openComposeInNewWindow: true,
     });
   });
 });

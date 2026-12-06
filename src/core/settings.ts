@@ -479,6 +479,14 @@ export const SETTINGS = {
     default: false,
   }),
   /**
+   * Every new email started in Gmail, by its Compose button, its `c` key or
+   * Mail > Compose, opens in Gmail's compose pop-out, a window of its own.
+   */
+  openComposeInNewWindow: setting<boolean>({
+    schema: z.boolean(),
+    default: false,
+  }),
+  /**
    * A click on Reply, Reply to all or Forward below a conversation opens the
    * reply in Gmail's compose docked at the bottom of the page, not inline.
    */

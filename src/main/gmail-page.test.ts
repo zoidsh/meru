@@ -11,8 +11,10 @@ import {
 } from "#core/gmail-hash.ts";
 import { pageHooks } from "#core/gmail-hooks.ts";
 import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
+import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-views.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
+import { createInitialSettings } from "#core/settings.ts";
 import { newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
@@ -21,6 +23,7 @@ import type { Ipc, IpcSender } from "#platform/ipc.ts";
 import { serveGmailContract } from "./gmail-page.ts";
 import { createProfiles } from "./profiles.ts";
 import { createSenderRegistry } from "./senders.ts";
+import { createSettingsStore } from "./settings.ts";
 
 const GMAIL_ORIGIN = "https://mail.google.com";
 
@@ -41,6 +44,7 @@ const ON: GmailFeatures = {
   showSenderIcons: false,
   loadClippedMessages: false,
   replyForwardInPopOut: false,
+  openComposeInNewWindow: true,
 };
 
 const HEALTH: GmailHealth = {
@@ -75,6 +79,7 @@ const HEALTH: GmailHealth = {
     clipped: "matched",
     replyRow: "matched",
     unreadCount: "matched",
+    composeButton: "matched",
   },
   ms: 2,
 };
@@ -92,7 +97,8 @@ const from = (
 const setup = (
   userStyles: () => Promise<string> = () => Promise.resolve(""),
   labelColors: (profileId: string) => string = () => "",
-  senderIcons?: { on: boolean; known: Set<string> }
+  senderIcons?: { on: boolean; known: Set<string> },
+  readFeatures?: () => GmailFeatures
 ) => {
   const listeners = new Map<
     string,
@@ -163,7 +169,7 @@ const setup = (
     senders,
     isGmailTab: (key) => key.tabId === "gmail",
     gmailOrigin: GMAIL_ORIGIN,
-    features: () => features,
+    features: readFeatures ?? (() => features),
     userStyles,
     labelColors,
     // Stands for a stylesheet of the domains whose icon main has.
@@ -1168,5 +1174,77 @@ describe("a compose window of its own", () => {
 
     expect(contract.sent).toStrictEqual([]);
     expect(contract.refused).toStrictEqual(["https://accounts.google.com"]);
+  });
+});
+
+/**
+ * The contract over a settings store holding the switch on, wired as main
+ * wires them, the store's `can` refusing Gmail's page settings until
+ * licensed.
+ */
+const setupSwitch = (granted: boolean) => {
+  let licensed = granted;
+  const settings = createSettingsStore({
+    initial: { ...createInitialSettings(), openComposeInNewWindow: true },
+    save: () => Promise.resolve(),
+    platform: "darwin",
+    log: silentLog,
+    can: (capability) => licensed || capability !== "gmailPageSettings",
+  });
+  const contract = setup(undefined, undefined, undefined, () =>
+    gmailFeatures(settings.get)
+  );
+
+  for (const feature of GMAIL_FEATURES) {
+    settings.onChange(feature, contract.page.push);
+  }
+
+  return {
+    ...contract,
+    settings,
+    switched: () =>
+      contract.sent
+        .filter(({ channel }) => channel === GMAIL_CHANNELS.features)
+        .map(
+          ({ message }) => (message as GmailFeatures).openComposeInNewWindow
+        ),
+    setLicensed: (next: boolean) => {
+      licensed = next;
+      settings.recheck();
+    },
+  };
+};
+
+describe("Compose in a new window's switch", () => {
+  it("reads off on the free version whatever is stored, and is not written there", async () => {
+    const contract = setupSwitch(false);
+
+    contract.shake(from(GMAIL_VIEW));
+
+    await expect(
+      contract.settings.update("openComposeInNewWindow", () => false)
+    ).rejects.toThrow("needs Meru Pro");
+    expect(contract.switched()).toStrictEqual([false]);
+  });
+
+  it("goes on in every open page at once with a license if stored on, off when it is lost, and follows a change with no new document", async () => {
+    const contract = setupSwitch(false);
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.setLicensed(true);
+    contract.setLicensed(false);
+    contract.setLicensed(true);
+    await contract.settings.update("openComposeInNewWindow", () => false);
+
+    expect(contract.switched()).toStrictEqual([
+      false,
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(
+      contract.sent.filter(({ channel }) => channel === GMAIL_CHANNELS.setup)
+    ).toHaveLength(1);
   });
 });

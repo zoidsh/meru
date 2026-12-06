@@ -150,12 +150,13 @@ const entitlementSnapshot = (app: ElectronApplication) =>
     ).snapshot()
   );
 
-test("a mailto link opens a compose window in the one profile's session, asking nothing and adding no tab", async ({
+test("a mailto link opens a compose window in the one profile's session, asking nothing and adding no tab, Compose in a new window on or not", async ({
   launchApp,
   userDataDir,
   standIn,
 }) => {
   await seedProfiles(userDataDir, standIn, ["Personal"]);
+  await writeSettings(userDataDir, { openComposeInNewWindow: true });
 
   const app = await launchApp();
 

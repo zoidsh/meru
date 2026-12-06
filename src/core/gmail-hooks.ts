@@ -411,6 +411,14 @@ export const HOOKS: readonly Hook[] = [
     anchors: [`${INBOX_ROW} .bsU`],
     requiredIn: [],
   },
+  {
+    name: "composeButton",
+    scope: "chrome",
+    // Gmail's own name for the button, in every density and rail state,
+    // where its classes change between builds.
+    anchors: ['[gh="cm"]'],
+    requiredIn: ["list", "thread", "compose", "settings"],
+  },
 ];
 
 /** What no hide may ever take, nor anything holding it. */

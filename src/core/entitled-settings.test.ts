@@ -190,6 +190,7 @@ describe(entitledSetting, () => {
       showSenderIcons: false,
       loadClippedMessages: false,
       replyForwardInPopOut: false,
+      openComposeInNewWindow: false,
     });
     expect([
       settingWritable("showSenderIcons", free),
@@ -197,7 +198,9 @@ describe(entitledSetting, () => {
       settingWritable("loadClippedMessages", pro),
       settingWritable("replyForwardInPopOut", free),
       settingWritable("replyForwardInPopOut", pro),
-    ]).toStrictEqual([false, false, true, false, true]);
+      settingWritable("openComposeInNewWindow", free),
+      settingWritable("openComposeInNewWindow", pro),
+    ]).toStrictEqual([false, false, true, false, true, false, true]);
     expect(
       gmailFeatures((feature) => entitledSetting(feature, true, pro))
     ).toStrictEqual(gmailFeatures(() => true));

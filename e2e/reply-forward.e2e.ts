@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from "@playwright/test";
 
 import { expect, findPage, test, writeSettings } from "./lib/app.ts";
 import {
+  POPOUT_PATH,
   REPLIES_OPENED,
   REPLY_LINKS,
   openThread,
@@ -9,14 +10,24 @@ import {
   showReplyRow,
 } from "./lib/stand-in.ts";
 
-const setDocking = (app: ElectronApplication, on: boolean) =>
-  app.evaluate(async (_electron, value) => {
-    const settings = Reflect.get(globalThis, "meruTestSettings") as {
-      set: (key: string, value: unknown) => Promise<void>;
-    };
+const setSetting = (app: ElectronApplication, key: string, on: boolean) =>
+  app.evaluate(
+    async (_electron, [name, value]) => {
+      const settings = Reflect.get(globalThis, "meruTestSettings") as {
+        set: (key: string, value: unknown) => Promise<void>;
+      };
 
-    await settings.set("replyForwardInPopOut", value);
-  }, on);
+      await settings.set(name, value);
+    },
+    [key, on] as const
+  );
+
+const setDocking = (app: ElectronApplication, on: boolean) =>
+  setSetting(app, "replyForwardInPopOut", on);
+
+/** Gmail's pop-out windows open, which no reply opens. */
+const popOuts = (app: ElectronApplication) =>
+  app.windows().filter((page) => page.url().includes(POPOUT_PATH));
 
 /** The replies the stand-in opened, in order, as it says them. */
 const opened = (view: Page) =>
@@ -83,7 +94,9 @@ test("Reply and Forward below a thread open inline while the setting is off and 
     replyOpened(HEADER_REPLY, false),
   ]);
 
-  // Off again, with no reload, a click opens inline once more.
+  // Off again, with no reload, a click opens inline once more, Compose in a
+  // new window, switched on first and so applied by then, taking no reply.
+  await setSetting(app, "openComposeInNewWindow", true);
   await setDocking(app, false);
   await expect
     .poll(async () => {
@@ -95,14 +108,18 @@ test("Reply and Forward below a thread open inline while the setting is off and 
   expect(
     await view.evaluate(() => Reflect.get(window, "keptAcrossSwitches"))
   ).toBe(true);
+  expect(popOuts(app)).toStrictEqual([]);
 });
 
-test("on at launch, each of a three-link row's Reply, Reply all and Forward opens docked, and a thread with no row is untouched", async ({
+test("on at launch, each of a three-link row's Reply, Reply all and Forward opens docked, and a thread with no row is untouched, Compose in a new window on as well", async ({
   launchApp,
   standIn,
   userDataDir,
 }) => {
-  await writeSettings(userDataDir, { replyForwardInPopOut: true });
+  await writeSettings(userDataDir, {
+    replyForwardInPopOut: true,
+    openComposeInNewWindow: true,
+  });
 
   const app = await launchApp();
   const view = await findPage(app, standIn.url);
@@ -133,4 +150,5 @@ test("on at launch, each of a three-link row's Reply, Reply all and Forward open
     replyOpened(HEADER_REPLY, false),
     replyOpened(HEADER_REPLY, true),
   ]);
+  expect(popOuts(app)).toStrictEqual([]);
 });

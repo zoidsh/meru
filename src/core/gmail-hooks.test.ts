@@ -86,7 +86,29 @@ describe("the registry", () => {
       showSenderIcons: false,
       loadClippedMessages: false,
       replyForwardInPopOut: false,
+      openComposeInNewWindow: false,
     });
+  });
+});
+
+describe("the Compose button's hook", () => {
+  const hook = findHook("composeButton");
+
+  it("reads Gmail's own name for the button, in its chrome, with no witness", () => {
+    expect(hook).toStrictEqual({
+      name: "composeButton",
+      scope: "chrome",
+      anchors: ['[gh="cm"]'],
+      requiredIn: ["list", "thread", "compose", "settings"],
+    });
+  });
+
+  it("is broken wherever it is missing, since every view of Gmail's page has the button", () => {
+    expect(
+      GMAIL_VIEWS.map((view) =>
+        decideHook(hook.requiredIn, [view], false, "none")
+      )
+    ).toStrictEqual(GMAIL_VIEWS.map(() => "broken"));
   });
 });
 

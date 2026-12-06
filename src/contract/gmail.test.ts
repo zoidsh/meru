@@ -21,6 +21,7 @@ const FEATURES = {
   showSenderIcons: true,
   loadClippedMessages: false,
   replyForwardInPopOut: false,
+  openComposeInNewWindow: true,
 };
 
 describe(isGmailFeatures, () => {
@@ -151,6 +152,7 @@ describe("the health report's schema", () => {
       clipped: "absent",
       replyRow: "absent",
       unreadCount: "absent",
+      composeButton: "matched",
     },
     ms: 2,
   };

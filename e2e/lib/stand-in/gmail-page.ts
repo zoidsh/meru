@@ -29,6 +29,70 @@ export const GMAIL_MARKUP = `<header>
       <div role="contentinfo"><a href="https://www.google.com/gmail/about/policy/">${GMAIL_PARTS.policy}</a></div>
     </div>`;
 
+export const COMPOSES_OPENED = "Composes opened";
+
+/** What the stand-in says it opened for a new email: docked, or its pop-out. */
+export const COMPOSE_OPENED = { docked: "docked", popOut: "pop-out" } as const;
+
+/**
+ * Gmail's Compose button and its `c` key, as the live page answers them: a
+ * plain click, Enter or Space on the focused button (on `keydown`) and a
+ * plain `c` (on `keypress`) dock a compose, while a Shift click and Shift+C
+ * open the pop-out, a window on `popOut`; the page's own `#compose` docks
+ * one too. Each says what it opened in a list the test reads.
+ */
+export const composeMarkup = (
+  popOut: string
+) => `<div gh="cm" role="button" tabindex="0">Compose</div>
+    <ol aria-label="${COMPOSES_OPENED}"></ol>
+    <script>
+      (() => {
+        const button = document.querySelector('[gh="cm"]');
+        let windows = 0;
+        const opened = (how) => {
+          const item = document.createElement("li");
+
+          item.textContent = how;
+          document.querySelector('[aria-label="${COMPOSES_OPENED}"]').append(item);
+        };
+        const popOut = () => {
+          windows += 1;
+          opened("${COMPOSE_OPENED.popOut}");
+          window.open("${popOut}?ver=1#cmid%253D" + windows, "compose" + windows, "width=640,height=480");
+        };
+
+        button.addEventListener("click", (event) => {
+          if (event.shiftKey) {
+            popOut();
+          } else {
+            opened("${COMPOSE_OPENED.docked}");
+          }
+        });
+        button.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            opened("${COMPOSE_OPENED.docked}");
+          }
+        });
+        document.addEventListener("keypress", (event) => {
+          if (event.target.closest("input, textarea, select, [contenteditable]")) {
+            return;
+          }
+
+          if (event.key === "C" && event.shiftKey) {
+            popOut();
+          } else if (event.key.toLowerCase() === "c") {
+            opened("${COMPOSE_OPENED.docked}");
+          }
+        });
+        addEventListener("hashchange", () => {
+          if (location.hash === "#compose") {
+            opened("${COMPOSE_OPENED.docked}");
+          }
+        });
+      })();
+    </script>`;
+
 /**
  * Gmail's count beside Inbox, as its live page draws it: `text` as Gmail
  * writes it, "1 : 2" under Important first, or none, as at 0.

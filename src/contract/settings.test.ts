@@ -366,6 +366,7 @@ describe("the settings contract", () => {
       moveAttachmentsToTop: true,
       showTrimmedContent: false,
       loadClippedMessages: false,
+      openComposeInNewWindow: true,
       replyForwardInPopOut: false,
       closeComposeWindowAfterSend: false,
       verificationCodes: true,

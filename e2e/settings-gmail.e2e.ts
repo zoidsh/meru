@@ -1,9 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, findPage, test, writeSettings } from "./lib/app.ts";
+import { DAY } from "#core/entitlement.ts";
+
+import { NO_TRIAL, expect, findPage, test, writeSettings } from "./lib/app.ts";
 import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
 import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
 import { GMAIL_PARTS } from "./lib/stand-in.ts";
@@ -36,6 +38,7 @@ const SWITCHES = [
   ["Show attachments first", "moveAttachmentsToTop"],
   ["Show trimmed content", "showTrimmedContent"],
   ["Load clipped messages", "loadClippedMessages"],
+  ["Compose in a new window", "openComposeInNewWindow"],
   ["Reply and forward in a floating window", "replyForwardInPopOut"],
   ["Close compose window after sending", "closeComposeWindowAfterSend"],
   ["Find verification codes", "verificationCodes"],
@@ -112,6 +115,40 @@ test("each card is a group its heading names, holding its rows", async ({
   ).toHaveAccessibleDescription(
     "Opens replies and forwards at the bottom of Gmail, like a new email, instead of below the conversation."
   );
+  // First in its card; the keyboard's order below holds the rest.
+  await expect(
+    page.getByRole("group", { name: "Compose" }).getByRole("switch").first()
+  ).toHaveAccessibleName("Compose in a new window");
+  await expect(
+    page.getByRole("switch", { name: "Compose in a new window" })
+  ).toHaveAccessibleDescription(
+    "Opens new emails in a separate window instead of at the bottom of Gmail."
+  );
+});
+
+test("on the free version Compose in a new window is a Pro row, disabled and off whatever is stored, the stored value kept", async ({
+  launchApp,
+  userDataDir,
+}) => {
+  const label = "Compose in a new window";
+
+  await writeSettings(userDataDir, { openComposeInNewWindow: true });
+  // A trial the entitlement's stand-in remembers as ended.
+  await writeFile(
+    path.join(userDataDir, "entitlement-stub.json"),
+    JSON.stringify({ trialStartedAt: Date.now() - 15 * DAY, licenses: {} })
+  );
+
+  const app = await launchApp(NO_TRIAL);
+  const page = await openSettings(app);
+
+  await openGmail(page);
+  await expect(switchNamed(page, label)).toBeDisabled();
+  await expect(switchNamed(page, label)).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: `Meru Pro ${label}`, exact: true })
+  ).toBeVisible();
+  expect(await storedValue(userDataDir, "openComposeInNewWindow")).toBe(true);
 });
 
 test("each switch shows the stored value and writes the one it is turned to", async ({
@@ -135,6 +172,7 @@ test("each switch shows the stored value and writes the one it is turned to", as
     moveAttachmentsToTop: false,
     showTrimmedContent: false,
     loadClippedMessages: false,
+    openComposeInNewWindow: false,
     replyForwardInPopOut: false,
     closeComposeWindowAfterSend: false,
     verificationCodes: true,

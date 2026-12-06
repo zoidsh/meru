@@ -42,8 +42,10 @@ const page = (body: string, hash = "#inbox") => {
   };
 };
 
+const COMPOSE = '<div gh="cm" role="button" tabindex="0">Compose</div>';
+
 const inbox = (main: string) =>
-  page(`${UPGRADE}<div role="main">${main}</div>`);
+  page(`${UPGRADE}${COMPOSE}<div role="main">${main}</div>`);
 
 /** The clipped hook's status on a thread whose one message ends its body with `end`. */
 const clippedStatus = (end: string) =>
@@ -120,8 +122,22 @@ describe(checkHealth, () => {
         clipped: "absent",
         replyRow: "absent",
         unreadCount: "absent",
+        composeButton: "matched",
       },
     });
+  });
+
+  it("calls the Compose button broken in a view without it, and never takes one inside mail", () => {
+    expect([
+      checkHealth(page(`<div role="main">${LIST}</div>`)).hooks.composeButton,
+      checkHealth(
+        page(
+          `<div role="main"><h2 data-legacy-thread-id="1"></h2><div data-message-id="#msg-a:r1"><div class="a3s">${COMPOSE}</div></div></div>`,
+          "#inbox/1"
+        )
+      ).hooks.composeButton,
+      checkHealth(page("<p>Signed out</p>")).hooks.composeButton,
+    ]).toStrictEqual(["broken", "broken", "absent"]);
   });
 
   it("matches Gmail's count beside Inbox in the navigation, and leaves it absent, never broken, at 0, where Gmail draws none", () => {

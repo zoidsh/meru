@@ -70,6 +70,7 @@ const APP: PageSettings = {
   moveAttachmentsToTop: false,
   showTrimmedContent: false,
   loadClippedMessages: false,
+  openComposeInNewWindow: false,
   replyForwardInPopOut: false,
   closeComposeWindowAfterSend: false,
   verificationCodes: true,

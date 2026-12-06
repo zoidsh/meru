@@ -899,6 +899,11 @@ msgstr "Command"
 msgid "Compose"
 msgstr "Compose"
 
+#. Label of the switch in Settings that opens every new email in Gmail in a separate window, Gmail's own pop-out, instead of the box docked at the bottom of Gmail's page
+#: src/settings/gmail-page.tsx
+msgid "Compose in a new window"
+msgstr "Compose in a new window"
+
 #. Description of the Close compose window after sending switch in Settings; a compose window is a separate window for writing one email, opened for an email link or by Gmail's pop-out, not the one docked in Gmail's page; undo takes the send back, from a short notice in Meru's main window or Gmail's own in the window
 #: src/settings/gmail-page.tsx
 msgid "Compose windows close after you send. You can still undo."
@@ -2472,6 +2477,11 @@ msgstr "Opening links sent to Meru needs Meru Pro."
 #: src/shell/toast.tsx
 msgid "Opening Meru links needs Meru Pro."
 msgstr "Opening Meru links needs Meru Pro."
+
+#. Description of the Compose in a new window switch in Settings; it covers Gmail's Compose button, Gmail's c key and Compose in Meru's Mail menu, not replies or forwards
+#: src/settings/gmail-page.tsx
+msgid "Opens new emails in a separate window instead of at the bottom of Gmail."
+msgstr "Opens new emails in a separate window instead of at the bottom of Gmail."
 
 #. Description of the Reply and forward in a floating window switch in Settings; it applies to Gmail's Reply, Reply all and Forward buttons below a conversation; the reply opens docked at the bottom of Gmail's page where a new email opens, not in a separate window
 #: src/settings/gmail-page.tsx

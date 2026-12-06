@@ -35,6 +35,7 @@ export const GMAIL_PAGE_KEYS = [
   "moveAttachmentsToTop",
   "showTrimmedContent",
   "loadClippedMessages",
+  "openComposeInNewWindow",
   "replyForwardInPopOut",
   "closeComposeWindowAfterSend",
   "verificationCodes",

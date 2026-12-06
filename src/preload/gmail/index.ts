@@ -8,6 +8,7 @@ import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { clippedLoader } from "./clipped.ts";
+import { composeInWindow } from "./compose.ts";
 import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { keepHooks, keptHooks, pageHook } from "./hooks.ts";
@@ -271,6 +272,7 @@ ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {
   reportSenders();
   loadClipped(message.loadClippedMessages);
   dockReplies(message.replyForwardInPopOut);
+  composeInWindow(message.openComposeInNewWindow);
   startChecking();
 });
 ipcRenderer.on(GMAIL_CHANNELS.catchUp, () => {

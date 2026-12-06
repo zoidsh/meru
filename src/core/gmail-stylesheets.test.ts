@@ -54,10 +54,11 @@ const drawn = (
 
 describe("the feature rules", () => {
   it("name hooks the registry holds, with anchors of theirs", () => {
-    // Docking a reply is a click listener, with no stylesheet.
+    // Docking a reply and composing in a window are listeners, with no
+    // stylesheet.
     expect(
       GMAIL_FEATURES.filter((feature) => FEATURE_RULES[feature].length === 0)
-    ).toStrictEqual(["replyForwardInPopOut"]);
+    ).toStrictEqual(["replyForwardInPopOut", "openComposeInNewWindow"]);
 
     for (const feature of GMAIL_FEATURES) {
       for (const { hook, only = [] } of FEATURE_RULES[feature]) {

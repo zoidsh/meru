@@ -144,6 +144,7 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
   ],
   // A click listener in the preload, with nothing to insert.
   replyForwardInPopOut: [],
+  openComposeInNewWindow: [],
   // Inserted only while Gmail itself is Dark. Inherited colour is set on the
   // surfaces above mail and set back to Gmail's own at each card.
   extendDarkTheme: [

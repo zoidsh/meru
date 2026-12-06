@@ -334,6 +334,20 @@ export const GmailPage = () => {
         <Rows>
           {[
             switchRow(
+              "openComposeInNewWindow",
+              t({
+                message: "Compose in a new window",
+                comment:
+                  "Label of the switch in Settings that opens every new email in Gmail in a separate window, Gmail's own pop-out, instead of the box docked at the bottom of Gmail's page",
+              }),
+              t({
+                message:
+                  "Opens new emails in a separate window instead of at the bottom of Gmail.",
+                comment:
+                  "Description of the Compose in a new window switch in Settings; it covers Gmail's Compose button, Gmail's c key and Compose in Meru's Mail menu, not replies or forwards",
+              })
+            ),
+            switchRow(
               "replyForwardInPopOut",
               t({
                 message: "Reply and forward in a floating window",
