@@ -244,6 +244,8 @@ const searchId = z.string().check(z.minLength(1));
 
 const labelColorId = z.string().check(z.minLength(1));
 
+const bookmarkId = z.string().check(z.minLength(1));
+
 const titlebarAppId = z.enum(TITLEBAR_APP_IDS);
 
 const page = z.object({
@@ -389,6 +391,29 @@ export const SETTINGS_CALLS = {
   /** At once, asking nothing. */
   removeSavedSearch: {
     request: z.object({ profileId, searchId }),
+    response: z.undefined(),
+  },
+  /** To a place among the searches it shows, counted from 0. */
+  moveSavedSearch: {
+    request: z.object({
+      profileId,
+      searchId,
+      toIndex: z.int().check(z.gte(0)),
+    }),
+    response: z.undefined(),
+  },
+  /** To a place among the bookmarks it shows, counted from 0. */
+  moveBookmark: {
+    request: z.object({
+      profileId,
+      bookmarkId,
+      toIndex: z.int().check(z.gte(0)),
+    }),
+    response: z.undefined(),
+  },
+  /** At once, asking nothing. */
+  removeBookmark: {
+    request: z.object({ profileId, bookmarkId }),
     response: z.undefined(),
   },
   /**
@@ -693,6 +718,15 @@ export const SETTINGS_STATE = {
           id: searchId,
           query: z.string(),
           name: z.nullable(z.string()),
+        })
+      ),
+      /** Its bookmarks that read, in their order; none while free. */
+      bookmarks: z.array(
+        z.object({
+          id: bookmarkId,
+          app: z.enum(APP_IDS),
+          title: z.string(),
+          url: z.string(),
         })
       ),
       /** Its label colors that read, in their order, unnamed ones included. */

@@ -724,6 +724,7 @@ describe("the Settings window's profile calls", () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        bookmarks: [],
         labelColors: [],
         titlebarApps: [],
         overrides: {},
@@ -2033,6 +2034,7 @@ describe(readSettingsState, () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        bookmarks: [],
         labelColors: [],
         titlebarApps: [],
         overrides: {},
@@ -2062,6 +2064,7 @@ describe(readSettingsState, () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        bookmarks: [],
         labelColors: [],
         titlebarApps: [],
         overrides: {},
@@ -2077,6 +2080,7 @@ describe(readSettingsState, () => {
         unifiedInbox: true,
         mail: { status: "unknown", address: null },
         savedSearches: [],
+        bookmarks: [],
         labelColors: [],
         titlebarApps: [],
         overrides: { notificationSound: "bloom" },
@@ -2404,6 +2408,177 @@ describe("the Settings window's saved searches", () => {
       "No saved search of work has the id b",
       "No listed profile has the id gone",
     ]);
+    app.dispose();
+  });
+});
+
+describe("moving the Settings window's saved searches", () => {
+  it("moves a search, sends the new order, and refuses an unknown search or profile", async () => {
+    const app = setup(
+      searched(
+        { id: "a", query: "is:starred" },
+        { id: "b", query: "is:unread" },
+        { id: "c", query: "has:attachment" }
+      )
+    );
+
+    await app.handlers.moveSavedSearch({
+      profileId: "home",
+      searchId: "a",
+      toIndex: 2,
+    });
+
+    expect([
+      app.read().profiles[0]?.savedSearches.map(({ id }) => id),
+      await refusal(
+        app.handlers.moveSavedSearch({
+          profileId: "work",
+          searchId: "a",
+          toIndex: 0,
+        })
+      ),
+      await refusal(
+        app.handlers.moveSavedSearch({
+          profileId: "gone",
+          searchId: "a",
+          toIndex: 0,
+        })
+      ),
+    ]).toStrictEqual([
+      ["b", "c", "a"],
+      "No saved search of work has the id a",
+      "No listed profile has the id gone",
+    ]);
+    app.dispose();
+  });
+});
+
+const bookmarked = (...ids: string[]): State => {
+  const state = stateOf("Home", "Work");
+
+  return {
+    ...state,
+    profiles: state.profiles.map((profile) =>
+      profile.id === "home"
+        ? {
+            ...profile,
+            bookmarks: [
+              "not one",
+              ...ids.map((id) => ({
+                id,
+                url: `https://docs.google.com/${id}`,
+                title: `Doc ${id}`,
+                app: "docs",
+              })),
+            ],
+          }
+        : profile
+    ),
+  };
+};
+
+describe("the Settings window's bookmarks", () => {
+  it("sends each profile's bookmarks that read, in order, and moves and removes one", async () => {
+    const app = setup(bookmarked("a", "b", "c"));
+    const sent = () => app.read().profiles.map((profile) => profile.bookmarks);
+    const before = sent();
+
+    await app.handlers.moveBookmark({
+      profileId: "home",
+      bookmarkId: "c",
+      toIndex: 0,
+    });
+
+    const moved = sent();
+
+    await app.handlers.removeBookmark({ profileId: "home", bookmarkId: "a" });
+
+    expect([
+      before,
+      moved.map((list) => list.map(({ id }) => id)),
+      sent().map((list) => list.map(({ id }) => id)),
+    ]).toStrictEqual([
+      [
+        [
+          {
+            id: "a",
+            app: "docs",
+            title: "Doc a",
+            url: "https://docs.google.com/a",
+          },
+          {
+            id: "b",
+            app: "docs",
+            title: "Doc b",
+            url: "https://docs.google.com/b",
+          },
+          {
+            id: "c",
+            app: "docs",
+            title: "Doc c",
+            url: "https://docs.google.com/c",
+          },
+        ],
+        [],
+      ],
+      [["c", "a", "b"], []],
+      [["c", "b"], []],
+    ]);
+    app.dispose();
+  });
+
+  it("refuses an unlisted profile", async () => {
+    const app = setup(bookmarked("a", "b"));
+
+    expect([
+      await refusal(
+        app.handlers.moveBookmark({
+          profileId: "gone",
+          bookmarkId: "a",
+          toIndex: 1,
+        })
+      ),
+      await refusal(
+        app.handlers.removeBookmark({ profileId: "gone", bookmarkId: "a" })
+      ),
+    ]).toStrictEqual([
+      "No listed profile has the id gone",
+      "No listed profile has the id gone",
+    ]);
+    app.dispose();
+  });
+
+  it("sends none on the free version and changes none, writing nothing", async () => {
+    const app = setup(bookmarked("a", "b"), undefined, "darwin", ["en"], true);
+
+    await app.handlers.moveBookmark({
+      profileId: "home",
+      bookmarkId: "b",
+      toIndex: 0,
+    });
+    await app.handlers.removeBookmark({ profileId: "home", bookmarkId: "a" });
+
+    expect([
+      app.read().profiles.map((profile) => profile.bookmarks),
+      app.read().proRequired.includes("bookmarks"),
+      app.saved,
+    ]).toStrictEqual([[[]], true, []]);
+    app.dispose();
+  });
+
+  it("drops a removed profile's lists from the state with it", async () => {
+    const app = setup(bookmarked("a"));
+
+    app.confirming(true);
+    await app.handlers.removeProfile({ profileId: "home" });
+
+    expect(
+      app.read().profiles.map(({ id, bookmarks, savedSearches }) => ({
+        id,
+        bookmarks,
+        savedSearches,
+      }))
+    ).toStrictEqual([{ id: "work", bookmarks: [], savedSearches: [] }]);
     app.dispose();
   });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod/mini";
 
 import { SEARCH_QUERY_MAX_LENGTH, normalizeQuery } from "./gmail-hash.ts";
+import { moveListed } from "./move-listed.ts";
 import type { State } from "./state.ts";
 
 /** The most searches a profile keeps. */
@@ -45,6 +46,23 @@ const readable = (entry: unknown) => {
 const stored = (state: State, profileId: string) =>
   state.profiles.find((profile) => profile.id === profileId)?.savedSearches;
 
+/** Where in the stored list each search shown is. */
+const listedIndexes = (entries: readonly unknown[]) => {
+  const ids = new Set<string>();
+
+  return entries.flatMap((entry, index) => {
+    const search = readable(entry);
+
+    if (!search || ids.has(search.id)) {
+      return [];
+    }
+
+    ids.add(search.id);
+
+    return [index];
+  });
+};
+
 /**
  * The profile's saved searches that can be read, in their order. An entry
  * that does not parse, or repeats an earlier one's id, is kept in the file
@@ -57,23 +75,9 @@ export const savedSearches = (
 ): SavedSearch[] => {
   const entries = stored(state, profileId);
 
-  if (!Array.isArray(entries)) {
-    return [];
-  }
-
-  const ids = new Set<string>();
-
-  return entries.flatMap((entry: unknown) => {
-    const search = readable(entry);
-
-    if (!search || ids.has(search.id)) {
-      return [];
-    }
-
-    ids.add(search.id);
-
-    return [search];
-  });
+  return Array.isArray(entries)
+    ? listedIndexes(entries).flatMap((index) => readable(entries[index]) ?? [])
+    : [];
 };
 
 /** What a menu shows for the search: its name, else its query, cut short. */
@@ -249,6 +253,34 @@ export const removeSavedSearch = (
         return entries.filter((_, at) => at !== index);
       })
     : undefined;
+
+/**
+ * The profile's search whose id is `searchId` moved to `toIndex` among those
+ * shown, by `moveListed`'s rule. Nothing for a search not shown, or a move
+ * that changes nothing.
+ */
+export const moveSavedSearch = (
+  state: State,
+  profileId: string,
+  searchId: string,
+  toIndex: number
+): State | undefined => {
+  const entries = stored(state, profileId);
+
+  if (!Array.isArray(entries)) {
+    return;
+  }
+
+  const listed = listedIndexes(entries);
+  const moved = moveListed(
+    entries,
+    listed,
+    listed.findIndex((index) => readable(entries[index])?.id === searchId),
+    toIndex
+  );
+
+  return moved && withSearches(state, profileId, () => moved);
+};
 
 /**
  * Those whose name or query holds what was typed, in any case, in their

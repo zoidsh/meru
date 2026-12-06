@@ -13,6 +13,7 @@ import type {
   SETTINGS_CALLS,
   SettingsState,
 } from "#contract/settings.ts";
+import { bookmarks } from "#core/bookmarks.ts";
 import type { BrowsingDataKinds } from "#core/browsing-data.ts";
 import { isFreeSound } from "#core/entitled-settings.ts";
 import { CAPABILITIES } from "#core/entitlement.ts";
@@ -80,6 +81,9 @@ export interface SettingsContractDeps {
     | "addSavedSearch"
     | "renameSavedSearch"
     | "removeSavedSearch"
+    | "moveSavedSearch"
+    | "moveBookmark"
+    | "removeBookmark"
     | "addLabelColor"
     | "updateLabelColor"
     | "removeLabelColor"
@@ -448,6 +452,18 @@ export const settingsHandlers = ({
       assertSearch(profiles, profileId, searchId);
       await profiles.removeSavedSearch(profileId, searchId);
     },
+    moveSavedSearch: async ({ profileId, searchId, toIndex }) => {
+      assertSearch(profiles, profileId, searchId);
+      await profiles.moveSavedSearch(profileId, searchId, toIndex);
+    },
+    moveBookmark: async ({ profileId, bookmarkId, toIndex }) => {
+      assertListed(profiles, profileId);
+      await profiles.moveBookmark(profileId, bookmarkId, toIndex);
+    },
+    removeBookmark: async ({ profileId, bookmarkId }) => {
+      assertListed(profiles, profileId);
+      await profiles.removeBookmark(profileId, bookmarkId);
+    },
     addLabelColor: async ({ profileId }) => {
       assertListed(profiles, profileId);
 
@@ -677,6 +693,9 @@ export const readSettingsState = ({
       },
       savedSearches: savedSearches(state, profile.id).map(
         ({ id, query, label }) => ({ id, query, name: label?.trim() || null })
+      ),
+      bookmarks: bookmarks(state, profile.id).map(
+        ({ id, app, title, url }) => ({ id, app, title, url })
       ),
       labelColors: labelColors(state, profile.id).map(
         ({ id, label, color, textColor }) => ({ id, label, color, textColor })

@@ -172,6 +172,7 @@ describe("the settings contract", () => {
       unifiedInbox: true,
       mail: { status: "ok", address: "work@example.org" },
       savedSearches: [],
+      bookmarks: [],
       labelColors: [],
       titlebarApps: [],
       overrides: { notificationSound: "bloom" },
@@ -208,6 +209,7 @@ describe("the settings contract", () => {
         unifiedInbox: false,
         mail: { status: "notChecked", address: null },
         savedSearches: [],
+        bookmarks: [],
         labelColors: [],
         titlebarApps: [],
         overrides: {},
@@ -274,6 +276,23 @@ describe("the settings contract", () => {
     ]);
   });
 
+  it("moves a saved search or a bookmark to a place from 0, and removes a bookmark, by the profile's and the entry's ids", () => {
+    const moveSearch = accepts(SETTINGS_CALLS.moveSavedSearch.request);
+    const moveBookmark = accepts(SETTINGS_CALLS.moveBookmark.request);
+    const removeBookmark = accepts(SETTINGS_CALLS.removeBookmark.request);
+
+    expect([
+      moveSearch({ profileId: "work", searchId: "s1", toIndex: 0 }),
+      moveSearch({ profileId: "work", searchId: "s1", toIndex: -1 }),
+      moveSearch({ profileId: "work", searchId: "s1", toIndex: 1.5 }),
+      moveBookmark({ profileId: "work", bookmarkId: "b1", toIndex: 2 }),
+      moveBookmark({ profileId: "work", bookmarkId: "", toIndex: 2 }),
+      moveBookmark({ profileId: "work", bookmarkId: "b1" }),
+      removeBookmark({ profileId: "work", bookmarkId: "b1" }),
+      removeBookmark({ profileId: "work" }),
+    ]).toStrictEqual([true, false, false, true, false, false, true, false]);
+  });
+
   it("sends a profile's saved searches with a name or null", () => {
     const { profiles } = SETTINGS_STATE;
     const withSearches = (savedSearches: unknown) =>
@@ -289,6 +308,7 @@ describe("the settings contract", () => {
           unifiedInbox: true,
           mail: { status: "ok", address: null },
           savedSearches,
+          bookmarks: [],
           labelColors: [],
           titlebarApps: [],
           overrides: {},

@@ -616,6 +616,156 @@ describe("saved searches without Meru Pro", () => {
   });
 });
 
+const mark = (id: string) => ({
+  id,
+  url: `https://docs.google.com/${id}`,
+  title: id,
+  app: "docs",
+});
+const search = (id: string) => ({ id, query: `label:${id}` });
+const idsOf = (list: unknown) => (list as { id: string }[]).map(({ id }) => id);
+
+describe("moving saved searches and bookmarks", () => {
+  // `a` asleep and `c` disabled, so a move is shown to need neither awake.
+  const three: State = {
+    version: 1,
+    profiles: [
+      {
+        ...newProfile("a", "Default"),
+        asleep: true,
+        bookmarks: [mark("x"), mark("y"), mark("z")],
+        savedSearches: [search("x"), search("y"), search("z")],
+      },
+      {
+        ...newProfile("b", "Profile 2"),
+        bookmarks: [mark("x"), mark("y")],
+        savedSearches: [search("x"), search("y")],
+      },
+      {
+        ...newProfile("c", "Profile 3"),
+        disabled: true,
+        bookmarks: [mark("x"), mark("y")],
+        savedSearches: [search("x"), search("y")],
+      },
+    ],
+    selectedProfileId: "b",
+  };
+
+  it("writes each move once, each profile's list alone, a sleeping or disabled one's too, and nothing for a move that changes nothing", async () => {
+    const { profiles, saved } = setup({ initial: three });
+
+    const results = [
+      await profiles.moveBookmark("a", "z", 0),
+      await profiles.moveSavedSearch("a", "x", 2),
+      await profiles.moveBookmark("c", "y", 0),
+      await profiles.moveSavedSearch("c", "y", 0),
+      await profiles.moveBookmark("b", "x", 0),
+      await profiles.moveSavedSearch("b", "x", 5),
+    ];
+
+    expect([
+      results,
+      saved.map((state) =>
+        state.profiles.map((profile) => [
+          idsOf(profile.bookmarks),
+          idsOf(profile.savedSearches),
+        ])
+      ),
+    ]).toStrictEqual([
+      [true, true, true, true, false, false],
+      [
+        [
+          [
+            ["z", "x", "y"],
+            ["x", "y", "z"],
+          ],
+          [
+            ["x", "y"],
+            ["x", "y"],
+          ],
+          [
+            ["x", "y"],
+            ["x", "y"],
+          ],
+        ],
+        [
+          [
+            ["z", "x", "y"],
+            ["y", "z", "x"],
+          ],
+          [
+            ["x", "y"],
+            ["x", "y"],
+          ],
+          [
+            ["x", "y"],
+            ["x", "y"],
+          ],
+        ],
+        [
+          [
+            ["z", "x", "y"],
+            ["y", "z", "x"],
+          ],
+          [
+            ["x", "y"],
+            ["x", "y"],
+          ],
+          [
+            ["y", "x"],
+            ["x", "y"],
+          ],
+        ],
+        [
+          [
+            ["z", "x", "y"],
+            ["y", "z", "x"],
+          ],
+          [
+            ["x", "y"],
+            ["x", "y"],
+          ],
+          [
+            ["y", "x"],
+            ["y", "x"],
+          ],
+        ],
+      ],
+    ]);
+  });
+
+  it("refuses each without its capability, writing nothing: a saved search's move throws, a bookmark's is logged and resolves false", async () => {
+    const logs: string[] = [];
+    const saved: State[] = [];
+    const profiles = createProfiles({
+      initial: three,
+      save: (state) => {
+        saved.push(state);
+
+        return Promise.resolve();
+      },
+      newId: () => "new",
+      profileName: (n) => `Profile ${n}`,
+      clearSession: () => Promise.resolve(),
+      now: () => 0,
+      log: recordInto(logs),
+      can: (capability) =>
+        capability !== "savedSearches" && capability !== "bookmarks",
+    });
+
+    await expect(profiles.moveSavedSearch("b", "y", 0)).rejects.toThrow(
+      "Saved searches need Meru Pro"
+    );
+    const moved = await profiles.moveBookmark("b", "y", 0);
+
+    expect([moved, logs, saved]).toStrictEqual([
+      false,
+      ["profile-change-refused needs=bookmarks"],
+      [],
+    ]);
+  });
+});
+
 describe("tabs, splits and bookmarks without Meru Pro", () => {
   const decoded = decodeState({
     version: 1,

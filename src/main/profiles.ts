@@ -1,7 +1,11 @@
 import { Mutex, isEqual } from "es-toolkit";
 
 import type { App } from "#core/apps.ts";
-import { removeBookmark, toggleBookmark } from "#core/bookmarks.ts";
+import {
+  moveBookmark,
+  removeBookmark,
+  toggleBookmark,
+} from "#core/bookmarks.ts";
 import type { BookmarkedPage } from "#core/bookmarks.ts";
 import { reopenClosedTab } from "#core/closed-tabs.ts";
 import type { ClosedTab, RemovedTab } from "#core/closed-tabs.ts";
@@ -26,6 +30,7 @@ import { firstUnusedColor } from "#core/profile-color.ts";
 import type { ProfileColorName } from "#core/profile-color.ts";
 import {
   addSavedSearch,
+  moveSavedSearch,
   removeSavedSearch,
   renameSavedSearch,
 } from "#core/saved-searches.ts";
@@ -655,6 +660,13 @@ export const createProfiles = ({
 
         return commit(removeSavedSearch(state, profileId, searchId));
       }),
+    /** To a place among the profile's shown searches, counted from 0. */
+    moveSavedSearch: (profileId: string, searchId: string, toIndex: number) =>
+      exclusive(() => {
+        assertSavedSearches();
+
+        return commit(moveSavedSearch(state, profileId, searchId, toIndex));
+      }),
     /** The new entry's id, or nothing when none can be added. */
     addLabelColor: (profileId: string) =>
       exclusive(async (): Promise<string | undefined> => {
@@ -725,6 +737,12 @@ export const createProfiles = ({
       "bookmarks",
       (current, profileId: string, id: string) =>
         removeBookmark(current, profileId, id)
+    ),
+    /** To a place among the profile's shown bookmarks, counted from 0. */
+    moveBookmark: gated(
+      "bookmarks",
+      (current, profileId: string, id: string, toIndex: number) =>
+        moveBookmark(current, profileId, id, toIndex)
     ),
     /** Saves the change one returns; nothing for none. */
     change: (next: (current: State) => State | undefined) =>

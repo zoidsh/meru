@@ -5,6 +5,7 @@ import {
   SAVED_SEARCHES_MAX,
   addSavedSearch,
   filterSavedSearches,
+  moveSavedSearch,
   removeSavedSearch,
   renameSavedSearch,
   savedSearchName,
@@ -316,6 +317,65 @@ describe(removeSavedSearch, () => {
 
     expect(removeSavedSearch(state, PROFILE, "b")).toBeUndefined();
     expect(removeSavedSearch(state, OTHER, "a")).toBeUndefined();
+  });
+});
+
+const order = (state: State | undefined) =>
+  state && (written(state) as { id: string }[]).map((entry) => entry.id);
+
+describe(moveSavedSearch, () => {
+  const A = { id: "A", query: "a" };
+  const X = { id: "X", query: "   " };
+  const B = { id: "B", query: "b", label: "Bee" };
+  const C = { id: "C", query: "c" };
+
+  it("moves a listed search around a hidden one, which keeps its place among its neighbors", () => {
+    const state = stateWith([A, X, B, C]);
+
+    expect(savedSearches(state, PROFILE).map(({ id }) => id)).toStrictEqual([
+      "A",
+      "B",
+      "C",
+    ]);
+    expect(order(moveSavedSearch(state, PROFILE, "C", 0))).toStrictEqual([
+      "C",
+      "A",
+      "X",
+      "B",
+    ]);
+    expect(order(moveSavedSearch(state, PROFILE, "A", 2))).toStrictEqual([
+      "X",
+      "B",
+      "C",
+      "A",
+    ]);
+    expect(order(moveSavedSearch(state, PROFILE, "A", 1))).toStrictEqual([
+      "X",
+      "B",
+      "A",
+      "C",
+    ]);
+  });
+
+  it("moves only its own profile's list, an entry whole", () => {
+    const moved = moveSavedSearch(stateWith([A, B]), PROFILE, "B", 0);
+
+    expect(moved && written(moved)).toStrictEqual([B, A]);
+    expect(moved?.profiles[1]?.savedSearches).toBeUndefined();
+  });
+
+  it("changes nothing for its own place, a place outside the list, or a search it does not list", () => {
+    const state = stateWith([A, X, B, C]);
+
+    expect([
+      moveSavedSearch(state, PROFILE, "B", 1),
+      moveSavedSearch(state, PROFILE, "B", 3),
+      moveSavedSearch(state, PROFILE, "B", -1),
+      moveSavedSearch(state, PROFILE, "X", 0),
+      moveSavedSearch(state, PROFILE, "gone", 0),
+      moveSavedSearch(state, OTHER, "A", 1),
+      moveSavedSearch(stateWith(7), PROFILE, "A", 1),
+    ]).toStrictEqual(Array.from({ length: 7 }));
   });
 });
 

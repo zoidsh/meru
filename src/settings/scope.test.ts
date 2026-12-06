@@ -34,6 +34,7 @@ const profile = (
   unifiedInbox: true,
   mail: { status: "unknown", address: null },
   savedSearches: [],
+  bookmarks: [],
   labelColors: [],
   titlebarApps: [],
   overrides,

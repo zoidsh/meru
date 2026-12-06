@@ -5,6 +5,7 @@ import {
   bookmarkablePage,
   bookmarks,
   chooseBookmark,
+  moveBookmark,
   removeBookmark,
   toggleBookmark,
 } from "./bookmarks.ts";
@@ -162,6 +163,73 @@ describe(removeBookmark, () => {
       removed && written(removed),
       removeBookmark(state, PROFILE, "missing"),
     ]).toStrictEqual([[entries[1]], undefined]);
+  });
+});
+
+const order = (state: State | undefined) =>
+  state && (written(state) as { id: string }[]).map((entry) => entry.id);
+
+describe(moveBookmark, () => {
+  const A = { id: "A", url: WEEK, title: "A", app: "calendar" };
+  const X = { id: "X", url: DOC, title: "Hidden", app: "nope" };
+  const B = { id: "B", url: DOC, title: "B", app: "docs" };
+  const C = { id: "C", url: `${DOC}?c`, title: "C", app: "docs" };
+
+  it("moves a listed bookmark around a hidden one, which keeps its place among its neighbors", () => {
+    const state = stateWith([A, X, B, C]);
+
+    expect(bookmarks(state, PROFILE).map(({ id }) => id)).toStrictEqual([
+      "A",
+      "B",
+      "C",
+    ]);
+    expect(order(moveBookmark(state, PROFILE, "C", 0))).toStrictEqual([
+      "C",
+      "A",
+      "X",
+      "B",
+    ]);
+    expect(order(moveBookmark(state, PROFILE, "A", 2))).toStrictEqual([
+      "X",
+      "B",
+      "C",
+      "A",
+    ]);
+    expect(order(moveBookmark(state, PROFILE, "A", 1))).toStrictEqual([
+      "X",
+      "B",
+      "A",
+      "C",
+    ]);
+  });
+
+  it("moves only its own profile's list, an entry whole", () => {
+    const moved = moveBookmark(stateWith([A, B]), PROFILE, "B", 0);
+
+    expect(moved && written(moved)).toStrictEqual([B, A]);
+    expect(moved?.profiles[1]?.bookmarks).toBeUndefined();
+  });
+
+  it("changes nothing for its own place, a place outside the list, or a bookmark it does not list", () => {
+    const state = stateWith([A, X, B, C]);
+
+    expect([
+      moveBookmark(state, PROFILE, "B", 1),
+      moveBookmark(state, PROFILE, "B", 3),
+      moveBookmark(state, PROFILE, "B", -1),
+      moveBookmark(state, PROFILE, "B", 0.5),
+      moveBookmark(state, PROFILE, "X", 0),
+      moveBookmark(state, PROFILE, "gone", 0),
+      moveBookmark(state, OTHER, "A", 1),
+      moveBookmark(stateWith("nope"), PROFILE, "A", 1),
+    ]).toStrictEqual(Array.from({ length: 8 }));
+  });
+
+  it("moves the first of a repeated id, the repeat staying where it was", () => {
+    const repeat = { ...B, title: "Repeat" };
+    const moved = moveBookmark(stateWith([A, B, repeat]), PROFILE, "B", 0);
+
+    expect(moved && written(moved)).toStrictEqual([B, A, repeat]);
   });
 });
 
