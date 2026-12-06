@@ -21,6 +21,7 @@ const connect = () => {
     "tabs",
     "sidebar",
     "appearance",
+    "titlebarApps",
     "shortcuts",
     "ariaShortcuts",
     "navigation",

@@ -34,6 +34,11 @@ const NEEDS_THE_FOCUS = [
   "**/split-several.e2e.ts",
   "**/find.e2e.ts",
   "**/own-window.e2e.ts",
+  // A background tab keeps the front page's real focus.
+  "**/background-tabs.e2e.ts",
+  // A press on a Google app button closes the unified inbox, which the blur
+  // would close first.
+  "**/titlebar-apps.e2e.ts",
   // New tab and Open in split, which the blur closes, after own windows
   // took the focus.
   "**/open-in-windows.e2e.ts",

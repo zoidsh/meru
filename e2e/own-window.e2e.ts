@@ -1066,12 +1066,17 @@ test("closing the window by its control closes its tab, as Close Tab does, the m
   await expect.poll(() => pageOpen(app, standIn.calendarUrl)).toBeFalsy();
 });
 
-test("Back and Reload in the window's titlebar act on its page", async ({
+test("Back and Reload in the window's titlebar act on its page, and it has none of the main window's Google app buttons", async ({
   launchApp,
   userDataDir,
   standIn,
 }) => {
-  const { app, calendar } = await launch(launchApp, userDataDir, standIn);
+  await seed(userDataDir, standIn, { titlebarApps: ["drive"] });
+  await writeSettings(userDataDir, { titlebarAppsPlacement: "titlebar" });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const calendar = await findPage(app, standIn.calendarUrl);
 
   await clickMenuItem(app, "tab.moveToNewWindow");
   await expect.poll(() => ownWindowPage(app)).toBe(calendar.url());
@@ -1084,6 +1089,13 @@ test("Back and Reload in the window's titlebar act on its page", async ({
 
   const titlebar = await findTitlebar(app);
   const header = titlebar.getByRole("banner", { name: "Title bar" });
+
+  await expect(
+    shell
+      .getByRole("banner", { name: "Title bar" })
+      .getByRole("button", { name: "Drive", exact: true })
+  ).toBeVisible();
+  await expect(header.getByRole("button", { name: "Drive" })).toHaveCount(0);
   const back = header.getByRole("button", { name: /^Back/u });
 
   await expect(back).toBeEnabled();

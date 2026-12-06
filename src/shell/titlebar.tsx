@@ -34,6 +34,7 @@ import { shellPlatform } from "./platform.ts";
 import { SavedSearchesButton } from "./saved-searches.tsx";
 import { useShortcutTitle } from "./shortcut-title.ts";
 import { shellCalls, useShellState } from "./sync.ts";
+import { TitlebarApps } from "./titlebar-apps.tsx";
 import { TitlebarButton } from "./titlebar-button.tsx";
 import { UnreadBadge } from "./unread-badge.tsx";
 
@@ -666,6 +667,7 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
   return (
     <div className="flex items-center gap-1">
       {shown.newTab && <OpenAppTitlebarButton />}
+      <TitlebarApps />
       {shown.unifiedInbox && (
         <InboxButton
           open={inbox?.open ?? false}
@@ -683,7 +685,7 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
 /**
  * The row across the top: the sidebar toggle and the page's navigation, the
  * profiles, a gap that drags the window, then New tab while the sidebar is
- * hidden, the unified inbox, Saved searches while Gmail is in front,
+ * hidden, the Google app buttons, the unified inbox, Saved searches while Gmail is in front,
  * Downloads and Do Not Disturb. The whole of it drags the
  * window but for its controls. With `profilesFrom`, the content area's left
  * edge while the sidebar is wide, the profiles start there, the left group

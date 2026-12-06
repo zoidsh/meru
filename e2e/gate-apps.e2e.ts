@@ -56,7 +56,7 @@ interface StoredProfile {
 /**
  * One profile as a trial left it: Gmail and Calendar pinned, two Drive tabs
  * in a split, the first selected, a bookmark, and Calendar and v3's Chat as
- * its Google app buttons, Expanded in the sidebar.
+ * its Google app buttons, Expanded in the title bar.
  */
 const seed = async (userDataDir: string, standIn: StandIn) => {
   await writeState(userDataDir, {
@@ -111,7 +111,7 @@ const seed = async (userDataDir: string, standIn: StandIn) => {
   await writeSettings(userDataDir, {
     titlebarNewTab: true,
     titlebarAppsDisplay: "expanded",
-    titlebarAppsPlacement: "sidebar",
+    titlebarAppsPlacement: "titlebar",
   });
 };
 
@@ -268,6 +268,7 @@ test("the free version shows Gmail alone, with no sidebar, New tab or Sidebar bu
   await expect(tabs(shell)).toHaveCount(0);
   await expect(titlebarButton(shell, "Sidebar")).toHaveCount(0);
   await expect(titlebarButton(shell, "New tab")).toHaveCount(0);
+  await expect(titlebarButton(shell, "Calendar")).toHaveCount(0);
   await expect
     .poll(() => menuItems(app))
     .toStrictEqual(
@@ -376,7 +377,7 @@ test("New tab's title bar switch, Display, Placement and the Google app buttons 
   await expect(display).toBeDisabled();
   await expect(display).toContainText("Expanded");
   await expect(placement).toBeDisabled();
-  await expect(placement).toContainText("Sidebar");
+  await expect(placement).toContainText("Title bar");
   await expect(
     page.getByRole("button", { name: "Meru Pro Placement", exact: true })
   ).toBeVisible();
@@ -412,6 +413,7 @@ test("New tab's title bar switch, Display, Placement and the Google app buttons 
 
   await expect(tabs(shell).getByRole("tab")).toHaveCount(4);
   await expect(titlebarButton(shell, "Sidebar")).toBeVisible();
+  await expect(titlebarButton(shell, "Calendar")).toBeVisible();
   await expect(menuItem(app, "app.open")).resolves.toStrictEqual({
     label: "New Tab…",
     enabled: true,
