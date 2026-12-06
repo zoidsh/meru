@@ -36,9 +36,6 @@ export const wireShellDocuments = ({
   /** Tabs in their own windows whose find bar's view, still to come, takes focus. */
   const barsAwaited = new Set<string>();
 
-  /** The web contents of the shell's documents open now, which never zoom. */
-  const shellDocumentIds = new Set<number>();
-
   /** The tab whose own window's find bar last gained focus, until anything else does. */
   let findFocused: string | undefined;
 
@@ -59,10 +56,6 @@ export const wireShellDocuments = ({
     ownWindowDocumentWanted(frameName, ownWindows.isOpen)
   );
   shell.window.onShellDocument((view, frameName) => {
-    const id = view.webContentsId;
-
-    shellDocumentIds.add(id);
-    view.onGone(() => shellDocumentIds.delete(id));
     // None has a bridge of its own; the shell draws into each.
     view.onGone(senders.register(view.webContentsId, { role: "overlay" }));
     view.onKey((input) => handleKey(input));
@@ -133,5 +126,5 @@ export const wireShellDocuments = ({
   });
   shell.window.onContentAreaResize(overlays.relayout);
 
-  return { shellDocumentIds, barsAwaited };
+  return { barsAwaited };
 };

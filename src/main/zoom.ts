@@ -1,26 +1,72 @@
-import type { ZoomChange } from "#platform/zoom.ts";
+import { scrub } from "#core/log.ts";
+import type { Log } from "#core/log.ts";
+import type { TabKey } from "#core/tabs.ts";
+import type { ZoomChange, ZoomTarget } from "#core/zoom.ts";
 
-export interface ZoomDeps {
-  /** Zooms the web contents with focus if `accepts` takes its id; says whether it did. */
-  zoomFocused: (
-    change: ZoomChange,
-    accepts: (webContentsId: number) => boolean
-  ) => boolean;
-  /** Whether the id is one of the shell's documents: the overlay or a window's titlebar. */
-  isShellDocument: (webContentsId: number) => boolean;
-  /** Zooms the page a shell document sits over or beside. */
-  zoomPage: (change: ZoomChange) => void;
+/** What has the keys, as zoom tells it apart. */
+export type ZoomFocus =
+  /** The Settings window, which never zooms. */
+  | { kind: "settings" }
+  /**
+   * The main window or a tab's own window, `ownWindow` naming the latter's
+   * tab: its page, or the shell's document beside or over it.
+   */
+  | { kind: "tabs"; ownWindow: TabKey | undefined };
+
+export interface ZoomTargetDeps {
+  focus: () => ZoomFocus;
+  /**
+   * Whose zoom the page of the tab `ownWindow` names takes, or the main
+   * window's front tab's; nothing for a tab with no page.
+   */
+  tabTarget: (ownWindow?: TabKey) => ZoomTarget | undefined;
 }
 
 /**
- * Actual Size, Zoom In and Zoom Out: the tab's page or the shell, whichever
- * has focus, as the zoom roles do. A shell document never zooms, since its
- * view does not grow with it; the page it serves does instead.
+ * Whose factor a zoom changes now: the app of the page in front of where
+ * the focus is, in its profile. A shell document never zooms, since its view
+ * does not grow with it; the page it serves does instead.
+ */
+export const zoomTarget = ({
+  focus,
+  tabTarget,
+}: ZoomTargetDeps): ZoomTarget | undefined => {
+  const focused = focus();
+
+  return focused.kind === "tabs" ? tabTarget(focused.ownWindow) : undefined;
+};
+
+export interface ZoomDeps {
+  target: () => ZoomTarget | undefined;
+  /** Steps the app's factor in the profile; says whether it changed. */
+  setZoom: (
+    profileId: string,
+    appId: string,
+    change: ZoomChange
+  ) => Promise<boolean>;
+  /** Sets every page of the profile to its app's factor as stored now. */
+  apply: (profileId: string) => void;
+  log: Log;
+}
+
+/**
+ * Actual Size, Zoom In and Zoom Out: steps the factor of the app in front of
+ * the focus for its profile, kept, and sets every page of it to that.
  */
 export const createZoom =
-  ({ zoomFocused, isShellDocument, zoomPage }: ZoomDeps) =>
-  (change: ZoomChange) => {
-    if (!zoomFocused(change, (id) => !isShellDocument(id))) {
-      zoomPage(change);
+  ({ target, setZoom, apply, log }: ZoomDeps) =>
+  async (change: ZoomChange) => {
+    const zoomed = target();
+
+    if (!zoomed) {
+      return;
+    }
+
+    try {
+      if (await setZoom(zoomed.profileId, zoomed.appId, change)) {
+        apply(zoomed.profileId);
+      }
+    } catch (error) {
+      log("zoom-save-failed", { error: scrub.error(error) });
     }
   };

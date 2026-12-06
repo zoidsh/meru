@@ -28,8 +28,8 @@ import {
   selectedProfile,
 } from "#core/state.ts";
 import { menuText } from "#core/tray.ts";
+import type { ZoomChange } from "#core/zoom.ts";
 import type { ContextMenuItem } from "#platform/context-menu.ts";
-import type { ZoomChange } from "#platform/zoom.ts";
 
 import {
   isCommandAvailable,

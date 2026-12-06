@@ -33,6 +33,8 @@ import type { OpenedTab, OpenHow, PageUpdate, TabKey } from "#core/tabs.ts";
 import { placeShown, planViews } from "#core/views.ts";
 import type { ViewPlan } from "#core/views.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
+import { profileZoom, zoomAppFor } from "#core/zoom.ts";
+import type { ZoomTarget } from "#core/zoom.ts";
 import type {
   ContentView,
   ContentViewEvent,
@@ -42,7 +44,6 @@ import type {
 import type { Network } from "#platform/network.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 import type { AppWindow } from "#platform/window.ts";
-import type { ZoomChange } from "#platform/zoom.ts";
 
 import { createLaunchTurn } from "./launch-turn.ts";
 import type { OwnWindowPlace, OwnWindows } from "./own-windows.ts";
@@ -546,6 +547,18 @@ export const createTabViews = ({
     return status !== undefined && isWhereTabIs(status);
   };
 
+  /** The app whose zoom the tab's page at `url` takes, its own for a URL no app claims. */
+  const zoomAppOf = (tabKeyed: TabKey, url: string) =>
+    zoomAppFor(apps, url, findTab(state(), tabKeyed)?.app);
+
+  const zoomOf = (tabKeyed: TabKey, url: string) => {
+    const app = zoomAppOf(tabKeyed, url);
+
+    return app === undefined
+      ? 1
+      : profileZoom(state(), tabKeyed.profileId, app);
+  };
+
   const onEvent = (key: string, tabKeyed: TabKey, event: ContentViewEvent) => {
     switch (event.kind) {
       case "loaded": {
@@ -594,6 +607,7 @@ export const createTabViews = ({
 
         if (navigatedTab && !event.inPage) {
           navigatedTab.title = "";
+          navigatedTab.view.setZoomFactor(zoomOf(tabKeyed, event.url));
         }
 
         onNavigated(tabKeyed, event.inPage ?? false);
@@ -804,6 +818,7 @@ export const createTabViews = ({
     const view = window.addContentView({
       partition,
       muted: registered?.pageMuted === true,
+      zoomFactor: zoomOf(tabKeyed, ""),
       onMainFrameRedirect: signInRedirect(key, registered),
       letsUnload: () => linkWaiting.has(key) || linkLoading.has(key),
       backgroundThrottling: false,
@@ -1379,9 +1394,26 @@ export const createTabViews = ({
     stopFront: (key?: TabKey) => {
       target(key)?.view.stop();
     },
-    /** Zooms the front tab's page, the focused pane's in a split, or `key`'s. */
-    zoomFront: (change: ZoomChange, key?: TabKey) => {
-      target(key)?.view.zoom(change);
+    /**
+     * The profile and app whose zoom the page of the tab `key` names takes,
+     * or the front tab's, the focused pane's in a split; nothing for a tab
+     * with no page.
+     */
+    zoomTarget: (key?: TabKey): ZoomTarget | undefined => {
+      const tab = target(key);
+      const app = tab && zoomAppOf(tab.key, tab.view.url());
+
+      return tab && app !== undefined
+        ? { profileId: tab.key.profileId, appId: app }
+        : undefined;
+    },
+    /** Sets each of the profile's pages to its app's factor as stored now. */
+    applyZoom: (profileId: string) => {
+      for (const tab of tabs.values()) {
+        if (tab.key.profileId === profileId) {
+          tab.view.setZoomFactor(zoomOf(tab.key, tab.view.url()));
+        }
+      }
     },
     /** The tabs whose views are in their own windows. */
     windowTabs: (): TabKey[] => [...inWindows.values()].map(({ key }) => key),

@@ -152,15 +152,16 @@ const followRealFocus = async (page: Page) => {
   return () => page.evaluate(() => document.hasFocus()).catch(() => false);
 };
 
+/** The zoom factor of the page whose URL starts with `url`, to a thousandth. */
 const zoomOf = (app: ElectronApplication, url: string) =>
-  app.evaluate(
-    ({ webContents }, wanted) =>
-      webContents
-        .getAllWebContents()
-        .find((candidate) => candidate.getURL().startsWith(wanted))
-        ?.getZoomLevel(),
-    url
-  );
+  app.evaluate(({ webContents }, wanted) => {
+    const factor = webContents
+      .getAllWebContents()
+      .find((candidate) => candidate.getURL().startsWith(wanted))
+      ?.getZoomFactor();
+
+    return factor === undefined ? undefined : Math.round(factor * 1000) / 1000;
+  }, url);
 
 /**
  * The own window's find bar view, last over its page, and where it goes:
@@ -538,7 +539,7 @@ test("Move to New Window puts the selected tab's page in a window of its own as 
   await second.close();
 });
 
-test("Cmd or Ctrl+Shift+N in the page moves it; a click on its tab focuses that page and selects nothing; Cmd or Ctrl+Shift+M there moves it back, selected", async ({
+test("Cmd or Ctrl+Shift+N in the page moves it; a click on its tab focuses that page and selects nothing; zoomed there it takes Calendar's factor, kept; Cmd or Ctrl+Shift+M there moves it back, selected, at that factor", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -569,6 +570,20 @@ test("Cmd or Ctrl+Shift+N in the page moves it; a click on its tab focuses that 
     "true"
   );
 
+  // Zoomed in its own window, the page keeps Calendar's factor, which is
+  // the profile's, as it comes back.
+  await press(app, standIn.calendarUrl, KEYS.zoomIn);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1.1);
+  await expect
+    .poll(async () => {
+      const { profiles } = await readState<{ profiles: { zoom?: unknown }[] }>(
+        userDataDir
+      );
+
+      return profiles[0]?.zoom;
+    })
+    .toStrictEqual({ calendar: 1.1 });
+
   await press(app, standIn.calendarUrl, KEYS.moveToMainWindow);
   await expect.poll(() => ownWindowCount(app)).toBe(0);
   await expect(tab(shell, CALENDAR_TITLE)).toHaveAttribute(
@@ -583,6 +598,7 @@ test("Cmd or Ctrl+Shift+N in the page moves it; a click on its tab focuses that 
     })
     .toBeTruthy();
   expect(await marked(calendar)).toBe(42);
+  expect(await zoomOf(app, standIn.calendarUrl)).toBe(1.1);
 });
 
 test("Find's key in a tab's own window opens its find bar over that page's top right; it counts, steps, zooms the page, and Escape gives the focus back to that page, the main window staying behind", async ({
@@ -637,9 +653,9 @@ test("Find's key in a tab's own window opens its find bar over that page's top r
   await expect(count).toHaveText(`2/${FIND_MATCHES}`);
 
   await press(app, OWN_WINDOW_FIND_FRAME_PREFIX, KEYS.zoomIn);
-  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(0.5);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1.1);
   await press(app, OWN_WINDOW_FIND_FRAME_PREFIX, KEYS.resetZoom);
-  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(0);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1);
   await expect(field).toBeFocused();
 
   await press(app, OWN_WINDOW_FIND_FRAME_PREFIX, KEYS.escape);

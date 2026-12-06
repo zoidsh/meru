@@ -1,0 +1,354 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import type { ElectronApplication, Page } from "@playwright/test";
+import type { KeyboardInputEvent } from "electron";
+
+import { DAY } from "#core/entitlement.ts";
+
+import {
+  NO_TRIAL,
+  SHELL_URL,
+  clickMenuItem,
+  expect,
+  findOverlayDocument,
+  findPage,
+  readState,
+  test,
+  writeState,
+} from "./lib/app.ts";
+import { KEYS } from "./lib/keys.ts";
+import type { Key } from "./lib/keys.ts";
+import { emitSettingsFocus, openSettings } from "./lib/settings.ts";
+import type { StandIn } from "./lib/stand-in.ts";
+import { DOCS_FILE_PATH, NEXT_WEEK_PATH } from "./lib/stand-in.ts";
+
+interface StoredState {
+  profiles: { id: string; zoom?: unknown }[];
+}
+
+/** To a thousandth, as Chromium keeps a factor as a level and gives it back with a float's error. */
+const rounded = (factor: number) => Math.round(factor * 1000) / 1000;
+
+/**
+ * The zoom factor of each page whose URL starts with `prefix`, or of the
+ * overlay's document for `"overlay"`, in order, each to a thousandth.
+ */
+const zoomsOf = (app: ElectronApplication, prefix: string) =>
+  app.evaluate(
+    ({ webContents }, wanted) =>
+      webContents
+        .getAllWebContents()
+        .filter((candidate) =>
+          wanted === "overlay"
+            ? candidate.mainFrame.name === "meru-overlay"
+            : candidate.getURL().startsWith(wanted)
+        )
+        .map((candidate) => Math.round(candidate.getZoomFactor() * 1000) / 1000)
+        .toSorted(),
+    prefix
+  );
+
+/** Each page's URL and factor in the profile: what Chromium shows it at. */
+const zoomsIn = (app: ElectronApplication, profileId: string) =>
+  app.evaluate(
+    ({ webContents, session }, partition) =>
+      webContents
+        .getAllWebContents()
+        .filter(
+          (candidate) =>
+            candidate.session === session.fromPartition(partition) &&
+            candidate.getURL() !== ""
+        )
+        .map((page) => ({ url: page.getURL(), factor: page.getZoomFactor() })),
+    `persist:${profileId}`
+  );
+
+/**
+ * `key` in the page whose URL starts with `target`, or the overlay's
+ * document for `"overlay"`, as the system hands keys to it; `repeats` more
+ * presses follow as the system repeats a held key.
+ */
+const press = (
+  app: ElectronApplication,
+  target: string,
+  { keyCode, modifiers }: Key,
+  repeats = 0
+) =>
+  app.evaluate(
+    ({ webContents }, request) => {
+      const page = webContents
+        .getAllWebContents()
+        .find((candidate) =>
+          request.target === "overlay"
+            ? candidate.mainFrame.name === "meru-overlay"
+            : candidate.getURL().startsWith(request.target)
+        );
+      const send = (
+        type: "keyDown" | "keyUp",
+        held: NonNullable<KeyboardInputEvent["modifiers"]>
+      ) => {
+        page?.sendInputEvent({
+          type,
+          keyCode: request.keyCode,
+          modifiers: held,
+        });
+      };
+
+      send("keyDown", request.modifiers);
+
+      for (let repeat = 0; repeat < request.repeats; repeat += 1) {
+        send("keyDown", [...request.modifiers, "isautorepeat"]);
+      }
+
+      send("keyUp", request.modifiers);
+    },
+    { target, keyCode, modifiers, repeats }
+  );
+
+const tabs = (shell: Page) =>
+  shell.getByRole("tablist", { name: "Tabs" }).getByRole("tab");
+
+/** Selects the profile's tab at `index` in the sidebar, once it says so. */
+const selectTab = async (shell: Page, index: number) => {
+  await tabs(shell).nth(index).click();
+  await expect(tabs(shell).nth(index)).toHaveAttribute("aria-selected", "true");
+};
+
+const storedZoom = async (userDataDir: string) => {
+  const { profiles } = await readState<StoredState>(userDataDir);
+
+  return Object.fromEntries(profiles.map(({ id, zoom }) => [id, zoom]));
+};
+
+/**
+ * Profile one with Gmail, Calendar, selected, and Calendar's next week;
+ * profile two with Gmail and Calendar, selected; `fields` added to profile
+ * one.
+ */
+const seedTwoProfiles = (
+  userDataDir: string,
+  standIn: StandIn,
+  fields: object = {}
+) =>
+  writeState(userDataDir, {
+    profiles: [
+      {
+        id: "one",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c1", app: "calendar", url: standIn.calendarUrl, title: "" },
+          {
+            id: "c2",
+            app: "calendar",
+            url: `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`,
+            title: "",
+          },
+        ],
+        selectedTabId: "c1",
+        ...fields,
+      },
+      {
+        id: "two",
+        name: "Work",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c3", app: "calendar", url: standIn.calendarUrl, title: "" },
+        ],
+        selectedTabId: "c3",
+      },
+    ],
+    selectedProfileId: "one",
+  });
+
+test("Zoom In on one Calendar tab zooms every Calendar tab of its profile and no other profile's; Gmail keeps a factor of its own on the same host; each is kept and shown again after a relaunch", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedTwoProfiles(userDataDir, standIn);
+
+  const app = await launchApp();
+  const shell = await findPage(app, SHELL_URL);
+
+  await findPage(app, standIn.calendarUrl);
+  // Both of profile one's Calendar tabs given a page, the first selected again.
+  await selectTab(shell, 2);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1, 1]);
+  await selectTab(shell, 1);
+
+  await clickMenuItem(app, "view.zoomIn");
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1, 1.1]);
+
+  // Gmail and Calendar are both served from 127.0.0.1, which Chromium's
+  // zoom per host would give one factor.
+  await selectTab(shell, 0);
+  await clickMenuItem(app, "view.zoomOut");
+  // Profile two's Gmail, which opens at launch, stays at 100%.
+  await expect.poll(() => zoomsOf(app, standIn.url)).toStrictEqual([0.9, 1]);
+  expect(await zoomsOf(app, standIn.calendarUrl)).toStrictEqual([1.1, 1.1]);
+
+  await press(app, standIn.url, KEYS.profile(2));
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1, 1.1, 1.1]);
+  await expect
+    .poll(() => storedZoom(userDataDir))
+    .toStrictEqual({ one: { calendar: 1.1, gmail: 0.9 }, two: undefined });
+
+  await app.close();
+
+  const again = await launchApp();
+  const shellAgain = await findPage(again, SHELL_URL);
+
+  await findPage(again, standIn.calendarUrl);
+  await press(again, standIn.calendarUrl, KEYS.profile(1));
+  await findPage(again, standIn.url);
+  await selectTab(shellAgain, 1);
+  await expect
+    .poll(() => zoomsOf(again, standIn.calendarUrl))
+    .toStrictEqual([1, 1.1]);
+  // Chromium shows each page at Meru's stored factor, and nothing else.
+  const pages = await zoomsIn(again, "one");
+
+  expect(
+    pages
+      .map(({ url, factor }) => [
+        url.startsWith(standIn.calendarUrl) ? "calendar" : "gmail",
+        rounded(factor),
+      ])
+      .toSorted()
+  ).toStrictEqual([
+    ["calendar", 1.1],
+    ["gmail", 0.9],
+  ]);
+});
+
+test("a page opens, wakes and moves at its app's factor; the keys zoom the selected tab from the sidebar, the inbox or the page, a held key steps once per repeat, and nothing zooms with Settings focused", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedTwoProfiles(userDataDir, standIn, {
+    zoom: { calendar: 1.1, docs: 1.5 },
+  });
+
+  const app = await launchApp({ MERU_TEST_APP_URLS: standIn.appUrlsWithDocs });
+  const shell = await findPage(app, SHELL_URL);
+
+  await findPage(app, standIn.calendarUrl);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1]);
+
+  // Asleep it has no page; woken, its new page opens at Calendar's factor.
+  await clickMenuItem(app, "tab.sleep");
+  await expect.poll(() => zoomsOf(app, standIn.calendarUrl)).toStrictEqual([]);
+  await clickMenuItem(app, "tab.reload");
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1]);
+
+  // A Calendar tab showing a Docs page takes Docs' factor while it does.
+  const docs = `${standIn.docsUrl}${DOCS_FILE_PATH.slice(1)}`;
+
+  await app.evaluate(
+    ({ webContents }, { from, to }) =>
+      webContents
+        .getAllWebContents()
+        .find((candidate) => candidate.getURL().startsWith(from))
+        ?.loadURL(to),
+    { from: standIn.calendarUrl, to: docs }
+  );
+  await expect.poll(() => zoomsOf(app, docs)).toStrictEqual([1.5]);
+  await app.evaluate(
+    ({ webContents }, { from, to }) =>
+      webContents
+        .getAllWebContents()
+        .find((candidate) => candidate.getURL().startsWith(from))
+        ?.loadURL(to),
+    { from: docs, to: standIn.calendarUrl }
+  );
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1]);
+
+  // The sidebar's keys reach main as the menu's.
+  await tabs(shell).nth(1).focus();
+  await clickMenuItem(app, "view.zoomIn", SHELL_URL);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.25]);
+  expect(await zoomsOf(app, SHELL_URL)).toStrictEqual([1]);
+
+  await clickMenuItem(app, "inbox.toggle");
+  await findOverlayDocument(app);
+  await press(app, "overlay", KEYS.zoomOut);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1]);
+  expect([
+    await zoomsOf(app, "overlay"),
+    await zoomsOf(app, SHELL_URL),
+  ]).toStrictEqual([[1], [1]]);
+  await clickMenuItem(app, "inbox.toggle");
+
+  await press(app, standIn.calendarUrl, KEYS.zoomIn, 2);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.75]);
+
+  const settings = await openSettings(app);
+
+  await emitSettingsFocus(app, "focus");
+  await clickMenuItem(app, "view.zoomIn", settings.url());
+  await clickMenuItem(app, "view.resetZoom", settings.url());
+  await expect
+    .poll(() => storedZoom(userDataDir))
+    .toStrictEqual({ one: { calendar: 1.75, docs: 1.5 }, two: undefined });
+  expect([
+    await zoomsOf(app, standIn.calendarUrl),
+    await zoomsOf(app, settings.url()),
+  ]).toStrictEqual([[1.75], [1]]);
+});
+
+test("the free version zooms Gmail's tab and keeps its factor", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  // A trial the stand-in remembers as ended, so the run is free.
+  await writeFile(
+    path.join(userDataDir, "entitlement-stub.json"),
+    JSON.stringify({ trialStartedAt: Date.now() - 15 * DAY, licenses: {} })
+  );
+
+  const app = await launchApp(NO_TRIAL);
+
+  await findPage(app, SHELL_URL);
+  await expect
+    .poll(() =>
+      app.evaluate(
+        () =>
+          (
+            Reflect.get(globalThis, "meruTestEntitlement") as {
+              snapshot: () => { status: string };
+            }
+          ).snapshot().status
+      )
+    )
+    .toBe("trialEnded");
+  await findPage(app, standIn.url);
+  await clickMenuItem(app, "view.zoomIn");
+  await expect.poll(() => zoomsOf(app, standIn.url)).toStrictEqual([1.1]);
+  await expect
+    .poll(async () =>
+      Object.values(await storedZoom(userDataDir)).filter(Boolean)
+    )
+    .toStrictEqual([{ gmail: 1.1 }]);
+});

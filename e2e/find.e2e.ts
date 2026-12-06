@@ -87,20 +87,20 @@ const press = (
     { target, keyCode, modifiers }
   );
 
-/** The zoom level of the page whose URL starts with `target`, or the overlay's view. */
+/** The zoom factor, to a thousandth, of the page whose URL starts with `target`, or the overlay's view. */
 const zoomOf = (app: ElectronApplication, target: string) =>
-  app.evaluate(
-    ({ webContents }, wanted) =>
-      webContents
-        .getAllWebContents()
-        .find((candidate) =>
-          wanted === "overlay"
-            ? candidate.mainFrame.name === "meru-overlay"
-            : candidate.getURL().startsWith(wanted)
-        )
-        ?.getZoomLevel(),
-    target
-  );
+  app.evaluate(({ webContents }, wanted) => {
+    const factor = webContents
+      .getAllWebContents()
+      .find((candidate) =>
+        wanted === "overlay"
+          ? candidate.mainFrame.name === "meru-overlay"
+          : candidate.getURL().startsWith(wanted)
+      )
+      ?.getZoomFactor();
+
+    return factor === undefined ? undefined : Math.round(factor * 1000) / 1000;
+  }, target);
 
 /** Where the overlay's view sits and whether it shows. */
 const readOverlayView = (app: ElectronApplication) =>
@@ -460,7 +460,7 @@ test("in a split the bar searches the focused pane from its top right; focusing 
   ).toBe(true);
 });
 
-test("with the find field focused, the zoom keys zoom the page under the bar, not the bar", async ({
+test("with the find field focused, the zoom keys zoom the page under the bar to 110% and back, the bar and the shell staying at 100%", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -471,18 +471,18 @@ test("with the find field focused, the zoom keys zoom the page under the bar, no
   await expect(field).toBeFocused();
 
   await press(app, "overlay", KEYS.zoomIn);
-  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(0.5);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1.1);
   expect([
     await zoomOf(app, "overlay"),
     await zoomOf(app, "meru-app:"),
-  ]).toStrictEqual([0, 0]);
+  ]).toStrictEqual([1, 1]);
 
   await press(app, "overlay", KEYS.zoomOut);
-  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(0);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1);
   await press(app, "overlay", KEYS.zoomIn);
-  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(0.5);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1.1);
   await press(app, "overlay", KEYS.resetZoom);
-  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(0);
+  await expect.poll(() => zoomOf(app, standIn.calendarUrl)).toBe(1);
   await expect(field).toBeFocused();
 });
 

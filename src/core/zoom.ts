@@ -141,3 +141,9 @@ export const zoomAppFor = (
   url: string,
   fallback?: string
 ): string | undefined => appForUrl(apps, url)?.id ?? fallback;
+
+/** Whose factor a zoom changes: an app's in a profile. */
+export interface ZoomTarget {
+  profileId: string;
+  appId: string;
+}

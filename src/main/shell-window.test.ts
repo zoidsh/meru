@@ -120,7 +120,7 @@ const createFakeWindow = () => {
       focus: () => false,
       findInPage: () => 0,
       stopFindInPage: () => false,
-      zoom: () => false,
+      setZoomFactor: () => false,
       moveTo: () => false,
     }),
     webContentsId: 1,

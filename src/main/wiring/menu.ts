@@ -6,7 +6,6 @@ import type { TabKey } from "#core/tabs.ts";
 import { i18n } from "#i18n/index.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import { setApplicationMenu } from "#platform/menu.ts";
-import { zoomFocused } from "#platform/zoom.ts";
 
 import { createApplicationMenu } from "../application-menu.ts";
 import type { Bookmarks } from "../bookmarks.ts";
@@ -32,7 +31,7 @@ import type { createShellWindow } from "../shell-window.ts";
 import type { Sidebar } from "../sidebar.ts";
 import type { createTabViews } from "../tab-views.ts";
 import { revealWindow } from "../windows.ts";
-import { createZoom } from "../zoom.ts";
+import { createZoom, zoomTarget } from "../zoom.ts";
 
 /** The role's own key on Windows and Linux, Ctrl+Shift+I, is the unified inbox's. */
 const devToolsAccelerator = (platform: Platform) =>
@@ -49,7 +48,6 @@ export const wireMenu = ({
   background,
   lifecycle,
   shell,
-  shellDocumentIds,
   profiles,
   views,
   overlays,
@@ -99,7 +97,6 @@ export const wireMenu = ({
   background: boolean;
   lifecycle: ReturnType<typeof createAppLifecycle>;
   shell: ReturnType<typeof createShellWindow>;
-  shellDocumentIds: ReadonlySet<number>;
   profiles: Profiles;
   views: ReturnType<typeof createTabViews>;
   overlays: Overlays;
@@ -162,15 +159,25 @@ export const wireMenu = ({
     log,
   });
 
+  const zoom = createZoom({
+    target: () =>
+      zoomTarget({
+        focus: () =>
+          settingsFocused()
+            ? { kind: "settings" }
+            : { kind: "tabs", ownWindow: focusedOwnWindow() },
+        tabTarget: views.zoomTarget,
+      }),
+    setZoom: profiles.setZoom,
+    apply: views.applyZoom,
+    log,
+  });
+
   const menu = createApplicationMenu({
     platform,
-    zoom: createZoom({
-      zoomFocused,
-      isShellDocument: (id) => shellDocumentIds.has(id),
-      zoomPage: (change) => {
-        views.zoomFront(change, focusedOwnWindow());
-      },
-    }),
+    zoom: (change) => {
+      void zoom(change);
+    },
     appName: lifecycle.name,
     commands: keymap.commands,
     context: () => {

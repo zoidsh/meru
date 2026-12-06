@@ -525,7 +525,7 @@ const start = async () => {
     newId,
   });
 
-  const { shellDocumentIds, barsAwaited } = wireShellDocuments({
+  const { barsAwaited } = wireShellDocuments({
     shell,
     senders,
     focus,
@@ -935,7 +935,6 @@ const start = async () => {
     background,
     lifecycle,
     shell,
-    shellDocumentIds,
     profiles,
     views,
     overlays,

@@ -76,6 +76,8 @@ interface FakeView {
   webContentsId: number;
   /** Each `setBackgroundThrottling` asked of it, in order. */
   throttling: boolean[];
+  /** The zoom factor it was created at, then each set, in order. */
+  zooms: number[];
 }
 
 /** The main window's host. */
@@ -216,6 +218,7 @@ const setup = async ({
           webContentsId: 0,
           audible: false,
           throttling: [],
+          zooms: [options.zoomFactor],
         };
 
         webContentsIds += 1;
@@ -280,7 +283,7 @@ const setup = async ({
           stopFindInPage: (keepSelection) => {
             view.finds.push(`stop ${keepSelection}`);
           },
-          zoom: (change) => view.moves.push(`zoom ${change}`),
+          setZoomFactor: (factor) => view.zooms.push(factor),
           audible: () => view.audible,
           moveTo: ({ hostId }) => {
             view.host = hostId;
@@ -639,16 +642,91 @@ describe(createTabViews, () => {
     window.tabs.goBack();
     window.tabs.goForward();
     window.tabs.stopFront();
-    window.tabs.zoomFront("in");
     await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
     window.tabs.goBack();
-    window.tabs.zoomFront("reset");
 
-    expect(gmail?.moves).toStrictEqual(["back", "forward", "stop", "zoom in"]);
-    expect(window.viewOf("persist:a", 1)?.moves).toStrictEqual([
-      "back",
-      "zoom reset",
+    expect(gmail?.moves).toStrictEqual(["back", "forward", "stop"]);
+    expect(window.viewOf("persist:a", 1)?.moves).toStrictEqual(["back"]);
+  });
+
+  it("opens each view at its app's factor in its profile, sets it again at each new document from the app its URL belongs to, and names the front page's app and profile as what zooms", async () => {
+    const zoomed: State = {
+      ...initial,
+      profiles: initial.profiles.map((profile) =>
+        profile.id === "a"
+          ? { ...profile, zoom: { calendar: 1.25, docs: 2 } }
+          : profile
+      ),
+    };
+    const window = await setup({ state: zoomed });
+    const gmail = window.viewOf("persist:a");
+
+    await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+
+    const calendar = window.viewOf("persist:a", 1);
+
+    window.emit(calendar, { kind: "navigated", url: CALENDAR });
+    window.emit(calendar, {
+      kind: "navigated",
+      url: `${CALENDAR}#later`,
+      inPage: true,
+    });
+    window.emit(calendar, {
+      kind: "navigated",
+      url: "https://docs.google.com/spreadsheets/d/1",
+    });
+
+    expect(window.tabs.zoomTarget()).toStrictEqual({
+      profileId: "a",
+      appId: "sheets",
+    });
+
+    window.emit(calendar, { kind: "navigated", url: "https://example.com/" });
+
+    expect([gmail?.zooms, calendar?.zooms]).toStrictEqual([
+      [1],
+      [1.25, 1.25, 2, 1.25],
     ]);
+    expect([
+      window.tabs.zoomTarget(),
+      window.tabs.zoomTarget({ profileId: "a", tabId: "gmail" }),
+      window.tabs.zoomTarget({ profileId: "b", tabId: "gmail" }),
+    ]).toStrictEqual([
+      { profileId: "a", appId: "calendar" },
+      { profileId: "a", appId: "gmail" },
+      undefined,
+    ]);
+  });
+
+  it("sets each page of the profile to its app's factor as stored now, leaving the other profiles' pages", async () => {
+    const window = await setup();
+    const gmail = window.viewOf("persist:a");
+
+    await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+    await window.profiles.setZoom("a", "calendar", "in");
+    await window.profiles.setZoom("b", "gmail", "in");
+    window.tabs.applyZoom("a");
+
+    expect([gmail?.zooms, window.viewOf("persist:a", 1)?.zooms]).toStrictEqual([
+      [1, 1],
+      [1, 1.1],
+    ]);
+  });
+
+  it("names nothing to zoom while the front tab sleeps, and wakes it at its app's factor", async () => {
+    const window = await setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+
+    await window.profiles.selectTab(calendar);
+    window.tabs.sleep(calendar);
+
+    expect(window.tabs.zoomTarget()).toBeUndefined();
+
+    await window.profiles.setZoom("a", "calendar", "in");
+    window.tabs.applyZoom("a");
+    await window.tabs.select(calendar);
+
+    expect(window.viewOf("persist:a", 1)?.zooms).toStrictEqual([1.1]);
   });
 
   it("searches a tab's page, tells of its answers, and offers only a front page that shows to search", async () => {

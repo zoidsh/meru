@@ -29,15 +29,16 @@ const drawnPadding = (shell: Page) =>
     .getByRole("main", { name: "Content" })
     .evaluate((main) => getComputedStyle(main).padding);
 
+/** The zoom factor of the page whose URL starts with `url`, to a thousandth. */
 const zoomOf = (app: ElectronApplication, url: string) =>
-  app.evaluate(
-    ({ webContents }, prefix) =>
-      webContents
-        .getAllWebContents()
-        .find((candidate) => candidate.getURL().startsWith(prefix))
-        ?.getZoomLevel(),
-    url
-  );
+  app.evaluate(({ webContents }, prefix) => {
+    const factor = webContents
+      .getAllWebContents()
+      .find((candidate) => candidate.getURL().startsWith(prefix))
+      ?.getZoomFactor();
+
+    return factor === undefined ? undefined : Math.round(factor * 1000) / 1000;
+  }, url);
 
 test("the view sits as the shell draws it, on the profile's tonal frame, which the window's own colour is too, whatever design and vibrancy an earlier build saved, which the View menu no longer offers", async ({
   launchApp,
@@ -109,7 +110,7 @@ test("the view sits as the shell draws it, on the profile's tonal frame, which t
   ).toStrictEqual([false, false, false, true]);
 });
 
-test("the View menu's zoom items zoom the page with focus, and Actual Size sets it back", async ({
+test("the View menu's zoom items step the page through Chrome's levels, the shell staying at 100%, and Actual Size sets it back", async ({
   app,
   standIn,
 }) => {
@@ -119,14 +120,12 @@ test("the View menu's zoom items zoom the page with focus, and Actual Size sets 
   await clickMenuItem(app, "view.zoomIn", standIn.url);
   await clickMenuItem(app, "view.zoomOut", standIn.url);
 
-  expect([
-    await zoomOf(app, standIn.url),
-    await zoomOf(app, "meru-app:"),
-  ]).toStrictEqual([0.5, 0]);
+  await expect.poll(() => zoomOf(app, standIn.url)).toBe(1.1);
+  expect(await zoomOf(app, "meru-app:")).toBe(1);
 
   await clickMenuItem(app, "view.resetZoom", standIn.url);
 
-  expect(await zoomOf(app, standIn.url)).toBe(0);
+  await expect.poll(() => zoomOf(app, standIn.url)).toBe(1);
 });
 
 const selectedTab = (shell: Page) =>

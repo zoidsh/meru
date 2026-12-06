@@ -9,8 +9,7 @@ import type { WindowOpenAsk } from "#core/window-open.ts";
 
 import { hostWindow } from "./view-host.ts";
 import type { ViewHost } from "./view-host.ts";
-import { zoomContents } from "./zoom.ts";
-import type { ZoomChange } from "./zoom.ts";
+import { isolatedZoom } from "./zoom.ts";
 
 /** What the view's page did, as Meru tracks it. */
 export type ContentViewEvent =
@@ -35,6 +34,8 @@ export interface ContentViewOptions {
   preload?: string;
   /** The page plays no sound, from creation, whatever it loads. */
   muted?: boolean;
+  /** The zoom factor its first page shows at; see `setZoomFactor`. */
+  zoomFactor: number;
   /**
    * Whether Chromium slows the page's timers while it is hidden. Off, the
    * whole window keeps drawing frames while the view is in it.
@@ -166,7 +167,8 @@ export interface ContentView {
    * active match selected in the page.
    */
   stopFindInPage: (keepSelection: boolean) => void;
-  zoom: (change: ZoomChange) => void;
+  /** Zooms this page alone, until set again; a navigation keeps it. */
+  setZoomFactor: (factor: number) => void;
   /**
    * Puts the view in another window with its page as it is, loading nothing;
    * it closes with that window from then on.
@@ -489,6 +491,7 @@ export const addContentView = (
     webPreferences: {
       partition,
       ...(preload !== undefined && { preload }),
+      ...isolatedZoom(options.zoomFactor),
       backgroundThrottling,
       sandbox: true,
       contextIsolation: true,
@@ -591,8 +594,8 @@ export const addContentView = (
         keepSelection ? "keepSelection" : "clearSelection"
       );
     },
-    zoom: (change) => {
-      zoomContents(webContents, change);
+    setZoomFactor: (factor) => {
+      webContents.setZoomFactor(factor);
     },
     moveTo: (host) => {
       const next = hostWindow(host);
