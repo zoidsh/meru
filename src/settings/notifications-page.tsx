@@ -11,6 +11,8 @@ import type {
 } from "#contract/settings.ts";
 import { INBOX_CATEGORIES } from "#core/feed.ts";
 import type { InboxCategories } from "#core/feed.ts";
+import { UNREAD_COUNT_SECTIONS } from "#core/settings.ts";
+import type { UnreadCountSection } from "#core/settings.ts";
 import {
   NEW_EMAIL_SOUNDS,
   OTHER_SOUNDS,
@@ -367,6 +369,25 @@ export const NotificationsPage = () => {
   };
   const categoriesPro = needsPro.setting("inboxCategories");
 
+  const sectionLabel = t({
+    message: "Unread count preference",
+    comment:
+      "Label of the menu in Settings that chooses which of Gmail's two counts beside Inbox Meru shows",
+  });
+  const sectionNames: Record<UnreadCountSection, string> = {
+    inbox: t({
+      message: "Inbox only",
+      comment:
+        "Choice of the Unread count preference menu in Settings. Inbox is Gmail's folder of that name, so it follows Gmail's word for it",
+    }),
+    firstSection: t({
+      message: "First section only",
+      comment:
+        "Choice of the Unread count preference menu in Settings: the count of the first section of Gmail's inbox, such as Important under Important first",
+    }),
+  };
+  const sectionPro = needsPro.setting("unreadCountSection");
+
   const cards = (
     <>
       <SettingGroups>
@@ -703,6 +724,55 @@ export const NotificationsPage = () => {
                         {INBOX_CATEGORIES.map((categories) => (
                           <SelectItem key={categories} value={categories}>
                             {categoryNames[categories]}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+              </SettingRow>,
+              <SettingRow
+                key="unreadCountSection"
+                label={sectionLabel}
+                description={t({
+                  message:
+                    "When Gmail shows two counts next to Inbox, as with Important first, choose which one Meru shows. Otherwise Meru shows Gmail's one count.",
+                  comment:
+                    "Description of the Unread count preference menu in Settings; Important first is Gmail's inbox type of that name, so it follows Gmail's word for it",
+                })}
+                scope={rowScope(
+                  "unreadCountSection",
+                  sectionLabel,
+                  () => sectionNames[settings.unreadCountSection]
+                )}
+                pro={sectionPro}
+                disabled={sectionPro}
+              >
+                {(ids) => (
+                  <Select
+                    items={UNREAD_COUNT_SECTIONS.map((section) => ({
+                      value: section,
+                      label: sectionNames[section],
+                    }))}
+                    value={values.unreadCountSection}
+                    disabled={sectionPro}
+                    onValueChange={(section) => {
+                      if (section !== null) {
+                        write("unreadCountSection", section);
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-labelledby={ids.label}
+                      aria-describedby={ids.description || undefined}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {UNREAD_COUNT_SECTIONS.map((section) => (
+                          <SelectItem key={section} value={section}>
+                            {sectionNames[section]}
                           </SelectItem>
                         ))}
                       </SelectGroup>

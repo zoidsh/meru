@@ -1426,6 +1426,11 @@ msgstr "Find verification codes"
 msgid "Find…"
 msgstr "Find…"
 
+#. Choice of the Unread count preference menu in Settings: the count of the first section of Gmail's inbox, such as Important under Important first
+#: src/settings/notifications-page.tsx
+msgid "First section only"
+msgstr "First section only"
+
 #. Accessible name and tooltip of the title bar button that goes to the page the tab left by going back
 #. Accessible name of the Settings window's button that goes forward to the page shown after, a section or a profile's page
 #. Menu item in the View menu that goes to the page the selected tab left by going back
@@ -1609,6 +1614,11 @@ msgstr "In split view"
 #: src/shell/tab-strip.tsx
 msgid "In split view, maximized"
 msgstr "In split view, maximized"
+
+#. Choice of the Unread count preference menu in Settings. Inbox is Gmail's folder of that name, so it follows Gmail's word for it
+#: src/settings/notifications-page.tsx
+msgid "Inbox only"
+msgstr "Inbox only"
 
 #. Item of a page's context menu that opens the developer tools at the element clicked
 #: src/main/page-menu.ts
@@ -3858,6 +3868,11 @@ msgstr "Unpin Tab"
 msgid "Unpinned tabs"
 msgstr "Unpinned tabs"
 
+#. Label of the menu in Settings that chooses which of Gmail's two counts beside Inbox Meru shows
+#: src/settings/notifications-page.tsx
+msgid "Unread count preference"
+msgstr "Unread count preference"
+
 #. Title of the group of Settings for how unread mail is counted and listed
 #: src/settings/notifications-page.tsx
 msgid "Unread mail"
@@ -4006,6 +4021,11 @@ msgstr "What notifications show"
 #: src/shell/update-card.tsx
 msgid "What's new"
 msgstr "What's new"
+
+#. Description of the Unread count preference menu in Settings; Important first is Gmail's inbox type of that name, so it follows Gmail's word for it
+#: src/settings/notifications-page.tsx
+msgid "When Gmail shows two counts next to Inbox, as with Important first, choose which one Meru shows. Otherwise Meru shows Gmail's one count."
+msgstr "When Gmail shows two counts next to Inbox, as with Important first, choose which one Meru shows. Otherwise Meru shows Gmail's one count."
 
 #. Description of the Do Not Disturb switch in Settings; turned off, the moon button still shows in the title bar while Do Not Disturb is on
 #: src/settings/appearance-page.tsx

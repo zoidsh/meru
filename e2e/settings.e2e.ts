@@ -466,7 +466,7 @@ test("in a profile's scope a switch sets the profile's own value, All profiles n
   await expect(page.getByText(/^Set differently for/u)).toHaveCount(0);
 });
 
-test("Categories to monitor says when it applies, and in a profile's scope sets that profile's own choice, which All profiles names", async ({
+test("Categories to monitor, and the Unread count preference after it, say when they apply, and in a profile's scope set that profile's own choice, which All profiles names and Reset clears", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -506,6 +506,62 @@ test("Categories to monitor says when it applies, and in a profile's scope sets 
   await expect(page.getByText("Set differently for 1 profile:")).toBeVisible();
   expect(
     await readStoredSetting(userDataDir, "inboxCategories")
+  ).toBeUndefined();
+
+  // The unread count preference, the row after it, with the same marks.
+  const section = page.getByRole("combobox", {
+    name: "Unread count preference",
+  });
+  const menus = await page
+    .getByRole("combobox")
+    .evaluateAll((all) =>
+      all.map(
+        (menu) =>
+          document.querySelector(
+            `[id="${menu.getAttribute("aria-labelledby") ?? ""}"]`
+          )?.textContent
+      )
+    );
+
+  expect(menus.indexOf("Unread count preference")).toBe(
+    menus.indexOf("Categories to monitor") + 1
+  );
+  await expect(section).toContainText("Inbox only");
+  await expect(section).toHaveAccessibleDescription(
+    "When Gmail shows two counts next to Inbox, as with Important first, choose which one Meru shows. Otherwise Meru shows Gmail's one count."
+  );
+  await section.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Inbox only",
+    "First section only",
+  ]);
+  await page.keyboard.press("Escape");
+
+  await scopeTab(page, "Home").click();
+  await section.click();
+  await page.getByRole("option", { name: "First section only" }).click();
+
+  await expect(section).toContainText("First section only");
+  await expect
+    .poll(() => storedOverrides(userDataDir))
+    .toStrictEqual({
+      home: { unreadCountSection: "firstSection" },
+      work: { inboxCategories: "all" },
+    });
+  await expect(
+    page.getByText("Set for Home only. For all profiles, it's Inbox only.")
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Reset Unread count preference to All profiles",
+    })
+    .click();
+  await expect(section).toContainText("Inbox only");
+  await expect
+    .poll(() => storedOverrides(userDataDir))
+    .toStrictEqual({ work: { inboxCategories: "all" } });
+  expect(
+    await readStoredSetting(userDataDir, "unreadCountSection")
   ).toBeUndefined();
 });
 
@@ -1113,6 +1169,25 @@ test.describe("shots", () => {
       });
     }
 
+    // The Unread mail card, below the first screen.
+    await page
+      .getByRole("combobox", { name: "Unread count preference" })
+      .evaluate((select) => {
+        select.scrollIntoView({ block: "center" });
+      });
+
+    for (const theme of THEMES) {
+      // oxlint-disable-next-line no-await-in-loop -- one theme at a time
+      await emulateTheme(app, theme);
+      // oxlint-disable-next-line no-await-in-loop -- one theme at a time
+      await page.screenshot({
+        path: shotPath("settings-notifications-unread-mail", theme),
+      });
+    }
+
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await emulateTheme(app, "light");
     await page.getByRole("switch", { name: "Do Not Disturb" }).click();
     await expect(pausedLines(page)).toHaveCount(5);

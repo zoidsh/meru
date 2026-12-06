@@ -362,6 +362,43 @@ test("the free version holds no mail by Do Not Disturb, quiet hours or important
   await expect(categories(page)).toContainText("All categories");
 });
 
+test("the free version shows the feed's count whatever Unread count preference is stored, shows the row as a Pro row reading Inbox only, and a license applies the stored choice at once", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedOneProfile(userDataDir, standIn);
+  await writeSettings(userDataDir, { unreadCountSection: "firstSection" });
+  standIn.setFeed(ANY_SESSION, { unreadCount: 2 });
+  standIn.setInboxCount("1 : 2");
+
+  const settingsBefore = await readStored(userDataDir, SETTINGS_FILE);
+  const { app, gmail } = await launchFree(launchApp, userDataDir, standIn);
+
+  await expect(gmail.getByText("1 : 2", { exact: true })).toBeVisible();
+  await expect.poll(() => readUnreadTotal(app)).toBe(2);
+
+  const page = await openSettings(app);
+  const section = page.getByRole("combobox", {
+    name: "Unread count preference",
+  });
+
+  await expect(section).toBeDisabled();
+  await expect(section).toContainText("Inbox only");
+  await expect(badgeOf(page, "Unread count preference")).toBeVisible();
+  // Still 2 once Settings is up, the page having reported long since.
+  expect(await readUnreadTotal(app)).toBe(2);
+  await expect(readStored(userDataDir, SETTINGS_FILE)).resolves.toBe(
+    settingsBefore
+  );
+
+  await activate(page);
+  await expect.poll(() => readUnreadTotal(app)).toBe(1);
+  await openSection(page, "Notifications");
+  await expect(section).toBeEnabled();
+  await expect(section).toContainText("First section only");
+});
+
 const CODE = "493021";
 
 const codeMail = (id: string) => ({
