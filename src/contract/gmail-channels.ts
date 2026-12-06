@@ -46,6 +46,11 @@ export const GMAIL_CHANNELS = {
   /** Main to page: a hash to go to, as `isGmailHash` holds it. */
   navigate: "gmail:navigate",
   /**
+   * Main to page, with no payload: open a new email in Gmail's compose
+   * pop-out, as a Shift click on its Compose button does.
+   */
+  composeWindow: "gmail:compose-window",
+  /**
    * Main to page, after each handshake: the person's own CSS for the page,
    * in place of what the last one inserted; empty for none.
    */

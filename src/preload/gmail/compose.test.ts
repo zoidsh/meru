@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pageHooks } from "#core/gmail-hooks.ts";
 
-import { composeInWindow } from "./compose.ts";
+import { composeInWindow, composeWindow } from "./compose.ts";
 import { keepHooks } from "./hooks.ts";
 
 interface Init {
@@ -128,6 +128,7 @@ const gmailPage = () => {
     heard,
     act,
     press,
+    gmailListens,
     isPerson: (event: Event) => people.has(event),
   };
 };
@@ -336,5 +337,40 @@ describe(composeInWindow, () => {
 
     expect(page.heard.every(({ person }) => person)).toBeTruthy();
     expect(page.heard).toHaveLength(6);
+  });
+});
+
+describe(composeWindow, () => {
+  beforeEach(() => {
+    keepHooks(pageHooks());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends a Shift click to Compose, which Gmail opens its pop-out for, with the setting's listeners off", () => {
+    const page = gmailPage();
+
+    page.gmailListens();
+    composeWindow();
+
+    expect(page.heard).toStrictEqual([SHIFT_CLICK]);
+  });
+
+  it("does nothing in a page with no Compose button, or with no hook for it in the table", () => {
+    const page = gmailPage();
+
+    page.gmailListens();
+    page.document.querySelector('[gh="cm"]')?.remove();
+    composeWindow();
+
+    const unhooked = gmailPage();
+
+    unhooked.gmailListens();
+    keepHooks([]);
+    composeWindow();
+
+    expect([page.heard, unhooked.heard]).toStrictEqual([[], []]);
   });
 });

@@ -85,6 +85,9 @@ const serveGmailPage = ({
     return {
       catchUp: createCatchUp(() => false),
       navigate: () => false,
+      composeWindow: noop,
+      isReady: () => false,
+      onReadyChange: noop,
       sentCompose: { undo: noop },
     };
   }
@@ -164,6 +167,9 @@ const serveGmailPage = ({
   return {
     catchUp: createCatchUp(gmailPage.catchUp),
     navigate: gmailPage.navigate,
+    composeWindow: gmailPage.composeWindow,
+    isReady: gmailPage.isReady,
+    onReadyChange: gmailPage.onReadyChange,
     sentCompose,
   };
 };
@@ -267,6 +273,9 @@ export const wireGmail = ({
   const { catchUp, sentCompose } = gmailPage;
   const navigateGmail = createGmailNavigation({
     send: gmailPage.navigate,
+    composeWindow: gmailPage.composeWindow,
+    // Off on the free version, which the license's recheck tells.
+    composeInWindow: () => settings.get("openComposeInNewWindow"),
     jumpTo: showGmail.jumpTo,
     openMessage: showGmail.openMessage,
     // The person asked for it from the menu or a shortcut, so, as a
@@ -341,5 +350,16 @@ export const wireGmail = ({
   settings.onChange("showSenderIcons", inbox.refresh);
   senderIcons.onChange(inbox.refresh);
 
-  return { showGmail, navigateGmail, mailActions, inbox, sentCompose };
+  return {
+    showGmail,
+    navigateGmail,
+    mailActions,
+    inbox,
+    sentCompose,
+    /** Whether a profile's Gmail page shows Gmail, which Mail > Compose waits for. */
+    gmailReady: {
+      isReady: gmailPage.isReady,
+      onChange: gmailPage.onReadyChange,
+    },
+  };
 };

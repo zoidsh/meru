@@ -93,6 +93,19 @@ const key = (event: KeyboardEvent) => {
 };
 
 /**
+ * Mail > Compose's ask: a Shift click on Compose, which needs no user
+ * activation. Nothing without the button or its hook.
+ */
+export const composeWindow = () => {
+  const hook = pageHook("composeButton");
+  const found = hook && document.querySelector(hook.selectors.join(", "));
+
+  if (found) {
+    shiftClick(found);
+  }
+};
+
+/**
  * Listens while the setting is on and the table has the Compose button's
  * hook; adding it twice adds it once.
  */

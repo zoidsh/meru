@@ -135,6 +135,28 @@ export const serveGmailContract = ({
    * with whether it was last told to watch.
    */
   const windows = new Map<number, boolean>();
+  /**
+   * Each page that reported its health since it shook hands, which the
+   * preload does only once Gmail shows one of its views.
+   */
+  const ready = new Set<number>();
+  const readyListeners = new Set<() => void>();
+
+  const setReady = (webContentsId: number, isReady: boolean) => {
+    if (ready.has(webContentsId) === isReady) {
+      return;
+    }
+
+    if (isReady) {
+      ready.add(webContentsId);
+    } else {
+      ready.delete(webContentsId);
+    }
+
+    for (const listener of readyListeners) {
+      listener();
+    }
+  };
 
   const gmailTabOf = (webContentsId: number): TabKey | undefined => {
     const identity = senders.identify(webContentsId);
@@ -180,6 +202,7 @@ export const serveGmailContract = ({
     domains.delete(webContentsId);
     iconSheets.delete(webContentsId);
     windows.delete(webContentsId);
+    setReady(webContentsId, false);
   };
 
   senders.onDropped(forget);
@@ -344,6 +367,8 @@ export const serveGmailContract = ({
 
     pages.set(sender.webContentsId, key);
     reports.delete(sender.webContentsId);
+    // A new document is not ready until its own first report.
+    setReady(sender.webContentsId, false);
     // A new document holds none.
     colored.delete(sender.webContentsId);
     domains.delete(sender.webContentsId);
@@ -375,6 +400,8 @@ export const serveGmailContract = ({
 
       return;
     }
+
+    setReady(sender.webContentsId, true);
 
     const views = health.data.views.join("+") || "none";
     const broken = hooksThat(health.data, "broken");
@@ -608,6 +635,38 @@ export const serveGmailContract = ({
       }
 
       return sent;
+    },
+    /**
+     * Asks the profile's Gmail page, while its main frame is still on
+     * Gmail's origin, to open a new email in Gmail's compose pop-out; a page
+     * with no Compose button does nothing.
+     */
+    composeWindow: (profileId: string) => {
+      for (const [webContentsId, key] of pages) {
+        if (key.profileId !== profileId) {
+          continue;
+        }
+
+        if (gmailTabOf(webContentsId)) {
+          ipc.send(webContentsId, GMAIL_CHANNELS.composeWindow, undefined, {
+            mainFrameOrigin: gmailOrigin,
+          });
+        } else {
+          forget(webContentsId);
+        }
+      }
+    },
+    /**
+     * Whether the profile's Gmail page reported its health since it last
+     * shook hands, so Gmail's interface, its Compose button among it, is up.
+     */
+    isReady: (profileId: string) =>
+      [...ready].some(
+        (webContentsId) => pages.get(webContentsId)?.profileId === profileId
+      ),
+    /** Called each time a page becomes ready or stops being so. */
+    onReadyChange: (listener: () => void) => {
+      readyListeners.add(listener);
     },
     /**
      * Sends each page that shook hands its profile's label colors, where they

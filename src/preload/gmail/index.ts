@@ -8,7 +8,7 @@ import { SENDER_DOMAINS_MAX, senderDomain } from "#core/sender-icons.ts";
 
 import { pressRefresh } from "./catch-up.ts";
 import { clippedLoader } from "./clipped.ts";
-import { composeInWindow } from "./compose.ts";
+import { composeInWindow, composeWindow } from "./compose.ts";
 import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { keepHooks, keptHooks, pageHook } from "./hooks.ts";
@@ -290,6 +290,7 @@ ipcRenderer.on(GMAIL_CHANNELS.navigate, (_event, hash: unknown) => {
     location.hash = hash;
   }
 });
+ipcRenderer.on(GMAIL_CHANNELS.composeWindow, composeWindow);
 /**
  * Inserts each stylesheet the channel sends in place of the one before; an
  * empty one removes it. One sheet per channel, so neither breaks the other:

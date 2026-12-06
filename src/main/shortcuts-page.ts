@@ -45,6 +45,7 @@ const LISTING: CommandContext = {
   savedSearchesOpen: false,
   sidebarShown: false,
   canReopen: false,
+  gmailReady: true,
   ...NO_PAGE,
 };
 

@@ -98,6 +98,11 @@ export interface CommandContext {
    */
   canReopen: boolean;
   /**
+   * Whether the selected profile's Gmail page has shown Gmail since its
+   * document shook hands, so its Compose button is there.
+   */
+  gmailReady: boolean;
+  /**
    * The page of the tab whose own window has focus, else the front tab's,
    * or `null` with none.
    */
@@ -1069,6 +1074,7 @@ export const COMMANDS: readonly Command[] = [
         comment:
           "Menu item in the Mail menu that opens a new message in the selected profile's Gmail",
       }),
+    isAvailable: ({ gmailReady }) => gmailReady,
     run: navigateTo(COMPOSE_HASH),
   },
   {

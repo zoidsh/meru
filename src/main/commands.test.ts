@@ -68,6 +68,7 @@ const setup = (initial: State = twoProfiles) => {
   let savedSearchesOpen = false;
   const navigations: string[] = [];
   let sidebarShown = false;
+  let gmailReady = true;
   let navigation: Navigation | null = null;
   let selectedTabAsleep = false;
   let ownWindow: TabKey | undefined;
@@ -196,6 +197,7 @@ const setup = (initial: State = twoProfiles) => {
       savedSearchesOpen,
       sidebarShown,
       canReopen,
+      gmailReady,
     };
 
     return settingsFocused
@@ -255,6 +257,9 @@ const setup = (initial: State = twoProfiles) => {
     },
     setCanUpdate: (next: boolean) => {
       canUpdate = next;
+    },
+    setGmailReady: (next: boolean) => {
+      gmailReady = next;
     },
     context,
     actions,
@@ -1306,6 +1311,29 @@ describe("the Mail menu's commands", () => {
     expect(app.navigations).toStrictEqual(["a #compose", "b #settings"]);
     expect(app.isAvailable("gmail.compose")).toBeTruthy();
     expect(app.isAvailable("gmail.settings")).toBeTruthy();
+  });
+
+  it("offers Compose only once the selected profile's Gmail is ready, Gmail Settings always, and Compose in the main window alone", () => {
+    const app = setup();
+
+    app.setGmailReady(false);
+    const notReady = [
+      app.isAvailable("gmail.compose"),
+      app.isAvailable("gmail.settings"),
+    ];
+
+    app.setGmailReady(true);
+    app.setSettingsFocused(true);
+    const inSettings = app.isAvailable("gmail.compose");
+
+    app.setSettingsFocused(false);
+    app.setOwnWindow({ profileId: "a", tabId: "gmail" });
+
+    expect([
+      ...notReady,
+      inSettings,
+      app.isAvailable("gmail.compose"),
+    ]).toStrictEqual([false, true, false, false]);
   });
 
   it("takes no shortcut for compose", () => {

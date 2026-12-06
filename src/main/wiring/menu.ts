@@ -62,6 +62,7 @@ export const wireMenu = ({
   openApp,
   bookmarks,
   navigateGmail,
+  gmailReady,
   showOwnWindow,
   openSettings,
   settingsFocused,
@@ -111,6 +112,11 @@ export const wireMenu = ({
   openApp: OpenApp;
   bookmarks: Bookmarks;
   navigateGmail: ReturnType<typeof createGmailNavigation>;
+  /** Whether a profile's Gmail page shows Gmail, which Mail > Compose waits for. */
+  gmailReady: {
+    isReady: (profileId: string) => boolean;
+    onChange: (listener: () => void) => void;
+  };
   showOwnWindow: (key: TabKey) => void;
   openSettings: () => void;
   /** Whether the Settings window has the keys. */
@@ -190,6 +196,7 @@ export const wireMenu = ({
         savedSearchesOpen: savedSearches.isOpen(),
         sidebarShown: sidebar.current() !== "hidden",
         canReopen: closedTabs.canReopen(state.selectedProfileId),
+        gmailReady: gmailReady.isReady(state.selectedProfileId),
       };
 
       return inSettings
@@ -297,6 +304,8 @@ export const wireMenu = ({
   sidebar.onChange(menu.refresh);
   // A term remembered, which Find Next and Previous need.
   find.onChange(menu.refresh);
+  // Gmail's page showing Gmail, or forgotten, which Compose waits for.
+  gmailReady.onChange(menu.refresh);
   // A load starting or stopping, or the history moving, changes what Back,
   // Forward and Stop offer.
   views.onChange(menu.refresh);

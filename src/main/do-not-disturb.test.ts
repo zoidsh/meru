@@ -289,6 +289,7 @@ const labels = (
       savedSearchesOpen: false,
       sidebarShown: false,
       canReopen: false,
+      gmailReady: true,
       selectedTabAsleep: false,
       findable: false,
       canFindAgain: false,

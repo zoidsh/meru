@@ -587,6 +587,79 @@ describe(serveGmailContract, () => {
     expect([contract.sent.length, gone.sent.length]).toStrictEqual([2, 2]);
   });
 
+  it("holds a profile's Gmail ready from its page's first health report after a handshake, until a new handshake, leaving Gmail or the page's end, telling of each change", () => {
+    const contract = setup();
+    let told = 0;
+    const ready = () => [
+      contract.page.isReady("a"),
+      contract.page.isReady("b"),
+    ];
+    const seen: boolean[][] = [];
+
+    contract.page.onReadyChange(() => {
+      told += 1;
+    });
+    seen.push(ready());
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    contract.shake(from(GMAIL_VIEW));
+    seen.push(ready());
+    contract.report(from(GMAIL_VIEW), { ...HEALTH, views: ["nope"] });
+    contract.report(from(CALENDAR_VIEW), HEALTH);
+    seen.push(ready());
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    seen.push(ready());
+    // A reload: ready again only once the new document reports.
+    contract.shake(from(GMAIL_VIEW));
+    seen.push(ready());
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    seen.push(ready());
+    contract.shake(from(GMAIL_VIEW, { origin: "https://accounts.google.com" }));
+    seen.push(ready());
+    contract.shake(from(GMAIL_VIEW));
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    seen.push(ready());
+    // Asleep or closed, its webContents goes.
+    contract.dropGmailView();
+    seen.push(ready());
+
+    expect(seen).toStrictEqual([
+      [false, false],
+      [false, false],
+      [false, false],
+      [true, false],
+      [false, false],
+      [true, false],
+      [false, false],
+      [true, false],
+      [false, false],
+    ]);
+    expect(told).toBe(6);
+  });
+
+  it("asks the profile's Gmail page for a compose window on its main frame on Gmail's origin, and no other profile's, nor a page gone", () => {
+    const contract = setup();
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.shake(from(CALENDAR_VIEW));
+    contract.page.composeWindow("b");
+    contract.page.composeWindow("a");
+
+    expect(contract.sent.slice(2)).toStrictEqual([
+      {
+        to: GMAIL_VIEW,
+        channel: GMAIL_CHANNELS.composeWindow,
+        message: undefined,
+        options: { mainFrameOrigin: GMAIL_ORIGIN },
+      },
+    ]);
+
+    contract.dropGmailView();
+    contract.page.composeWindow("a");
+
+    expect(contract.sent).toHaveLength(3);
+  });
+
   it("says no page took it when the page's frame left Gmail without shaking hands again", () => {
     // As for sign-in, which has no preload to shake hands from.
     const contract = setup();

@@ -7,11 +7,19 @@ import {
   clickMenuItem,
   expect,
   findPage,
+  readMenuItem,
   readState,
   readViews,
   test,
+  writeSettings,
   writeState,
 } from "./lib/app.ts";
+import { gmailOf, seedProfiles } from "./lib/settings.ts";
+import {
+  COMPOSES_OPENED,
+  COMPOSE_OPENED,
+  POPOUT_PATH,
+} from "./lib/stand-in.ts";
 
 const menuItem = (app: ElectronApplication, id: string) =>
   app.evaluate(({ Menu }, itemId) => {
@@ -73,13 +81,68 @@ test("Compose and Gmail Settings move the open page by its hash, never loading i
   await clickMenuItem(app, "gmail.settings");
   await expect.poll(() => hashOf(view)).toBe("#settings");
 
+  // Compose waits for the page to report Gmail shown.
+  await expect
+    .poll(() => menuItem(app, "gmail.compose"), { timeout: 15_000 })
+    .toStrictEqual({ enabled: true, label: "Compose" });
   await clickMenuItem(app, "gmail.compose");
   await expect.poll(() => hashOf(view)).toBe("#compose");
   expect(await isSameDocument(view)).toBeTruthy();
+  // With Compose in a new window off, Gmail docks it.
+  await expect(
+    view.getByRole("list", { name: COMPOSES_OPENED }).getByRole("listitem")
+  ).toHaveText([COMPOSE_OPENED.docked]);
+  expect(
+    app.windows().filter((page) => page.url().includes(POPOUT_PATH))
+  ).toHaveLength(0);
   expect(await menuItem(app, "gmail.settings")).toStrictEqual({
     enabled: true,
     label: "Gmail Settings",
   });
+});
+
+test("with Compose in a new window on, Mail > Compose opens Gmail's pop-out and closes the unified inbox; it is disabled while Gmail's tab sleeps and enabled once the woken page shows Gmail", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await seedProfiles(userDataDir, standIn, ["Home", "Work"]);
+  await writeSettings(userDataDir, { openComposeInNewWindow: true });
+
+  const app = await launchApp();
+  const compose = () => readMenuItem(app, "gmail.compose");
+  const popOuts = () =>
+    app.windows().filter((page) => page.url().includes(POPOUT_PATH));
+
+  await gmailOf(app, standIn, "home");
+  await expect
+    .poll(compose, { timeout: 15_000 })
+    .toMatchObject({ enabled: true });
+
+  await clickMenuItem(app, "inbox.toggle");
+  await expect
+    .poll(() => readMenuItem(app, "inbox.toggle"))
+    .toMatchObject({ checked: true });
+
+  await clickMenuItem(app, "gmail.compose");
+  await expect.poll(() => popOuts().length).toBe(1);
+  await expect
+    .poll(() => readMenuItem(app, "inbox.toggle"))
+    .toMatchObject({ checked: false });
+
+  const view = await gmailOf(app, standIn, "home");
+
+  expect(await hashOf(view)).toBe("");
+  await expect(
+    view.getByRole("list", { name: COMPOSES_OPENED }).getByRole("listitem")
+  ).toHaveText([COMPOSE_OPENED.popOut]);
+
+  await clickMenuItem(app, "tab.sleep");
+  await expect.poll(compose).toMatchObject({ enabled: false });
+  await clickMenuItem(app, "tab.sleep");
+  await expect
+    .poll(compose, { timeout: 15_000 })
+    .toMatchObject({ enabled: true });
 });
 
 test("Gmail Settings shows Gmail's tab from another tab, loading Gmail at its settings when it had no page yet", async ({
