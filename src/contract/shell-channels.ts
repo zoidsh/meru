@@ -51,6 +51,7 @@ export const SHELL_CALL_NAMES = [
   "removeBookmark",
   "toggleTabBookmark",
   "openApp",
+  "openTitlebarApp",
   "openGmail",
   "openTabMenu",
   "openOwnWindowMenu",

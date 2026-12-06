@@ -238,6 +238,12 @@ const setup = ({
 
         return Promise.resolve();
       },
+      // Refuses Docs, as for an app that is not among the profile's buttons.
+      openListed: (appId, how) => {
+        calls.push(["openListed", appId, how]);
+
+        return Promise.resolve(appId !== "docs");
+      },
     },
     bookmarks: {
       toggle: (key, announce) => {
@@ -543,6 +549,11 @@ const CHROME = {
       doNotDisturb: true,
     },
   },
+  titlebarApps: {
+    apps: [],
+    display: "auto",
+    placement: "auto",
+  } as ShellState["titlebarApps"],
   shortcuts: {},
   ariaShortcuts: {},
   navigation: null,
@@ -1009,6 +1020,28 @@ describe("New tab in the shell", () => {
     expect([shell.ran, shell.calls]).toStrictEqual([
       ["app.open"],
       [["openApp", "drive"]],
+    ]);
+  });
+
+  it("hands a Google app button's app to the open path as the click asked, giving the front page the focus after a background open it made, and only then", async () => {
+    const shell = setup();
+
+    await shell.handlers.openTitlebarApp({ appId: "drive", how: "foreground" });
+    await shell.handlers.openTitlebarApp({ appId: "drive", how: "window" });
+    await shell.handlers.openTitlebarApp({ appId: "docs", how: "background" });
+    const beforeBackground = [...shell.focused];
+
+    await shell.handlers.openTitlebarApp({ appId: "meet", how: "background" });
+
+    expect([shell.calls, beforeBackground, shell.focused]).toStrictEqual([
+      [
+        ["openListed", "drive", "foreground"],
+        ["openListed", "drive", "window"],
+        ["openListed", "docs", "background"],
+        ["openListed", "meet", "background"],
+      ],
+      [],
+      [[{ kind: "front" }, { kind: "shell" }]],
     ]);
   });
 

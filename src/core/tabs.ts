@@ -75,7 +75,9 @@ export const newTabId = (app: App, newId: () => string) =>
  * background, unselected, the profile's selection and panes left as they
  * were; or in a window of its own, whatever Open Google apps in says.
  */
-export type OpenHow = "foreground" | "background" | "window";
+export const OPEN_HOWS = ["foreground", "background", "window"] as const;
+
+export type OpenHow = (typeof OPEN_HOWS)[number];
 
 /**
  * Whether a new tab starts in a window of its own, as Move to New Window

@@ -7,6 +7,7 @@ import type { Platform } from "#core/platform.ts";
 import type { PickerCard } from "#core/screen-picker.ts";
 import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
+import { titlebarApps } from "#core/titlebar-apps.ts";
 import type { createClipboard } from "#platform/clipboard.ts";
 import type { createSystemBrowser } from "#platform/system-browser.ts";
 
@@ -304,6 +305,14 @@ export const wireShellContract = ({
                 doNotDisturb: settings.get("titlebarDoNotDisturb"),
               },
             },
+            titlebarApps: {
+              apps: titlebarApps(
+                profiles.get(),
+                profiles.get().selectedProfileId
+              ),
+              display: settings.get("titlebarAppsDisplay"),
+              placement: settings.get("titlebarAppsPlacement"),
+            },
             ...shortcuts(keymap.commands()),
             navigation: views.navigation(),
             downloads: downloads.shellSlice(),
@@ -366,6 +375,8 @@ export const wireShellContract = ({
           "titlebarSavedSearches",
           "titlebarDownloads",
           "titlebarDoNotDisturb",
+          "titlebarAppsDisplay",
+          "titlebarAppsPlacement",
           "showWindowsInSidebar",
         ] as const) {
           settings.onChange(key, listener);

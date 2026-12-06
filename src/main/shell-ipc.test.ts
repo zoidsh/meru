@@ -108,6 +108,7 @@ const setup = () => {
         doNotDisturb: true,
       },
     },
+    titlebarApps: { apps: [], display: "auto", placement: "auto" },
     shortcuts: {},
     ariaShortcuts: {},
     navigation: null,
@@ -370,6 +371,11 @@ const setup = () => {
 
       return Promise.resolve();
     },
+    openTitlebarApp: (request) => {
+      calls.push(["openTitlebarApp", request]);
+
+      return Promise.resolve();
+    },
     openGmail: (request) => {
       calls.push(["openGmail", request]);
 
@@ -550,6 +556,35 @@ describe(serveShellContract, () => {
     ]).toStrictEqual([
       [true, true, true],
       [["openApp", { appId: "calendar" }]],
+    ]);
+  });
+
+  it("passes a Google app button's app with how it opens, and refuses a request lacking either or asking another way", async () => {
+    const shell = setup();
+    const refusals = await Promise.allSettled(
+      [
+        { appId: "calendar" },
+        { how: "background" },
+        { appId: "tasks", how: "background" },
+        { appId: "calendar", how: "split" },
+      ].map((request) => shell.call(SHELL, "openTitlebarApp", request))
+    );
+
+    await shell.call(SHELL, "openTitlebarApp", {
+      appId: "drive",
+      how: "window",
+    });
+
+    expect([
+      refusals.map(
+        (result) =>
+          result.status === "rejected" &&
+          result.reason instanceof RefusedCallError
+      ),
+      shell.calls,
+    ]).toStrictEqual([
+      [true, true, true, true],
+      [["openTitlebarApp", { appId: "drive", how: "window" }]],
     ]);
   });
 

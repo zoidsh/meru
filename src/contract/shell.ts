@@ -9,7 +9,13 @@ import { MAIL_ACTIONS } from "#core/mail-actions.ts";
 import { TOAST_MESSAGES } from "#core/overlay.ts";
 import { PANE_DIRECTIONS, PANE_GAP_ENDS } from "#core/pane-tree.ts";
 import { isSenderDomain, isSenderIconUrl } from "#core/sender-icons.ts";
+import {
+  TITLEBAR_APPS_DISPLAYS,
+  TITLEBAR_APPS_PLACEMENTS,
+} from "#core/settings.ts";
 import { SIDEBAR_STATES } from "#core/sidebar.ts";
+import { OPEN_HOWS } from "#core/tabs.ts";
+import { TITLEBAR_APP_IDS } from "#core/titlebar-apps.ts";
 import { UPDATE_CARD_ACTIONS } from "#core/updates.ts";
 
 import type {
@@ -351,6 +357,14 @@ export const SHELL_CALLS = {
     response: z.undefined(),
   },
   /**
+   * Opens one of the selected profile's Google app buttons' apps as the
+   * click or key asked, from a button or the chosen-apps launcher.
+   */
+  openTitlebarApp: {
+    request: z.object({ appId: z.enum(APP_IDS), how: z.enum(OPEN_HOWS) }),
+    response: z.undefined(),
+  },
+  /**
    * Selects the profile's Gmail, opening it at its home where it was closed,
    * which Google sends to its sign-in page while the account is signed out.
    */
@@ -556,6 +570,15 @@ export const SHELL_STATE = {
       /** Hidden only while Do Not Disturb is off. */
       doNotDisturb: z.boolean(),
     }),
+  }),
+  /**
+   * The selected profile's Google app buttons, none on the free version,
+   * and how and where they show, which `titlebarAppsControl` decides.
+   */
+  titlebarApps: z.object({
+    apps: z.array(z.enum(TITLEBAR_APP_IDS)),
+    display: z.enum(TITLEBAR_APPS_DISPLAYS),
+    placement: z.enum(TITLEBAR_APPS_PLACEMENTS),
   }),
   /**
    * Each command's shortcut on this platform as a person reads it, such as

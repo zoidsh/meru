@@ -98,7 +98,10 @@ export interface ShellHandlersDeps {
   >;
   profileQuestion: Pick<ProfileQuestion, "answer">;
   sentCompose: Pick<SentCompose, "undo">;
-  openApp: Pick<OpenApp, "choose" | "chooseBookmark" | "removeBookmark">;
+  openApp: Pick<
+    OpenApp,
+    "choose" | "chooseBookmark" | "removeBookmark" | "openListed"
+  >;
   savedSearches: Pick<SavedSearchesOverlay, "choose">;
   bookmarks: Pick<Bookmarks, "toggle">;
   tabMenu: Pick<TabMenu, "open" | "openOwnWindow">;
@@ -303,6 +306,7 @@ export const shellState = (
     | "language"
     | "sidebar"
     | "appearance"
+    | "titlebarApps"
     | "shortcuts"
     | "ariaShortcuts"
     | "navigation"
@@ -675,6 +679,12 @@ export const createShellHandlers = ({
     },
     openApp: async ({ appId }) => {
       await openApp.choose(appId);
+    },
+    openTitlebarApp: async ({ appId, how }) => {
+      // The press left the focus on the button, and a background tab takes none.
+      if ((await openApp.openListed(appId, how)) && how === "background") {
+        focus.focus([{ kind: "front" }, { kind: "shell" }]);
+      }
     },
     openBookmark: async ({ id }) => {
       await openApp.chooseBookmark(id);

@@ -401,6 +401,7 @@ describe("an end no date holds", () => {
                 doNotDisturb: true,
               },
             },
+            titlebarApps: { apps: [], display: "auto", placement: "auto" },
             shortcuts: {},
             ariaShortcuts: {},
             navigation: null,
