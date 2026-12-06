@@ -68,6 +68,8 @@ export type ShellCallName = (typeof SHELL_CALL_NAMES)[number];
 
 export const SHELL_CHANNELS = {
   ...contractChannels<ShellCallName>("shell"),
-  /** Main to renderer: a `SoundRequest` to play now. */
+  /** Main to renderer: a sound to play now, numbered for its reply. */
   sound: "shell:sound",
+  /** Renderer to main: whether a sound started playing. */
+  soundPlayed: "shell:sound-played",
 } as const;

@@ -24,6 +24,9 @@ const bridge: ShellBridge = {
       ipcRenderer.off(SHELL_CHANNELS.sound, receive);
     };
   },
+  soundPlayed: (reply) => {
+    ipcRenderer.send(SHELL_CHANNELS.soundPlayed, reply);
+  },
 };
 
 contextBridge.exposeInMainWorld("meru", bridge);

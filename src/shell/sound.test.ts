@@ -1,3 +1,4 @@
+import { delay } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import { NOTIFICATION_SOUNDS } from "#core/sounds.ts";
@@ -8,6 +9,8 @@ const setup = ({ fails = false } = {}) => {
   let deliver: ((request: unknown) => void) | undefined;
   let stopped = false;
   const played: { src: string; volume: number }[] = [];
+  // Replies and log lines in the order they came.
+  const events: unknown[] = [];
   const logs: string[] = [];
   const stop = playSounds(
     {
@@ -17,6 +20,9 @@ const setup = ({ fails = false } = {}) => {
         return () => {
           stopped = true;
         };
+      },
+      soundPlayed: (reply) => {
+        events.push(reply);
       },
     },
     (src) => {
@@ -35,12 +41,15 @@ const setup = ({ fails = false } = {}) => {
     },
     (message) => {
       logs.push(message);
+      events.push(`log: ${message}`);
     }
   );
 
   return {
     send: (request: unknown) => deliver?.(request),
     played,
+    replies: () => events.filter((event) => typeof event !== "string"),
+    events,
     logs,
     stop: () => {
       stop();
@@ -50,11 +59,13 @@ const setup = ({ fails = false } = {}) => {
   };
 };
 
+const settle = () => delay(0);
+
 describe(playSounds, () => {
   it("plays the named sound's bundled file at the volume asked", () => {
     const { send, played } = setup();
 
-    send({ sound: "bloom", volume: 0.4 });
+    send({ id: 0, sound: "bloom", volume: 0.4 });
 
     expect(played).toStrictEqual([
       { src: expect.stringMatching(/bloom\.wav$/u), volume: 0.4 },
@@ -64,8 +75,8 @@ describe(playSounds, () => {
   it("gives each of the nineteen sounds a file of its own, named for it", () => {
     const { send, played } = setup();
 
-    for (const sound of NOTIFICATION_SOUNDS) {
-      send({ sound, volume: 1 });
+    for (const [id, sound] of NOTIFICATION_SOUNDS.entries()) {
+      send({ id, sound, volume: 1 });
     }
 
     expect([
@@ -76,36 +87,63 @@ describe(playSounds, () => {
     ]).toStrictEqual([19, true]);
   });
 
-  it("ignores a request that names no bundled sound, a path, or a volume out of range", () => {
-    const { send, played, logs } = setup();
+  it("ignores a request that names no bundled sound, a path, or a volume out of range", async () => {
+    const { send, played, logs, replies } = setup();
 
     for (const request of [
-      { sound: "../../secret", volume: 1 },
-      { sound: "system", volume: 1 },
-      { sound: "toString", volume: 1 },
-      { sound: "linen", volume: 1 },
-      { sound: "welcome", volume: 0 },
-      { sound: "welcome", volume: 2 },
-      { sound: "welcome" },
+      { id: 0, sound: "../../secret", volume: 1 },
+      { id: 0, sound: "system", volume: 1 },
+      { id: 0, sound: "toString", volume: 1 },
+      { id: 0, sound: "linen", volume: 1 },
+      { id: 0, sound: "welcome", volume: 0 },
+      { id: 0, sound: "welcome", volume: 2 },
+      { id: 0, sound: "welcome" },
       "welcome",
       undefined,
     ]) {
       send(request);
     }
+    await settle();
 
-    expect(played).toStrictEqual([]);
-    expect(logs).toHaveLength(9);
+    expect([played, logs.length, replies()]).toStrictEqual([[], 9, []]);
   });
 
-  it("logs a sound that did not play", async () => {
-    const { send, logs } = setup({ fails: true });
+  it("tells main a sound started once its play resolves", async () => {
+    const { send, replies } = setup();
 
-    send({ sound: "duet", volume: 1 });
-    await Promise.resolve();
+    send({ id: 3, sound: "welcome", volume: 1 });
+    await settle();
 
-    expect(logs).toStrictEqual([
-      "The duet sound did not play: NotAllowedError",
+    expect(replies()).toStrictEqual([{ id: 3, played: true }]);
+  });
+
+  it("logs a sound that did not play, then tells main it did not", async () => {
+    const { send, events } = setup({ fails: true });
+
+    send({ id: 4, sound: "duet", volume: 1 });
+    await settle();
+
+    expect(events).toStrictEqual([
+      "log: The duet sound did not play: NotAllowedError",
+      { id: 4, played: false },
     ]);
+  });
+
+  it("plays and answers nothing for a request without a whole, non-negative id", async () => {
+    const { send, played, replies } = setup();
+
+    for (const request of [
+      { sound: "welcome", volume: 1 },
+      { id: -1, sound: "welcome", volume: 1 },
+      { id: 1.5, sound: "welcome", volume: 1 },
+      { id: "1", sound: "welcome", volume: 1 },
+      { id: null, sound: "welcome", volume: 1 },
+    ]) {
+      send(request);
+    }
+    await settle();
+
+    expect([played, replies()]).toStrictEqual([[], []]);
   });
 
   it("stops listening when told", () => {

@@ -1,4 +1,6 @@
-import { soundRequestSchema } from "#contract/shell-sound.ts";
+import { soundMessageSchema } from "#contract/shell-sound.ts";
+import type { SoundPlayed } from "#contract/shell-sound.ts";
+import type { ShellBridge } from "#contract/shell.ts";
 import type { NotificationSound } from "#core/sounds.ts";
 
 import aurora from "./sounds/aurora.wav";
@@ -53,34 +55,41 @@ interface Playable {
 }
 
 /**
- * Plays each sound main asks for that `soundRequestSchema` accepts, and
- * ignores the rest. Returns what stops listening.
+ * Plays each sound main asks for that `soundMessageSchema` accepts, telling
+ * main whether it started, and ignores the rest, which main then counts as
+ * unanswered. Returns what stops listening.
  */
 export const playSounds = (
-  bridge: { onSound: (listener: (request: unknown) => void) => () => void },
+  bridge: Pick<ShellBridge, "onSound" | "soundPlayed">,
   createAudio: (src: string) => Playable = (src) => new Audio(src),
   log: (message: string) => void = console.error
 ) => {
   const play = async (payload: unknown) => {
-    const request = soundRequestSchema.safeParse(payload);
+    const message = soundMessageSchema.safeParse(payload);
 
-    if (!request.success) {
+    if (!message.success) {
       log("Ignored a malformed sound request");
 
       return;
     }
 
-    const audio = createAudio(SOUND_FILES[request.data.sound]);
+    const { id, sound, volume } = message.data;
+    const audio = createAudio(SOUND_FILES[sound]);
 
-    audio.volume = request.data.volume;
+    audio.volume = volume;
 
     try {
       await audio.play();
     } catch (error) {
       log(
-        `The ${request.data.sound} sound did not play: ${error instanceof Error ? error.message : String(error)}`
+        `The ${sound} sound did not play: ${error instanceof Error ? error.message : String(error)}`
       );
+      bridge.soundPlayed({ id, played: false } satisfies SoundPlayed);
+
+      return;
     }
+
+    bridge.soundPlayed({ id, played: true } satisfies SoundPlayed);
   };
 
   return bridge.onSound((payload) => {

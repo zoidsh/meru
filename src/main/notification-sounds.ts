@@ -37,7 +37,8 @@ export interface SoundingNotifier {
 /**
  * Shows every kind of notification with the sound its role's setting and the
  * quiet period since the last sound give it, across every role and profile,
- * so notifications shown together make one sound.
+ * so notifications shown together make one sound. The quiet period starts as
+ * the sound is sent, since a burst shows long before the shell could reply.
  */
 export const createSoundingNotifier = ({
   notifier,
@@ -80,15 +81,31 @@ export const createSoundingNotifier = ({
         return notification;
       }
 
-      if (sounds(sound) && !asked) {
+      const startsQuietPeriod = sounds(sound) && !asked;
+      const before = lastSoundAt;
+
+      if (startsQuietPeriod) {
         lastSoundAt = time;
       }
 
+      // Unheard, it gives back its quiet period, but never a later sound's;
+      // starting late, it takes it again unless a later sound holds one.
+      const settle = (heard: boolean) => {
+        if (!heard && lastSoundAt === time) {
+          lastSoundAt = before;
+        } else if (heard && (lastSoundAt === undefined || lastSoundAt < time)) {
+          lastSoundAt = time;
+        }
+      };
+
       if (sound.play) {
-        output.play({
-          sound: sound.play,
-          volume: setting("notificationSoundVolume"),
-        });
+        output.play(
+          {
+            sound: sound.play,
+            volume: setting("notificationSoundVolume"),
+          },
+          startsQuietPeriod ? settle : undefined
+        );
       }
 
       return notification;

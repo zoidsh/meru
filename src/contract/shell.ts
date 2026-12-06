@@ -825,7 +825,9 @@ export type ShellSyncMessage = SyncMessage<ShellState>;
 export interface ShellBridge extends ContractBridge<ShellCalls, ShellState> {
   /**
    * `listener` gets each sound main asks for, unchecked, which
-   * `soundRequestSchema` validates. Returns what stops listening.
+   * `soundMessageSchema` validates. Returns what stops listening.
    */
   onSound: (listener: (request: unknown) => void) => () => void;
+  /** Sends main a `SoundPlayed`, unchecked, as `onSound` passes its message on. */
+  soundPlayed: (reply: unknown) => void;
 }

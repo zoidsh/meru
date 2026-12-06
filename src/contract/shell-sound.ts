@@ -12,3 +12,19 @@ export const soundRequestSchema = z.object({
 });
 
 export type SoundRequest = z.output<typeof soundRequestSchema>;
+
+/** Main to the shell, on `SHELL_CHANNELS.sound`: a `SoundRequest` numbered for its reply. */
+export const soundMessageSchema = z.extend(soundRequestSchema, {
+  id: z.int().check(z.nonnegative()),
+});
+
+/**
+ * Shell to main, on `SHELL_CHANNELS.soundPlayed`: whether the sound `id` names
+ * started playing.
+ */
+export const soundPlayedSchema = z.strictObject({
+  id: z.int().check(z.nonnegative()),
+  played: z.boolean(),
+});
+
+export type SoundPlayed = z.output<typeof soundPlayedSchema>;
