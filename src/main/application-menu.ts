@@ -493,6 +493,7 @@ export const buildMenuTemplate = ({
         label: builtInLabel("resetZoom", appName, platform),
         id: "view.resetZoom",
         ...builtIn("resetZoom", platform),
+        enabled: context.zoomable,
         click: () => {
           zoom("reset");
         },
@@ -501,6 +502,7 @@ export const buildMenuTemplate = ({
         label: builtInLabel("zoomIn", appName, platform),
         id: "view.zoomIn",
         ...builtIn("zoomIn", platform),
+        enabled: context.zoomable,
         click: () => {
           zoom("in");
         },
@@ -509,6 +511,7 @@ export const buildMenuTemplate = ({
         label: builtInLabel("zoomOut", appName, platform),
         id: "view.zoomOut",
         ...builtIn("zoomOut", platform),
+        enabled: context.zoomable,
         click: () => {
           zoom("out");
         },
@@ -712,10 +715,11 @@ export const createApplicationMenu = ({
 }: ApplicationMenuDeps) => {
   let shown: unknown;
 
-  // With Do Not Disturb's end, which its menu says, and the saved searches
-  // it lists.
+  // With Do Not Disturb's end, which its menu says, the saved searches it
+  // lists, and whether there is a page to zoom.
   const offered = (current: CommandContext) => [
     locale(),
+    current.zoomable,
     current.doNotDisturb?.until,
     enabledProfiles(current.state).map((profile) => profile.name),
     savedSearchCommands(current.state).map(({ open }) => [

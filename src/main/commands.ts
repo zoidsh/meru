@@ -123,6 +123,12 @@ export interface CommandContext {
    * bookmarked, as a Gmail, sleeping, loading or failed page.
    */
   bookmarked: boolean | undefined;
+  /**
+   * Whether Zoom In, Zoom Out and Actual Size have a page to zoom: a window
+   * a page opened showing Gmail has focus, or the tab in front of the focus
+   * has a page, loading or failed included.
+   */
+  zoomable: boolean;
 }
 
 /** What commands do, each through the module that owns it. */
@@ -234,6 +240,7 @@ export const NO_PAGE = {
   findable: false,
   canFindAgain: false,
   bookmarked: undefined,
+  zoomable: false,
 } as const satisfies Partial<CommandContext>;
 
 /** Whether the command can run now, in the window that has focus. */

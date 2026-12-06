@@ -209,6 +209,7 @@ const setup = (initial: State = twoProfiles) => {
           findable,
           canFindAgain,
           bookmarked,
+          zoomable: true,
         };
   };
 

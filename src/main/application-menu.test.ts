@@ -43,6 +43,7 @@ const contextOf = (): CommandContext => ({
   findable: false,
   canFindAgain: false,
   bookmarked: undefined,
+  zoomable: true,
 });
 
 const template = (platform: Platform, context = contextOf()) =>
@@ -653,6 +654,12 @@ const withSearches = (savedSearches: unknown[]): State => ({
 const viewItem = (menus: MenuItemConstructorOptions[], id: string) =>
   menus.flatMap(submenu).find((item) => item.id === id);
 
+/** Whether Actual Size, Zoom In and Zoom Out are enabled. */
+const zoomItems = (menus: MenuItemConstructorOptions[]) =>
+  ["view.resetZoom", "view.zoomIn", "view.zoomOut"].map(
+    (id) => viewItem(menus, id)?.enabled
+  );
+
 const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
   const set: MenuItemConstructorOptions[][] = [];
   const logs: string[] = [];
@@ -660,6 +667,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
   let reloads = 0;
   let inboxOpen = false;
   let canReopen = false;
+  let zoomable = true;
   const selected: string[] = [];
   const zoomed: string[] = [];
   const navigated: string[] = [];
@@ -711,6 +719,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
       findable: false,
       canFindAgain: false,
       bookmarked: undefined,
+      zoomable,
     }),
     actions,
     locale: () => "en",
@@ -730,6 +739,10 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
     zoomed,
     navigated,
     reopened,
+    setZoomable: (next: boolean) => {
+      zoomable = next;
+      menu.refresh();
+    },
     setCanReopen: (next: boolean) => {
       canReopen = next;
       menu.refresh();
@@ -823,6 +836,19 @@ describe(createApplicationMenu, () => {
 
     expect(app.set).toHaveLength(2);
     expect(viewItem(app.set[1] ?? [], "profile.next")?.enabled).toBeTruthy();
+  });
+
+  it("disables Actual Size, Zoom In and Zoom Out while there is no page to zoom, set again as that changes", () => {
+    const app = setup();
+
+    app.setZoomable(false);
+    app.setZoomable(true);
+
+    expect(app.set.map(zoomItems)).toStrictEqual([
+      [true, true, true],
+      [false, false, false],
+      [true, true, true],
+    ]);
   });
 
   it("sets the menu again when the saved searches it lists change", () => {

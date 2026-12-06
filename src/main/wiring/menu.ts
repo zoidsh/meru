@@ -179,9 +179,10 @@ export const wireMenu = ({
     identify: senders.identify,
     pages: zoomPages,
   });
+  const target = (from?: number) =>
+    zoomTarget(zoomFocus(from), { apps, tabTarget: views.zoomTarget });
   const zoom = createZoom({
-    target: (from) =>
-      zoomTarget(zoomFocus(from), { apps, tabTarget: views.zoomTarget }),
+    target,
     setZoom: profiles.setZoom,
     apply: createApplyZoom({
       views,
@@ -237,6 +238,7 @@ export const wireMenu = ({
                 : views.ownWindowFocuser(ownWindow) !== undefined,
             canFindAgain: find.canGoOn(ownWindow),
             bookmarked: bookmarks.acting(ownWindow),
+            zoomable: target() !== undefined,
           };
     },
     actions: {
@@ -339,6 +341,9 @@ export const wireMenu = ({
   focus.onFocused(menu.refresh);
   onSettingsFocusChange(menu.refresh);
   settingsPages.onChange(menu.refresh);
+  // A window a page opened taking the keys, or loading Gmail, which it
+  // zooms, or another page, which it does not.
+  zoomPages.onChange(menu.refresh);
   // A tab reopened, a list forgotten, or an app sent to the browser, changes
   // what Reopen Closed Tab can bring back; a close refreshes through the
   // profiles' change, which follows its record.

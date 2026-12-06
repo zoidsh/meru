@@ -1,4 +1,4 @@
-import { webContents } from "electron";
+import { app, webContents } from "electron";
 
 /**
  * The `webPreferences` of a page Meru zooms, opening at `zoomFactor`.
@@ -27,6 +27,17 @@ export const zoomPages = {
   url: (webContentsId: number) => live(webContentsId)?.getURL(),
   setZoomFactor: (webContentsId: number, factor: number) => {
     live(webContentsId)?.setZoomFactor(factor);
+  },
+  /**
+   * Told as any of the app's windows gains or loses the keys and as any page
+   * made from now on loads a new document, which may change what zooms.
+   */
+  onChange: (listener: () => void) => {
+    app.on("browser-window-focus", listener);
+    app.on("browser-window-blur", listener);
+    app.on("web-contents-created", (_event, contents) => {
+      contents.on("did-navigate", listener);
+    });
   },
 };
 

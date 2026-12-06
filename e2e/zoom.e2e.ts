@@ -403,6 +403,47 @@ test("Gmail's pop-out opens at the profile's Gmail factor, Zoom In's key in it z
   ]).toStrictEqual([[1], { one: { gmail: 1.5 } }]);
 });
 
+const zoomItemsEnabled = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) =>
+    ["view.resetZoom", "view.zoomIn", "view.zoomOut"].map(
+      (id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled
+    )
+  );
+
+test("with the selected Calendar tab asleep, Actual Size, Zoom In and Zoom Out are disabled and change no factor; woken, they are enabled again", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedTwoProfiles(userDataDir, standIn, { zoom: { calendar: 1.1 } });
+
+  const app = await launchApp();
+
+  await findPage(app, standIn.calendarUrl);
+  await expect
+    .poll(() => zoomItemsEnabled(app))
+    .toStrictEqual([true, true, true]);
+
+  await clickMenuItem(app, "tab.sleep");
+  await expect
+    .poll(() => zoomItemsEnabled(app))
+    .toStrictEqual([false, false, false]);
+
+  await clickMenuItem(app, "view.zoomIn");
+  await clickMenuItem(app, "view.resetZoom");
+  await clickMenuItem(app, "tab.sleep");
+  await expect
+    .poll(() => zoomItemsEnabled(app))
+    .toStrictEqual([true, true, true]);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1]);
+  expect(await storedZoom(userDataDir)).toStrictEqual({
+    one: { calendar: 1.1 },
+    two: undefined,
+  });
+});
+
 /**
  * A notch of the wheel up with Control held over the page whose URL starts
  * with `target`, as the system hands it to the page.
