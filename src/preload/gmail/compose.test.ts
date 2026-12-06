@@ -14,6 +14,9 @@ interface Init {
   metaKey?: boolean;
   altKey?: boolean;
   isComposing?: boolean;
+  repeat?: boolean;
+  /** A click's count, 2 for a double click's second. */
+  detail?: number;
 }
 
 /** What Gmail hears, from the person or from the listener. */
@@ -45,6 +48,8 @@ const gmailPage = () => {
     metaKey: boolean;
     altKey: boolean;
     isComposing: boolean;
+    repeat: boolean;
+    detail: number;
 
     constructor(type: string, init: EventInit & Init = {}) {
       super(type, init);
@@ -55,6 +60,9 @@ const gmailPage = () => {
       this.metaKey = init.metaKey ?? false;
       this.altKey = init.altKey ?? false;
       this.isComposing = init.isComposing ?? false;
+      this.repeat = init.repeat ?? false;
+      // A person's single click counts 1; one a script sends, 0.
+      this.detail = init.detail ?? 0;
     }
   }
 
@@ -111,7 +119,12 @@ const gmailPage = () => {
       gmailListens();
     }
 
-    const event = new Sent(type, { bubbles: true, cancelable: true, ...init });
+    const event = new Sent(type, {
+      bubbles: true,
+      cancelable: true,
+      ...(type === "click" ? { detail: 1 } : {}),
+      ...init,
+    });
 
     people.add(event);
     document.querySelector(`#${id}`)?.dispatchEvent(event);
@@ -304,6 +317,46 @@ describe(composeInWindow, () => {
     ]);
   });
 
+  it("sends one Shift click for a double click on Compose, its second click stopped", () => {
+    const page = gmailPage();
+
+    composeInWindow(true, page.isPerson);
+    page.act("click", "compose", { detail: 1 });
+    page.act("click", "compose", { detail: 2 });
+
+    expect(page.heard).toStrictEqual([SHIFT_CLICK]);
+  });
+
+  it.each(["Enter", " "])(
+    "sends one Shift click for %j held on Compose, its repeats stopped and prevented",
+    (key) => {
+      const page = gmailPage();
+
+      composeInWindow(true, page.isPerson);
+
+      const first = page.act("keydown", "compose", { key });
+      const repeats = [1, 2].map(() =>
+        page.act("keydown", "compose", { key, repeat: true })
+      );
+
+      expect([
+        page.heard,
+        [first, ...repeats].map((event) => event.defaultPrevented),
+      ]).toStrictEqual([[SHIFT_CLICK], [true, true, true]]);
+    }
+  );
+
+  it("sends one Shift+C for a held c, its repeats stopped", () => {
+    const page = gmailPage();
+
+    composeInWindow(true, page.isPerson);
+    page.act("keypress", "list", { key: "c", code: "KeyC" });
+    page.act("keypress", "list", { key: "c", code: "KeyC", repeat: true });
+    page.act("keypress", "list", { key: "c", code: "KeyC", repeat: true });
+
+    expect(page.heard).toStrictEqual([shiftC("list")]);
+  });
+
   it("trusts what the event says by default", () => {
     const page = gmailPage();
 
@@ -313,6 +366,7 @@ describe(composeInWindow, () => {
     const event = new window.Event("click", { bubbles: true });
 
     Object.defineProperty(event, "isTrusted", { value: true });
+    Object.defineProperty(event, "detail", { value: 1 });
     page.document.querySelector("#compose")?.dispatchEvent(event);
 
     expect(

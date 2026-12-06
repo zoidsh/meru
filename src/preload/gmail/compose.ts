@@ -41,7 +41,11 @@ const click = (event: MouseEvent) => {
 
   if (found && trusted(event) && !held(event)) {
     event.stopImmediatePropagation();
-    shiftClick(found);
+
+    // A double click's second click would open a second pop-out.
+    if (event.detail <= 1) {
+      shiftClick(found);
+    }
   }
 };
 
@@ -64,6 +68,12 @@ const key = (event: KeyboardEvent) => {
     !isEditable(target)
   ) {
     event.stopImmediatePropagation();
+
+    // A held key would open a pop-out per repeat.
+    if (event.repeat) {
+      return;
+    }
+
     target?.dispatchEvent(
       new KeyboardEvent("keypress", {
         key: "C",
@@ -86,7 +96,7 @@ const key = (event: KeyboardEvent) => {
     event.stopImmediatePropagation();
     event.preventDefault();
 
-    if (event.type === "keydown") {
+    if (event.type === "keydown" && !event.repeat) {
       shiftClick(found);
     }
   }
