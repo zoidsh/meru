@@ -255,14 +255,25 @@ describe(createDoNotDisturb, () => {
 
   it("waits out an end further off than a timer can wait, without ending early", async () => {
     const farOff = START + 40 * 24 * 60 * MINUTE;
-    const { doNotDisturb } = setup({ ...one, doNotDisturb: { until: farOff } });
+    const { profiles, doNotDisturb } = setup({
+      ...one,
+      doNotDisturb: { until: farOff },
+    });
 
-    await vi.advanceTimersByTimeAsync(30 * 24 * 60 * MINUTE);
+    // The clock is moved rather than every minute's check run, which under
+    // a loaded suite outlasts the test's timeout. A timer asked to wait past
+    // what `setTimeout` holds would fire at once and arm again without end.
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    vi.setSystemTime(START + 30 * 24 * 60 * MINUTE);
+    await vi.advanceTimersByTimeAsync(MINUTE);
 
-    expect(doNotDisturb.current()).toStrictEqual({ until: farOff });
+    expect(profiles.get().doNotDisturb).toStrictEqual({ until: farOff });
 
-    await vi.advanceTimersByTimeAsync(10 * 24 * 60 * MINUTE);
+    vi.setSystemTime(farOff);
+    await vi.advanceTimersByTimeAsync(MINUTE);
 
+    // Forgotten by the timer, not only read as ended.
+    expect(profiles.get().doNotDisturb).toBeUndefined();
     expect(doNotDisturb.current()).toBeUndefined();
     doNotDisturb.dispose();
   });
