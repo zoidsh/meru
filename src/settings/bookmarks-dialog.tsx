@@ -130,7 +130,7 @@ export const BookmarksDialog = ({
       doneRef={done}
     >
       {marks.length > 0 ? (
-        <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
+        <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-72 [&>[data-slot=scroll-area-viewport]]:min-h-0">
           <FieldGroup className="py-px pr-3 pl-px">
             {marks.flatMap((mark, index) => {
               const row = reorder.row(mark.id);

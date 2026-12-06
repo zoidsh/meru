@@ -540,7 +540,7 @@ export const SavedSearchesDialog = ({
       }}
     >
       {searches.length > 0 ? (
-        <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
+        <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-72 [&>[data-slot=scroll-area-viewport]]:min-h-0">
           <FieldGroup className="py-px pr-3 pl-px">
             {/* Flat and keyed, so a row keeps its element, and focus, as one before it goes. */}
             {searches.flatMap((search, index) => {

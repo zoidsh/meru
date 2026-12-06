@@ -585,6 +585,75 @@ test("twelve searches scroll inside the dialog under its title, over Add search,
   await expect.poll(focusedInView).toBeTruthy();
 });
 
+test("at the smallest Settings window, twelve searches with Add search refusing a repeat keep the whole dialog inside the window, the list scrolling", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await seed(userDataDir, standIn, twelve);
+
+  const app = await launchApp();
+  const page = await openHome(app);
+  const url = page.url();
+
+  await app.evaluate(({ BrowserWindow }, settings) => {
+    const window = BrowserWindow.getAllWindows().find(
+      (each) => each.webContents.getURL() === settings
+    );
+    const [width = 0, height = 0] = window?.getMinimumSize() ?? [];
+
+    window?.setContentSize(width, height);
+  }, url);
+  await openDialog(page);
+  await add(page, "label:list-1");
+  await expect(addForm(page).getByRole("alert")).toHaveText(
+    "You've already saved this search."
+  );
+
+  const fits = () =>
+    dialog(page).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+
+      return (
+        box.top >= 0 &&
+        box.left >= 0 &&
+        box.bottom <= window.innerHeight &&
+        box.right <= window.innerWidth
+      );
+    });
+
+  await expect.poll(fits).toBeTruthy();
+  await expect(
+    dialog(page).getByRole("heading", { name: "Saved searches" })
+  ).toBeInViewport({ ratio: 1 });
+  await expect(searchField(page)).toBeInViewport({ ratio: 1 });
+  await expect(addForm(page).getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await expect(button(page, "Done")).toBeInViewport({ ratio: 1 });
+  // The list scrolls within its own box, which ends above the line under it.
+  expect(
+    await handle(page, "label:list-1").evaluate((element) => {
+      const viewport = element.closest("[data-slot=scroll-area-viewport]");
+      const list = viewport?.parentElement;
+      const next = list?.nextElementSibling?.getBoundingClientRect();
+      const own = viewport?.getBoundingClientRect();
+      const box = list?.getBoundingClientRect();
+
+      return {
+        scrolls:
+          viewport !== null &&
+          viewport !== undefined &&
+          viewport.scrollHeight > viewport.clientHeight,
+        inside:
+          own !== undefined &&
+          box !== undefined &&
+          own.bottom <= box.bottom + 0.5,
+        above:
+          box !== undefined && next !== undefined && box.bottom <= next.top,
+      };
+    })
+  ).toStrictEqual({ scrolls: true, inside: true, above: true });
+});
+
 test.describe("shots", () => {
   test.beforeEach(onlyWithShots);
 
@@ -641,5 +710,9 @@ test.describe("shots", () => {
     await expectCount(page, "15 saved searches");
     await handle(page, "is:unread").focus();
     await shoot("settings-saved-searches-dialog-long");
+
+    await add(page, "is:unread");
+    await expect(addForm(page).getByRole("alert")).toBeVisible();
+    await shoot("settings-saved-searches-dialog-long-add-refused");
   });
 });

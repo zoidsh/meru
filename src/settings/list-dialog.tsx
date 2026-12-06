@@ -90,7 +90,7 @@ export const ListDialog = ({
         </DialogTrigger>
         <DialogContent
           showCloseButton={false}
-          className="sm:max-w-lg"
+          className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg"
           initialFocus={initialFocus}
         >
           <DialogHeader>
