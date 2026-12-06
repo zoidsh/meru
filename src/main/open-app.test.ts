@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { APPS } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
 import { bookmarks } from "#core/bookmarks.ts";
-import { silentLog } from "#core/log.fake.ts";
+import type { Capability } from "#core/entitlement.ts";
+import { recordedLog, silentLog } from "#core/log.fake.ts";
+import type { Log } from "#core/log.ts";
 import type { Overlay } from "#core/overlay.ts";
 import type { OpenAppsIn } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
@@ -437,11 +439,15 @@ describe(createOpenApp, () => {
 describe("opening an app's home as asked", () => {
   const calendar = APPS.find(({ id }) => id === "calendar") as App;
 
-  /** Profile `b`, Calendar in front. */
+  /**
+   * Profile `b`, Calendar in front, its Google app buttons Calendar and
+   * Drive, with Gmail and an id this build does not know stored among them;
+   * profile `a`'s, Meet.
+   */
   const onCalendar: State = {
     ...two,
     profiles: [
-      newProfile("a", "Default"),
+      { ...newProfile("a", "Default"), titlebarApps: ["meet"] },
       {
         ...newProfile("b", "Work"),
         tabs: [
@@ -450,6 +456,7 @@ describe("opening an app's home as asked", () => {
           { id: "s1", app: "sheets", url: SHEET, title: "Budget" },
         ],
         selectedTabId: "c1",
+        titlebarApps: ["calendar", "gmail", "chat", "drive"],
       },
     ],
   };
@@ -457,7 +464,11 @@ describe("opening an app's home as asked", () => {
   /** Over the real profiles service, which decides where a tab starts. */
   const run = (
     openAppsIn: OpenAppsIn = "tabs",
-    inBrowser: readonly string[] = []
+    inBrowser: readonly string[] = [],
+    {
+      can = () => true,
+      log = silentLog,
+    }: { can?: (capability: Capability) => boolean; log?: Log } = {}
   ) => {
     let ids = 0;
     const open: Overlay | undefined = undefined;
@@ -471,6 +482,7 @@ describe("opening an app's home as asked", () => {
       clearSession: () => Promise.resolve(),
       now: () => 0,
       log: silentLog,
+      can,
       openAppsIn: () => openAppsIn,
     });
     const openApp = createOpenApp({
@@ -508,7 +520,7 @@ describe("opening an app's home as asked", () => {
       removeBookmark: () => Promise.resolve(),
       pageUrl: (key) => pages[key.tabId],
       pageSize: () => ({ width: 1000, height: 700 }),
-      log: silentLog,
+      log,
     });
 
     /** Each tab of `b`, whether it is in its own window, and the selected one. */
@@ -616,6 +628,92 @@ describe("opening an app's home as asked", () => {
           ["s1", false],
         ],
         "c1",
+      ],
+    ]);
+  });
+
+  it("opens a Google app button's app for the selected profile through the same path, a plain open beside a tab of the same app and selected, a background open unselected, a window request in its own window", async () => {
+    const { openApp, tabs } = run();
+
+    const opened = [
+      await openApp.openListed("calendar", "foreground"),
+      await openApp.openListed("drive", "background"),
+      await openApp.openListed("calendar", "window"),
+    ];
+
+    expect([opened, tabs()]).toStrictEqual([
+      [true, true, true],
+      [
+        [
+          ["gmail", false],
+          ["c1", false],
+          ["s1", false],
+          ["new-1", false],
+          ["new-2", false],
+          ["new-3", true],
+        ],
+        "new-1",
+      ],
+    ]);
+  });
+
+  it("opens a Google app button's background request under New window in a window of its own, and sends an app the profile sends out to the browser, left behind", async () => {
+    const windows = run("windows");
+    const out = run("tabs", ["drive"]);
+
+    await windows.openApp.openListed("calendar", "background");
+    await out.openApp.openListed("drive", "background");
+
+    expect([windows.tabs(), out.browser, out.tabs()[1]]).toStrictEqual([
+      [
+        [
+          ["gmail", false],
+          ["c1", false],
+          ["s1", false],
+          ["new-1", true],
+        ],
+        "c1",
+      ],
+      [[APPS.find(({ id }) => id === "drive")?.home, { activate: false }]],
+      "c1",
+    ]);
+  });
+
+  it("refuses, logging the scrubbed id, an app that is not among the selected profile's Google app buttons now, and any on the free version", async () => {
+    const recorded = recordedLog();
+    const pro = run("tabs", [], { log: recorded.log });
+    const free = run("tabs", [], {
+      can: (capability) => capability !== "workspaceApps",
+      log: recorded.log,
+    });
+
+    const opened = [
+      await pro.openApp.openListed("gmail", "foreground"),
+      await pro.openApp.openListed("chat", "foreground"),
+      await pro.openApp.openListed("meet", "foreground"),
+      await pro.openApp.openListed("docs", "background"),
+      await free.openApp.openListed("calendar", "foreground"),
+    ];
+
+    expect([
+      opened,
+      pro.tabs()[0],
+      free.tabs()[0],
+      recorded.lines,
+    ]).toStrictEqual([
+      [false, false, false, false, false],
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["s1", false],
+      ],
+      [["gmail", false]],
+      [
+        "titlebar-app-refused app=gmail",
+        "titlebar-app-refused app=chat",
+        "titlebar-app-refused app=meet",
+        "titlebar-app-refused app=docs",
+        "titlebar-app-refused app=calendar",
       ],
     ]);
   });

@@ -9,6 +9,8 @@ import { splitFits, splitTarget } from "#core/split.ts";
 import { knownTabs, selectedProfile } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
 import type { OpenHow, TabKey } from "#core/tabs.ts";
+import { titlebarApps } from "#core/titlebar-apps.ts";
+import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import type { Size } from "#core/window-bounds.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
@@ -235,6 +237,30 @@ export const createOpenApp = ({
 
       overlays.close();
       await openHome(open.profileId, app, "foreground");
+    },
+    /**
+     * Opens the app's home for the selected profile as `how` asks, only an
+     * app among that profile's Google app buttons now, so a shell cannot
+     * name another; with none shown on the free version, none. Whether it
+     * opened.
+     */
+    openListed: async (appId: string, how: OpenHow) => {
+      const { selectedProfileId } = state();
+      const app = titlebarApps(state(), selectedProfileId).includes(
+        appId as TitlebarAppId
+      )
+        ? findApp(apps, appId)
+        : undefined;
+
+      if (!app) {
+        log("titlebar-app-refused", { app: scrub.token(appId) });
+
+        return false;
+      }
+
+      await openHome(selectedProfileId, app, how);
+
+      return true;
     },
     /** Opens a bookmark the open launcher lists, and closes it. */
     chooseBookmark: async (id: string) => {
