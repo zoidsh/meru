@@ -255,11 +255,12 @@ export const createTabMenu = ({
       return;
     }
 
-    const placing = placeTab(item, key) ?? tick(item, key, tab);
+    // A placing or a checkbox, started without awaiting, as `placeTab` says.
+    const started = placeTab(item, key) ?? tick(item, key, tab);
     const url = pageUrl(key) ?? tab.url;
 
-    if (placing) {
-      await placing;
+    if (started) {
+      await started;
 
       return;
     }
