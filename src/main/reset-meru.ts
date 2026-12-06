@@ -33,8 +33,8 @@ const WIPED = [
   SENDER_ICONS_FOLDER,
   path.dirname(LOG_FILE),
   // The default session's, which the shell, Settings and the overlay's
-  // documents load in: whatever a page of ours can write there, and the
-  // zoom of each of Meru's own pages, which Chromium keeps in `Preferences`.
+  // documents load in: whatever a page of ours can write there, and any
+  // zoom per host an earlier build left in `Preferences`.
   "Preferences",
   "Local Storage",
   "Session Storage",
