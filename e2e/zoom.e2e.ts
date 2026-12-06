@@ -402,3 +402,69 @@ test("Gmail's pop-out opens at the profile's Gmail factor, Zoom In's key in it z
     await storedZoom(userDataDir),
   ]).toStrictEqual([[1], { one: { gmail: 1.5 } }]);
 });
+
+/**
+ * A notch of the wheel up with Control held over the page whose URL starts
+ * with `target`, as the system hands it to the page.
+ */
+const wheelWithControl = (app: ElectronApplication, target: string) =>
+  app.evaluate(({ webContents }, prefix) => {
+    webContents
+      .getAllWebContents()
+      .find((candidate) => candidate.getURL().startsWith(prefix))
+      ?.sendInputEvent({
+        type: "mouseWheel",
+        x: 100,
+        y: 100,
+        deltaX: 0,
+        deltaY: 120,
+        wheelTicksY: 1,
+        modifiers: ["control"],
+      });
+  }, target);
+
+test("Control with the wheel over Gmail's tab or its pop-out zooms Gmail on Windows and Linux and nothing on macOS, and a pinch zooms the picture from 100% to 300% and leaves the factor", async ({
+  app,
+  standIn,
+}) => {
+  const gmail = await findPage(app, standIn.url);
+  const popoutUrl = `${standIn.url}${POPOUT_PATH.slice(1)}`;
+
+  await gmail.getByRole("button", { name: "Pop out compose" }).click();
+  await findPage(app, popoutUrl);
+
+  await wheelWithControl(app, standIn.url);
+  await wheelWithControl(app, popoutUrl);
+  // Zoom In after the wheel: one step from 100% on macOS, a third elsewhere.
+  await clickMenuItem(app, "view.zoomIn");
+  const expected = process.platform === "darwin" ? 1.1 : 1.5;
+
+  try {
+    await expect
+      .poll(() => zoomsOf(app, standIn.url))
+      .toStrictEqual([expected, expected]);
+  } finally {
+    // For the architect, who reads on CI whether the wheel reaches
+    // Chromium's zoom there (spec b3, Fact 1).
+    console.log(
+      `zoom e2e on ${process.platform}: Control with the wheel over Gmail's tab and its pop-out, then Zoom In, left them at ${JSON.stringify(await zoomsOf(app, standIn.url))}, expected ${expected}`
+    );
+  }
+
+  const cdp = await gmail.context().newCDPSession(gmail);
+  const scale = () => gmail.evaluate(() => window.visualViewport?.scale ?? 0);
+
+  await cdp.send("Input.synthesizePinchGesture", {
+    x: 100,
+    y: 100,
+    scaleFactor: 5,
+  });
+  await expect.poll(scale).toBeCloseTo(3, 1);
+  await cdp.send("Input.synthesizePinchGesture", {
+    x: 100,
+    y: 100,
+    scaleFactor: 0.1,
+  });
+  await expect.poll(scale).toBeCloseTo(1, 1);
+  expect(await zoomsOf(app, standIn.url)).toStrictEqual([expected, expected]);
+});

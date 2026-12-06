@@ -102,6 +102,12 @@ export interface ContentViewOptions {
    */
   onKey: (input: KeyInput, webContentsId: number) => boolean;
   /**
+   * Told of each notch of Ctrl with the wheel over the view's page or a
+   * window it opens, on Windows and Linux, with the id of the web contents
+   * under it; the page's own zoom does not change.
+   */
+  onWheelZoom: (change: "in" | "out", webContentsId: number) => void;
+  /**
    * Told when the page gains keyboard focus, for any reason: a page can take
    * it as it first loads.
    */
@@ -250,6 +256,28 @@ const hearKeys = (
   });
 };
 
+/**
+ * Ctrl with the wheel, which Chromium reports as a zoom only on Windows and
+ * Linux, and a pinch, which zooms the page's picture between 100% and 300%
+ * and leaves its zoom alone, its limits set again for each document.
+ */
+const zoomGestures = (
+  webContents: WebContents,
+  onWheelZoom: ContentViewOptions["onWheelZoom"]
+) => {
+  if (process.platform !== "darwin") {
+    webContents.on("zoom-changed", (_event, direction) => {
+      onWheelZoom(direction, webContents.id);
+    });
+  }
+
+  webContents.on("dom-ready", () => {
+    webContents.setVisualZoomLevelLimits(1, 3).catch(() => {
+      // The page went before its limits were set.
+    });
+  });
+};
+
 /** Sets the window's page to its factor at each new document it loads. */
 const followZoom = (
   webContents: WebContents,
@@ -271,6 +299,7 @@ const routeWindowOpens = (
     | "childPreload"
     | "childZoomFactor"
     | "onKey"
+    | "onWheelZoom"
   >,
   children: Set<BrowserWindow>
 ) => {
@@ -282,6 +311,7 @@ const routeWindowOpens = (
     childPreload,
     childZoomFactor,
     onKey,
+    onWheelZoom,
   } = options;
 
   webContents.setWindowOpenHandler(({ url, disposition, features }) => {
@@ -318,6 +348,7 @@ const routeWindowOpens = (
     // The application menu's keys reach main from it only on macOS, so
     // every platform hears them here, and handled ones go no further.
     hearKeys(child.webContents, onKey);
+    zoomGestures(child.webContents, onWheelZoom);
     // Windows and Linux would give it the app's menu, whose commands act on
     // the main window.
     child.removeMenu();
@@ -337,6 +368,7 @@ export type SessionWindowOptions = Pick<
   | "childPreload"
   | "childZoomFactor"
   | "onKey"
+  | "onWheelZoom"
   | "onWindowOpen"
   | "onChildNavigation"
   | "background"
@@ -390,6 +422,7 @@ export const openSessionWindow = (
   guardNavigation(window, options.onChildNavigation);
   followZoom(window.webContents, childZoomFactor);
   hearKeys(window.webContents, options.onKey);
+  zoomGestures(window.webContents, options.onWheelZoom);
   window.removeMenu();
 
   if (background) {
@@ -558,6 +591,7 @@ export const addContentView = (
 
   trackDestroyed(webContents, "content-view", onWebContents);
   hearKeys(webContents, options.onKey);
+  zoomGestures(webContents, options.onWheelZoom);
   webContents.on("focus", options.onFocus);
   webContents.on("input-event", (_event, input) => {
     if (input.type === "mouseDown" || input.type === "gestureTapDown") {

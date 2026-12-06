@@ -77,6 +77,7 @@ export const registerAsMailApp = async (
 export const wireComposeWindows = ({
   background,
   handleKey,
+  onWheelZoom,
   profiles,
   views,
   senders,
@@ -88,6 +89,8 @@ export const wireComposeWindows = ({
   background: boolean;
   /** Runs the shortcut a key in the window is, as in a tab's page. */
   handleKey: (input: KeyInput, from: number) => boolean;
+  /** Zooms what the window shows, for Ctrl with the wheel. */
+  onWheelZoom: (change: "in" | "out", from: number) => void;
   profiles: Pick<Profiles, "get" | "onChange">;
   views: Pick<
     ReturnType<typeof createTabViews>,
@@ -110,6 +113,7 @@ export const wireComposeWindows = ({
     ...(preload !== undefined && { preload }),
     background,
     handleKey,
+    onWheelZoom,
     log,
   });
 

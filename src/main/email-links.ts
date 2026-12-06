@@ -218,6 +218,7 @@ export const createComposeWindows = ({
   preload,
   background,
   handleKey,
+  onWheelZoom,
   log,
 }: {
   openWindow: (options: SessionWindowOptions) => SessionWindow;
@@ -241,6 +242,8 @@ export const createComposeWindows = ({
   background: boolean;
   /** Runs the shortcut a key in the window, or one it opens, is. */
   handleKey: SessionWindowOptions["onKey"];
+  /** Zooms what the window, or one it opens, shows, for Ctrl with the wheel. */
+  onWheelZoom: SessionWindowOptions["onWheelZoom"];
   log: Log;
 }) => {
   const open = new Map<SessionWindow, string>();
@@ -282,6 +285,7 @@ export const createComposeWindows = ({
         background,
         childZoomFactor: (url) => windowZoom(profileId, url),
         onKey: handleKey,
+        onWheelZoom,
         onWindowOpen: (url, asked) =>
           windowOpening.onWindowOpen(key, url, asked),
         onChildNavigation: (url) => windowOpening.onChildNavigation(key, url),

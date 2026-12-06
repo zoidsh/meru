@@ -332,6 +332,7 @@ const setup = async ({
       return Promise.resolve();
     },
     handleKey: () => false,
+    onWheelZoom: noop,
     preloadFor: (app) =>
       app === "gmail" ? "/app/preload-gmail.cjs" : undefined,
     prepareSession: (partition) => {

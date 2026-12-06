@@ -346,5 +346,5 @@ export const wireMenu = ({
   settings.onChange("openAppsInMeru", menu.refresh);
   settings.onChange("appsInDefaultBrowser", menu.refresh);
 
-  return { menu, savedSearches, moveToOwnWindow, moveToMainWindow };
+  return { menu, savedSearches, moveToOwnWindow, moveToMainWindow, zoom };
 };

@@ -373,6 +373,7 @@ const composing = (initial: State) => {
   const registered: [number, unknown][] = [];
   const routed: [TabKey, string, WindowOpenAsk?][] = [];
   const keys: string[] = [];
+  const wheels: string[] = [];
   const windows = createComposeWindows({
     openWindow: (options): SessionWindow => {
       const window = { ...options, closed: false };
@@ -419,6 +420,9 @@ const composing = (initial: State) => {
 
       return input.key === "=";
     },
+    onWheelZoom: (change, from) => {
+      wheels.push(`${change} ${from}`);
+    },
     log: silentLog,
   });
 
@@ -429,6 +433,7 @@ const composing = (initial: State) => {
     registered,
     routed,
     keys,
+    wheels,
     setState: (next: State) => {
       state = next;
       windows.follow(next);
@@ -470,16 +475,18 @@ describe(createComposeWindows, () => {
     expect(registered).toStrictEqual([[7, { role: "child-window", ...gmail }]]);
   });
 
-  it("hands each key the window or one it opens hears to the menu's keys, with the web contents that heard it", () => {
-    const { windows, opened, keys } = composing(THREE);
+  it("hands each key the window or one it opens hears to the menu's keys, and each zoom of the wheel over one to zoom, with the web contents that heard it", () => {
+    const { windows, opened, keys, wheels } = composing(THREE);
 
     windows.open("c", LINK);
+    opened[0]?.onWheelZoom("in", 7);
 
     expect([
       opened[0]?.onKey(commandKey("="), 7),
       opened[0]?.onKey(commandKey("a"), 8),
       keys,
-    ]).toStrictEqual([true, false, ["= 7", "a 8"]]);
+      wheels,
+    ]).toStrictEqual([true, false, ["= 7", "a 8"], ["in 7"]]);
   });
 
   it("opens the window and each it opens at the factor of the profile the link resolved to for where each is", () => {

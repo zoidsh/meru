@@ -122,6 +122,11 @@ export interface TabViewsDeps {
    */
   handleKey: (input: KeyInput, from: number) => boolean;
   /**
+   * Zooms what the web contents `from` shows, a page or a window it opened,
+   * for a notch of Ctrl with the wheel over it.
+   */
+  onWheelZoom: (change: "in" | "out", from: number) => void;
+  /**
    * The preload an app's view gets, if any, and a window its page opens on
    * that app too, such as Gmail's pop-out.
    */
@@ -237,6 +242,7 @@ export const createTabViews = ({
   newId,
   addProfile,
   handleKey,
+  onWheelZoom,
   preloadFor,
   prepareSession,
   updatePages,
@@ -871,6 +877,7 @@ export const createTabViews = ({
         onEvent(key, tabKeyed, event);
       },
       onKey: handleKey,
+      onWheelZoom,
       // A press, below, selects the pane; focus alone does not.
       onFocus: () => {
         if (inWindows.has(key)) {

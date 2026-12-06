@@ -643,6 +643,10 @@ const start = async () => {
     // them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the views' commands
     handleKey: (input, from) => menu.handleKey(input, from),
+    // oxlint-disable-next-line no-use-before-define -- no wheel reaches a view before the menu exists
+    onWheelZoom: (change, from) => {
+      void zoom(change, from);
+    },
     preloadFor: (app) => preloads.get(app),
     prepareSession,
     updatePages: profiles.updatePages,
@@ -863,6 +867,10 @@ const start = async () => {
     // between them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the window's keys
     handleKey: (input, from) => menu.handleKey(input, from),
+    // oxlint-disable-next-line no-use-before-define -- as its keys
+    onWheelZoom: (change, from) => {
+      void zoom(change, from);
+    },
     profiles,
     views,
     senders,
@@ -932,56 +940,57 @@ const start = async () => {
     contactSupport: () => contactSupport(licenseMailto()),
   });
 
-  const { menu, savedSearches, moveToOwnWindow, moveToMainWindow } = wireMenu({
-    log,
-    platform,
-    language,
-    background,
-    lifecycle,
-    shell,
-    apps,
-    senders,
-    profiles,
-    views,
-    overlays,
-    focus,
-    find,
-    sidebar,
-    inbox,
-    downloads,
-    doNotDisturb,
-    openApp,
-    bookmarks,
-    navigateGmail,
-    gmailReady,
-    showOwnWindow,
-    openSettings,
-    settingsFocused,
-    onSettingsFocusChange,
-    settingsPages,
-    entitlement,
-    canUpdate: () => updates.read().status !== "unsupported",
-    checkForUpdates: () => {
-      openSettings();
-      settingsPages.open({ section: "about", profileId: null });
-      updates.check();
-    },
-    openInBrowser: async (url) => {
-      try {
-        await systemBrowser.open(url);
-      } catch (error) {
-        log("help-link-failed", { code: scrub.code(error) });
-      }
-    },
-    writeToSupport: (topic) => {
-      void contactSupport(
-        supportTopicMailto(topic, { appName: lifecycle.name, ...about() })
-      );
-    },
-    keymap,
-    closedTabs,
-    settings,
-  });
+  const { menu, savedSearches, moveToOwnWindow, moveToMainWindow, zoom } =
+    wireMenu({
+      log,
+      platform,
+      language,
+      background,
+      lifecycle,
+      shell,
+      apps,
+      senders,
+      profiles,
+      views,
+      overlays,
+      focus,
+      find,
+      sidebar,
+      inbox,
+      downloads,
+      doNotDisturb,
+      openApp,
+      bookmarks,
+      navigateGmail,
+      gmailReady,
+      showOwnWindow,
+      openSettings,
+      settingsFocused,
+      onSettingsFocusChange,
+      settingsPages,
+      entitlement,
+      canUpdate: () => updates.read().status !== "unsupported",
+      checkForUpdates: () => {
+        openSettings();
+        settingsPages.open({ section: "about", profileId: null });
+        updates.check();
+      },
+      openInBrowser: async (url) => {
+        try {
+          await systemBrowser.open(url);
+        } catch (error) {
+          log("help-link-failed", { code: scrub.code(error) });
+        }
+      },
+      writeToSupport: (topic) => {
+        void contactSupport(
+          supportTopicMailto(topic, { appName: lifecycle.name, ...about() })
+        );
+      },
+      keymap,
+      closedTabs,
+      settings,
+    });
 
   const updateCard = wireUpdateCard({
     updates,
