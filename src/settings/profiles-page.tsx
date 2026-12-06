@@ -8,8 +8,7 @@ import {
   MoonIcon,
   PlusIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import type { DragEvent, KeyboardEvent } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import type { SettingsState } from "#contract/settings.ts";
 import { Badge } from "#ui/badge.tsx";
@@ -26,6 +25,7 @@ import {
 } from "#ui/item.tsx";
 
 import { ProBadge } from "./pro-badge.tsx";
+import { useReorder } from "./reorder.ts";
 import { ProfileDot } from "./scope-tabs.tsx";
 import { AccountSummary, accountShown } from "./signed-in.tsx";
 import { settingsCalls, useSettingsState } from "./sync.ts";
@@ -36,11 +36,6 @@ type ListedProfile = SettingsState["profiles"][number];
 export interface RemovedProfile {
   profileId: string;
   index: number;
-}
-
-interface Drop {
-  profileId: string;
-  before: boolean;
 }
 
 /**
@@ -66,15 +61,7 @@ export const ProfilesPage = ({
   const calls = settingsCalls();
   const helpId = useId();
   const rowIds = useId();
-  const [announcement, setAnnouncement] = useState("");
-  const [dragged, setDragged] = useState<string>();
-  const [draggable, setDraggable] = useState<string>();
-  const [drop, setDrop] = useState<Drop>();
-  const grips = useRef(new Map<string, HTMLButtonElement>());
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  // A row moved while its handle has focus is put back in the DOM, which
-  // drops the focus.
-  const refocus = useRef<{ profileId: string; toIndex: number }>(undefined);
   const many = profiles.length > 1;
   const locked = useSettingsState("lockedProfiles") ?? [];
   const oneProfile =
@@ -86,15 +73,6 @@ export const ProfilesPage = ({
     comment:
       "Sentence in the popover the Meru Pro badge opens beside a profile the free version does not use, or beside Add profile, in Settings' Profiles section",
   });
-
-  useEffect(() => {
-    const moved = refocus.current;
-
-    if (moved && profiles[moved.toIndex]?.id === moved.profileId) {
-      grips.current.get(moved.profileId)?.focus();
-      refocus.current = undefined;
-    }
-  }, [profiles]);
 
   // A confirmed removal shows this list with the focused button gone.
   useEffect(() => {
@@ -113,86 +91,21 @@ export const ProfilesPage = ({
     onRemovalSeen();
   }, [removed, profiles, onRemovalSeen]);
 
-  const move = (profile: ListedProfile, toIndex: number) => {
-    if (
-      toIndex < 0 ||
-      toIndex >= profiles.length ||
-      profiles[toIndex]?.id === profile.id
-    ) {
-      return;
-    }
+  const reorder = useReorder({
+    ids: profiles.map((profile) => profile.id),
+    move: (profileId, toIndex) => calls.moveProfile({ profileId, toIndex }),
+    announcement: (profileId, toIndex) => {
+      const name = profiles.find((profile) => profile.id === profileId)?.name;
+      const place = toIndex + 1;
+      const count = profiles.length;
 
-    const { name } = profile;
-    const place = toIndex + 1;
-    const count = profiles.length;
-
-    const moved = t({
-      message: `${name} is now ${place} of ${count} in the title bar.`,
-      comment:
-        "Read by screen readers after a profile is moved in Settings' list of profiles; {place} is its new place from 1 and {count} how many profiles there are",
-    });
-
-    refocus.current =
-      document.activeElement === grips.current.get(profile.id)
-        ? { profileId: profile.id, toIndex }
-        : undefined;
-    calls
-      .moveProfile({ profileId: profile.id, toIndex })
-      .then(() => setAnnouncement(moved))
-      .catch(noop);
-  };
-
-  const onGripKey = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    profile: ListedProfile,
-    index: number
-  ) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-      return;
-    }
-
-    event.preventDefault();
-    move(profile, index + (event.key === "ArrowUp" ? -1 : 1));
-  };
-
-  const endDrag = () => {
-    setDragged(undefined);
-    setDraggable(undefined);
-    setDrop(undefined);
-  };
-
-  const onDragOver = (event: DragEvent<HTMLDivElement>, profileId: string) => {
-    if (dragged === undefined) {
-      return;
-    }
-
-    event.preventDefault();
-
-    const box = event.currentTarget.getBoundingClientRect();
-    const before = event.clientY < box.top + box.height / 2;
-
-    if (drop?.profileId !== profileId || drop.before !== before) {
-      setDrop({ profileId, before });
-    }
-  };
-
-  const onDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-
-    const from = profiles.findIndex((profile) => profile.id === dragged);
-    const target = profiles.findIndex(
-      (profile) => profile.id === drop?.profileId
-    );
-    const profile = profiles[from];
-
-    if (profile && target !== -1 && drop) {
-      const to = target + (drop.before ? 0 : 1);
-
-      move(profile, from < to ? to - 1 : to);
-    }
-
-    endDrag();
-  };
+      return t({
+        message: `${name} is now ${place} of ${count} in the title bar.`,
+        comment:
+          "Read by screen readers after a profile is moved in Settings' list of profiles; {place} is its new place from 1 and {count} how many profiles there are",
+      });
+    },
+  });
 
   return (
     <>
@@ -205,13 +118,14 @@ export const ProfilesPage = ({
                 "Accessible name of the list of profiles in Settings' Profiles section",
             })}
           >
-            {profiles.map((profile, index) => {
+            {profiles.map((profile) => {
               const { name } = profile;
               const titleId = `${rowIds}-${profile.id}-title`;
               const aboutId = `${rowIds}-${profile.id}-about`;
               const badgeId = `${rowIds}-${profile.id}-badge`;
               const shown = accountShown(profile);
               const badged = !profile.enabled || profile.asleep;
+              const row = reorder.row(profile.id);
 
               return (
                 // The row is where a dragged handle drops, and the handle
@@ -222,35 +136,15 @@ export const ProfilesPage = ({
                   key={profile.id}
                   // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                   role="listitem"
-                  draggable={draggable === profile.id}
-                  onDragStart={(event) => {
-                    setDragged(profile.id);
-                    event.dataTransfer.effectAllowed = "move";
-                    event.dataTransfer.setData("text/plain", profile.id);
-                  }}
-                  onDragOver={(event) => {
-                    onDragOver(event, profile.id);
-                  }}
-                  onDrop={onDrop}
-                  onDragEnd={endDrag}
+                  {...row}
                   className={cn(
                     "flex items-center gap-1 rounded-lg",
-                    dragged === profile.id && "opacity-50",
-                    drop?.profileId === profile.id &&
-                      (drop.before
-                        ? "shadow-[0_-2px_0_var(--foreground)]"
-                        : "shadow-[0_2px_0_var(--foreground)]")
+                    row.className
                   )}
                 >
                   {many && (
                     <Button
-                      ref={(element) => {
-                        if (element) {
-                          grips.current.set(profile.id, element);
-                        } else {
-                          grips.current.delete(profile.id);
-                        }
-                      }}
+                      {...reorder.handle(profile.id)}
                       variant="ghost"
                       size="icon-sm"
                       aria-label={t({
@@ -259,17 +153,6 @@ export const ProfilesPage = ({
                           "Accessible name of the handle before a profile in Settings' list, which moves it by dragging or the up and down arrows; {name} is the profile's name",
                       })}
                       aria-describedby={helpId}
-                      onPointerDown={() => {
-                        setDraggable(profile.id);
-                      }}
-                      // A press that never becomes a drag would otherwise
-                      // leave the whole row draggable.
-                      onPointerUp={() => {
-                        setDraggable(undefined);
-                      }}
-                      onKeyDown={(event) => {
-                        onGripKey(event, profile, index);
-                      }}
                       className="cursor-grab text-muted-foreground"
                     >
                       <GripVerticalIcon />
@@ -417,7 +300,7 @@ export const ProfilesPage = ({
           })}
         </p>
       )}
-      <output className="sr-only">{announcement}</output>
+      <output className="sr-only">{reorder.announcement}</output>
     </>
   );
 };

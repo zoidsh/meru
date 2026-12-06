@@ -2,8 +2,8 @@ import { useLingui } from "@lingui/react/macro";
 import { cn } from "cn";
 import { noop } from "es-toolkit";
 import { GripVerticalIcon, PlusIcon, XIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import type { DragEvent, KeyboardEvent, RefObject } from "react";
+import { useId, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { SettingsState } from "#contract/settings.ts";
 import { APPS } from "#core/apps.ts";
@@ -23,15 +23,11 @@ import {
 
 import { useGoogleAppButtonsTitle } from "./google-app-buttons-title.ts";
 import { ProBadge, useNeedsPro } from "./pro-badge.tsx";
+import { useReorder } from "./reorder.ts";
 import { SettingGroup } from "./setting-group.tsx";
 import { settingsCalls } from "./sync.ts";
 
 type ListedProfile = SettingsState["profiles"][number];
-
-interface Drop {
-  appId: TitlebarAppId;
-  before: boolean;
-}
 
 /** Where focus goes once the render it waits for is done. */
 type FocusTarget = { removeOf: TitlebarAppId } | { addOf: TitlebarAppId };
@@ -51,29 +47,12 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
   const pro = useNeedsPro().capability("workspaceApps");
   const helpId = useId();
   const headingId = useId();
-  const [announcement, setAnnouncement] = useState("");
-  const [dragged, setDragged] = useState<TitlebarAppId>();
-  const [draggable, setDraggable] = useState<TitlebarAppId>();
-  const [drop, setDrop] = useState<Drop>();
   const focusNext = useRef<FocusTarget>(undefined);
-  const grips = useRef(new Map<TitlebarAppId, HTMLButtonElement>());
   const removes = useRef(new Map<TitlebarAppId, HTMLButtonElement>());
   const adds = useRef(new Map<TitlebarAppId, HTMLButtonElement>());
-  // A row moved while its handle has focus is put back in the DOM, which
-  // drops the focus.
-  const refocus = useRef<{ appId: TitlebarAppId; toIndex: number }>(undefined);
   const offered = TITLEBAR_APP_IDS.filter((appId) => !apps.includes(appId));
   const many = apps.length > 1;
   const calls = settingsCalls();
-
-  useEffect(() => {
-    const moved = refocus.current;
-
-    if (moved && apps[moved.toIndex] === moved.appId) {
-      grips.current.get(moved.appId)?.focus();
-      refocus.current = undefined;
-    }
-  }, [apps]);
 
   const elementOf = (target: FocusTarget) =>
     "removeOf" in target
@@ -132,81 +111,22 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
     calls.removeTitlebarApp({ profileId: profile.id, appId }).catch(noop);
   };
 
-  const move = (appId: TitlebarAppId, toIndex: number) => {
-    if (toIndex < 0 || toIndex >= apps.length || apps[toIndex] === appId) {
-      return;
-    }
+  const reorder = useReorder({
+    ids: apps,
+    move: (appId, toIndex) =>
+      calls.moveTitlebarApp({ profileId: profile.id, appId, toIndex }),
+    announcement: (appId, toIndex) => {
+      const app = nameOf(appId);
+      const place = toIndex + 1;
+      const count = apps.length;
 
-    const app = nameOf(appId);
-    const place = toIndex + 1;
-    const count = apps.length;
-    const moved = t({
-      message: `${app} is now ${place} of ${count}.`,
-      comment:
-        "Read by screen readers after a Google app is moved in the Google app buttons card; {place} is its new place from 1 and {count} how many apps the list has",
-    });
-
-    refocus.current =
-      document.activeElement === grips.current.get(appId)
-        ? { appId, toIndex }
-        : undefined;
-    calls
-      .moveTitlebarApp({ profileId: profile.id, appId, toIndex })
-      .then(() => setAnnouncement(moved))
-      .catch(noop);
-  };
-
-  const onGripKey = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    appId: TitlebarAppId,
-    index: number
-  ) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-      return;
-    }
-
-    event.preventDefault();
-    move(appId, index + (event.key === "ArrowUp" ? -1 : 1));
-  };
-
-  const endDrag = () => {
-    setDragged(undefined);
-    setDraggable(undefined);
-    setDrop(undefined);
-  };
-
-  const onDragOver = (
-    event: DragEvent<HTMLDivElement>,
-    appId: TitlebarAppId
-  ) => {
-    if (dragged === undefined) {
-      return;
-    }
-
-    event.preventDefault();
-
-    const box = event.currentTarget.getBoundingClientRect();
-    const before = event.clientY < box.top + box.height / 2;
-
-    if (drop?.appId !== appId || drop.before !== before) {
-      setDrop({ appId, before });
-    }
-  };
-
-  const onDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-
-    const from = dragged === undefined ? -1 : apps.indexOf(dragged);
-    const target = drop ? apps.indexOf(drop.appId) : -1;
-
-    if (dragged !== undefined && from !== -1 && target !== -1 && drop) {
-      const to = target + (drop.before ? 0 : 1);
-
-      move(dragged, from < to ? to - 1 : to);
-    }
-
-    endDrag();
-  };
+      return t({
+        message: `${app} is now ${place} of ${count}.`,
+        comment:
+          "Read by screen readers after a Google app is moved in the Google app buttons card; {place} is its new place from 1 and {count} how many apps the list has",
+      });
+    },
+  });
 
   return (
     <SettingGroup
@@ -228,6 +148,7 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
                   comment:
                     "Tooltip and accessible name of the button that takes a Google app out of the profile's Google app buttons in Settings; {app} is the app's name",
                 });
+                const row = reorder.row(appId);
 
                 return (
                   // The row is where a dragged handle drops, and the handle
@@ -238,35 +159,15 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
                     key={appId}
                     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                     role="listitem"
-                    draggable={draggable === appId}
-                    onDragStart={(event) => {
-                      setDragged(appId);
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", appId);
-                    }}
-                    onDragOver={(event) => {
-                      onDragOver(event, appId);
-                    }}
-                    onDrop={onDrop}
-                    onDragEnd={endDrag}
+                    {...row}
                     className={cn(
                       "flex items-center gap-1 rounded-lg",
-                      dragged === appId && "opacity-50",
-                      drop?.appId === appId &&
-                        (drop.before
-                          ? "shadow-[0_-2px_0_var(--foreground)]"
-                          : "shadow-[0_2px_0_var(--foreground)]")
+                      row.className
                     )}
                   >
                     {many && (
                       <Button
-                        ref={(element) => {
-                          if (element) {
-                            grips.current.set(appId, element);
-                          } else {
-                            grips.current.delete(appId);
-                          }
-                        }}
+                        {...reorder.handle(appId)}
                         variant="ghost"
                         size="icon-sm"
                         aria-label={t({
@@ -275,17 +176,6 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
                             "Accessible name of the handle before a Google app in the Google app buttons card in Settings, which moves it by dragging or the up and down arrows; {app} is the app's name",
                         })}
                         aria-describedby={helpId}
-                        onPointerDown={() => {
-                          setDraggable(appId);
-                        }}
-                        // A press that never becomes a drag would otherwise
-                        // leave the whole row draggable.
-                        onPointerUp={() => {
-                          setDraggable(undefined);
-                        }}
-                        onKeyDown={(event) => {
-                          onGripKey(event, appId, index);
-                        }}
                         className="cursor-grab text-muted-foreground"
                       >
                         <GripVerticalIcon />
@@ -396,7 +286,7 @@ export const TitlebarAppsCard = ({ profile }: { profile: ListedProfile }) => {
           </div>
         )}
       </div>
-      <output className="sr-only">{announcement}</output>
+      <output className="sr-only">{reorder.announcement}</output>
     </SettingGroup>
   );
 };
