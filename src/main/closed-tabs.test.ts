@@ -282,6 +282,27 @@ describe("recording a closed tab", () => {
     ]);
   });
 
+  it("tells of a close through the profiles' change alone, which finds the entry recorded, and of a reopen itself", async () => {
+    const { profiles, closedTabs } = setup();
+    const heard: string[] = [];
+
+    profiles.onChange(() => {
+      heard.push(`profiles ${closedTabs.canReopen("a")}`);
+    });
+    closedTabs.onChange(() => {
+      heard.push("closed tabs");
+    });
+
+    await profiles.closeTab(key("d"));
+
+    expect(heard).toStrictEqual(["profiles true"]);
+
+    heard.length = 0;
+    await closedTabs.reopen("a");
+
+    expect(heard).toContain("closed tabs");
+  });
+
   it("records nothing as a tab sleeps, a profile sleeps or is turned off, or a tab moves between windows, and keeps the list through them", async () => {
     const { profiles, closedTabs } = setup();
 

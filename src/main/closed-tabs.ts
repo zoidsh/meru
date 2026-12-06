@@ -126,7 +126,6 @@ export const createClosedTabs = ({
         removed.map((each) => closedTab(each, urlOf(profileId, each)))
       )
     );
-    notify();
   });
   profiles.onRemoved((profileId) => {
     if (lists.delete(profileId)) {
@@ -181,7 +180,11 @@ export const createClosedTabs = ({
         notify();
       }
     },
-    /** Told when a list changes, but not as an evaluation drops what cannot open. */
+    /**
+     * Told when a reopen, a removed profile or a forget changes a list; not
+     * as a close records, since the profiles' own change follows it, nor as
+     * an evaluation drops what cannot open.
+     */
     onChange: (listener: () => void) => {
       listeners.add(listener);
     },

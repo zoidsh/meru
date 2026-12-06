@@ -305,8 +305,9 @@ export const wireMenu = ({
   focus.onFocused(menu.refresh);
   onSettingsFocusChange(menu.refresh);
   settingsPages.onChange(menu.refresh);
-  // A tab closed or reopened, or an app sent to the browser, changes what
-  // Reopen Closed Tab can bring back.
+  // A tab reopened, a list forgotten, or an app sent to the browser, changes
+  // what Reopen Closed Tab can bring back; a close refreshes through the
+  // profiles' change, which follows its record.
   closedTabs.onChange(menu.refresh);
   settings.onChange("openAppsInMeru", menu.refresh);
   settings.onChange("appsInDefaultBrowser", menu.refresh);
