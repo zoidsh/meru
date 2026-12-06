@@ -56,9 +56,14 @@ interface StoredProfile {
 /**
  * One profile as a trial left it: Gmail and Calendar pinned, two Drive tabs
  * in a split, the first selected, a bookmark, and Calendar and v3's Chat as
- * its Google app buttons, Expanded in the title bar.
+ * its Google app buttons, Expanded in the title bar unless `placement` says
+ * otherwise.
  */
-const seed = async (userDataDir: string, standIn: StandIn) => {
+const seed = async (
+  userDataDir: string,
+  standIn: StandIn,
+  placement = "titlebar"
+) => {
   await writeState(userDataDir, {
     profiles: [
       {
@@ -111,7 +116,7 @@ const seed = async (userDataDir: string, standIn: StandIn) => {
   await writeSettings(userDataDir, {
     titlebarNewTab: true,
     titlebarAppsDisplay: "expanded",
-    titlebarAppsPlacement: "titlebar",
+    titlebarAppsPlacement: placement,
   });
 };
 
@@ -288,6 +293,28 @@ test("the free version shows Gmail alone, with no sidebar, New tab or Sidebar bu
   expect(views[0]?.bounds.x).toBeLessThan(16);
   expect(views[0]?.bounds.width).toBeGreaterThan(area.width - 32);
   expect(standIn.requests()).toMatchObject({ calendar: 0, drive: 0 });
+});
+
+test("Placement Sidebar stored holds nothing open on the free version: no sidebar and no Google app button", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seed(userDataDir, standIn, "sidebar");
+
+  const { app, shell } = await launchFree(launchApp, userDataDir, standIn);
+
+  await expect.poll(() => viewUrls(app)).toStrictEqual([standIn.url]);
+  await expect(titlebarButton(shell, "Downloads")).toBeVisible();
+  await expect(tabs(shell)).toHaveCount(0);
+  await expect(
+    shell.getByRole("button", { name: "Open Google app", exact: true })
+  ).toHaveCount(0);
+
+  const { views } = await readViews(app);
+
+  expect(views[0]?.bounds.x).toBeLessThan(16);
+  await expect.poll(() => kept(userDataDir)).toStrictEqual(SEEDED);
 });
 
 test("the free version refuses each way to open, move, split or bookmark a tab, and a link to another Google app leaves for the default browser", async ({
