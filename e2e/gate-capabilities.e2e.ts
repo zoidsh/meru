@@ -672,7 +672,7 @@ const menuSearches = (app: ElectronApplication) =>
     return labels;
   });
 
-test("the free version lists no saved search and saves none, shows Manage… and the title bar switch as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
+test("the free version lists no saved search or bookmark and saves none, shows each card's Manage… and the title bar switch as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -680,6 +680,14 @@ test("the free version lists no saved search and saves none, shows Manage… and
   const searches = [
     { id: "a", query: "is:unread" },
     { id: "b", query: "has:attachment", label: "Files" },
+  ];
+  const bookmarks = [
+    {
+      id: "m",
+      url: "https://docs.google.com/document/d/m/edit",
+      title: "Roadmap",
+      app: "docs",
+    },
   ];
 
   await writeState(userDataDir, {
@@ -690,6 +698,7 @@ test("the free version lists no saved search and saves none, shows Manage… and
         tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
         selectedTabId: "gmail",
         savedSearches: searches,
+        bookmarks,
       },
     ],
     selectedProfileId: "home",
@@ -733,8 +742,19 @@ test("the free version lists no saved search and saves none, shows Manage… and
     page.getByText("You haven't saved any searches yet.")
   ).toBeVisible();
   await expect(
-    readState<{ profiles: { savedSearches?: unknown }[] }>(userDataDir)
-  ).resolves.toMatchObject({ profiles: [{ savedSearches: searches }] });
+    page.getByRole("button", { name: "Manage bookmarks", exact: true })
+  ).toBeDisabled();
+  await expect(badgeOf(page, "Manage bookmarks")).toBeVisible();
+  await expect(
+    page.getByText("You haven't bookmarked any pages yet.")
+  ).toBeVisible();
+  await expect(
+    readState<{ profiles: { savedSearches?: unknown; bookmarks?: unknown }[] }>(
+      userDataDir
+    )
+  ).resolves.toMatchObject({
+    profiles: [{ savedSearches: searches, bookmarks }],
+  });
 
   await openSection(page, "Appearance");
   await expect(switchNamed(page, "Saved searches")).toBeDisabled();

@@ -33,6 +33,11 @@ msgstr "{count, plural, one {{name}, # unread message} other {{name}, # unread m
 msgid "{count, plural, one {{name}, asleep, # unread message} other {{name}, asleep, # unread messages}}"
 msgstr "{count, plural, one {{name}, asleep, # unread message} other {{name}, asleep, # unread messages}}"
 
+#. How many bookmarks a profile has, in its Bookmarks card in Settings; the list itself opens with Manage…
+#: src/settings/bookmarks-card.tsx
+msgid "{count, plural, one {# bookmark} other {# bookmarks}}"
+msgstr "{count, plural, one {# bookmark} other {# bookmarks}}"
+
 #. Description of the Always open in your default browser row in Settings: how many Google apps, such as Calendar or Drive, are chosen to open in the default browser; also the app value in a profile's caption: For all profiles, it's 3 Google apps.
 #: src/settings/tabs-apps-page.tsx
 msgid "{count, plural, one {# Google app} other {# Google apps}}"
@@ -279,6 +284,11 @@ msgstr "{title} · opens {app} links · in its own window"
 #: src/shell/tab-strip.tsx
 msgid "{title} · sign in required"
 msgstr "{title} · sign in required"
+
+#. Read by screen readers after a bookmark is moved in Settings' Bookmarks dialog; {place} is its new place from 1 and {count} how many bookmarks there are; {title} is the page's title
+#: src/settings/bookmarks-dialog.tsx
+msgid "{title} is now {place} of {count} in your bookmarks."
+msgstr "{title} is now {place} of {count} in your bookmarks."
 
 #. Heading in place of the selected tab's page after it was put to sleep; {title} is the tab's title or else its Google app's name
 #: src/shell/sleeping-tab.tsx
@@ -659,6 +669,12 @@ msgstr "Bookmarked {page}"
 
 #. Heading of the group of the profile's bookmarks in the New tab launcher
 #: src/shell/open-app.tsx
+msgid "Bookmarks"
+msgstr "Bookmarks"
+
+#. Title of the card on a profile's page in Settings that lists its bookmarks, the pages saved to open from New tab
+#: src/settings/bookmarks-card.tsx
+msgctxt "settings card"
 msgid "Bookmarks"
 msgstr "Bookmarks"
 
@@ -1342,6 +1358,12 @@ msgstr "Downloads"
 msgid "Drag to reorder."
 msgstr "Drag to reorder."
 
+#. Shown under the list in Settings' Bookmarks dialog while it has two or more bookmarks; the handle before each also moves it with the up and down arrows
+#: src/settings/bookmarks-dialog.tsx
+msgctxt "bookmarks"
+msgid "Drag to reorder."
+msgstr "Drag to reorder."
+
 #. Line under the list of Google app buttons in Settings; each row has a handle to drag, which the up and down arrow keys also move
 #: src/settings/titlebar-apps-card.tsx
 msgctxt "Google app buttons"
@@ -1864,6 +1886,11 @@ msgstr "macOS asks which screen or window you want to share."
 msgid "Mail"
 msgstr "Mail"
 
+#. Accessible name of the Manage… button in a profile's Bookmarks card in Settings, which opens the list of its bookmarks
+#: src/settings/bookmarks-dialog.tsx
+msgid "Manage bookmarks"
+msgstr "Manage bookmarks"
+
 #. Accessible name of the Manage… button in Settings that opens the list of Google apps, such as Calendar or Drive, whose links always open in the default browser
 #: src/settings/apps-in-browser-dialog.tsx
 msgid "Manage Google apps that open in your default browser"
@@ -2153,6 +2180,11 @@ msgstr "Move {name}"
 #: src/settings/saved-searches-dialog.tsx
 msgid "Move {shown}"
 msgstr "Move {shown}"
+
+#. Accessible name of the handle before a bookmark in Settings' Bookmarks dialog, which moves it by dragging or the up and down arrows; {title} is the bookmarked page's title
+#: src/settings/bookmarks-dialog.tsx
+msgid "Move {title}"
+msgstr "Move {title}"
 
 #. Menu item, in the Tabs menu, a tab's context menu and More options of a tab's own window, that puts its page back in the main window and closes that window
 #: src/main/menu-labels.ts
@@ -2529,6 +2561,11 @@ msgstr "Open System Settings"
 msgid "Open the file"
 msgstr "Open the file"
 
+#. Description of the Bookmarks card on a profile's page in Settings; New tab is the launcher at the bottom of the sidebar or in the title bar, opened with Command+T or Ctrl+T
+#: src/settings/bookmarks-card.tsx
+msgid "Open these from New tab."
+msgstr "Open these from New tab."
+
 #. Description of the Saved searches card on a profile's page in Settings; the title bar is the strip across the top of the main window, with a Saved searches button; Saved Searches and Mail name the menus as the app's menu bar shows them
 #: src/settings/saved-searches-card.tsx
 msgid "Open these from the title bar or from Saved Searches in the Mail menu."
@@ -2805,6 +2842,11 @@ msgstr "Remove {name}?"
 #: src/settings/saved-searches-dialog.tsx
 msgid "Remove {shown}"
 msgstr "Remove {shown}"
+
+#. Accessible name and tooltip of the button on a bookmark's row in Settings that deletes the bookmark; {title} is the bookmarked page's title
+#: src/settings/bookmarks-dialog.tsx
+msgid "Remove {title}"
+msgstr "Remove {title}"
 
 #. Tooltip of the cross on a bookmark's row in the New tab launcher, which deletes that bookmark
 #. Tooltip of the filled bookmark button on a tab's row in the wide sidebar, which removes its page's bookmark
@@ -4248,6 +4290,13 @@ msgstr "You haven't added any Google apps yet."
 #: src/settings/label-colors-card.tsx
 msgid "You haven't added any label colors yet."
 msgstr "You haven't added any label colors yet."
+
+#. Shown in the Bookmarks card on a profile's page in Settings, and in its dialog, while the profile has no bookmarks
+#. Shown in the Bookmarks card on a profile's page in Settings, and in its dialog, while the profile has no bookmarks
+#: src/settings/bookmarks-card.tsx
+#: src/settings/bookmarks-dialog.tsx
+msgid "You haven't bookmarked any pages yet."
+msgstr "You haven't bookmarked any pages yet."
 
 #. Shown in the Saved searches card on a profile's page in Settings while it has none
 #. Shown in the Saved searches card on a profile's page in Settings while it has none

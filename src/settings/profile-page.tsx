@@ -28,6 +28,7 @@ import {
 } from "#ui/select.tsx";
 import { Switch } from "#ui/switch.tsx";
 
+import { BookmarksCard } from "./bookmarks-card.tsx";
 import { DeleteBrowsingData } from "./delete-browsing-data.tsx";
 import { LabelColorsCard } from "./label-colors-card.tsx";
 import { SavedSearchesCard } from "./saved-searches-card.tsx";
@@ -517,6 +518,7 @@ export const ProfilePage = ({
           </FieldGroup>
         </SettingGroup>
         <SavedSearchesCard profile={profile} />
+        <BookmarksCard profile={profile} />
         <LabelColorsCard profile={profile} />
         <TitlebarAppsCard profile={profile} />
         <SettingGroup>

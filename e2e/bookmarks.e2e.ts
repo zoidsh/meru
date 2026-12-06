@@ -13,6 +13,7 @@ import {
 } from "./lib/app.ts";
 import { KEYS } from "./lib/keys.ts";
 import { findTitlebar } from "./lib/own-window.ts";
+import { openProfiles, openSettings, profileRow } from "./lib/settings.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 import { CALENDAR_TITLE, DRIVE_TITLE, STAND_IN_TITLE } from "./lib/stand-in.ts";
 
@@ -399,6 +400,51 @@ test("New tab lists the apps, then the profile's bookmarks; typing filters both,
   await expect(card.getByText("No results.", { exact: true })).toBeVisible();
   await expect(apps).toHaveCount(0);
   await expect(bookmarks).toHaveCount(0);
+});
+
+test("New tab lists the bookmarks in the order Settings moved them to, with a search text and without", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedLauncher(userDataDir, standIn);
+
+  const app = await launchApp();
+  const overlay = await findOverlayDocument(app);
+  const { field, bookmarks } = launcher(overlay);
+  const settings = await openSettings(app);
+
+  await findPage(app, standIn.url);
+  await openProfiles(settings);
+  await profileRow(settings, "Default").click();
+  await settings.getByRole("button", { name: "Manage bookmarks" }).click();
+
+  const shared = settings.getByRole("button", {
+    name: "Move Shared",
+    exact: true,
+  });
+
+  await shared.focus();
+  await shared.press("ArrowUp");
+  await expect(settings.getByRole("status")).toHaveText(
+    "Shared is now 2 of 3 in your bookmarks."
+  );
+  await shared.press("ArrowUp");
+  await expect(settings.getByRole("status")).toHaveText(
+    "Shared is now 1 of 3 in your bookmarks."
+  );
+
+  await clickMenuItem(app, "app.open");
+  await expect(bookmarks.getByRole("option")).toHaveText([
+    /^Shared/u,
+    /^Week/u,
+    /^Files/u,
+  ]);
+  await field.fill("drive");
+  await expect(bookmarks.getByRole("option")).toHaveText([
+    /^Shared/u,
+    /^Files/u,
+  ]);
 });
 
 test("New tab's list grows to 480px and, in a short window, stops 16px above the page area's bottom, scrolling", async ({
