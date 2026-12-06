@@ -65,6 +65,12 @@ describe(searchQueryOf, () => {
     expect(searchQueryOf(`${INBOX}#search/budget?compose=new`)).toBe("budget");
   });
 
+  it("keeps an encoded slash in the query, before a message opened from the search", () => {
+    expect(searchQueryOf(`${INBOX}#search/a%2Fb/FMfcgzQXJWDsKmHrLrmNs`)).toBe(
+      "a/b"
+    );
+  });
+
   it.each([
     `${INBOX}#inbox`,
     `${INBOX}#label/search`,
