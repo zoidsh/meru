@@ -317,6 +317,64 @@ test("a page opens, wakes and moves at its app's factor; the keys zoom the selec
   ]).toStrictEqual([[1.75], [1]]);
 });
 
+test("the keypad's plus and minus with Command or Ctrl zoom the selected tab from its page, the overlay and the main window's shell", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedTwoProfiles(userDataDir, standIn);
+
+  const app = await launchApp();
+
+  await findPage(app, SHELL_URL);
+  await findPage(app, standIn.calendarUrl);
+
+  await press(app, standIn.calendarUrl, KEYS.keypadZoomIn);
+  await expect
+    .poll(() => zoomsOf(app, standIn.calendarUrl))
+    .toStrictEqual([1.1]);
+
+  await clickMenuItem(app, "inbox.toggle");
+  await findOverlayDocument(app);
+  await press(app, "overlay", KEYS.keypadZoomOut);
+  await expect.poll(() => zoomsOf(app, standIn.calendarUrl)).toStrictEqual([1]);
+  await clickMenuItem(app, "inbox.toggle");
+
+  // The shell's keys reach main as the menu's, here its hidden items'.
+  const hidden = await app.evaluate(({ Menu }) =>
+    ["view.zoomInKeypad", "view.zoomOutKeypad"].map((id) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(id);
+
+      return [item?.accelerator, item?.visible, item?.enabled];
+    })
+  );
+
+  expect(hidden).toStrictEqual([
+    ["CommandOrControl+numadd", false, true],
+    ["CommandOrControl+numsub", false, true],
+  ]);
+
+  // On macOS a key sent into a page never reaches the menu, a shown item's
+  // no more than a hidden one's, so the item is clicked as its key would.
+  await (process.platform === "darwin"
+    ? clickMenuItem(app, "view.zoomInKeypad", SHELL_URL)
+    : press(app, SHELL_URL, KEYS.keypadZoomIn));
+
+  try {
+    await expect
+      .poll(() => zoomsOf(app, standIn.calendarUrl))
+      .toStrictEqual([1.1]);
+  } finally {
+    // For the architect, who reads on CI whether a hidden item's key works
+    // there (spec b3, Fact 2).
+    console.log(
+      `zoom e2e on ${process.platform}: the keypad's plus in the main window's shell (${process.platform === "darwin" ? "its hidden item clicked" : "the key sent to the shell"}) left Calendar at ${JSON.stringify(await zoomsOf(app, standIn.calendarUrl))}, expected [1.1]`
+    );
+  }
+
+  expect(await zoomsOf(app, SHELL_URL)).toStrictEqual([1]);
+});
+
 test("the free version zooms Gmail's tab and keeps its factor", async ({
   launchApp,
   userDataDir,

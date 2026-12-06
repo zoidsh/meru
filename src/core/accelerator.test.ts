@@ -210,6 +210,32 @@ describe(matchesAccelerator, () => {
     ]).toStrictEqual([true, true, true, true, false]);
   });
 
+  it("matches the keypad's plus and minus by where they are, not by the plus or minus they type", () => {
+    const keypadPlus = press("+", "NumpadAdd", { meta: true });
+    const keypadMinus = press("-", "NumpadSubtract", { control: true });
+
+    expect([
+      matchesAccelerator("CommandOrControl+numadd", keypadPlus, true),
+      matchesAccelerator("CommandOrControl+numsub", keypadMinus, false),
+      matchesAccelerator("CommandOrControl+numadd", keypadMinus, false),
+      matchesAccelerator(
+        "CommandOrControl+numadd",
+        press("+", "Equal", { meta: true, shift: true }),
+        true
+      ),
+      matchesAccelerator(
+        "CommandOrControl+numsub",
+        press("-", "Minus", { control: true }),
+        false
+      ),
+      matchesAccelerator(
+        "CommandOrControl+numadd",
+        press("+", "NumpadAdd"),
+        true
+      ),
+    ]).toStrictEqual([true, true, false, false, false, false]);
+  });
+
   it("acts on the press alone", () => {
     expect(
       matchesAccelerator(

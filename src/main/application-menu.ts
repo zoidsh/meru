@@ -131,17 +131,27 @@ export const builtInLabel = (
   }
 };
 
-/** The zoom items' keys as a view hears them, the table's with Zoom In's `=` for its Plus. */
+/** The numeric keypad's plus and minus, which zoom and are listed nowhere. */
+const KEYPAD_ZOOM = [
+  ["CommandOrControl+numadd", "in"],
+  ["CommandOrControl+numsub", "out"],
+] as const satisfies (readonly [string, ZoomChange])[];
+
+/**
+ * The zoom items' keys as a view hears them, the table's with Zoom In's `=`
+ * for its Plus, and the keypad's.
+ */
 const zoomKeys = (platform: Platform): (readonly [string, ZoomChange])[] => {
   const key = (id: BuiltInShortcutId) =>
     BUILT_IN_SHORTCUTS.find((entry) => entry.id === id)?.shortcut[platform];
-  const keys: [string | undefined, ZoomChange][] = [
+  const keys: (readonly [string | undefined, ZoomChange])[] = [
     [key("resetZoom"), "reset"],
     ...ZOOM_IN_KEYS.map((accelerator): [string, ZoomChange] => [
       accelerator,
       "in",
     ]),
     [key("zoomOut"), "out"],
+    ...KEYPAD_ZOOM,
   ];
 
   return keys.flatMap(([accelerator, change]) =>
@@ -516,6 +526,22 @@ export const buildMenuTemplate = ({
           zoom("out");
         },
       },
+      // The keypad's keys, for the main window's shell, whose keys reach
+      // main only as the menu's.
+      ...KEYPAD_ZOOM.map(
+        ([accelerator, change]): MenuItemConstructorOptions => ({
+          // oxlint-disable-next-line lingui/no-unlocalized-strings -- a hidden item's label is never shown
+          label: `Zoom ${change === "in" ? "In" : "Out"} (keypad)`,
+          id: `view.zoom${change === "in" ? "In" : "Out"}Keypad`,
+          accelerator,
+          visible: false,
+          ...(platform === "darwin" && { acceleratorWorksWhenHidden: true }),
+          enabled: context.zoomable,
+          click: () => {
+            zoom(change);
+          },
+        })
+      ),
       separator,
       {
         label: builtInLabel("fullScreen", appName, platform),

@@ -33,6 +33,16 @@ const CODES: Record<string, string> = {
 const codeOf = (key: string) => CODES[key];
 
 /**
+ * The numeric keypad's keys an accelerator names, by Electron's name, lower
+ * case, matched by where they are alone: the keypad's plus types the `+`
+ * that Shift and `=` also type.
+ */
+const KEYPAD: Record<string, string> = {
+  numadd: "NumpadAdd",
+  numsub: "NumpadSubtract",
+};
+
+/**
  * Named keys as `aria-keyshortcuts` names them, by Electron's name, lower
  * case: Electron's `Left` is `ArrowLeft`. A key event uses the same names
  * but for Space, which it calls " ".
@@ -166,6 +176,11 @@ export const matchesAccelerator = (
   const sameModifiers = (["control", "shift", "alt", "meta"] as const).every(
     (modifier) => wanted[modifier] === input[modifier]
   );
+  const keypad = KEYPAD[key.toLowerCase()];
+
+  if (keypad !== undefined) {
+    return sameModifiers && input.code === keypad;
+  }
 
   const heard = heardKey(input, isMacOS);
   // A digit typed names itself, as on a layout whose digit row types other

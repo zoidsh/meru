@@ -85,6 +85,8 @@ export const KEYS = {
   zoomIn: key("=", COMMAND_KEY),
   zoomOut: key("-", COMMAND_KEY),
   resetZoom: key("0", COMMAND_KEY),
+  keypadZoomIn: key("numadd", COMMAND_KEY),
+  keypadZoomOut: key("numsub", COMMAND_KEY),
   escape: key("Escape"),
 } as const;
 

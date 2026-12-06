@@ -191,6 +191,65 @@ describe(buildMenuTemplate, () => {
     ).toStrictEqual([undefined, undefined]);
   });
 
+  it("gives the keypad's plus and minus to two hidden items that zoom, working hidden on macOS, enabled as the zoom items are, and leaves the zoom items as they were", () => {
+    const zoomed: string[] = [];
+    const keypadItems = (platform: Platform, zoomable: boolean) => {
+      const menus = buildMenuTemplate({
+        platform,
+        appName: "Meru",
+        commands: COMMANDS,
+        context: { ...contextOf(), zoomable },
+        run: () => false,
+        locale: "en",
+        zoom: (change) => zoomed.push(change),
+      });
+      const view = submenu(menus.find(({ label }) => label === "View") ?? {});
+      const keypad = view.filter((item) => item.id?.endsWith("Keypad"));
+
+      for (const item of keypad) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the click takes no arguments of ours
+        (item.click as (() => void) | undefined)?.();
+      }
+
+      return {
+        zoomItems: view
+          .filter(
+            (item) => item.id?.startsWith("view.") && item.visible !== false
+          )
+          .map((item) => [item.id, item.accelerator]),
+        keypad: keypad.map((item) => [
+          item.accelerator,
+          item.visible,
+          item.acceleratorWorksWhenHidden,
+          item.enabled,
+        ]),
+      };
+    };
+
+    expect([
+      keypadItems("darwin", true),
+      keypadItems("linux", false).keypad,
+      zoomed,
+    ]).toStrictEqual([
+      {
+        zoomItems: [
+          ["view.resetZoom", "CommandOrControl+0"],
+          ["view.zoomIn", "CommandOrControl+Plus"],
+          ["view.zoomOut", "CommandOrControl+-"],
+        ],
+        keypad: [
+          ["CommandOrControl+numadd", false, true, true],
+          ["CommandOrControl+numsub", false, true, true],
+        ],
+      },
+      [
+        ["CommandOrControl+numadd", false, undefined, false],
+        ["CommandOrControl+numsub", false, undefined, false],
+      ],
+      ["in", "out", "in", "out"],
+    ]);
+  });
+
   it("zooms through its own items on the zoom roles' keys, which main points at the page", () => {
     const zoomed: string[] = [];
     const menus = buildMenuTemplate({
@@ -933,7 +992,7 @@ describe(createApplicationMenu, () => {
     expect(key("BracketRight", { meta: true, shift: true })).toBeFalsy();
   });
 
-  it("zooms on the zoom keys a view or a window hears, = with or without Shift zooming in, what the web contents that heard it shows", () => {
+  it("zooms on the zoom keys a view or a window hears, = with or without Shift and the keypad's plus zooming in, what the web contents that heard it shows", () => {
     const app = setup();
     const press = (key: string, code: string, shift = false, from?: number) =>
       app.menu.handleKey(
@@ -955,12 +1014,16 @@ describe(createApplicationMenu, () => {
       press("+", "Equal", true, 7),
       press("-", "Minus", false, 8),
       press("0", "Digit0"),
-    ]).toStrictEqual([true, true, true, true]);
+      press("+", "NumpadAdd", false, 9),
+      press("-", "NumpadSubtract", false, 9),
+    ]).toStrictEqual([true, true, true, true, true, true]);
     expect(app.zoomed).toStrictEqual([
       "in from 7",
       "in from 7",
       "out from 8",
       "reset",
+      "in from 9",
+      "out from 9",
     ]);
   });
 
