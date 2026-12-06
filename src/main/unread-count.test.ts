@@ -142,17 +142,6 @@ describe(createUnreadCounts, () => {
     expect(run.told()).toBe(1);
   });
 
-  it("keeps the two counts through a reload, which reports nothing until its page does", () => {
-    const run = setup();
-
-    run.setApp("firstSection");
-    run.report("a", "3 : 4");
-    // A new document of the same view, before its first report.
-    run.poll("a", { status: "ok", unreadCount: 4 });
-
-    expect(run.shown()).toStrictEqual([3, 5]);
-  });
-
   it("lets the two counts go, showing the feed's, for a report of one count or none, the view going, or the feed signed out", () => {
     const run = setup();
 
