@@ -664,6 +664,10 @@ const start = async () => {
       // oxlint-disable-next-line no-use-before-define -- no page loads before the find bar exists
       find.loaded(key);
     },
+    onPageGone: (key) => {
+      // oxlint-disable-next-line no-use-before-define -- no page fails before Gmail's contract is served
+      gmailReady.pageGone(key);
+    },
     onNavigated: (key, inPage) => {
       // oxlint-disable-next-line no-use-before-define -- no page navigates before the find bar exists
       find.navigated(key, inPage);

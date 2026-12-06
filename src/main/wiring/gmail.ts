@@ -88,6 +88,7 @@ const serveGmailPage = ({
       composeWindow: noop,
       isReady: () => false,
       onReadyChange: noop,
+      pageGone: noop,
       sentCompose: { undo: noop },
     };
   }
@@ -170,6 +171,7 @@ const serveGmailPage = ({
     composeWindow: gmailPage.composeWindow,
     isReady: gmailPage.isReady,
     onReadyChange: gmailPage.onReadyChange,
+    pageGone: gmailPage.pageGone,
     sentCompose,
   };
 };
@@ -360,6 +362,7 @@ export const wireGmail = ({
     gmailReady: {
       isReady: gmailPage.isReady,
       onChange: gmailPage.onReadyChange,
+      pageGone: gmailPage.pageGone,
     },
   };
 };

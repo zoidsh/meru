@@ -637,6 +637,28 @@ describe(serveGmailContract, () => {
     expect(told).toBe(6);
   });
 
+  it("holds a profile's Gmail not ready once its tab's page failed to load or crashed, until a new document reports", () => {
+    const contract = setup();
+    let told = 0;
+    const seen: boolean[] = [];
+
+    contract.page.onReadyChange(() => {
+      told += 1;
+    });
+    contract.shake(from(GMAIL_VIEW));
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    contract.page.pageGone({ profileId: "a", tabId: "c1" });
+    seen.push(contract.page.isReady("a"));
+    contract.page.pageGone({ profileId: "a", tabId: "gmail" });
+    seen.push(contract.page.isReady("a"));
+    contract.shake(from(GMAIL_VIEW));
+    seen.push(contract.page.isReady("a"));
+    contract.report(from(GMAIL_VIEW), HEALTH);
+    seen.push(contract.page.isReady("a"));
+
+    expect([seen, told]).toStrictEqual([[true, false, false, true], 3]);
+  });
+
   it("asks the profile's Gmail page for a compose window on its main frame on Gmail's origin, and no other profile's, nor a page gone", () => {
     const contract = setup();
 

@@ -113,6 +113,7 @@ const setup = async ({
   let profilesAdded = 0;
   const pageChanges: TabKey[] = [];
   const loads: { key: TabKey; page: LoadedPage }[] = [];
+  const gone: TabKey[] = [];
   const focusEvents: string[] = [];
   const found: { key: TabKey; result: FoundInPage }[] = [];
   /** Each own window open, by its tab's key, and its host. */
@@ -322,6 +323,9 @@ const setup = async ({
     onLoaded: (key, page) => {
       loads.push({ key, page });
     },
+    onPageGone: (key) => {
+      gone.push(key);
+    },
     onNavigated: () => false,
     onFound: (key, result) => {
       found.push({ key, result });
@@ -369,6 +373,7 @@ const setup = async ({
     profilesAdded: () => profilesAdded,
     pageChanges,
     loads,
+    gone,
     focusEvents,
     found,
     setSidebar: (next: SidebarState) => {
@@ -877,6 +882,20 @@ describe(createTabViews, () => {
     window.tabs.retry({ profileId: "a", tabId: "gmail" });
 
     expect(gmail?.loaded).toStrictEqual([GMAIL, GMAIL]);
+  });
+
+  it("tells of a tab's page that failed to load or whose renderer went, and of no page that loaded", async () => {
+    const window = await setup();
+    const gmail = window.viewOf("persist:a");
+
+    window.emit(gmail, { kind: "loaded" });
+    window.emit(gmail, REFUSED);
+    window.emit(gmail, { kind: "crashed", reason: "oom" });
+
+    expect(window.gone).toStrictEqual([
+      { profileId: "a", tabId: "gmail" },
+      { profileId: "a", tabId: "gmail" },
+    ]);
   });
 
   it("hides a crashed tab and reloads it when asked", async () => {

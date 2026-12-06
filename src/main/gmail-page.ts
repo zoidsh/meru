@@ -664,6 +664,17 @@ export const serveGmailContract = ({
       [...ready].some(
         (webContentsId) => pages.get(webContentsId)?.profileId === profileId
       ),
+    /**
+     * The tab's page failed to load or its renderer went: it is not ready
+     * until a new document shakes hands and reports.
+     */
+    pageGone: (key: TabKey) => {
+      for (const [webContentsId, page] of pages) {
+        if (tabKey(page) === tabKey(key)) {
+          setReady(webContentsId, false);
+        }
+      }
+    },
     /** Called each time a page becomes ready or stops being so. */
     onReadyChange: (listener: () => void) => {
       readyListeners.add(listener);

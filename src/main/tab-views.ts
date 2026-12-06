@@ -133,6 +133,8 @@ export interface TabViewsDeps {
   onPageChange: (key: TabKey) => void;
   /** Told when a tab's page finishes a load, with what can read it. */
   onLoaded: (key: TabKey, page: LoadedPage) => void;
+  /** Told when a tab's page fails to load or its renderer goes. */
+  onPageGone: (key: TabKey) => void;
   /** Told when a tab's main frame goes elsewhere, within its document or to a new one. */
   onNavigated: (key: TabKey, inPage: boolean) => void;
   /** Told of each answer a tab's page gives to a search `find` asked of it. */
@@ -225,6 +227,7 @@ export const createTabViews = ({
   onFront,
   onPageChange,
   onLoaded,
+  onPageGone,
   onNavigated,
   onFound,
   log,
@@ -523,6 +526,7 @@ export const createTabViews = ({
           kind: "failed-to-load",
           reason: { code: event.code, name: event.name },
         });
+        onPageGone(tabKeyed);
         break;
       }
       case "crashed": {
@@ -531,6 +535,7 @@ export const createTabViews = ({
           reason: scrub.token(event.reason),
         });
         dispatch(key, { kind: "crashed", reason: event.reason });
+        onPageGone(tabKeyed);
         break;
       }
       case "navigated": {
