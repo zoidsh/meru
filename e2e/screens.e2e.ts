@@ -439,6 +439,53 @@ test("the title bar's one Google app button Collapsed, with the chosen-apps laun
   await shootEachWay(app, shell, "titlebar-apps-launcher-no-results");
 });
 
+test("the sidebar's one Google app button under New tab, held open by Placement Sidebar for Gmail alone, narrow and wide, with the chosen-apps launcher open over each", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p0",
+        name: "Personal",
+        titlebarApps: ["calendar", "drive", "docs"],
+      },
+    ],
+    selectedProfileId: "p0",
+  });
+
+  const { app, shell } = await launch(launchApp, userDataDir, {
+    titlebarAppsPlacement: "sidebar",
+  });
+  const overlay = await findOverlayDocument(app);
+  const field = overlay.getByRole("combobox", { name: "Open Google app" });
+  const appsButton = shell.getByRole("button", {
+    name: "Open Google app",
+    exact: true,
+  });
+  /** The sidebar as it is, then with the launcher open over it. */
+  const shoot = async (surface: string) => {
+    await expect(appsButton).toBeVisible();
+    await shell.mouse.move(700, 20);
+    await shootEachWay(app, shell, surface);
+    await appsButton.click();
+    await expect(field).toBeFocused();
+    await shell.mouse.move(700, 20);
+    await shootEachWay(app, shell, `${surface}-launcher`);
+    await overlay.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+  };
+
+  await findPage(app, standIn.url);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(900, 560);
+  });
+  await shoot("sidebar-apps-narrow");
+  await shell.getByRole("button", { name: "Expand sidebar" }).click();
+  await shoot("sidebar-apps-wide");
+});
+
 test("a sleeping profile in the titlebar", async ({
   launchApp,
   userDataDir,
