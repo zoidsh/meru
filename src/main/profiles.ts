@@ -3,6 +3,8 @@ import { Mutex, isEqual } from "es-toolkit";
 import type { App } from "#core/apps.ts";
 import { removeBookmark, toggleBookmark } from "#core/bookmarks.ts";
 import type { BookmarkedPage } from "#core/bookmarks.ts";
+import { reopenClosedTab } from "#core/closed-tabs.ts";
+import type { ClosedTab, RemovedTab } from "#core/closed-tabs.ts";
 import {
   entitledView,
   lockedProfiles,
@@ -34,6 +36,7 @@ import {
   isAsleep,
   forgetEndedDoNotDisturb,
   forgetProfilesToClear,
+  isTab,
   knownTabs,
   newProfile,
   nextProfileName,
@@ -52,6 +55,7 @@ import {
 } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { closeOtherTabs, closeTabsBelow } from "#core/tab-menu.ts";
+import type { ClosedTabs } from "#core/tab-menu.ts";
 import {
   closeTab,
   dropInView,
@@ -130,6 +134,9 @@ export const createProfiles = ({
   const mutex = new Mutex();
   const listeners = new Set<(state: State) => void>();
   const removalListeners = new Set<(profileId: string) => void>();
+  const closeListeners = new Set<
+    (profileId: string, removed: readonly RemovedTab[]) => void
+  >();
   const grantsNow = (): StateGrants => ({
     ...stateGrants(can),
     profiles: multipleProfiles(),
@@ -150,8 +157,15 @@ export const createProfiles = ({
     }
   };
 
-  /** `next` is a change of `state` made in the same turn. */
-  const commit = async (next: State | undefined) => {
+  /**
+   * `next` is a change of `state` made in the same turn; `closed`, the tabs
+   * it closed, told of once it is written and before any listener of the
+   * change, so the pages they had are still there to read.
+   */
+  const commit = async (
+    next: State | undefined,
+    closed?: { profileId: string; removed: readonly RemovedTab[] }
+  ) => {
     if (!next) {
       return false;
     }
@@ -172,6 +186,17 @@ export const createProfiles = ({
 
     stored = written;
     state = entitledView(stored, grants);
+
+    if (closed && closed.removed.length > 0) {
+      for (const listener of closeListeners) {
+        try {
+          listener(closed.profileId, closed.removed);
+        } catch (error) {
+          log("tab-close-listener-failed", { error: scrub.error(error) });
+        }
+      }
+    }
+
     notify();
 
     for (const profileId of removed) {
@@ -293,6 +318,24 @@ export const createProfiles = ({
     return profile !== undefined && isAsleep(state, profile);
   };
 
+  /** A close that needs Workspace apps, telling the close listeners what it took out. */
+  const closing = (
+    profileId: string,
+    close: (current: State) => ClosedTabs | undefined
+  ) =>
+    exclusive(() => {
+      if (!allows("workspaceApps")) {
+        return Promise.resolve(false);
+      }
+
+      const closed = close(state);
+
+      return commit(
+        closed?.state,
+        closed && { profileId, removed: closed.removed }
+      );
+    });
+
   /** A change that needs `grant`, refused as one that changed nothing without it. */
   const gated =
     <Args extends unknown[]>(
@@ -334,6 +377,17 @@ export const createProfiles = ({
      */
     onRemoved: (listener: (profileId: string) => void) => {
       removalListeners.add(listener);
+    },
+    /**
+     * Called with the tabs each close took out of a profile and where each
+     * stood, as Reopen Closed Tab records them: once the close is written,
+     * before its change's listeners, while the closed tabs' pages are still
+     * there. A close asked for with `record: false` is not told.
+     */
+    onClosed: (
+      listener: (profileId: string, removed: readonly RemovedTab[]) => void
+    ) => {
+      closeListeners.add(listener);
     },
     /** Selects the profile, waking it if it sleeps. */
     select: (profileId: string) =>
@@ -445,8 +499,28 @@ export const createProfiles = ({
         return opened && (await commit(opened.state)) ? opened : undefined;
       }),
     selectTab: (key: TabKey) => exclusive(() => commit(selectTab(state, key))),
-    closeTab: gated("workspaceApps", (current, key: TabKey) =>
-      closeTab(current, key)
+    closeTab: (key: TabKey, { record = true }: { record?: boolean } = {}) =>
+      closing(key.profileId, (current) => {
+        const profile = current.profiles.find(({ id }) => id === key.profileId);
+        const index =
+          profile?.tabs.findIndex(
+            (entry) => isTab(entry) && entry.id === key.tabId
+          ) ?? -1;
+        const tab = profile?.tabs[index];
+        const next = closeTab(current, key);
+
+        return next && tab && isTab(tab)
+          ? { state: next, removed: record ? [{ tab, index }] : [] }
+          : undefined;
+      }),
+    /**
+     * Puts a closed tab back in the profile as a new tab `tabId`, at its
+     * place, selected; nothing for an id the profile has.
+     */
+    reopen: gated(
+      "workspaceApps",
+      (current, profileId: string, entry: ClosedTab, tabId: string) =>
+        reopenClosedTab(current, profileId, entry, tabId)
     ),
     splitTab: gated(
       "splitView",
@@ -491,16 +565,14 @@ export const createProfiles = ({
       (current, key: TabKey, size: Size, point: { x: number; y: number }) =>
         dropInView(current, key, size, point)
     ),
-    closeOtherTabs: gated(
-      "workspaceApps",
-      (current, key: TabKey, showWindows: boolean) =>
+    closeOtherTabs: (key: TabKey, showWindows: boolean) =>
+      closing(key.profileId, (current) =>
         closeOtherTabs(current, key, showWindows)
-    ),
-    closeTabsBelow: gated(
-      "workspaceApps",
-      (current, key: TabKey, showWindows: boolean) =>
+      ),
+    closeTabsBelow: (key: TabKey, showWindows: boolean) =>
+      closing(key.profileId, (current) =>
         closeTabsBelow(current, key, showWindows)
-    ),
+      ),
     setPinned: gated("workspaceApps", (current, key: TabKey, pinned: boolean) =>
       setPinned(current, key, pinned)
     ),

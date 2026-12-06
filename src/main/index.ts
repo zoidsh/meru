@@ -63,6 +63,7 @@ import { createTabViews } from "./tab-views.ts";
 import { followThemeSetting } from "./theme.ts";
 import { revealWindow } from "./windows.ts";
 import { wireAddProfile } from "./wiring/add-profile.ts";
+import { wireClosedTabs } from "./wiring/closed-tabs.ts";
 import { wireContentBlocker } from "./wiring/content-blocker.ts";
 import { wireDownloads } from "./wiring/downloads.ts";
 import {
@@ -777,6 +778,21 @@ const start = async () => {
   // After the views, so focus handed back finds the new front tab's.
   profiles.onChange(overlays.follow);
 
+  const closedTabs = wireClosedTabs({
+    log,
+    apps,
+    appOpening,
+    newId,
+    background,
+    shell,
+    profiles,
+    views,
+    overlays,
+    downloads,
+    entitlement,
+    revealGmail,
+  });
+
   wireKeepAlive({
     log,
     allowsInSession,
@@ -854,7 +870,12 @@ const start = async () => {
     doNotDisturb,
     sound,
     showTestNotification,
-    deleteBrowsingData: createDeleteBrowsingData({ sessions, views, mail }),
+    deleteBrowsingData: createDeleteBrowsingData({
+      sessions,
+      views,
+      mail,
+      forgetClosedTabs: closedTabs.forget,
+    }),
     hardwareAccelerationAtLaunch,
     settingsFile,
     trustedSites,

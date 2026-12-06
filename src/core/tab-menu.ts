@@ -1,5 +1,6 @@
 import { findApp } from "./apps.ts";
 import type { App } from "./apps.ts";
+import type { RemovedTab } from "./closed-tabs.ts";
 import { menuOfGroups, menuPointInside } from "./context-menu.ts";
 import type { MenuEntry, MenuItemEntry, MenuPoint } from "./context-menu.ts";
 import { drawnTabs, listedTabs } from "./drawn-tabs.ts";
@@ -7,7 +8,7 @@ import { isWebUrl } from "./google-redirect.ts";
 import { canMarkSleepWhenIdle, marksSleepWhenIdle } from "./idle-sleep.ts";
 import type { SleepIdleTabs } from "./settings.ts";
 import { isInSplit, isMaximized, splitPanes } from "./split.ts";
-import { inOwnWindow, isPinned, knownTabs } from "./state.ts";
+import { inOwnWindow, isPinned } from "./state.ts";
 import type { Profile, State, Tab } from "./state.ts";
 import { canCloseTab, canMoveToOwnWindow, closeTab, findTab } from "./tabs.ts";
 import type { TabKey } from "./tabs.ts";
@@ -73,11 +74,12 @@ const profileOf = (state: State, profileId: string) =>
   state.profiles.find((candidate) => candidate.id === profileId);
 
 /**
- * The tabs Close other tabs closes: every other the sidebar lists that can
- * close, so a window of its own stays open while the sidebar leaves it out.
+ * The tabs Close other tabs closes, top to bottom as drawn: every other the
+ * sidebar lists that can close, so a window of its own stays open while the
+ * sidebar leaves it out.
  */
 const othersOf = (profile: Profile, tab: Tab, showWindows: boolean) =>
-  listedTabs(knownTabs(profile), showWindows).filter(
+  listedTabs(drawnTabs(profile), showWindows).filter(
     (other) => other !== tab && canCloseTab(other)
   );
 
@@ -255,41 +257,58 @@ export const tabMenuAt = (
     : undefined;
 };
 
+/** A close of several tabs, and each tab it took out, in the order it did. */
+export interface ClosedTabs {
+  state: State;
+  removed: RemovedTab[];
+}
+
 /**
- * Closes `closing`; where that takes the selected tab, the tab the menu was
- * opened on is selected in its place.
+ * Closes `closing` in its order, each at its index once those before it are
+ * gone; where that takes the selected tab, the tab the menu was opened on
+ * is selected in its place.
  */
 const closeAll = (
   state: State,
   key: TabKey,
   closing: readonly Tab[]
-): State | undefined => {
+): ClosedTabs | undefined => {
   const selected = profileOf(state, key.profileId)?.selectedTabId;
+  const removed: RemovedTab[] = [];
   let next = state;
 
   for (const tab of closing) {
-    next = closeTab(next, { profileId: key.profileId, tabId: tab.id }) ?? next;
+    const index = profileOf(next, key.profileId)?.tabs.indexOf(tab) ?? -1;
+    const closed = closeTab(next, { profileId: key.profileId, tabId: tab.id });
+
+    if (closed && index !== -1) {
+      next = closed;
+      removed.push({ tab, index });
+    }
   }
 
   if (next === state) {
     return;
   }
 
-  return closing.some((tab) => tab.id === selected)
-    ? {
-        ...next,
-        profiles: next.profiles.map((profile) =>
-          profile.id === key.profileId
-            ? { ...profile, selectedTabId: key.tabId }
-            : profile
-        ),
-      }
-    : next;
+  return {
+    state: closing.some((tab) => tab.id === selected)
+      ? {
+          ...next,
+          profiles: next.profiles.map((profile) =>
+            profile.id === key.profileId
+              ? { ...profile, selectedTabId: key.tabId }
+              : profile
+          ),
+        }
+      : next,
+    removed,
+  };
 };
 
 /**
  * Closes every other tab of the profile that can close and, with Show
- * windows in the sidebar off, is in the main window.
+ * windows in the sidebar off, is in the main window, top to bottom as drawn.
  */
 export const closeOtherTabs = (
   state: State,
@@ -304,7 +323,7 @@ export const closeOtherTabs = (
     : undefined;
 };
 
-/** Closes the tabs the sidebar lists after the tab that can close. */
+/** Closes the tabs the sidebar lists after the tab that can close, top to bottom. */
 export const closeTabsBelow = (
   state: State,
   key: TabKey,

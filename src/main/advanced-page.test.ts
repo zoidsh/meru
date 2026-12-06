@@ -1,3 +1,4 @@
+import { noop } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import { recordInto, silentLog } from "#core/log.fake.ts";
@@ -98,6 +99,7 @@ const setup = ({
           steps.push(`poll ${profileId}`);
         },
       },
+      forgetClosedTabs: noop,
     }),
     logs: logFile,
     pickSaveFile: (defaultPath) => {

@@ -1285,6 +1285,74 @@ describe(createTabViews, () => {
     ]).toStrictEqual([["gmail", "c1"], "gmail", ["download-tab-closed"]]);
   });
 
+  it("closes a download-only tab without Reopen Closed Tab hearing of it", async () => {
+    const window = await setup();
+    const told: string[] = [];
+
+    window.profiles.onClosed((_profileId, removed) => {
+      told.push(...removed.map(({ tab }) => tab.id));
+    });
+    window
+      .viewOf("persist:a")
+      ?.options.onWindowOpen("https://drive.google.com/uc?export=download");
+    await vi.advanceTimersByTimeAsync(0);
+    window.tabs.closeIfOnlyDownloading(
+      window.viewOf("persist:a", 1)?.webContentsId ?? 0
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await window.profiles.closeTab({ profileId: "a", tabId: "c1" });
+
+    expect(told).toStrictEqual(["c1"]);
+  });
+
+  it("loads a reopened tab's page where it was, though its app would restore its home, and leaves nothing waiting when the tab is refused", async () => {
+    const window = await setup();
+    const sent = `${GMAIL}/#sent`;
+
+    await window.profiles.setPinned({ profileId: "a", tabId: "gmail" }, false);
+    await window.profiles.closeTab({ profileId: "a", tabId: "gmail" });
+    await window.tabs.reopen(
+      { profileId: "a", tabId: "refused" },
+      CALENDAR,
+      () => Promise.resolve(false)
+    );
+    await window.tabs.reopen({ profileId: "a", tabId: "gmail" }, sent, () =>
+      window.profiles.reopen(
+        "a",
+        { app: "gmail", url: sent, title: "", index: 0 },
+        "gmail"
+      )
+    );
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect([
+      window
+        .live()
+        .filter(
+          ([partition, url]) =>
+            partition === "persist:a" && String(url).startsWith(GMAIL)
+        ),
+      window.tabs.pendingUrl({ profileId: "a", tabId: "refused" }),
+    ]).toStrictEqual([[["persist:a", sent, true]], undefined]);
+  });
+
+  it("tells the URL a sleeping tab's next load takes", async () => {
+    const window = await setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+    const day = "https://calendar.google.com/calendar/r/day";
+
+    await window.profiles.selectTab(calendar);
+    window.emit(window.viewOf("persist:a", 1), {
+      kind: "navigated",
+      url: day,
+      inPage: false,
+    });
+    window.tabs.sleep(calendar);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(window.tabs.pendingUrl(calendar)).toBe(day);
+  });
+
   it("leaves the selection where it is when a download-only tab closes after another was selected", async () => {
     const window = await setup();
     const gmail = window.viewOf("persist:a");

@@ -30,6 +30,9 @@ const setup = (fails = false) => {
         steps.push(`poll ${profileId}`);
       },
     },
+    forgetClosedTabs: (profileId) => {
+      steps.push(`forget closed tabs of ${profileId}`);
+    },
   });
 
   return { steps, deleteData };
@@ -44,8 +47,9 @@ const run = async (kinds: BrowsingDataKinds) => {
 };
 
 describe(createDeleteBrowsingData, () => {
-  it("clears the cache alone with the pages left open, then reloads them", async () => {
+  it("clears the cache alone with the pages left open, then reloads them, forgetting the closed tabs", async () => {
     await expect(run({ cookies: false, cache: true })).resolves.toStrictEqual([
+      "forget closed tabs of work",
       "clear persist:work cache",
       "reload work",
     ]);
@@ -53,6 +57,7 @@ describe(createDeleteBrowsingData, () => {
 
   it("closes the pages but Gmail's before clearing cookies and site data, then reloads them and polls the mail at once", async () => {
     await expect(run({ cookies: true, cache: true })).resolves.toStrictEqual([
+      "forget closed tabs of work",
       "sleep all but Gmail of work",
       "clear persist:work cache,cookies,localStorage,indexedDB,serviceWorkers,fileSystems,backgroundFetch",
       "reload work",
@@ -73,6 +78,7 @@ describe(createDeleteBrowsingData, () => {
       deleteData("work", { cookies: true, cache: false })
     ).rejects.toThrow("the session refused");
     expect(steps).toStrictEqual([
+      "forget closed tabs of work",
       "sleep all but Gmail of work",
       "clear persist:work cookies,localStorage,indexedDB,serviceWorkers,fileSystems,backgroundFetch",
       "reload work",
@@ -86,6 +92,10 @@ describe(createDeleteBrowsingData, () => {
     await expect(
       deleteData("work", { cookies: false, cache: true })
     ).rejects.toThrow("the session refused");
-    expect(steps).toStrictEqual(["clear persist:work cache", "reload work"]);
+    expect(steps).toStrictEqual([
+      "forget closed tabs of work",
+      "clear persist:work cache",
+      "reload work",
+    ]);
   });
 });

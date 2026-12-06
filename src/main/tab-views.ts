@@ -96,7 +96,8 @@ export interface TabViewsDeps {
   ) => Promise<OpenedTab | undefined>;
   /** Makes the tab its profile's selected one. */
   selectTab: (key: TabKey) => Promise<unknown>;
-  closeTab: (key: TabKey) => Promise<unknown>;
+  /** Closes the tab; with `record: false`, Reopen Closed Tab never hears of it. */
+  closeTab: (key: TabKey, options: { record: false }) => Promise<unknown>;
   newId: () => string;
   /** Answers Google's "Add another account". */
   addProfile: () => Promise<unknown>;
@@ -159,7 +160,7 @@ export type LoadedPage = Pick<ContentView, "url" | "evaluate">;
  * starts, and a crashed page are not where the tab is. A retry's page is,
  * and its title can come before it finishes loading.
  */
-const isWhereTabIs = (status: TabStatus) =>
+export const isWhereTabIs = (status: TabStatus) =>
   status.kind !== "crashed" && !(status.kind === "failed" && !status.retrying);
 
 /** The statuses a load ends in, the launch turn no longer counting it as loading. */
@@ -581,7 +582,40 @@ export const createTabViews = ({
    * takes the URL; a tab that was loaded already is sent to it after. The
    * tab it opened, or nothing where it opened none.
    */
-  const openAsTab = async (
+  const openWith = async <Opened>(
+    key: string,
+    url: string,
+    how: OpenHow,
+    commit: () => Promise<Opened>
+  ): Promise<Opened | undefined> => {
+    pendingUrls.set(key, url);
+    // oxlint-disable-next-line no-use-before-define -- the link wakes the tab it opens in
+    wake(key);
+
+    if (how === "background") {
+      behind.add(key);
+    }
+
+    try {
+      const opened = await commit();
+
+      if (!opened) {
+        pendingUrls.delete(key);
+      } else if (pendingUrls.has(key)) {
+        dispatch(key, { kind: "navigate" });
+      }
+
+      return opened;
+    } catch (error) {
+      pendingUrls.delete(key);
+      log("tab-open-failed", { code: scrub.code(error) });
+    } finally {
+      // Committing the tab gave it its view, which it keeps from now on.
+      behind.delete(key);
+    }
+  };
+
+  const openAsTab = (
     profileId: string,
     app: App,
     url: string,
@@ -604,39 +638,9 @@ export const createTabViews = ({
       openedFrom.set(key, from);
     }
 
-    pendingUrls.set(key, url);
-    // oxlint-disable-next-line no-use-before-define -- the link wakes the tab it opens in
-    wake(key);
-
-    if (how === "background") {
-      behind.add(key);
-    }
-
-    try {
-      const opened = await openTab(
-        profileId,
-        app,
-        url,
-        tabId,
-        after,
-        split,
-        how
-      );
-
-      if (!opened) {
-        pendingUrls.delete(key);
-      } else if (pendingUrls.has(key)) {
-        dispatch(key, { kind: "navigate" });
-      }
-
-      return opened;
-    } catch (error) {
-      pendingUrls.delete(key);
-      log("tab-open-failed", { code: scrub.code(error) });
-    } finally {
-      // Committing the tab gave it its view, which it keeps from now on.
-      behind.delete(key);
-    }
+    return openWith(key, url, how, () =>
+      openTab(profileId, app, url, tabId, after, split, how)
+    );
   };
 
   const routing = createWindowOpenRouting({
@@ -1122,7 +1126,7 @@ export const createTabViews = ({
       log("download-tab-closed");
       void (async () => {
         try {
-          await closeTab(tab.key);
+          await closeTab(tab.key, { record: false });
 
           if (wasSelected && findTab(state(), from)) {
             await selectTab(from);
@@ -1139,6 +1143,15 @@ export const createTabViews = ({
      * the background the view is made at once, hidden.
      */
     open: openAsTab,
+    /**
+     * Puts a closed tab back as `key`, its page loading `url` afresh as the
+     * new tab's first load, whatever its app restores; `commit` is the
+     * change that adds the tab, and says whether it did.
+     */
+    reopen: (key: TabKey, url: string, commit: () => Promise<boolean>) =>
+      openWith(tabKey(key), url, "foreground", commit),
+    /** The URL the tab's next load takes, a link sent to it asleep among them. */
+    pendingUrl: (key: TabKey) => pendingUrls.get(tabKey(key)),
     /** What the machine has to hear from the tab's controls. */
     retry: (key: TabKey) => {
       dispatch(tabKey(key), { kind: "retry" });

@@ -13,21 +13,26 @@ export interface DeleteBrowsingDataDeps {
     "sleepAllButGmail" | "reloadProfile"
   >;
   mail: Pick<MailPoller, "poke">;
+  /** Forgets the profile's closed tabs, which Reopen Closed Tab would bring back. */
+  forgetClosedTabs: (profileId: string) => void;
 }
 
 /**
- * Deletes the kinds of the profile's browsing data asked for, as v3 does.
- * Its session is reached through its partition, so a disabled or sleeping
- * profile's data goes too. Rejects when the session could not clear it.
+ * Deletes the kinds of the profile's browsing data asked for, as v3 does,
+ * and whichever they are, its closed tabs. Its session is reached through
+ * its partition, so a disabled or sleeping profile's data goes too. Rejects
+ * when the session could not clear it.
  */
 export const createDeleteBrowsingData =
-  ({ sessions, views, mail }: DeleteBrowsingDataDeps) =>
+  ({ sessions, views, mail, forgetClosedTabs }: DeleteBrowsingDataDeps) =>
   async (profileId: string, kinds: BrowsingDataKinds) => {
     const dataTypes = browsingDataTypes(kinds);
 
     if (dataTypes.length === 0) {
       return;
     }
+
+    forgetClosedTabs(profileId);
 
     if (kinds.cookies) {
       views.sleepAllButGmail(profileId);

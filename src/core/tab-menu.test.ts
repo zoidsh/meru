@@ -67,8 +67,8 @@ const offered = (
     )
   );
 
-const ids = (next: State | undefined) => {
-  const profile = next?.profiles[0];
+const ids = (next: { state: State } | undefined) => {
+  const profile = next?.state.profiles[0];
 
   return (
     profile && [
@@ -465,6 +465,33 @@ const boxed = (): State => {
       : [],
   };
 };
+
+/** Each tab a close took out, by id, and where it stood as it went. */
+const removedOf = (closed: ReturnType<typeof closeOtherTabs>) =>
+  closed?.removed.map(({ tab: each, index }) => [each.id, index]);
+
+describe("the tabs Close other tabs and Close tabs below take out", () => {
+  it("are told top to bottom as drawn, each at its index once those before it are gone", () => {
+    expect([
+      removedOf(
+        closeOtherTabs(boxed(), { profileId: "p", tabId: "gmail" }, true)
+      ),
+      removedOf(closeTabsBelow(boxed(), { profileId: "p", tabId: "a" }, true)),
+    ]).toStrictEqual([
+      [
+        ["a", 1],
+        ["n", 3],
+        ["b", 1],
+        ["c", 1],
+      ],
+      [
+        ["n", 4],
+        ["b", 2],
+        ["c", 2],
+      ],
+    ]);
+  });
+});
 
 describe("Close tabs below with a split's box in the list", () => {
   it("counts as drawn: below B is C alone, and below N are B and C", () => {
