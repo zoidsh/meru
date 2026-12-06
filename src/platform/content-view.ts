@@ -70,6 +70,11 @@ export interface ContentViewOptions {
    * load in its place, if any; without an answer it goes where it was sent.
    */
   onMainFrameRedirect?: (url: string) => string | undefined;
+  /**
+   * Asked when the page's `beforeunload` asks to stay, which with no answer
+   * cancels the load and shows nothing; `true` lets the page unload anyway.
+   */
+  letsUnload?: () => boolean;
   /** Child windows show without activating the app, as the shell window does. */
   background: boolean;
   /**
@@ -517,6 +522,11 @@ export const addContentView = (
     });
   });
   reportEvents(webContents, options.onEvent);
+  webContents.on("will-prevent-unload", (event) => {
+    if (options.letsUnload?.()) {
+      event.preventDefault();
+    }
+  });
   routeWindowOpens(webContents, options, children);
   guardFrames(webContents, options);
   redirectMainFrame(webContents, options);

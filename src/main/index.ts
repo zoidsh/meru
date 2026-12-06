@@ -36,11 +36,12 @@ import { COMMANDS } from "./commands.ts";
 import { entitlementHandlers } from "./entitlement-handlers.ts";
 import { createFailures } from "./failures.ts";
 import { createFocus } from "./focus.ts";
+import { createTabShower } from "./google-app-notifications.ts";
 import { createKeymap } from "./keymap.ts";
 import { createLanguage } from "./language.ts";
 import { createLogger, LOG_FILE } from "./logger.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
-import { createOverlays } from "./overlay.ts";
+import { closeCovering, createOverlays } from "./overlay.ts";
 import { createProfileQuestion } from "./profile-question.ts";
 import { wipeAfterReset } from "./reset-meru.ts";
 import { createSenderRegistry } from "./senders.ts";
@@ -633,6 +634,8 @@ const start = async () => {
     state: profiles.get,
     openTab,
     selectTab: profiles.selectTab,
+    // oxlint-disable-next-line no-use-before-define -- no link is followed before startup ends
+    showLinksTab: (key) => showLinksTab(key),
     closeTab: profiles.closeTab,
     newId,
     addProfile: addProfileFromPage,
@@ -740,6 +743,22 @@ const start = async () => {
     mainWindow: shell.window,
     linkOpener,
     onUnreadCount: unreadCounts.report,
+  });
+
+  // A links tab taking a link shows as a notification's click shows a tab.
+  const showLinksTab = createTabShower({
+    state: profiles.get,
+    showOwnWindow,
+    selectTab: views.select,
+    selectProfile: profiles.select,
+    closeInbox: () => {
+      inbox.setOpen(false);
+      closeCovering(overlays, downloads);
+    },
+    revealMainWindow: () => {
+      revealWindow(shell.window, background);
+    },
+    log,
   });
 
   const { livePageUrl, openApp, bookmarks } = wireLauncher({

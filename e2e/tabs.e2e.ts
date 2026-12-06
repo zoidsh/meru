@@ -162,7 +162,7 @@ test("a link opens a tab of its app in the same session, selected; a link to Gma
   expect(left).toHaveLength(1);
 });
 
-test("a relaunch restores the tabs, each where it was, and the selection, and loads the selected tab and Gmail, which opens at launch, alone", async ({
+test("a relaunch restores the tabs, each where it was, a links tab and another tab of its app too, and the selection, and loads the selected tab and Gmail, which opens at launch, alone", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -175,14 +175,24 @@ test("a relaunch restores the tabs, each where it was, and the selection, and lo
   await openFrom(gmail, "Open Calendar");
   await openFrom(await findPage(first, standIn.calendarUrl), "Next week");
   await findPage(first, nextWeek);
+  await openContextMenu(first, () =>
+    tab(firstShell, CALENDAR_TITLE).click({ button: "right" })
+  );
+  await chooseContextMenuItem(first, "Open Calendar Links Here");
   await tab(firstShell, STAND_IN_TITLE).click();
   await openFrom(gmail, "Open Drive");
+  await tab(firstShell, STAND_IN_TITLE).click();
+  // A tab behind, past the links tab, at Calendar's first page.
+  await gmail
+    .getByRole("link", { name: "Open Calendar" })
+    .click({ modifiers: ["ControlOrMeta"] });
   await expect(tabs(firstShell)).toHaveText([
     STAND_IN_TITLE,
     CALENDAR_TITLE,
     DRIVE_TITLE,
+    CALENDAR_TITLE,
   ]);
-  await tab(firstShell, CALENDAR_TITLE).click();
+  await tabs(firstShell).nth(1).click();
   // Where each tab's page is, written within a second of its load, and the
   // selection, which the click writes after it reaches main.
   await expect
@@ -192,7 +202,10 @@ test("a relaunch restores the tabs, each where it was, and the selection, and lo
         saved.tabs.find((each) => each.id === saved.selectedTabId)?.url,
       ])
     )
-    .toStrictEqual([[standIn.url, nextWeek, standIn.driveUrl], nextWeek]);
+    .toStrictEqual([
+      [standIn.url, nextWeek, standIn.driveUrl, standIn.calendarUrl],
+      nextWeek,
+    ]);
   await first.close();
 
   const before = standIn.requests();
@@ -203,11 +216,9 @@ test("a relaunch restores the tabs, each where it was, and the selection, and lo
     STAND_IN_TITLE,
     CALENDAR_TITLE,
     DRIVE_TITLE,
+    CALENDAR_TITLE,
   ]);
-  await expect(tab(shell, CALENDAR_TITLE)).toHaveAttribute(
-    "aria-selected",
-    "true"
-  );
+  await expect(tabs(shell).nth(1)).toHaveAttribute("aria-selected", "true");
   await expect
     .poll(() => standIn.requests())
     .toStrictEqual({
@@ -224,6 +235,16 @@ test("a relaunch restores the tabs, each where it was, and the selection, and lo
     .toStrictEqual([
       { url: standIn.url, partition, visible: false },
       { url: nextWeek, partition, visible: true },
+    ]);
+
+  // The other Calendar tab wakes at its own page, not through the links tab.
+  await tabs(shell).nth(3).click();
+  await expect
+    .poll(() => readTabViews(second))
+    .toStrictEqual([
+      { url: standIn.url, partition, visible: false },
+      { url: nextWeek, partition, visible: false },
+      { url: standIn.calendarUrl, partition, visible: true },
     ]);
 });
 
@@ -413,6 +434,14 @@ test("the selected profile's Open at Launch tabs load at launch and then another
             title: "",
             ...pinned(true),
           },
+          // Holding Calendar's mark, which takes links, never a tab's own load.
+          {
+            id: "m",
+            app: "calendar",
+            url: new URL(NEXT_WEEK_PATH, standIn.calendarUrl).href,
+            title: "",
+            opensLinks: true,
+          },
         ],
         selectedTabId: "gmail",
       },
@@ -488,6 +517,7 @@ test("the selected profile's Open at Launch tabs load at launch and then another
           [
             ["gmail", true, true],
             ["c", true, true],
+            ["m", undefined, undefined],
           ],
           "gmail",
         ],

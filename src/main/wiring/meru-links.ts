@@ -40,7 +40,7 @@ export const wireMeruLinks = ({
   shell: ReturnType<typeof createShellWindow>;
   profiles: Pick<Profiles, "get" | "select">;
   mail: Pick<MailPoller, "address" | "mail" | "onChange">;
-  views: Pick<ReturnType<typeof createTabViews>, "open">;
+  views: Pick<ReturnType<typeof createTabViews>, "open" | "takeLink">;
   inbox: Pick<Inbox, "setOpen">;
   overlays: Pick<Overlays, "open">;
   /** The apps a link may open a tab of, as they are now. */
@@ -127,6 +127,7 @@ export const wireMeruLinks = ({
         openerApp: "",
         opening: appOpening(profileId),
       }),
+    takeLink: views.takeLink,
     openTab,
     unknownAccount: () => {
       revealWindow(shell.window, background);

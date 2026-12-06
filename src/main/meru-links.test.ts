@@ -54,6 +54,16 @@ const setup = ({
         openerApp: "",
         opening: { openAppsInMeru: true, appsInDefaultBrowser: [] },
       }),
+    // Only work, the selected profile, has a links tab, for Calendar.
+    takeLink: (profileId, app, url) => {
+      const has = profileId === "work" && app.id === "calendar";
+
+      if (has) {
+        done.push(`links tab ${profileId} ${app.id} ${url}`);
+      }
+
+      return has;
+    },
     openTab: (profileId, app: App, url) => {
       done.push(`tab ${profileId} ${app.id} ${url}`);
 
@@ -103,6 +113,24 @@ describe(createMeruLinks, () => {
 
     expect(done).toStrictEqual([`tab work gmail ${INBOX}`]);
     expect(reads()).toBe(0);
+  });
+
+  it("sends a page of an app to the links tab of the profile the link resolves to, else opens a tab there", async () => {
+    const { open, done } = setup();
+    const event = "https://calendar.google.com/calendar/r/eventedit/1";
+
+    await open({
+      kind: "open",
+      url: event,
+      web: false,
+      address: "ana@example.com",
+    });
+    await open({ kind: "open", url: event, web: true });
+
+    expect(done).toStrictEqual([
+      `tab home calendar ${event}`,
+      `links tab work calendar ${event}`,
+    ]);
   });
 
   it("opens it in the profile the address names", async () => {

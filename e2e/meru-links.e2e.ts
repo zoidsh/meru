@@ -18,7 +18,9 @@ import {
   openContextMenu,
   readOpenedExternally,
   readState,
+  shownViews,
   test,
+  writeState,
 } from "./lib/app.ts";
 import { launchWithMail, profileTab } from "./lib/settings.ts";
 import {
@@ -26,6 +28,7 @@ import {
   CALENDAR_TITLE,
   DOCS_FILE_PATH,
   DOCS_TITLE,
+  NEXT_WEEK_PATH,
   STAND_IN_TITLE,
   listing,
 } from "./lib/stand-in.ts";
@@ -282,6 +285,48 @@ test("a Calendar event link opens in a Calendar tab of the profile its address n
   );
   expect(await tabsOf(userDataDir, "home")).toStrictEqual([]);
   expect(await readOpenedExternally(app)).toStrictEqual([]);
+});
+
+test("a Meru link to a Calendar page loads in the profile's Calendar links tab rather than a new one", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const week = `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`;
+  const event = `${standIn.calendarUrl}${CALENDAR_EVENT_PATH.slice(1)}?eid=NmJpM2xzcDVhYjZo`;
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: week,
+            title: CALENDAR_TITLE,
+            opensLinks: true,
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+
+  await findPage(app, standIn.url);
+  await openUrl(app, openLink(event));
+
+  await expect
+    .poll(() => shownViews(app))
+    .toStrictEqual([{ url: event, partition: "persist:p" }]);
+  await expect
+    .poll(() => tabsOf(userDataDir, "p"))
+    .toStrictEqual([`calendar ${event}`]);
 });
 
 test("without Meru Pro a Meru link and a web link open nothing, each saying so in a toast with Upgrade", async ({

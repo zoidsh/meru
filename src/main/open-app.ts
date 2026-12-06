@@ -41,6 +41,11 @@ export interface OpenAppDeps {
     split?: PaneDirection,
     how?: OpenHow
   ) => Promise<OpenedTab | undefined>;
+  /**
+   * Sends `url` to the profile's links tab for `app`, which loads and shows
+   * it; whether the profile has one.
+   */
+  takeLink: (profileId: string, app: App, url: string) => boolean;
   /** Puts a tab the profile has in a new pane that way of the focused one. */
   splitTab: (key: TabKey, direction: PaneDirection) => Promise<unknown>;
   /** Selects the tab in the main window, waking it if it sleeps. */
@@ -63,8 +68,8 @@ export interface OpenAppDeps {
  * profile can open and its bookmarks. Choosing an app closes it and opens
  * the app's home as a new tab, selected, as a link to it would; focus
  * follows the new tab. Choosing a bookmark selects the profile's tab at its
- * page, waking it or bringing its own window forward, or opens it as a new
- * tab. As Open in split, from Split right or Split down, the pick goes in a
+ * page, waking it or bringing its own window forward, or sends it to its
+ * app's links tab, or opens it as a new tab. As Open in split, from Split right or Split down, the pick goes in a
  * new pane beside or below the focused one, a single-instance app's tab as
  * it is, and a bookmark always as a new tab. A pick that would open a new
  * tab of an app Tabs & Google Apps sends to the default browser, for the
@@ -77,6 +82,7 @@ export const createOpenApp = ({
   state,
   overlays,
   openTab,
+  takeLink,
   splitTab,
   selectTab,
   showOwnWindow,
@@ -339,7 +345,7 @@ export const createOpenApp = ({
         } else {
           await selectTab(choice.key);
         }
-      } else {
+      } else if (!takeLink(profile.id, app, choice.bookmark.url)) {
         await openTab(profile.id, app, choice.bookmark.url);
       }
     },

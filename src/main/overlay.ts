@@ -196,3 +196,29 @@ export const createOverlays = ({
 };
 
 export type Overlays = ReturnType<typeof createOverlays>;
+
+/**
+ * Closes what covers the main window's page, the unified inbox, New tab,
+ * the chosen-apps launcher, Saved searches and Downloads, as a tab brought
+ * to the front from outside the sidebar asks, a reopened tab or a link sent
+ * to a links tab, which may be the tab already selected and so close none
+ * of them by itself; a toast, a card or a question stays, as a change of tab
+ * leaves them.
+ */
+export const closeCovering = (
+  overlays: Pick<Overlays, "current" | "close">,
+  downloads: { setOpen: (open: false) => unknown }
+) => {
+  const open = overlays.current()?.kind;
+
+  if (open === "downloads") {
+    downloads.setOpen(false);
+  } else if (
+    open === "inbox" ||
+    open === "open-app" ||
+    open === "titlebar-apps" ||
+    open === "saved-searches"
+  ) {
+    overlays.close();
+  }
+};

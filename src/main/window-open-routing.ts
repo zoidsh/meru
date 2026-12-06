@@ -1,13 +1,17 @@
 import type { App, AppOpening } from "#core/apps.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
-import type { TabKey } from "#core/tabs.ts";
+import type { OpenHow, TabKey } from "#core/tabs.ts";
 import {
   allowsChildNavigation,
   linkRequest,
   routeWindowOpen,
 } from "#core/window-open.ts";
-import type { WindowOpenAsk, WindowOpenRoute } from "#core/window-open.ts";
+import type {
+  LinkRequest,
+  WindowOpenAsk,
+  WindowOpenRoute,
+} from "#core/window-open.ts";
 import type { WindowOpenAnswer } from "#platform/content-view.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
@@ -26,6 +30,7 @@ export const createWindowOpenRouting = ({
   systemBrowser,
   openerApp,
   openAsTab,
+  takeLink,
   addProfile,
   log,
 }: {
@@ -38,7 +43,17 @@ export const createWindowOpenRouting = ({
   /** The app of the tab whose page asks, or "" once it is gone. */
   openerApp: (key: TabKey) => string;
   /** Opens `url` as a tab of `app`, from the page of the tab `from`. */
-  openAsTab: (from: TabKey, app: App, url: string) => Promise<void>;
+  openAsTab: (
+    from: TabKey,
+    app: App,
+    url: string,
+    how: OpenHow
+  ) => Promise<void>;
+  /**
+   * Sends `url` to the profile's links tab for `app`; whether it has one,
+   * which then takes it.
+   */
+  takeLink: (profileId: string, app: App, url: string) => boolean;
   addProfile: () => Promise<unknown>;
   log: Log;
 }) => {
@@ -73,14 +88,29 @@ export const createWindowOpenRouting = ({
     }
   };
 
-  const follow = (route: WindowOpenRoute, url: string, from: TabKey) => {
+  const follow = (
+    route: WindowOpenRoute,
+    url: string,
+    from: TabKey,
+    request: LinkRequest = "plain"
+  ) => {
     switch (route.kind) {
       case "system-browser": {
         openInSystemBrowser(route.url);
         break;
       }
+      // A middle, Cmd/Ctrl or Shift click opens as asked, never in the
+      // links tab.
       case "tab": {
-        openAsTab(from, route.app, url);
+        if (request !== "plain" || !takeLink(from.profileId, route.app, url)) {
+          openAsTab(
+            from,
+            route.app,
+            url,
+            request === "plain" ? "foreground" : request
+          );
+        }
+
         break;
       }
       case "add-profile": {
@@ -123,7 +153,7 @@ export const createWindowOpenRouting = ({
 
       const route = routeWindowOpen(url, opening(tabKeyed), request);
 
-      follow(route, url, tabKeyed);
+      follow(route, url, tabKeyed, request);
 
       if (route.kind === "child-window") {
         return "allow";

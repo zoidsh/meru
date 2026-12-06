@@ -1,23 +1,34 @@
-import { readFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { ElectronApplication } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 
 import {
   SHELL_URL,
   chooseContextMenuItem,
+  clickMenuItem,
   expect,
   findPage,
   openContextMenu,
+  readMenuItem,
   readOpenedExternally,
+  readState,
+  readViews,
+  shownViews,
   stubSystemBrowser,
   test,
   writeSettings,
   writeState,
 } from "./lib/app.ts";
+import { findTitlebar, readOwnWindows } from "./lib/own-window.ts";
 import {
   CALENDAR_TITLE,
+  DOWNLOAD_IN_TAB_LINK,
+  DRIVE_TITLE,
   ELSEWHERE_URL,
+  FIND_WORD,
+  NEXT_WEEK_PATH,
   STAND_IN_TITLE,
 } from "./lib/stand-in.ts";
 
@@ -364,5 +375,291 @@ test("Chromium reports a plain click as foreground-tab, Shift as new-window, Cmd
     "new-window none",
     "new-window some",
     "foreground-tab none",
+  ]);
+});
+
+interface StoredTab {
+  id: string;
+  app: string;
+  opensLinks?: boolean;
+}
+
+/**
+ * Each tab of the first profile, its app and whether it opens links, then
+ * which one is selected.
+ */
+const readTabs = async (userDataDir: string) => {
+  const {
+    profiles: [profile],
+  } = await readState<{
+    profiles: { tabs: StoredTab[]; selectedTabId: string }[];
+  }>(userDataDir);
+
+  return [
+    profile?.tabs.map(
+      ({ id, app, opensLinks }) => `${id} ${app}${opensLinks ? " links" : ""}`
+    ),
+    profile?.selectedTabId,
+  ] as const;
+};
+
+/** Adds a link to `url` to the page, opening in a new tab as Gmail's do. */
+const addLink = (page: Page, url: string, name: string) =>
+  page.evaluate(
+    ([href, text]) => {
+      const link = document.createElement("a");
+
+      link.href = href;
+      link.target = "_blank";
+      link.textContent = text;
+      document.body.append(link);
+    },
+    [url, name] as const
+  );
+
+const tabList = (shell: Page) => shell.getByRole("tablist", { name: "Tabs" });
+
+const inboxOpen = async (app: ElectronApplication) => {
+  const { checked } = await readMenuItem(app, "inbox.toggle");
+
+  return checked;
+};
+
+const tabsOf = async (userDataDir: string) => {
+  const [tabs] = await readTabs(userDataDir);
+
+  return tabs;
+};
+
+const ownWindowCount = async (app: ElectronApplication) => {
+  const windows = await readOwnWindows(app);
+
+  return windows.length;
+};
+
+/** The page of each view in the main window, shown or not. */
+const viewUrls = async (app: ElectronApplication) => {
+  const { views } = await readViews(app);
+
+  return views.map(({ url }) => url);
+};
+
+test("a link to Calendar loads in its marked tab and selects it, closing the unified inbox, while Shift opens a window and Cmd or Ctrl a tab behind; marking another tab moves the mark", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  const week = `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`;
+
+  // A second profile, so the unified inbox can open.
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c1", app: "calendar", url: week, title: "" },
+          { id: "c2", app: "calendar", url: week, title: "" },
+        ],
+        selectedTabId: "gmail",
+      },
+      { id: "w", name: "Work" },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, SHELL_URL);
+  const gmail = await findPage(app, standIn.url);
+  const calendarLink = gmail.getByRole("link", { name: "Open Calendar" });
+  const gmailTab = tabList(shell).getByRole("tab", {
+    name: STAND_IN_TITLE,
+    exact: true,
+  });
+  const markTab = async (index: number) => {
+    await openContextMenu(app, () =>
+      tabList(shell).getByRole("tab").nth(index).click({ button: "right" })
+    );
+    await chooseContextMenuItem(app, "Open Calendar Links Here");
+  };
+
+  await markTab(1);
+  await expect
+    .poll(() => readTabs(userDataDir))
+    .toStrictEqual([
+      ["gmail gmail", "c1 calendar links", "c2 calendar"],
+      "gmail",
+    ]);
+
+  await clickMenuItem(app, "inbox.toggle");
+  await expect.poll(() => inboxOpen(app)).toBe(true);
+  await calendarLink.click();
+
+  await expect
+    .poll(() => shownViews(app))
+    .toStrictEqual([{ url: standIn.calendarUrl, partition: "persist:p" }]);
+  await expect
+    .poll(() => readTabs(userDataDir))
+    .toStrictEqual([["gmail gmail", "c1 calendar links", "c2 calendar"], "c1"]);
+  expect(await inboxOpen(app)).toBe(false);
+
+  await gmailTab.click();
+  await calendarLink.click({ modifiers: ["Shift"] });
+  await expect.poll(() => ownWindowCount(app)).toBe(1);
+  await findTitlebar(app);
+
+  await gmailTab.click();
+  await calendarLink.click({ modifiers: ["ControlOrMeta"] });
+  await expect
+    .poll(async () => {
+      const tabs = await tabsOf(userDataDir);
+
+      return tabs?.length;
+    })
+    .toBe(5);
+
+  const [ids, selected] = await readTabs(userDataDir);
+
+  expect(ids?.slice(0, 3)).toStrictEqual([
+    "gmail gmail",
+    "c1 calendar links",
+    "c2 calendar",
+  ]);
+  expect(ids?.at(-1)).toMatch(/ calendar$/u);
+  expect(selected).toBe("gmail");
+
+  // No dialog asks: the menu's tick alone moves the mark.
+  await markTab(2);
+  await expect
+    .poll(async () => {
+      const tabs = await tabsOf(userDataDir);
+
+      return tabs?.slice(0, 3);
+    })
+    .toStrictEqual(["gmail gmail", "c1 calendar", "c2 calendar links"]);
+});
+
+test("a sleeping links tab wakes with the link, and a page there that would keep itself from unloading still lets the next link load", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  const week = `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`;
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: week,
+            title: CALENDAR_TITLE,
+            pinned: true,
+            openAtLaunch: false,
+            opensLinks: true,
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, SHELL_URL);
+  const gmail = await findPage(app, standIn.url);
+
+  expect(await viewUrls(app)).toStrictEqual([standIn.url]);
+
+  await gmail.getByRole("link", { name: "Open Calendar" }).click();
+  await expect
+    .poll(() => shownViews(app))
+    .toStrictEqual([{ url: standIn.calendarUrl, partition: "persist:p" }]);
+
+  const calendar = await findPage(app, standIn.calendarUrl);
+
+  // Chromium asks a page's beforeunload only once a person has used it.
+  await calendar.getByText(FIND_WORD).first().click();
+  await calendar.evaluate(() => {
+    window.addEventListener("beforeunload", (event) => {
+      event.preventDefault();
+    });
+  });
+  await tabList(shell)
+    .getByRole("tab", { name: STAND_IN_TITLE, exact: true })
+    .click();
+  await addLink(gmail, week, "Next week in Calendar");
+  await gmail.getByRole("link", { name: "Next week in Calendar" }).click();
+
+  await expect
+    .poll(() => shownViews(app))
+    .toStrictEqual([{ url: week, partition: "persist:p" }]);
+});
+
+test("a link that only downloads leaves the links tab on its page", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await mkdir(path.join(realpathSync.native(userDataDir), "Downloads"), {
+    recursive: true,
+  });
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "d",
+            app: "drive",
+            url: standIn.driveUrl,
+            title: DRIVE_TITLE,
+            opensLinks: true,
+          },
+        ],
+        // Drive's page loads at launch, selected.
+        selectedTabId: "d",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const shell = await findPage(app, SHELL_URL);
+
+  await findPage(app, standIn.driveUrl);
+  await tabList(shell)
+    .getByRole("tab", { name: STAND_IN_TITLE, exact: true })
+    .click();
+
+  const gmail = await findPage(app, standIn.url);
+
+  await gmail.goto(standIn.downloadsUrl);
+  await gmail.getByRole("link", { name: DOWNLOAD_IN_TAB_LINK }).click();
+
+  await expect
+    .poll(async () => {
+      const { downloads } = await readState<{ downloads?: unknown[] }>(
+        userDataDir
+      );
+
+      return downloads?.length;
+    })
+    .toBe(1);
+  const urls = await viewUrls(app);
+
+  expect(urls.toSorted()).toStrictEqual(
+    [standIn.downloadsUrl, standIn.driveUrl].toSorted()
+  );
+  expect(await readTabs(userDataDir)).toStrictEqual([
+    ["gmail gmail", "d drive links"],
+    "d",
   ]);
 });

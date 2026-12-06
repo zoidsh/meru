@@ -22,6 +22,11 @@ export interface MeruLinkDeps {
   showInGmail: (profileId: string, hash: string) => Promise<unknown>;
   /** How a window of a page of no app would be routed, in the profile. */
   route: (profileId: string, url: string) => WindowOpenRoute;
+  /**
+   * Sends `url` to the profile's links tab for `app`, which loads and shows
+   * it; whether the profile has one.
+   */
+  takeLink: (profileId: string, app: App, url: string) => boolean;
   /** Opens `url` in a tab of `app`, selected, the profile and its window shown. */
   openTab: (profileId: string, app: App, url: string) => Promise<unknown>;
   /** Tells the person no profile's address matches the link's. */
@@ -45,6 +50,7 @@ export const createMeruLinks = ({
   addressesRead,
   showInGmail,
   route,
+  takeLink,
   openTab,
   unknownAccount,
   cannotOpen,
@@ -87,7 +93,9 @@ export const createMeruLinks = ({
     const routed = route(profileId, link.url);
 
     if (routed.kind === "tab") {
-      await openTab(profileId, routed.app, link.url);
+      if (!takeLink(profileId, routed.app, link.url)) {
+        await openTab(profileId, routed.app, link.url);
+      }
     } else {
       log("meru-link-refused", {
         reason: scrub.token(routed.kind),

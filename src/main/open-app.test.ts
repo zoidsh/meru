@@ -8,7 +8,7 @@ import { recordedLog, silentLog } from "#core/log.fake.ts";
 import type { Log } from "#core/log.ts";
 import type { Overlay } from "#core/overlay.ts";
 import type { OpenAppsIn } from "#core/settings.ts";
-import { gmailTab, newProfile } from "#core/state.ts";
+import { gmailTab, linksTab, newProfile } from "#core/state.ts";
 import type { State, Tab } from "#core/state.ts";
 import type { OpenedTab } from "#core/tabs.ts";
 import type { Size } from "#core/window-bounds.ts";
@@ -65,6 +65,17 @@ const setup = (
       events.push(["tab", profileId, app.id, url, ...(split ? [split] : [])]);
 
       return Promise.resolve(undefined);
+    },
+    // Tab views' own test proves the tab loading it.
+    takeLink: (profileId, app, url) => {
+      const profile = state.profiles.find(({ id }) => id === profileId);
+      const tab = profile && linksTab(profile, app.id);
+
+      if (tab) {
+        events.push(["links tab", tab.id, url]);
+      }
+
+      return tab !== undefined;
     },
     splitTab: (key, direction) => {
       events.push(["split", key, direction]);
@@ -418,6 +429,82 @@ describe(createOpenApp, () => {
     expect(events).toStrictEqual([["close"], ["browser", SHEET]]);
   });
 
+  it("sends a bookmark to its app's links tab where no tab is at its page, after the default browser's setting, never as Open in split, nor an app's home", async () => {
+    const DAY = "https://calendar.google.com/calendar/u/0/r/day";
+    const [profile] = withBookmarks.profiles;
+    const marked: State = {
+      ...withBookmarks,
+      profiles: profile
+        ? [
+            {
+              ...profile,
+              tabs: [
+                ...profile.tabs,
+                { id: "c2", app: "calendar", url: DAY, title: "Day" },
+                {
+                  id: "s1",
+                  app: "sheets",
+                  url: SHEET,
+                  title: "",
+                  opensLinks: true,
+                },
+              ].map((tab) =>
+                "id" in tab && tab.id === "c1"
+                  ? { ...tab, opensLinks: true }
+                  : tab
+              ),
+              selectedTabId: "c2",
+              bookmarks: [
+                ...bookmarks(withBookmarks, "a"),
+                {
+                  id: "m",
+                  url: `${WEEK}?month`,
+                  title: "Month",
+                  app: "calendar",
+                },
+                { id: "t", url: `${SHEET}#2`, title: "Two", app: "sheets" },
+              ],
+            },
+          ]
+        : [],
+    };
+    const choose = async (overlay: Overlay, id: string) => {
+      const { openApp, events } = setup(overlay, marked, undefined, {}, [
+        "sheets",
+      ]);
+
+      await openApp.chooseBookmark(id);
+
+      return events.slice(1);
+    };
+    const newTab: Overlay = { kind: "open-app", profileId: "a" };
+    const split: Overlay = { ...newTab, split: "row" };
+
+    expect({
+      exact: await choose(newTab, "w"),
+      links: await choose(newTab, "m"),
+      browser: await choose(newTab, "t"),
+      split: await choose(split, "m"),
+    }).toStrictEqual({
+      exact: [["select", "c1"]],
+      links: [["links tab", "c1", `${WEEK}?month`]],
+      browser: [["browser", `${SHEET}#2`]],
+      split: [["tab", "a", "calendar", `${WEEK}?month`, "row"]],
+    });
+
+    const home = APPS.find(({ id }) => id === "calendar")?.home;
+    const apps = setup(newTab, marked);
+    const splitting = setup(split, marked);
+
+    await apps.openApp.choose("calendar");
+    await splitting.openApp.choose("calendar");
+
+    expect([apps.events, splitting.events]).toStrictEqual([
+      [["close"], ["tab", "a", "calendar", home]],
+      [["close"], ["tab", "a", "calendar", home, "row"]],
+    ]);
+  });
+
   it("removes a bookmark it lists, staying open, and refuses either with nothing open or for a bookmark the profile has not", async () => {
     const listed = setup({ kind: "open-app", profileId: "a" }, withBookmarks);
     const closed = setup({ kind: "inbox" }, withBookmarks);
@@ -529,6 +616,7 @@ describe("opening an app's home as asked", () => {
           how
         );
       },
+      takeLink: () => false,
       splitTab: () => Promise.resolve(),
       selectTab: () => Promise.resolve(),
       showOwnWindow: () => false,

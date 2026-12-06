@@ -57,6 +57,7 @@ export const wireLauncher = ({
     state: profiles.get,
     overlays,
     openTab: views.open,
+    takeLink: views.takeLink,
     splitTab: profiles.splitTab,
     selectTab: views.select,
     showOwnWindow,

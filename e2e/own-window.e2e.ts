@@ -45,6 +45,7 @@ import {
   DRIVE_TITLE,
   FIND_MATCHES,
   FIND_WORD,
+  NEXT_WEEK_PATH,
   POPOUT_PATH,
   POPOUT_TITLE,
   STAND_IN_TITLE,
@@ -1427,4 +1428,60 @@ test("removing a profile closes its tabs' own windows with their pages", async (
   );
 
   expect(profiles.map((profile) => profile.id)).toStrictEqual(["p"]);
+});
+
+test("a links tab in a window of its own takes the link there, the main window's selection unchanged", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const week = `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`;
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: week,
+            title: "",
+            ownWindow: true,
+            opensLinks: true,
+          },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: "" },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const gmail = await findPage(app, standIn.url);
+
+  await findTitlebar(app);
+  await expect.poll(() => ownWindowPage(app)).toBe(week);
+
+  await gmail.getByRole("link", { name: "Open Calendar" }).click();
+
+  await expect.poll(() => ownWindowPage(app)).toBe(standIn.calendarUrl);
+  expect(await ownWindowCount(app)).toBe(1);
+
+  const { views } = await readViews(app);
+
+  expect(
+    views.filter(({ visible }) => visible).map(({ url }) => url)
+  ).toStrictEqual([standIn.url]);
+
+  const { profiles } = await readState<{
+    profiles: { selectedTabId: string }[];
+  }>(userDataDir);
+
+  expect(profiles.map(({ selectedTabId }) => selectedTabId)).toStrictEqual([
+    "gmail",
+  ]);
 });

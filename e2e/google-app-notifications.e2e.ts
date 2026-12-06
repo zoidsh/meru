@@ -85,11 +85,15 @@ const tab = (shell: Page, title: string) =>
     exact: true,
   });
 
-/** One profile with a Calendar and a Meet tab, Calendar selected. */
+/**
+ * One profile with a Calendar and a Meet tab, Calendar selected, and the
+ * `extra` tabs after them.
+ */
 const launch = async (
   launchApp: () => Promise<ElectronApplication>,
   userDataDir: string,
-  standIn: StandIn
+  standIn: StandIn,
+  extra: object[] = []
 ) => {
   await writeState(userDataDir, {
     profiles: [
@@ -99,6 +103,7 @@ const launch = async (
         tabs: [
           { id: "c", app: "calendar", url: standIn.calendarUrl, title: "" },
           { id: "m", app: "meet", url: standIn.meetUrl, title: "" },
+          ...extra,
         ],
         selectedTabId: "c",
       },
@@ -134,7 +139,7 @@ const muted = (app: ElectronApplication, url: string) =>
     url
   );
 
-test("a Google app's notification shows as Meru's own, named by its app, with the other notifications' sound once in its quiet period, and a click shows its tab", async ({
+test("a Google app's notification shows as Meru's own, named by its app, with the other notifications' sound once in its quiet period, and a click shows its tab, not the app's links tab", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -142,7 +147,16 @@ test("a Google app's notification shows as Meru's own, named by its app, with th
   const { app, shell, calendar } = await launch(
     launchApp,
     userDataDir,
-    standIn
+    standIn,
+    [
+      {
+        id: "links",
+        app: "calendar",
+        url: `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`,
+        title: "Links",
+        opensLinks: true,
+      },
+    ]
   );
 
   await expect.poll(() => permission(calendar)).toBe("granted");
@@ -242,6 +256,7 @@ test("a Google app's notification shows as Meru's own, named by its app, with th
     "aria-selected",
     "true"
   );
+  await expect(tab(shell, "Links")).toHaveAttribute("aria-selected", "false");
 });
 
 test("Do Not Disturb holds a Google app's notifications, and with the profile's switch off its page reads them denied and shows none, at once and without a restart", async ({

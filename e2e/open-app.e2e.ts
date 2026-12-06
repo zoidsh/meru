@@ -12,7 +12,13 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
-import { ANY_SESSION, CALENDAR_TITLE, GRABBY_PATH } from "./lib/stand-in.ts";
+import {
+  ANY_SESSION,
+  CALENDAR_EVENT_PATH,
+  CALENDAR_TITLE,
+  GRABBY_PATH,
+  NEXT_WEEK_PATH,
+} from "./lib/stand-in.ts";
 
 const isMacOS = process.platform === "darwin";
 
@@ -474,4 +480,53 @@ test("New tab's field has focus over a split whose other page takes focus as it 
   await pressOpenApp(app, grabbyUrl);
   await expect(overlay.getByRole("dialog", { name: "New tab" })).toBeVisible();
   await keepsFocus(overlay.getByRole("combobox", { name: "New tab" }));
+});
+
+test("a bookmark no tab shows opens in its app's links tab, selected, rather than a new tab", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const week = `${standIn.calendarUrl}${NEXT_WEEK_PATH.slice(1)}`;
+  const event = `${standIn.calendarUrl}${CALENDAR_EVENT_PATH.slice(1)}`;
+
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: week,
+            title: CALENDAR_TITLE,
+            opensLinks: true,
+          },
+        ],
+        selectedTabId: "gmail",
+        bookmarks: [
+          { id: "b", url: event, title: "Planning", app: "calendar" },
+        ],
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const overlay = await findOverlayDocument(app);
+
+  await findPage(app, standIn.url);
+  await clickMenuItem(app, "app.open");
+  await options(overlay).filter({ hasText: "Planning" }).click();
+
+  await expect
+    .poll(async () => {
+      const { views } = await readViews(app);
+
+      return views.filter((view) => view.visible).map(({ url }) => url);
+    })
+    .toStrictEqual([event]);
+  expect(await readTabs(userDataDir)).toStrictEqual(["gmail", "calendar"]);
 });

@@ -22,6 +22,7 @@ import {
   inOwnWindow,
   hasNoPages,
   knownTabs,
+  linksTab,
   profilePartition,
 } from "#core/state.ts";
 import type { State } from "#core/state.ts";
@@ -103,6 +104,12 @@ export interface TabViewsDeps {
   ) => Promise<OpenedTab | undefined>;
   /** Makes the tab its profile's selected one. */
   selectTab: (key: TabKey) => Promise<unknown>;
+  /**
+   * Shows a links tab that takes a link, as a notification's click shows a
+   * tab: its own window brought forward, or the main window with the tab
+   * and its profile selected and what covers the page closed.
+   */
+  showLinksTab: (key: TabKey) => Promise<unknown>;
   /** Closes the tab; with `record: false`, Reopen Closed Tab never hears of it. */
   closeTab: (key: TabKey, options: { record: false }) => Promise<unknown>;
   newId: () => string;
@@ -221,6 +228,7 @@ export const createTabViews = ({
   platform,
   openTab,
   selectTab,
+  showLinksTab,
   closeTab,
   newId,
   addProfile,
@@ -280,6 +288,13 @@ export const createTabViews = ({
   const pageViews = new Map<number, string>();
   /** A tab a page's link opened, and the tab of that page. */
   const openedFrom = new Map<string, TabKey>();
+  /**
+   * The links tabs sent a link whose load has not started, and those whose
+   * load of one is under way: each unloads past its page's `beforeunload`,
+   * the unsaved work there lost, as v3's links tab did.
+   */
+  const linkWaiting = new Set<string>();
+  const linkLoading = new Set<string>();
 
   const laidOut = (): Pick<ViewPlan, "shown" | "panes"> =>
     preview && onScreen.panes ? { ...onScreen, panes: preview } : onScreen;
@@ -392,6 +407,11 @@ export const createTabViews = ({
     asked.set(key, url);
 
     const replaced = toSignIn.get(key);
+    const link = linkWaiting.delete(key);
+
+    if (link) {
+      linkLoading.add(key);
+    }
 
     try {
       await view.loadURL(url);
@@ -404,6 +424,10 @@ export const createTabViews = ({
         tab: scrub.tab(key),
         code: scrub.code(error),
       });
+    } finally {
+      if (link) {
+        linkLoading.delete(key);
+      }
     }
   };
 
@@ -667,23 +691,59 @@ export const createTabViews = ({
     );
   };
 
+  /**
+   * Sends `url` to the profile's links tab for `app`, if it has one, which
+   * loads it as a link sent to it and is shown; says whether it had one.
+   * Never adds it to `openedFrom`, so a link that turns out a download
+   * leaves it on its page.
+   */
+  const takeLink = (profileId: string, app: App, url: string) => {
+    const profile = state().profiles.find(({ id }) => id === profileId);
+    const tab = profile && linksTab(profile, app.id);
+
+    if (!tab) {
+      return false;
+    }
+
+    const keyed = { profileId, tabId: tab.id };
+    const key = tabKey(keyed);
+
+    linkWaiting.add(key);
+    log("link-to-links-tab", { tab: scrub.tab(keyed) });
+    void (async () => {
+      await openWith(key, url, "foreground", async () => {
+        await showLinksTab(keyed);
+
+        return true;
+      });
+
+      // The load that took it started; one with no page yet waits for it.
+      if (!pendingUrls.has(key)) {
+        linkWaiting.delete(key);
+      }
+    })();
+
+    return true;
+  };
+
   const routing = createWindowOpenRouting({
     apps: tabApps,
     appOpening,
     signInOrigins,
     systemBrowser,
     openerApp: (key) => findTab(state(), key)?.app ?? "",
-    openAsTab: async (from, app, url) => {
+    openAsTab: async (from, app, url, how) => {
       await openAsTab(
         from.profileId,
         app,
         url,
         undefined,
         undefined,
-        undefined,
+        how,
         from
       );
     },
+    takeLink,
     addProfile,
     log,
   });
@@ -743,6 +803,7 @@ export const createTabViews = ({
       partition,
       muted: registered?.pageMuted === true,
       onMainFrameRedirect: signInRedirect(key, registered),
+      letsUnload: () => linkWaiting.has(key) || linkLoading.has(key),
       backgroundThrottling: false,
       ...(preload !== undefined && {
         preload,
@@ -831,6 +892,8 @@ export const createTabViews = ({
     pendingUrls.delete(key);
     asked.delete(key);
     toSignIn.delete(key);
+    linkWaiting.delete(key);
+    linkLoading.delete(key);
     pages.forget(key);
   };
 
@@ -1212,6 +1275,11 @@ export const createTabViews = ({
      * the background the view is made at once, hidden.
      */
     open: openAsTab,
+    /**
+     * Sends a link to `app`'s page to the profile's links tab, which loads
+     * and shows it, where the profile has one; says whether it had.
+     */
+    takeLink,
     /**
      * Puts a closed tab back as `key`, its page loading `url` afresh as the
      * new tab's first load, whatever its app restores; `commit` is the

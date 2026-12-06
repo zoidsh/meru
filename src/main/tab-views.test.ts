@@ -4,6 +4,7 @@ import { APPS, entitledApps } from "#core/apps.ts";
 import type { App, AppOpening } from "#core/apps.ts";
 import type { FoundInPage } from "#core/find.ts";
 import { recordInto } from "#core/log.fake.ts";
+import type { OpenAppsIn } from "#core/settings.ts";
 import type { SidebarState } from "#core/sidebar.ts";
 import { LANDING_ORIGINS } from "#core/sign-in-redirect.ts";
 import { gmailTab, knownTabs, newProfile } from "#core/state.ts";
@@ -18,6 +19,7 @@ import type {
   Navigation,
 } from "#platform/content-view.ts";
 
+import { createTabShower } from "./google-app-notifications.ts";
 import { createProfiles } from "./profiles.ts";
 import { createSenderRegistry } from "./senders.ts";
 import { LAUNCH_TURN_MS, createTabViews } from "./tab-views.ts";
@@ -89,7 +91,10 @@ const setup = async ({
   appOpening,
   loadsReject = false,
   whileLoading,
+  openAppsIn,
 }: {
+  /** Open Google apps in, by profile, Tabs when absent. */
+  openAppsIn?: (profileId: string) => OpenAppsIn;
   /** Runs inside each load, before it settles, as the page's redirect would. */
   whileLoading?: (options: ContentViewOptions) => void;
   state?: State;
@@ -141,6 +146,7 @@ const setup = async ({
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
     now: () => 0,
+    ...(openAppsIn && { openAppsIn }),
     log: recordInto(logs, {
       // oxlint-disable-next-line no-use-before-define -- read once a line is logged
       profiles: () => profiles.get().profiles,
@@ -293,6 +299,7 @@ const setup = async ({
     platform: "linux",
     openTab: profiles.openTab,
     selectTab: profiles.selectTab,
+    showLinksTab: (key) => showLinksTab(key),
     closeTab: profiles.closeTab,
     newId: () => {
       ids += 1;
@@ -342,6 +349,18 @@ const setup = async ({
     log: recordInto(logs, { profiles: () => profiles.get().profiles }),
   });
 
+  // The real shower, over the views, telling what it reveals and closes.
+  const showings: string[] = [];
+  const showLinksTab = createTabShower({
+    state: profiles.get,
+    showOwnWindow: (key) => showings.push(`window ${tabKey(key)}`),
+    selectTab: tabs.select,
+    selectProfile: profiles.select,
+    closeInbox: () => showings.push("covering closed"),
+    revealMainWindow: () => showings.push("main revealed"),
+    log: recordInto(logs, { profiles: () => profiles.get().profiles }),
+  });
+
   tabs.reconcile(profiles.get());
   profiles.onChange(tabs.reconcile);
 
@@ -374,6 +393,7 @@ const setup = async ({
     goOnline: () => online?.(),
     ownWindows,
     windowEvents,
+    shown: showings,
     resizeOwnWindow: (key: TabKey) => ownWindowResize?.(key),
     destroyMain: () => {
       mainDestroyed = true;
@@ -403,6 +423,73 @@ const setup = async ({
 /** The lines logged as the event `name`. */
 const linesOf = (window: Awaited<ReturnType<typeof setup>>, name: string) =>
   window.logs.filter((line) => line.startsWith(`${name} `));
+
+/** A link to a Calendar page, and how a plain click asks for it. */
+const EVENT = "https://calendar.google.com/calendar/r/eventedit/1";
+const PLAIN = { disposition: "foreground-tab", features: "" } as const;
+
+/**
+ * Profile a: Gmail selected, c1 its Calendar links tab, c2 another
+ * Calendar tab; b with a Calendar links tab of its own.
+ */
+const marked = (c1: Record<string, unknown> = {}): State => ({
+  version: 1,
+  profiles: [
+    {
+      ...newProfile("a", "Default"),
+      tabs: [
+        gmailTab(),
+        {
+          id: "c1",
+          app: "calendar",
+          url: CALENDAR,
+          title: "Week",
+          opensLinks: true,
+          ...c1,
+        },
+        { id: "c2", app: "calendar", url: CALENDAR, title: "Day" },
+      ],
+    },
+    {
+      ...newProfile("b", "Profile 2"),
+      tabs: [
+        gmailTab(),
+        {
+          id: "bc",
+          app: "calendar",
+          url: CALENDAR,
+          title: "",
+          opensLinks: true,
+        },
+      ],
+    },
+  ],
+  selectedProfileId: "a",
+});
+
+type Window = Awaited<ReturnType<typeof setup>>;
+
+const ids = (window: Window, index = 0) => {
+  const profile = window.profiles.get().profiles[index];
+
+  return (
+    profile && [knownTabs(profile).map((tab) => tab.id), profile.selectedTabId]
+  );
+};
+
+/** The open view of profile a's tab `tabId`. */
+const viewOfTab = (window: Window, tabId: string) =>
+  window.views.find((view) => {
+    const identity = window.senders.identify(view.webContentsId);
+
+    return (
+      !view.closed &&
+      identity !== undefined &&
+      "tabId" in identity &&
+      identity.profileId === "a" &&
+      identity.tabId === tabId
+    );
+  });
 
 describe(createTabViews, () => {
   beforeEach(() => {
@@ -2414,6 +2501,238 @@ describe(createTabViews, () => {
 
       expect(window.viewOf("persist:a", 1)).toBeDefined();
       expect(redirect(window, LANDING, 1)).toBeUndefined();
+    });
+  });
+
+  describe("a links tab", () => {
+    it("loads a plain link to its app from another tab of the profile, selecting it with its profile and closing what covers the page, with no new tab", async () => {
+      const window = await setup({ state: marked() });
+
+      await window.profiles.select("b");
+      window.viewOf("persist:a")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([
+        ids(window),
+        window.profiles.get().selectedProfileId,
+        viewOfTab(window, "c1")?.loaded,
+        window.shown,
+        window.opened,
+      ]).toStrictEqual([
+        [["gmail", "c1", "c2"], "c1"],
+        "a",
+        [EVENT],
+        ["covering closed", "main revealed"],
+        [],
+      ]);
+    });
+
+    it("takes a script's pop-up with window features, a plain request, and a link a child window follows out of its app", async () => {
+      const window = await setup({ state: marked() });
+      const gmail = window.viewOf("persist:a");
+      const other = `${EVENT}?second`;
+
+      gmail?.options.onWindowOpen(EVENT, {
+        disposition: "new-window",
+        features: "width=600,height=400",
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await window.profiles.selectTab({ profileId: "a", tabId: "gmail" });
+      gmail?.options.onChildNavigation(other);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([ids(window), viewOfTab(window, "c1")?.loaded]).toStrictEqual([
+        [["gmail", "c1", "c2"], "c1"],
+        [EVENT, other],
+      ]);
+    });
+
+    it("opens a middle or Cmd/Ctrl click as a background tab and a Shift+click as a tab in a window of its own, both new and last, never in the links tab", async () => {
+      const window = await setup({ state: marked() });
+      const gmail = window.viewOf("persist:a");
+
+      gmail?.options.onWindowOpen(EVENT, {
+        disposition: "background-tab",
+        features: "",
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      gmail?.options.onWindowOpen(EVENT, {
+        disposition: "new-window",
+        features: "",
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const [profile] = window.profiles.get().profiles;
+
+      expect([
+        ids(window),
+        profile && knownTabs(profile).map((tab) => tab.ownWindow === true),
+        viewOfTab(window, "c1")?.loaded,
+        viewOfTab(window, "new-1")?.loaded,
+        viewOfTab(window, "new-2")?.loaded,
+        window.shown,
+      ]).toStrictEqual([
+        [["gmail", "c1", "c2", "new-1", "new-2"], "gmail"],
+        [false, false, false, false, true],
+        undefined,
+        [EVENT],
+        [EVENT],
+        [],
+      ]);
+    });
+
+    it("loads a link of its own page to its own app in itself", async () => {
+      const window = await setup({ state: marked() });
+
+      await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+      viewOfTab(window, "c1")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([ids(window), viewOfTab(window, "c1")?.loaded]).toStrictEqual([
+        [["gmail", "c1", "c2"], "c1"],
+        [CALENDAR, EVENT],
+      ]);
+    });
+
+    it("wakes asleep with the link, loading it once, not its stored page", async () => {
+      const window = await setup({ state: marked() });
+      const calendar = { profileId: "a", tabId: "c1" };
+
+      await window.profiles.selectTab(calendar);
+      window.tabs.sleep(calendar);
+      await window.profiles.selectTab({ profileId: "a", tabId: "gmail" });
+      window.viewOf("persist:a")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([ids(window), viewOfTab(window, "c1")?.loaded]).toStrictEqual([
+        [["gmail", "c1", "c2"], "c1"],
+        [EVENT],
+      ]);
+    });
+
+    it("loads the link in its own window, brought forward, leaving the main window's selection", async () => {
+      const window = await setup({ state: marked({ ownWindow: true }) });
+
+      window.viewOf("persist:a")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([
+        ids(window),
+        viewOfTab(window, "c1")?.loaded.at(-1),
+        window.shown,
+      ]).toStrictEqual([
+        [["gmail", "c1", "c2"], "gmail"],
+        EVENT,
+        ["window a/c1"],
+      ]);
+    });
+
+    it("takes the link under Open Google apps in New window, which applies only with no links tab", async () => {
+      const window = await setup({
+        state: marked(),
+        openAppsIn: () => "windows",
+      });
+
+      window.viewOf("persist:a")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+      await window.profiles.setOpensLinks(
+        { profileId: "a", tabId: "c1" },
+        false
+      );
+      window.viewOf("persist:a")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      const [profile] = window.profiles.get().profiles;
+
+      expect([
+        viewOfTab(window, "c1")?.loaded,
+        profile &&
+          knownTabs(profile).find((tab) => tab.id === "new-1")?.ownWindow,
+      ]).toStrictEqual([[EVENT], true]);
+    });
+
+    it("never reaches another profile's links tab, the link opening a new tab in its own profile", async () => {
+      const window = await setup({ state: marked() });
+
+      await window.profiles.setOpensLinks(
+        { profileId: "a", tabId: "c1" },
+        false
+      );
+      window.viewOf("persist:a")?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([ids(window), ids(window, 1), window.shown]).toStrictEqual([
+        [["gmail", "c1", "c2", "new-1"], "new-1"],
+        [["gmail", "bc"], "gmail"],
+        [],
+      ]);
+    });
+
+    it("is never closed as a tab that only downloaded, staying on its page", async () => {
+      const window = await setup({ state: marked() });
+
+      window
+        .viewOf("persist:a")
+        ?.options.onWindowOpen(
+          "https://calendar.google.com/calendar/ical/x.ics",
+          PLAIN
+        );
+      await vi.advanceTimersByTimeAsync(0);
+
+      const links = viewOfTab(window, "c1");
+
+      window.tabs.closeIfOnlyDownloading(links?.webContentsId ?? 0);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([ids(window), links?.closed]).toStrictEqual([
+        [["gmail", "c1", "c2"], "c1"],
+        false,
+      ]);
+    });
+
+    it("lets its page unload past beforeunload only while a link sent to it loads, not on a reload or the page's own navigation", async () => {
+      const answers: [string, boolean | undefined][] = [];
+      const window = await setup({
+        state: marked(),
+        whileLoading: (options) => {
+          answers.push(["loading", options.letsUnload?.()]);
+        },
+      });
+
+      await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+
+      const view = viewOfTab(window, "c1");
+
+      answers.push(["own navigation", view?.options.letsUnload?.()]);
+      view?.options.onWindowOpen(EVENT, PLAIN);
+      await vi.advanceTimersByTimeAsync(0);
+      answers.push(["after", view?.options.letsUnload?.()]);
+      window.emit(view, { kind: "loaded" });
+      window.tabs.reloadFront();
+      answers.push(["reload", view?.options.letsUnload?.()]);
+
+      // Gmail's launch load and the tab's first load come first.
+      expect(answers).toStrictEqual([
+        ["loading", false],
+        ["loading", false],
+        ["own navigation", false],
+        ["loading", true],
+        ["after", false],
+        ["reload", false],
+      ]);
+    });
+
+    it("is passed over by an open of a new tab, as Duplicate's", async () => {
+      const window = await setup({ state: marked() });
+      const calendar = APPS.find((app) => app.id === "calendar") as App;
+
+      await window.tabs.open("a", calendar, EVENT, "c1");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect([ids(window), viewOfTab(window, "c1")?.loaded]).toStrictEqual([
+        [["gmail", "c1", "new-1", "c2"], "new-1"],
+        undefined,
+      ]);
     });
   });
 });
