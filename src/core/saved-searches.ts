@@ -1,7 +1,7 @@
 import { z } from "zod/mini";
 
 import { SEARCH_QUERY_MAX_LENGTH, normalizeQuery } from "./gmail-hash.ts";
-import { moveListed } from "./move-listed.ts";
+import { listedEntries, moveListed } from "./move-listed.ts";
 import type { State } from "./state.ts";
 
 /** The most searches a profile keeps. */
@@ -46,23 +46,6 @@ const readable = (entry: unknown) => {
 const stored = (state: State, profileId: string) =>
   state.profiles.find((profile) => profile.id === profileId)?.savedSearches;
 
-/** Where in the stored list each search shown is. */
-const listedIndexes = (entries: readonly unknown[]) => {
-  const ids = new Set<string>();
-
-  return entries.flatMap((entry, index) => {
-    const search = readable(entry);
-
-    if (!search || ids.has(search.id)) {
-      return [];
-    }
-
-    ids.add(search.id);
-
-    return [index];
-  });
-};
-
 /**
  * The profile's saved searches that can be read, in their order. An entry
  * that does not parse, or repeats an earlier one's id, is kept in the file
@@ -76,7 +59,7 @@ export const savedSearches = (
   const entries = stored(state, profileId);
 
   return Array.isArray(entries)
-    ? listedIndexes(entries).flatMap((index) => readable(entries[index]) ?? [])
+    ? listedEntries(entries, readable).map(({ entry }) => entry)
     : [];
 };
 
@@ -271,13 +254,7 @@ export const moveSavedSearch = (
     return;
   }
 
-  const listed = listedIndexes(entries);
-  const moved = moveListed(
-    entries,
-    listed,
-    listed.findIndex((index) => readable(entries[index])?.id === searchId),
-    toIndex
-  );
+  const moved = moveListed(entries, readable, searchId, toIndex);
 
   return moved && withSearches(state, profileId, () => moved);
 };

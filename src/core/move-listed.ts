@@ -1,18 +1,44 @@
 /**
- * A stored list with one listed entry moved to `toIndex` among the listed
- * ones. `listed` holds the indexes into `entries` of the entries a page
- * lists, in order; the rest are hidden and keep their places among their
+ * The entries of a stored list that a page lists, each with its index in
+ * the list, in order: those `readable` reads, an id's first only. The rest
+ * are hidden and kept where they are.
+ */
+export const listedEntries = <Entry extends { id: string }>(
+  entries: readonly unknown[],
+  readable: (entry: unknown) => Entry | undefined
+) => {
+  const ids = new Set<string>();
+
+  return entries.flatMap((stored, index) => {
+    const entry = readable(stored);
+
+    if (!entry || ids.has(entry.id)) {
+      return [];
+    }
+
+    ids.add(entry.id);
+
+    return [{ index, entry }];
+  });
+};
+
+/**
+ * A stored list with its listed entry `id` moved to `toIndex` among the
+ * listed ones, the hidden entries keeping their places among their
  * neighbors. The moved entry is taken out, then put just before the listed
  * entry now at `toIndex` in the listed order without it, or, past that
- * order's end, just after its last. Nothing for a move to the place it
- * holds or outside the list.
+ * order's end, just after its last. Nothing for an id not listed, a move to
+ * the place it holds or one outside the list.
  */
-export const moveListed = (
+export const moveListed = <Entry extends { id: string }>(
   entries: readonly unknown[],
-  listed: readonly number[],
-  from: number,
+  readable: (entry: unknown) => Entry | undefined,
+  id: string,
   toIndex: number
 ): unknown[] | undefined => {
+  const shown = listedEntries(entries, readable);
+  const listed = shown.map(({ index }) => index);
+  const from = shown.findIndex(({ entry }) => entry.id === id);
   const at = listed[from];
 
   if (

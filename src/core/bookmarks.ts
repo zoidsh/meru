@@ -3,7 +3,7 @@ import { z } from "zod/mini";
 import { isAppId } from "./apps.ts";
 import type { AppId } from "./apps.ts";
 import { isWebUrl } from "./google-redirect.ts";
-import { moveListed } from "./move-listed.ts";
+import { listedEntries, moveListed } from "./move-listed.ts";
 import { inOwnWindow, knownTabs } from "./state.ts";
 import type { State, Tab } from "./state.ts";
 import type { TabKey } from "./tabs.ts";
@@ -60,23 +60,6 @@ const readable = (entry: unknown): Bookmark | undefined => {
 const stored = (state: State, profileId: string) =>
   state.profiles.find((profile) => profile.id === profileId)?.bookmarks;
 
-/** Where in the stored list each bookmark shown is. */
-const listedIndexes = (entries: readonly unknown[]) => {
-  const ids = new Set<string>();
-
-  return entries.flatMap((entry, index) => {
-    const bookmark = readable(entry);
-
-    if (!bookmark || ids.has(bookmark.id)) {
-      return [];
-    }
-
-    ids.add(bookmark.id);
-
-    return [index];
-  });
-};
-
 /**
  * The profile's bookmarks that can be read, in the order they were saved.
  * An entry that does not parse, names an app this build does not know or
@@ -88,7 +71,7 @@ export const bookmarks = (state: State, profileId: string): Bookmark[] => {
   const entries = stored(state, profileId);
 
   return Array.isArray(entries)
-    ? listedIndexes(entries).flatMap((index) => readable(entries[index]) ?? [])
+    ? listedEntries(entries, readable).map(({ entry }) => entry)
     : [];
 };
 
@@ -190,13 +173,7 @@ export const moveBookmark = (
     return;
   }
 
-  const listed = listedIndexes(entries);
-  const moved = moveListed(
-    entries,
-    listed,
-    listed.findIndex((index) => readable(entries[index])?.id === id),
-    toIndex
-  );
+  const moved = moveListed(entries, readable, id, toIndex);
 
   return moved && withBookmarks(state, profileId, () => moved);
 };
