@@ -134,6 +134,8 @@ const INBOX_FEED_FETCH_TIMEOUT = ms("20s");
  */
 type InboxFeedOutcome = "ok" | "failed" | "notReady";
 
+type InboxFeedReadOptions = { retryWhileUnchanged: boolean; refreshView: boolean };
+
 /*
  * Generous because an entry's `issued` time has not been verified to be
  * Gmail's receive time rather than the sender's `Date` header, and because the
@@ -770,7 +772,7 @@ export class Gmail {
 
   private async retryInboxFeedFetch(
     fetchAttempt: number,
-    options: { retryWhileUnchanged: boolean },
+    options: InboxFeedReadOptions,
   ): Promise<InboxFeedOutcome | undefined> {
     if (fetchAttempt > 10) {
       return;
@@ -804,14 +806,16 @@ export class Gmail {
     }
   }
 
-  async fetchInboxFeed(options: { retryWhileUnchanged?: boolean } = {}) {
+  async fetchInboxFeed(options: Partial<InboxFeedReadOptions> = {}) {
     this.recordInboxFeedOutcome(await this.readInboxFeed(options));
   }
 
   private async readInboxFeed(
-    { retryWhileUnchanged = true }: { retryWhileUnchanged?: boolean },
+    { retryWhileUnchanged = true, refreshView = true }: Partial<InboxFeedReadOptions>,
     fetchAttempt = 1,
   ): Promise<InboxFeedOutcome> {
+    const options = { retryWhileUnchanged, refreshView };
+
     // Set once the feed has parsed, so that a later throw, such as from a
     // malformed entry or a notification, is not held against the feed.
     let isFeedRead = false;
@@ -819,9 +823,7 @@ export class Gmail {
     try {
       if (!this.view.webContents.getURL().startsWith(gmailUrl)) {
         if (!this.inboxFeedBaseline) {
-          return (
-            (await this.retryInboxFeedFetch(fetchAttempt, { retryWhileUnchanged })) ?? "notReady"
-          );
+          return (await this.retryInboxFeedFetch(fetchAttempt, options)) ?? "notReady";
         }
 
         return "notReady";
@@ -835,9 +837,7 @@ export class Gmail {
       // diff against, and otherwise return, the way the URL check above does.
       if (inboxTypeValue === undefined) {
         if (!this.inboxFeedBaseline) {
-          return (
-            (await this.retryInboxFeedFetch(fetchAttempt, { retryWhileUnchanged })) ?? "notReady"
-          );
+          return (await this.retryInboxFeedFetch(fetchAttempt, options)) ?? "notReady";
         }
 
         return "notReady";
@@ -899,7 +899,7 @@ export class Gmail {
         if (retryWhileUnchanged) {
           // A retry that finds the page gone leaves this read's success
           // standing.
-          const retried = await this.retryInboxFeedFetch(fetchAttempt, { retryWhileUnchanged });
+          const retried = await this.retryInboxFeedFetch(fetchAttempt, options);
 
           return retried === "failed" ? "failed" : "ok";
         }
@@ -959,8 +959,12 @@ export class Gmail {
       }
 
       // Ahead of the notifications, so that the list and the unread badge have
-      // caught up by the time one is on screen.
-      this.refreshInboxView();
+      // caught up by the time one is on screen. A fetch the page itself set off
+      // follows a change the page already shows, and refreshing it again puts
+      // up Gmail's "Loading..." banner, so it refreshes only for new mail.
+      if (refreshView || newIds.length > 0) {
+        this.refreshInboxView();
+      }
 
       const account = accounts.getAccount(this.accountId);
 
