@@ -98,7 +98,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
       - if: startsWith(matrix.os, 'macos')
         run: bun run build:mac -- --publish always ${{ github.event.release.prerelease && '--config.publish.channel=beta' || '' }}

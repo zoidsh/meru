@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run fmt:check
   lint:
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run lint
   # The catalog checks, in the order they answer: whether the committed PO is
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bunx lingui compile --strict
       - run: bunx lingui check sync --clean --workers 1
@@ -139,7 +139,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run types:ci
   test:
@@ -148,7 +148,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run test
   e2e:
@@ -178,7 +178,7 @@ jobs:
             echo "TMP=$RUNNER_TEMP"
             echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP/bun-install-cache"
           } >> "$GITHUB_ENV"
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
       # Not on the runner image: the minimize and maximize tests start an Xvfb
       # and openbox of their own, and the Wayland test a headless sway it types
