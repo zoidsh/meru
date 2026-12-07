@@ -1307,7 +1307,7 @@ class Ipc {
         if (event.sender.id === account.gmail.view.webContents.id) {
           account.gmail.setUnreadCount(unreadCount);
 
-          account.gmail.fetchInboxFeed();
+          account.gmail.fetchInboxFeed({ refreshView: false });
 
           break;
         }
