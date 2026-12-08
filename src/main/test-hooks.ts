@@ -64,6 +64,18 @@ export const captureSounds = () => {
 };
 
 /**
+ * The whole seconds since `meruTestInputAt` on the main process's global, the
+ * time a test last stood for a person's input; unset, there was none ever.
+ */
+export const testIdleSeconds = () => {
+  const inputAt: unknown = Reflect.get(globalThis, "meruTestInputAt");
+
+  return typeof inputAt === "number"
+    ? Math.floor((Date.now() - inputAt) / 1000)
+    : Number.POSITIVE_INFINITY;
+};
+
+/**
  * `file` with a trial of this device's when `MERU_TEST_ENTITLEMENT` is
  * `trial` and it holds no token or key, so a launch is a trial from its first
  * frame, as an installed trial's is, rather than free until the stand-in's

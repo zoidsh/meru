@@ -4,7 +4,7 @@ import { GOOGLE_APP_CHANNELS } from "#contract/google-app.ts";
 import type { SoundRequest } from "#contract/shell-sound.ts";
 import { APPS } from "#core/apps.ts";
 import { entitledSetting } from "#core/entitled-settings.ts";
-import { recordInto } from "#core/log.fake.ts";
+import { recordInto, silentLog } from "#core/log.fake.ts";
 import { createInitialSettings, readSetting } from "#core/settings.ts";
 import type { Settings } from "#core/settings.ts";
 import { STATE_VERSION, newProfile } from "#core/state.ts";
@@ -24,6 +24,7 @@ import {
 import type { GoogleAppNotificationsDeps } from "./google-app-notifications.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
 import { createSenderRegistry } from "./senders.ts";
+import { noHold } from "./sound-hold.fake.ts";
 
 const CALENDAR = "https://calendar.google.com";
 const MEET = "https://meet.google.com";
@@ -149,6 +150,8 @@ const setup = ({
           played.push(request);
         },
       },
+      hold: noHold,
+      log: silentLog,
     }),
     setting,
     state: () => state,

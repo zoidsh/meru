@@ -71,6 +71,7 @@ import {
   createCapturedPathOpener,
   createPathOpener,
 } from "#platform/path-opener.ts";
+import type { Power } from "#platform/power.ts";
 import {
   createCapturedReleases,
   createGitHubReleases,
@@ -107,6 +108,7 @@ import {
   exposeTestSettings,
   holdEntitlementServer,
   seedTestEntitlement,
+  testIdleSeconds,
 } from "../test-hooks.ts";
 
 /**
@@ -214,6 +216,14 @@ export const soundOutput = (
   MERU_E2E_BUILD
     ? { quiet: false, play: captureSounds() }
     : createSoundOutput(options);
+
+/**
+ * The suite's build reads the system's idle time from `meruTestInputAt`, which
+ * a test sets when it stands for a person's input, in place of the desktop's
+ * own, which every session on it shares.
+ */
+export const suiteIdleSeconds = (power: Power): Power =>
+  MERU_E2E_BUILD ? { ...power, idleSeconds: testIdleSeconds } : power;
 
 /** The suite switches settings while the app runs, as a settings page will. */
 export const exposeSettingsToSuite = (settings: SettingsStore) => {

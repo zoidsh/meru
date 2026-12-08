@@ -1,4 +1,5 @@
 import type { ElectronApplication } from "@playwright/test";
+import { delay } from "es-toolkit";
 
 import {
   expect,
@@ -11,7 +12,13 @@ import {
   writeState,
 } from "./lib/app.ts";
 import type { StandIn, StandInMail } from "./lib/stand-in.ts";
-import { ANY_SESSION, listing } from "./lib/stand-in.ts";
+import {
+  ANY_SESSION,
+  arrivedNow,
+  freshListing,
+  listing,
+  message,
+} from "./lib/stand-in.ts";
 
 interface Captured {
   title: string;
@@ -46,7 +53,7 @@ const arrive = async (
 
   await expect.poll(() => readUnreadTotal(app)).toBe(1);
 
-  standIn.setFeed(ANY_SESSION, listing(...ids));
+  standIn.setFeed(ANY_SESSION, freshListing(...ids));
   // What Gmail's tab does as mail comes, which pokes the poll.
   await gmail.evaluate((count) => {
     document.title = `Inbox (${count})`;
@@ -143,11 +150,104 @@ test("a verification code asks for the other notifications' sound, not new email
 
   await expect.poll(() => readUnreadTotal(app)).toBe(1);
 
-  standIn.setFeed(ANY_SESSION, { unreadCount: 2, mail: [withCode, plain] });
+  standIn.setFeed(ANY_SESSION, {
+    unreadCount: 2,
+    mail: [arrivedNow(withCode), plain],
+  });
   await retitle(gmail, "Inbox (2)");
 
   await expect
     .poll(() => notifications(app))
     .toStrictEqual([{ title: "Example", silent: true }]);
   expect(await sounds(app)).toStrictEqual([{ sound: "glint", volume: 0.4 }]);
+});
+
+/** The system's power event, as `powerMonitor` sends it. */
+const emitPower = (app: ElectronApplication, event: "suspend" | "resume") =>
+  app.evaluate(({ powerMonitor }, name) => {
+    powerMonitor.emit(name);
+  }, event);
+
+/** Someone touches the computer now, as the suite's build reads idle time. */
+const touch = (app: ElectronApplication) =>
+  app.evaluate(() => {
+    Reflect.set(globalThis, "meruTestInputAt", Date.now());
+  });
+
+/**
+ * The suite's build believes input only two whole seconds after the hold's
+ * trigger, and its hold sees the input at its next tick, a second apart.
+ */
+const AFTER_TRIGGER = 2000;
+const NEXT_TICK = 1500;
+const QUIET_PERIOD = 5000;
+
+test("holds every sound from the computer's sleep until someone is back, and never sounds mail that came meanwhile", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, HOME);
+  await writeSettings(userDataDir, {});
+
+  const inbox = [message("1")];
+
+  standIn.setFeed(ANY_SESSION, listing("1"));
+
+  const app = await launchApp();
+  const gmail = await findPage(app, standIn.url);
+
+  await expect.poll(() => readUnreadTotal(app)).toBe(1);
+
+  /** Brings one more message and waits for its notification. */
+  const bring = async (mail: StandInMail) => {
+    inbox.unshift(mail);
+    standIn.setFeed(ANY_SESSION, {
+      unreadCount: inbox.length,
+      mail: [...inbox],
+    });
+    await retitle(gmail, `Inbox (${inbox.length})`);
+    await expect.poll(() => notifications(app)).toHaveLength(inbox.length - 1);
+  };
+
+  // Asleep: notified, and no sound.
+  await emitPower(app, "suspend");
+  await bring(arrivedNow(message("2")));
+
+  expect(await sounds(app)).toStrictEqual([]);
+
+  // Awake past the hold's least length, but no one has touched it.
+  await emitPower(app, "resume");
+  await delay(AFTER_TRIGGER);
+  await bring(arrivedNow(message("3")));
+
+  expect(await sounds(app)).toStrictEqual([]);
+
+  // Someone is back: the next mail sounds.
+  await touch(app);
+  await delay(NEXT_TICK);
+  await bring(arrivedNow(message("4")));
+
+  expect(await sounds(app)).toStrictEqual([{ sound: "welcome", volume: 1 }]);
+
+  const heard = Date.now();
+
+  // Mail that came while asleep, found once the person is back and the
+  // quiet period is over, stays silent.
+  await emitPower(app, "suspend");
+
+  const asleep = new Date().toISOString();
+
+  await emitPower(app, "resume");
+  await delay(AFTER_TRIGGER);
+  await touch(app);
+  await delay(Math.max(NEXT_TICK, heard + QUIET_PERIOD - Date.now()));
+  await bring({ ...message("5"), issued: asleep });
+
+  expect(await sounds(app)).toHaveLength(1);
+
+  // The hold had ended, so mail that came since sounds.
+  await bring(arrivedNow(message("6")));
+
+  expect(await sounds(app)).toHaveLength(2);
 });

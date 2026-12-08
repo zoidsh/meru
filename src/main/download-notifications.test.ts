@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SoundRequest } from "#contract/shell-sound.ts";
 import { entitledSetting } from "#core/entitled-settings.ts";
-import { recordInto } from "#core/log.fake.ts";
+import { recordInto, silentLog } from "#core/log.fake.ts";
 import type { QuietWindow } from "#core/notification-gate.ts";
 import { createInitialSettings, readSetting } from "#core/settings.ts";
 import type { Settings } from "#core/settings.ts";
@@ -15,6 +15,7 @@ import type {
 
 import { createDownloadNotifications } from "./download-notifications.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
+import { noHold } from "./sound-hold.fake.ts";
 
 interface Shown extends NotificationContent {
   events: NotificationEvents;
@@ -63,6 +64,8 @@ const setup = ({
           played.push(request);
         },
       },
+      hold: noHold,
+      log: silentLog,
     }),
     isMacOS,
     enabled: () => readSetting(settings, "downloadsNotification", "darwin"),

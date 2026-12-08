@@ -138,6 +138,17 @@ const copy = (): NotificationCopy => ({
     }),
 });
 
+/**
+ * When the mail each notice tells of arrived: its own message's, or the
+ * newest's for the one notice that tells many.
+ */
+const arrivalOf = (notices: readonly Notice[], fresh: readonly FeedEntry[]) => {
+  const newest = Math.max(...fresh.map((entry) => entry.issued));
+
+  return (index: number) =>
+    notices.length === fresh.length ? (fresh[index]?.issued ?? newest) : newest;
+};
+
 /** The message a test notification stands in for. */
 const testEntry = (): FeedEntry => ({
   id: "",
@@ -210,7 +221,11 @@ export const createMailNotifications = ({
     profileId: string | undefined,
     content: NotificationContent,
     events: Omit<NotificationEvents, "onGone">,
-    { role, asked }: { role: SoundRole; asked?: boolean }
+    {
+      role,
+      asked,
+      issued,
+    }: { role: SoundRole; asked?: boolean; issued?: number }
   ) => {
     const held =
       (profileId === undefined ? undefined : shown.get(profileId)) ??
@@ -233,7 +248,7 @@ export const createMailNotifications = ({
           notification = undefined;
         },
       },
-      { role, profileId, asked }
+      { role, profileId, asked, issued }
     );
 
     if (notification) {
@@ -259,7 +274,7 @@ export const createMailNotifications = ({
     copy: copy(),
   });
 
-  const show = (profileId: string, notice: Notice) => {
+  const show = (profileId: string, notice: Notice, issued: number) => {
     const { link, messageId, ...content } = notice;
     const labels = actionLabels();
 
@@ -280,7 +295,7 @@ export const createMailNotifications = ({
           }
         },
       },
-      { role: "newEmail" }
+      { role: "newEmail", issued }
     );
   };
 
@@ -372,7 +387,7 @@ export const createMailNotifications = ({
               open(profileId, url);
             },
           },
-          { role: "other" }
+          { role: "other", issued: entry.issued }
         );
 
         return;
@@ -412,7 +427,7 @@ export const createMailNotifications = ({
           open(profileId, url);
         },
       },
-      { role: "other" }
+      { role: "other", issued: entry.issued }
     );
   };
 
@@ -518,11 +533,11 @@ export const createMailNotifications = ({
         return;
       }
 
-      for (const notice of noticesFor(
-        fresh,
-        optionsFor(profileId, stillListed)
-      )) {
-        show(profileId, notice);
+      const notices = noticesFor(fresh, optionsFor(profileId, stillListed));
+      const arrival = arrivalOf(notices, fresh);
+
+      for (const [index, notice] of notices.entries()) {
+        show(profileId, notice, arrival(index));
       }
     },
     /**

@@ -110,6 +110,10 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may capture sounds in place of playing them",
     },
     {
+      marker: "meruTestInputAt",
+      why: "only the end-to-end build may read a test's input in place of the system's idle time",
+    },
+    {
       marker: "meruTestBadge",
       why: "only the end-to-end build may capture the unread badge in place of showing it",
     },

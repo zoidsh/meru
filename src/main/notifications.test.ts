@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { SoundRequest } from "#contract/shell-sound.ts";
 import { entitledSetting } from "#core/entitled-settings.ts";
 import type { FeedEntry, FeedOutcome } from "#core/feed.ts";
-import { recordInto } from "#core/log.fake.ts";
+import { recordInto, silentLog } from "#core/log.fake.ts";
 import type { MailAction } from "#core/mail-actions.ts";
 import {
   createInitialSettings,
@@ -25,9 +25,10 @@ import type {
   Notifier,
 } from "#platform/notifications.ts";
 
-import { createSoundingNotifier } from "./notification-sounds.ts";
+import { OLD_MAIL, createSoundingNotifier } from "./notification-sounds.ts";
 import { createMailNotifications } from "./notifications.ts";
 import type { MailNotificationsDeps } from "./notifications.ts";
+import { noHold } from "./sound-hold.fake.ts";
 
 const INBOX = "https://mail.google.com/mail/u/0";
 
@@ -35,6 +36,9 @@ const CODE = "493021";
 
 /** The subject the fake extractor finds a code under, in the summary. */
 const CODE_SUBJECT = "Your verification code";
+
+/** When each test's mail arrived: the clock's start, so none of it is old. */
+const ARRIVED = new Date(2026, 10, 17, 14).getTime();
 
 const entry = (id: string, link = `${INBOX}?message_id=${id}`): FeedEntry => ({
   id,
@@ -44,7 +48,7 @@ const entry = (id: string, link = `${INBOX}?message_id=${id}`): FeedEntry => ({
   senderName: `Sender ${id}`,
   senderAddress: `${id}@example.com`,
   contributors: [],
-  issued: 0,
+  issued: ARRIVED,
 });
 
 const feed = (...entries: FeedEntry[]): FeedOutcome => ({
@@ -136,6 +140,8 @@ const setup = ({
           played.push(request);
         },
       },
+      hold: noHold,
+      log: silentLog,
     }),
     clipboard: {
       writeText: async (text) => {
@@ -1087,6 +1093,51 @@ describe("sounds", () => {
     expect(titles(app.shown)).toStrictEqual(["4 new messages"]);
     expect(app.played).toStrictEqual([{ sound: "welcome", volume: 1 }]);
     expect(silences(app.shown)).toStrictEqual([true]);
+  });
+
+  it("tells mail, and a code, that came long before it was found without a sound", async () => {
+    const app = setup();
+    const old = ARRIVED - OLD_MAIL - 1;
+
+    await arrive(
+      app,
+      { ...entry("2"), issued: old },
+      { ...codeEntry("1"), issued: old }
+    );
+
+    expect([titles(app.shown), app.played]).toStrictEqual([
+      ["Sender 1", "Sender 2"],
+      [],
+    ]);
+  });
+
+  it("times the notification that tells many at once by its newest message", async () => {
+    const app = setup();
+    const old = ARRIVED - OLD_MAIL - 1;
+
+    await arrive(
+      app,
+      entry("5"),
+      { ...entry("4"), issued: old },
+      { ...entry("3"), issued: old },
+      { ...entry("2"), issued: old }
+    );
+
+    expect(app.played).toStrictEqual([{ sound: "welcome", volume: 1 }]);
+  });
+
+  it("times each message told apart by its own arrival", async () => {
+    const app = setup();
+
+    await arrive(app, entry("3"), {
+      ...entry("2"),
+      issued: ARRIVED - OLD_MAIL - 1,
+    });
+
+    expect([titles(app.shown), app.played.length]).toStrictEqual([
+      ["Sender 2", "Sender 3"],
+      1,
+    ]);
   });
 
   it("plays one for profiles polled together, and again once 5 s have passed since it", async () => {

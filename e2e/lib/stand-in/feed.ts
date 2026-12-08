@@ -46,6 +46,22 @@ export const listing = (...ids: string[]) => ({
 });
 
 /**
+ * `mail` as arriving now. A test that hears new mail's sound needs it, since
+ * Meru makes none for mail found long after it came.
+ */
+export const arrivedNow = (mail: StandInMail): StandInMail => ({
+  ...mail,
+  issued: new Date().toISOString(),
+});
+
+/** As `listing`, each message arriving now. */
+export const freshListing = (...ids: string[]) => {
+  const { unreadCount, mail } = listing(...ids);
+
+  return { unreadCount, mail: mail.map(arrivedNow) };
+};
+
+/**
  * What the feed answers an account with: a count and the messages it lists,
  * newest first, or sign-in. The Important feed lists those of the messages
  * whose ids `important` names, none when it names none. The Primary feed

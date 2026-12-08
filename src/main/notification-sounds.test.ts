@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SoundRequest } from "#contract/shell-sound.ts";
+import { recordInto } from "#core/log.fake.ts";
 import { createInitialSettings, readSetting } from "#core/settings.ts";
 import type { Settings } from "#core/settings.ts";
 import { SOUND_QUIET_PERIOD } from "#core/sounds.ts";
 import type { Notifier } from "#platform/notifications.ts";
+import type { Power } from "#platform/power.ts";
 
-import { createSoundingNotifier } from "./notification-sounds.ts";
+import { OLD_MAIL, createSoundingNotifier } from "./notification-sounds.ts";
+import { WAKE_HOLD, createSoundHold } from "./sound-hold.ts";
 import type { SoundSettle } from "./sounds.ts";
 
 const NOW = new Date(2026, 10, 17, 14);
@@ -21,6 +24,18 @@ const setup = (
   const settles: (SoundSettle | undefined)[] = [];
   const settings: Settings = { ...createInitialSettings(), ...changed };
   let clock = NOW;
+  const logs: string[] = [];
+  const log = recordInto(logs);
+  let suspend = noop;
+  let idle = Number.POSITIVE_INFINITY;
+  const power: Power = {
+    onSuspend: (listener) => {
+      suspend = listener;
+    },
+    onResume: noop,
+    idleSeconds: () => idle,
+  };
+  const hold = createSoundHold({ power, now: () => clock.getTime(), log });
   const notifier: Notifier = {
     show: (content) => {
       silent.push(content.silent);
@@ -45,14 +60,22 @@ const setup = (
         }
       },
     },
+    hold,
+    log,
   });
 
   return {
-    mail: () =>
+    mail: (issued?: number) =>
       sounding.show(
         { title: "Ada", body: "Lunch?" },
         { onClick: noop, onGone: noop },
-        { role: "newEmail", profileId: "p1" }
+        { role: "newEmail", profileId: "p1", issued }
+      ),
+    code: (issued: number) =>
+      sounding.show(
+        { title: "Example", body: "Your code is 493021" },
+        { onClick: noop, onGone: noop },
+        { role: "other", profileId: "p1", issued }
       ),
     download: () =>
       sounding.show(
@@ -82,10 +105,30 @@ const setup = (
     pass: (milliseconds: number) => {
       clock = new Date(clock.getTime() + milliseconds);
     },
+    now: () => clock.getTime(),
+    logs,
+    /** The computer goes to sleep, and the hold begins. */
+    sleep: () => {
+      idle = Number.POSITIVE_INFINITY;
+      suspend();
+    },
+    /** Someone is at the computer, so a hold may end. */
+    touch: () => {
+      idle = 0;
+    },
   };
 };
 
 describe(createSoundingNotifier, () => {
+  // The hold's ticker.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("keeps a download's notification quiet within five seconds of new mail's sound, and sounds it after", () => {
     const { mail, download, played, pass } = setup();
 
@@ -209,5 +252,136 @@ describe(createSoundingNotifier, () => {
     askedMail();
 
     expect([played(), settles]).toStrictEqual([["welcome"], [undefined]]);
+  });
+
+  it("shows every notification silent and sends no sound while the hold is on, a download's too", () => {
+    const { mail, download, silent, played, sleep, now } = setup();
+
+    sleep();
+    mail(now());
+    download();
+
+    expect([silent, played()]).toStrictEqual([[true, true], []]);
+  });
+
+  it("keeps the system's sound off too while the hold is on", () => {
+    const { mail, silent, sleep, now } = setup({
+      notificationSound: "system",
+    });
+
+    sleep();
+    mail(now());
+
+    expect(silent).toStrictEqual([true]);
+  });
+
+  it("sounds once the hold has ended, and holds nothing the person asked for", () => {
+    const { mail, askedMail, played, sleep, touch, pass, now } = setup();
+
+    sleep();
+    askedMail();
+    pass(WAKE_HOLD);
+    touch();
+    mail(now());
+
+    expect(played()).toStrictEqual(["welcome", "welcome"]);
+  });
+
+  it("silences mail that came before the hold ended, found after it, and sounds mail that came since", () => {
+    const { mail, played, sleep, touch, pass, now } = setup();
+    const asleep = now();
+
+    sleep();
+    pass(WAKE_HOLD);
+    touch();
+    mail(asleep);
+    pass(1);
+    mail(now());
+
+    expect(played()).toStrictEqual(["welcome"]);
+  });
+
+  it("silences a code that came before the hold ended", () => {
+    const { code, played, sleep, touch, pass, now } = setup();
+    const asleep = now();
+
+    sleep();
+    pass(WAKE_HOLD);
+    touch();
+    code(asleep);
+    code(now());
+
+    expect(played()).toStrictEqual(["nod"]);
+  });
+
+  it("silences mail and a code that came over five minutes before they were found, with no hold", () => {
+    const { mail, code, played, pass, now } = setup();
+
+    mail(now() - OLD_MAIL - 1);
+    code(now() - OLD_MAIL - 1);
+    mail(now() - OLD_MAIL);
+    pass(SOUND_QUIET_PERIOD);
+    code(now() - OLD_MAIL);
+
+    expect(played()).toStrictEqual(["welcome", "nod"]);
+  });
+
+  it("leaves the quiet period as it was for a sound it held", () => {
+    const { mail, played, pass, now } = setup();
+
+    mail(now() - OLD_MAIL - 1);
+    pass(1);
+    mail(now());
+
+    expect(played()).toStrictEqual(["welcome"]);
+  });
+
+  it("logs a hold's held sounds once, and each new hold's again", () => {
+    const { mail, download, logs, sleep, touch, pass, now } = setup();
+
+    sleep();
+    mail(now());
+    download();
+    pass(WAKE_HOLD);
+    touch();
+    pass(SOUND_QUIET_PERIOD);
+    mail(now());
+    sleep();
+    download();
+
+    expect(logs).toStrictEqual([
+      "sound-hold source=suspend",
+      "sound-held reason=hold",
+      "sound-hold source=suspend",
+      "sound-held reason=hold",
+    ]);
+  });
+
+  it("logs old mail's held sounds once until a sound plays", () => {
+    const { mail, logs, pass, now } = setup();
+
+    mail(now() - OLD_MAIL - 1);
+    mail(now() - OLD_MAIL - 1);
+    mail(now());
+    pass(SOUND_QUIET_PERIOD);
+    mail(now() - OLD_MAIL - 1);
+
+    expect(logs).toStrictEqual([
+      "sound-held reason=old-mail",
+      "sound-held reason=old-mail",
+    ]);
+  });
+
+  it("logs nothing held for a notification with no sound to hold", () => {
+    const { mail, quietPage, logs, sleep, now } = setup({
+      notificationSound: "none",
+    });
+
+    sleep();
+    mail(now());
+    mail(now() - OLD_MAIL - 1);
+    quietPage();
+
+    expect(logs).toStrictEqual(["sound-hold source=suspend"]);
   });
 });
