@@ -551,7 +551,15 @@ test("at the smallest window with the sidebar wide, keeps the selected row's tim
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
   });
-  await expect.poll(() => shell.evaluate(() => window.innerWidth)).toBe(576);
+  // The window's own width: Windows draws a frame inside it, so the page's
+  // is less there.
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getSize()[0]
+      )
+    )
+    .toBe(576);
   await shell.getByRole("button", { name: "Expand sidebar" }).click();
   await openInbox(shell, overlay);
 
