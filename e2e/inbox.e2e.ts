@@ -740,7 +740,7 @@ test("keeps a row an action runs on in the list, dimmed and busy with no actions
   // And a row's button, for the pointer.
   const row = grid(overlay).getByRole("row", { name: /Subject a3/u });
 
-  await row.hover();
+  await pointTo(overlay, row);
   await row.getByRole("button", { name: "Mark as read" }).click();
 
   await expect(grid(overlay).getByRole("row")).toHaveCount(1);
