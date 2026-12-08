@@ -657,7 +657,7 @@ export const SHELL_STATE = {
           summary: z.string(),
           /** When it arrived, in milliseconds since the epoch. */
           issued: z.number(),
-          /** The action it waits on Gmail for, which offers no other. */
+          /** The action it waits on Gmail for; a waiting row offers no action. */
           waiting: z.nullable(z.enum(MAIL_ACTIONS)),
         })
       )
