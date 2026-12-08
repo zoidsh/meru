@@ -15,6 +15,9 @@ import type { TitlebarAppId } from "./titlebar-apps.ts";
 import type { UpdateCard } from "./updates.ts";
 import type { Rectangle, Size } from "./window-bounds.ts";
 
+/** How long a toast shows, the unified inbox's own notices too. */
+export const TOAST_DURATION = 4000;
+
 /** The short notices a toast gives, by name. */
 export const TOAST_MESSAGES = [
   "no-room",

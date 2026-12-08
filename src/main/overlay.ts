@@ -2,6 +2,7 @@ import { isEqual } from "es-toolkit";
 
 import type { Log } from "#core/log.ts";
 import {
+  TOAST_DURATION,
   hasToastAction,
   takesNoFocus,
   transitionOverlay,
@@ -12,9 +13,6 @@ import type { Rectangle } from "#core/window-bounds.ts";
 import type { OverlayView } from "#platform/overlay-view.ts";
 
 import type { Focus } from "./focus.ts";
-
-/** How long a toast shows. */
-export const TOAST_DURATION = 4000;
 
 /**
  * How long a toast with a button shows: long enough to read it and reach

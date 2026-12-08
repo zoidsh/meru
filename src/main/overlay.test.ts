@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { recordInto } from "#core/log.fake.ts";
+import { TOAST_DURATION } from "#core/overlay.ts";
 import type { Overlay } from "#core/overlay.ts";
 import { newProfile, selectProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
@@ -8,7 +9,6 @@ import type { State } from "#core/state.ts";
 import { createFocus } from "./focus.ts";
 import {
   ACTION_TOAST_DURATION,
-  TOAST_DURATION,
   closeCovering,
   createOverlays,
 } from "./overlay.ts";
