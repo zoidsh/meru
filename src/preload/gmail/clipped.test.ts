@@ -55,6 +55,39 @@ const noLinks = () => {
   throw new Error("No link can be clicked here");
 };
 
+const LINK = "https://example.com/a";
+
+/**
+ * Loads the page's one frame with Gmail's print view of `id`, whose message
+ * holds a link, as Chromium would once the frame's document arrives.
+ */
+const loadPrintView = (document: Document, id: string) => {
+  const frame = document.querySelector("iframe");
+  const { document: shown } = parseHTML(
+    `<html><body><div class="maincontent"><table class="message"><tbody><tr><td><p>Whole of ${id}</p><p><a href="${LINK}" target="_blank"><b>A link</b></a></p></td></tr></tbody></table></div></body></html>`
+  );
+
+  Object.defineProperty(shown, "URL", {
+    value: `${ORIGIN}/mail/u/0/?ui=2&ik=1&view=lg&permmsgid=${id}`,
+  });
+  Object.defineProperty(frame, "contentDocument", { value: shown });
+  frame?.dispatchEvent(new DomEvent("load"));
+
+  return shown;
+};
+
+/** A press of that mouse button on the element, as Chromium sends it. */
+const press = (target: Element | null, type: string, button: number) => {
+  const event = Object.assign(
+    new DomEvent(type, { bubbles: true, cancelable: true }),
+    { button }
+  );
+
+  target?.dispatchEvent(event);
+
+  return event;
+};
+
 describe(clippedLoader, () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -126,6 +159,50 @@ describe(clippedLoader, () => {
 
     expect(frames(document).map(({ message }) => message)).toStrictEqual([
       "#msg-a:r2",
+    ]);
+  });
+
+  it("opens a link in a shown frame on a click or a middle click, and leaves any other press to the frame", () => {
+    const document = thread(["msg-a:r1"]);
+    const opened: string[] = [];
+    const load = clippedLoader(
+      { findFrameByName: () => ({ insertCSS: () => "" }) },
+      (href) => opened.push(href)
+    );
+
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        readonly observed: Element[] = [];
+
+        observe(root: Element) {
+          this.observed.push(root);
+        }
+      }
+    );
+    load(true);
+
+    const shown = loadPrintView(document, "msg-a:r1");
+
+    expect(document.querySelector("iframe")?.dataset.meruShown).toBe("");
+    // Each link's target is gone, so a press the listener misses navigates the frame.
+    expect(shown.querySelectorAll("[target]")).toHaveLength(0);
+
+    const link = shown.querySelector("b");
+    const text = shown.querySelector("p");
+    const presses = [
+      press(link, "click", 0),
+      press(link, "auxclick", 1),
+      press(link, "auxclick", 2),
+      press(text, "auxclick", 1),
+    ];
+
+    expect(opened).toStrictEqual([LINK, LINK]);
+    expect(presses.map((event) => event.defaultPrevented)).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
     ]);
   });
 

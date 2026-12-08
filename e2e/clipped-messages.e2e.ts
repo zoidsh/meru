@@ -98,7 +98,11 @@ const notices = (gmail: Page) =>
  * on the page once scrolled into view: the frame's scripts are off, and its
  * document is reached only from the page.
  */
-const clickInFrame = async (gmail: Page, name: string) => {
+const clickInFrame = async (
+  gmail: Page,
+  name: string,
+  button: "left" | "middle" = "left"
+) => {
   const { x, y } = await gmail.evaluate((text) => {
     const frame = document.querySelector("iframe");
     const link = [...(frame?.contentDocument?.links ?? [])].find(
@@ -116,7 +120,7 @@ const clickInFrame = async (gmail: Page, name: string) => {
     };
   }, name);
 
-  await gmail.mouse.click(x, y);
+  await gmail.mouse.click(x, y, { button });
 };
 
 /** Every window, tab and pop-up of Meru's, a profile's tab among them. */
@@ -136,13 +140,14 @@ const askedLinks = (app: ElectronApplication) =>
       )?.asked.map(({ detail }) => detail) ?? []
   );
 
-test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser, never as a tab, window or profile, while the frame stays, and off restores Gmail's body", async ({
+test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser on a click or a middle click, never as a tab, window or profile, while the frame stays, and off restores Gmail's body", async ({
   app,
   standIn,
 }) => {
   const gmail = await findPage(app, standIn.url);
   const shown = shownFrame(standIn);
   const links = linksOf(standIn);
+  const opened = [...Object.values(links), links[CLIPPED_PARTS.link]];
 
   await stubSystemBrowser(app);
   await openClippedThread(gmail, [CLIPPED_MESSAGES.served]);
@@ -171,13 +176,14 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
     await clickInFrame(gmail, name);
   }
 
+  await clickInFrame(gmail, CLIPPED_PARTS.link, "middle");
+
   // Each asked as a link in a message is, then opened in the default
   // browser: a site elsewhere, Drive, Add another account, Gmail's compose,
-  // another message's print view and an address alike.
-  await expect
-    .poll(() => readOpenedExternally(app))
-    .toStrictEqual(Object.values(links));
-  expect(await askedLinks(app)).toStrictEqual(Object.values(links));
+  // another message's print view and an address alike, and a middle click
+  // as a click.
+  await expect.poll(() => readOpenedExternally(app)).toStrictEqual(opened);
+  expect(await askedLinks(app)).toStrictEqual(opened);
   expect(await contentsCount(app)).toBe(contents);
   expect(await frames(gmail)).toStrictEqual([shown]);
 

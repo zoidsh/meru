@@ -30,8 +30,8 @@ export interface FrameStyler {
  * What the Gmail page's check calls with the switch: it frames each clipped
  * body the page shows that has no frame yet, or, off, takes every frame
  * away, which shows each body as Gmail left it. A body whose frame failed
- * keeps Gmail's link from then on. A click on a link in a frame is
- * `openLink`'s, never the frame's.
+ * keeps Gmail's link from then on. A click or middle click on a link in a
+ * frame is `openLink`'s, never the frame's.
  */
 export const clippedLoader = (
   styler: FrameStyler,
@@ -39,6 +39,21 @@ export const clippedLoader = (
 ) => {
   const failed = new WeakSet<Element>();
   let made = 0;
+
+  // A middle click fires `auxclick` and no `click`; any other button's is
+  // left to the frame.
+  const follow = (event: MouseEvent) => {
+    // `:any-link` is `a[href]` and `area[href]`, shorter, and an SVG link,
+    // whose `href` is an object that main would refuse.
+    const href = (event.target as Element).closest?.<HTMLAnchorElement>(
+      ":any-link"
+    )?.href;
+
+    if (event.button < 2 && typeof href === "string") {
+      event.preventDefault();
+      openLink(href);
+    }
+  };
 
   /**
    * Frames one clipped body on Gmail's print view of its message, just
@@ -83,18 +98,8 @@ export const clippedLoader = (
         return;
       }
 
-      shown.addEventListener("click", (event) => {
-        // `:any-link` is `a[href]` and `area[href]`, shorter, and an SVG
-        // link, whose `href` is an object that main would refuse.
-        const href = (event.target as Element).closest?.<HTMLAnchorElement>(
-          ":any-link"
-        )?.href;
-
-        if (typeof href === "string") {
-          event.preventDefault();
-          openLink(href);
-        }
-      });
+      shown.addEventListener("click", follow);
+      shown.addEventListener("auxclick", follow);
       // A click the listener misses, `<base>` included, then navigates the
       // frame, which main refuses and sends to the default browser.
       for (const each of shown.querySelectorAll("[target]")) {
