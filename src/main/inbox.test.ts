@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FeedEntry, FeedOutcome, MailStatus } from "#core/feed.ts";
+import { WAIT_LIMIT } from "#core/inbox.ts";
 import { recordInto } from "#core/log.fake.ts";
 import type { ActionOutcome, MailAction } from "#core/mail-actions.ts";
 import { createInitialSettings } from "#core/settings.ts";
@@ -8,6 +9,7 @@ import { gmailTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 
 import { createInbox } from "./inbox.ts";
+import { PAGE_SYNC_WAIT } from "./mail.ts";
 import { createSettingsStore } from "./settings.ts";
 
 const GMAIL = "https://mail.google.com/mail/u/0/";
@@ -58,10 +60,10 @@ const setup = (
     settle: (outcome: ActionOutcome) => void;
   }[] = [];
   const opened: [string, string][] = [];
+  const poked: string[] = [];
   const logs: string[] = [];
   const overlay = { open: false, opens: 0, closes: 0 };
   let changes = 0;
-  let clock = 1000;
   const settings = createSettingsStore({
     initial: createInitialSettings(),
     save: () => Promise.resolve(),
@@ -76,6 +78,9 @@ const setup = (
         unreadCount: feeds[profileId]?.entries.length ?? null,
       }),
       entries: (profileId) => feeds[profileId]?.entries ?? [],
+      pokeNow: (profileId) => {
+        poked.push(profileId);
+      },
     },
     run: (profileId, action, messageId) => {
       const { promise, resolve } = Promise.withResolvers<ActionOutcome>();
@@ -105,7 +110,6 @@ const setup = (
     },
     allowed,
     ...(senderIcons && { senderIcons }),
-    now: () => clock,
     log: recordInto(logs),
   });
 
@@ -123,14 +127,16 @@ const setup = (
     feeds,
     runs,
     opened,
+    poked,
     logs,
     rows,
     overlay,
     changes: () => changes,
-    tick: (ms: number) => {
-      clock += ms;
-    },
-    now: () => clock,
+    /** Each row with the action it waits on, if any. */
+    waiting: () =>
+      inbox
+        .shellSlice()
+        .rows.map((row) => [`${row.profileId}/${row.messageId}`, row.waiting]),
     /** A poll of the profile that started at `startedAt` read `entries`. */
     poll: (profileId: string, entries: FeedEntry[], startedAt: number) => {
       const feed = feeds[profileId];
@@ -141,10 +147,50 @@ const setup = (
 
       inbox.polled(profileId, feedOf(entries), startedAt);
     },
+    /** A poll of the profile that started at `startedAt` found it signed out, or failed. */
+    pollEnded: (
+      profileId: string,
+      kind: "signedOut" | "failed",
+      startedAt: number
+    ) => {
+      if (kind === "signedOut") {
+        feeds[profileId] = { status: "signedOut", entries: [] };
+      }
+
+      inbox.polled(
+        profileId,
+        kind === "failed" ? { kind, reason: "HTTP 500" } : { kind },
+        startedAt
+      );
+    },
   };
 };
 
+const OK: ActionOutcome = { kind: "ok" };
+
+/** Runs the action to its request's end with `outcome`, and gives that moment. */
+const act = async (
+  app: ReturnType<typeof setup>,
+  [profileId, messageId, action]: [string, string, MailAction],
+  outcome: ActionOutcome = OK
+) => {
+  const running = app.inbox.runAction(profileId, messageId, action);
+
+  app.runs.at(-1)?.settle(outcome);
+  await running;
+
+  return Date.now();
+};
+
 describe(createInbox, () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1000 });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("sends nothing of any mail while closed, and every profile's mail newest first while open", () => {
     const app = setup();
 
@@ -398,14 +444,18 @@ describe(createInbox, () => {
     });
   });
 
-  it("removes a row at once, runs the action for its profile, and keeps it hidden until a poll started after it confirms", async () => {
+  it("keeps an action's row in the list as waiting while its request runs and after, runs it for its profile, and runs nothing more for it", async () => {
     const app = setup();
 
     app.inbox.setOpen(true);
     await Promise.all([
       app.inbox.runAction("b", "b1", "archive"),
       (async () => {
-        expect(app.rows()).toStrictEqual(["a/a1", "a/a2"]);
+        expect(app.waiting()).toStrictEqual([
+          ["a/a1", null],
+          ["b/b1", "archive"],
+          ["a/a2", null],
+        ]);
         expect(
           app.runs.map(({ profileId, action, messageId }) => [
             profileId,
@@ -413,54 +463,110 @@ describe(createInbox, () => {
             messageId,
           ])
         ).toStrictEqual([["b", "archive", "b1"]]);
-        // A second press while it runs sends nothing more.
-        await app.inbox.runAction("b", "b1", "archive");
+        // A second press, of any action, sends nothing more.
+        await app.inbox.runAction("b", "b1", "delete");
         expect(app.runs).toHaveLength(1);
         app.runs[0]?.settle({ kind: "ok" });
       })(),
     ]);
 
-    const okAt = app.now();
-
-    // A poll in flight as it ran still lists it.
-    app.poll("b", [entry("b1", 20)], okAt - 500);
-
-    expect(app.rows()).toStrictEqual(["a/a1", "a/a2"]);
-
-    app.tick(5000);
-    app.poll("b", [], okAt + 1);
-
-    expect(app.rows()).toStrictEqual(["a/a1", "a/a2"]);
-    expect(app.inbox.shellSlice().notice).toBeNull();
+    expect(app.waiting()[1]).toStrictEqual(["b/b1", "archive"]);
+    expect(app.logs.at(-1)).toMatch(/^inbox-message-refused .*not-offered/u);
   });
 
-  it("gives a row back when the feed after its action still lists it", async () => {
+  it("removes a row once a poll started in or after the millisecond its request ended no longer lists it, with no notice, and lets an earlier poll decide nothing", async () => {
     const app = setup();
 
     app.inbox.setOpen(true);
 
-    const running = app.inbox.runAction("a", "a1", "markAsRead");
+    const endedAt = await act(app, ["b", "b1", "archive"]);
 
-    app.runs[0]?.settle({ kind: "ok" });
-    await running;
-    app.poll("a", [entry("a1", 30), entry("a2", 10)], app.now() + 1);
+    // A poll in flight as it ran, which read the feed before the action.
+    app.poll("b", [entry("b1", 20)], endedAt - 1);
+    vi.advanceTimersByTime(PAGE_SYNC_WAIT);
 
-    expect(app.rows()).toStrictEqual(["a/a1", "b/b1", "a/a2"]);
+    expect([app.waiting()[1], app.poked]).toStrictEqual([
+      ["b/b1", "archive"],
+      [],
+    ]);
+
+    app.poll("b", [], endedAt);
+
+    expect([app.rows(), app.inbox.shellSlice().notice]).toStrictEqual([
+      ["a/a1", "a/a2"],
+      null,
+    ]);
+  });
+
+  it("asks for a recheck 2 s after a read that still lists the message, and puts the row back with the notice when that read lists it too", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+
+    const endedAt = await act(app, ["a", "a1", "markAsRead"]);
+    const both = [entry("a1", 30), entry("a2", 10)];
+
+    app.poll("a", both, endedAt);
+    vi.advanceTimersByTime(PAGE_SYNC_WAIT - 1);
+
+    expect(app.poked).toStrictEqual([]);
+
+    vi.advanceTimersByTime(1);
+
+    expect(app.poked).toStrictEqual(["a"]);
+
+    // Another poll before the recheck's time decides nothing.
+    app.poll("a", both, Date.now() - 1);
+
+    expect(app.waiting()[0]).toStrictEqual(["a/a1", "markAsRead"]);
+
+    app.poll("a", both, Date.now());
+
+    expect([app.waiting(), app.inbox.shellSlice().notice]).toStrictEqual([
+      [
+        ["a/a1", null],
+        ["b/b1", null],
+        ["a/a2", null],
+      ],
+      { action: "markAsRead", profileId: "a", reason: "failed" },
+    ]);
+    expect(app.logs.at(-1)).toMatch(
+      /^inbox-action-refused .*action=markAsRead/u
+    );
+  });
+
+  it("removes a row whose recheck no longer lists it", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+
+    const endedAt = await act(app, ["a", "a1", "delete"]);
+
+    app.poll("a", [entry("a1", 30), entry("a2", 10)], endedAt);
+    vi.advanceTimersByTime(PAGE_SYNC_WAIT);
+    app.poll("a", [entry("a2", 10)], Date.now());
+
+    expect([app.rows(), app.inbox.shellSlice().notice]).toStrictEqual([
+      ["b/b1", "a/a2"],
+      null,
+    ]);
   });
 
   it("puts a failed action's row back and says why, until the next action or a close", async () => {
     const app = setup();
 
     app.inbox.setOpen(true);
+    await act(app, ["a", "a1", "delete"], {
+      kind: "failed",
+      reason: "timed out",
+    });
 
-    const failing = app.inbox.runAction("a", "a1", "delete");
-
-    expect(app.rows()).toStrictEqual(["b/b1", "a/a2"]);
-    app.runs[0]?.settle({ kind: "failed", reason: "timed out" });
-    await failing;
-
-    expect([app.rows(), app.inbox.shellSlice().notice]).toStrictEqual([
-      ["a/a1", "b/b1", "a/a2"],
+    expect([app.waiting(), app.inbox.shellSlice().notice]).toStrictEqual([
+      [
+        ["a/a1", null],
+        ["b/b1", null],
+        ["a/a2", null],
+      ],
       { action: "delete", profileId: "a", reason: "failed" },
     ]);
 
@@ -482,25 +588,74 @@ describe(createInbox, () => {
     expect(app.inbox.shellSlice().notice).toBeNull();
   });
 
-  it("tells nothing on the next open of a failure that landed while it was closed", async () => {
+  it("gives up 30 s after the request with only failed polls, putting the row back with no notice, and lets a later poll remove it", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+
+    const endedAt = await act(app, ["b", "b1", "archive"]);
+
+    app.pollEnded("b", "failed", endedAt);
+    vi.advanceTimersByTime(WAIT_LIMIT - 1);
+
+    expect(app.waiting()[1]).toStrictEqual(["b/b1", "archive"]);
+
+    const before = app.changes();
+
+    vi.advanceTimersByTime(1);
+
+    expect([
+      app.waiting()[1],
+      app.inbox.shellSlice().notice,
+      app.changes() - before,
+    ]).toStrictEqual([["b/b1", null], null, 1]);
+    expect(app.logs.at(-1)).toMatch(
+      /^inbox-action-unconfirmed .*action=archive/u
+    );
+
+    app.poll("b", [], Date.now());
+
+    expect(app.rows()).toStrictEqual(["a/a1", "a/a2"]);
+  });
+
+  it("shows a row still waiting as waiting when closed and opened again", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+    await act(app, ["a", "a2", "archive"]);
+    app.inbox.setOpen(false);
+    app.inbox.setOpen(true);
+
+    expect(app.waiting()[2]).toStrictEqual(["a/a2", "archive"]);
+  });
+
+  it("tells nothing on the next open of a failure or a refusal that landed while it was closed", async () => {
     const app = setup();
 
     app.inbox.setOpen(true);
 
     const failing = app.inbox.runAction("a", "a1", "archive");
+    const endedAt = await act(app, ["b", "b1", "markAsRead"]);
 
     app.inbox.setOpen(false);
     app.runs[0]?.settle({ kind: "failed", reason: "timed out" });
     await failing;
+    app.poll("b", [entry("b1", 20)], endedAt);
+    vi.advanceTimersByTime(PAGE_SYNC_WAIT);
+    app.poll("b", [entry("b1", 20)], Date.now());
     app.inbox.setOpen(true);
 
-    expect([app.rows(), app.inbox.shellSlice().notice]).toStrictEqual([
-      ["a/a1", "b/b1", "a/a2"],
+    expect([app.waiting(), app.inbox.shellSlice().notice]).toStrictEqual([
+      [
+        ["a/a1", null],
+        ["b/b1", null],
+        ["a/a2", null],
+      ],
       null,
     ]);
   });
 
-  it("forgets a removed profile's actions, and ignores what they come to", async () => {
+  it("forgets a removed profile's waits, and ignores what they come to", async () => {
     const app = setup();
 
     app.inbox.setOpen(true);
@@ -518,6 +673,33 @@ describe(createInbox, () => {
 
     expect(app.inbox.shellSlice().notice).toBeNull();
     expect(app.rows()).toStrictEqual(["a/a1", "a/a2"]);
+  });
+
+  it("ends a profile's waits with no notice at a poll that finds it signed out, its running ones too", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+
+    const endedAt = await act(app, ["a", "a1", "archive"]);
+    const running = app.inbox.runAction("a", "a2", "delete");
+
+    app.pollEnded("a", "signedOut", endedAt - 1);
+
+    expect(app.rows()).toStrictEqual(["b/b1"]);
+
+    app.runs[1]?.settle({ kind: "ok" });
+    await running;
+    // Signed in again, its feed lists both.
+    app.feeds.a = { status: "ok", entries: [entry("a1", 30), entry("a2", 10)] };
+
+    expect([app.waiting(), app.inbox.shellSlice().notice]).toStrictEqual([
+      [
+        ["a/a1", null],
+        ["b/b1", null],
+        ["a/a2", null],
+      ],
+      null,
+    ]);
   });
 
   it("tells of each poll while open, so a changed list reaches the shell", () => {

@@ -657,6 +657,8 @@ export const SHELL_STATE = {
           summary: z.string(),
           /** When it arrived, in milliseconds since the epoch. */
           issued: z.number(),
+          /** The action it waits on Gmail for, which offers no other. */
+          waiting: z.nullable(z.enum(MAIL_ACTIONS)),
         })
       )
       .check(z.maxLength(INBOX_ROW_CAP)),
@@ -670,7 +672,7 @@ export const SHELL_STATE = {
         z.string().check(z.refine(isSenderIconUrl))
       )
     ),
-    /** The last action that failed and was put back, until the next or a close. */
+    /** The last action that failed or Gmail refused, until the next or a close. */
     notice: z.nullable(
       z.object({
         action: z.enum(MAIL_ACTIONS),

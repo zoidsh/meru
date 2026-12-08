@@ -21,8 +21,8 @@ export interface MailActionsDeps {
     request: ActionRequest,
     signal: AbortSignal
   ) => Promise<ActionResponse>;
-  /** Polls the profile's feed soon, so its count follows. */
-  poke: (profileId: string) => void;
+  /** Polls the profile's feed at once, so its count and the unified inbox follow. */
+  pokeNow: (profileId: string) => void;
   /** Has the profile's open Gmail page show what an action changed. */
   catchUp: (profileId: string) => void;
   log: Log;
@@ -42,7 +42,7 @@ export const ACTION_TIMEOUT = 15_000;
  */
 export const createMailActions = ({
   post,
-  poke,
+  pokeNow,
   catchUp,
   log,
   now = Date.now,
@@ -112,7 +112,7 @@ export const createMailActions = ({
       }
 
       if (outcome.kind === "ok") {
-        poke(profileId);
+        pokeNow(profileId);
         catchUp(profileId);
       } else {
         log("mail-action-ended", {

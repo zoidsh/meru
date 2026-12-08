@@ -65,8 +65,11 @@ interface Polled extends Mail {
   /** When the last poll ended; a poke waits until 5 s after it. */
   lastEnded: number;
   inFlight: AbortController | undefined;
-  /** Poked while a poll was in flight: poll once more as it ends. */
-  again: boolean;
+  /**
+   * Poked while a poll was in flight: poll once more as it ends, past the
+   * throttle for `pokeNow`.
+   */
+  again: "throttled" | "now" | undefined;
 }
 
 const NO_MAIL: Mail = { status: "unknown", unreadCount: null };
@@ -189,17 +192,25 @@ export const createMailPoller = ({
   };
 
   /**
-   * Polls when 5 s have passed since the last poll ended and `wait` from
-   * now, unless one is due sooner.
+   * Polls when 5 s have passed since the last poll ended, unless `throttled`
+   * is off, and `wait` from now, unless one is due sooner.
    */
-  const poke = (profileId: string, polled: Polled, wait = 0) => {
+  const poke = (
+    profileId: string,
+    polled: Polled,
+    wait = 0,
+    throttled = true
+  ) => {
     if (polled.inFlight) {
-      polled.again = true;
+      polled.again = throttled && polled.again !== "now" ? "throttled" : "now";
 
       return;
     }
 
-    const delay = Math.max(wait, polled.lastEnded + POKE_THROTTLE - Date.now());
+    const delay = Math.max(
+      wait,
+      throttled ? polled.lastEnded + POKE_THROTTLE - Date.now() : 0
+    );
 
     if (polled.timer === undefined || Date.now() + delay < polled.dueAt) {
       schedule(profileId, polled, delay);
@@ -264,8 +275,10 @@ export const createMailPoller = ({
     schedule(profileId, polled, nextDelay(polled));
 
     if (polled.again) {
-      polled.again = false;
-      poke(profileId, polled);
+      const throttled = polled.again === "throttled";
+
+      polled.again = undefined;
+      poke(profileId, polled, 0, throttled);
     }
   };
 
@@ -279,7 +292,7 @@ export const createMailPoller = ({
       dueAt: 0,
       lastEnded: Number.NEGATIVE_INFINITY,
       inFlight: undefined,
-      again: false,
+      again: undefined,
     };
 
     polls.set(profileId, polled);
@@ -338,6 +351,18 @@ export const createMailPoller = ({
 
       if (polled) {
         poke(profileId, polled);
+      }
+    },
+    /**
+     * Polls now, past the 5 s throttle, or as the poll in flight ends, so an
+     * action's outcome is read at once; a burst still costs a poll now and
+     * at most one more.
+     */
+    pokeNow: (profileId: string) => {
+      const polled = polls.get(profileId);
+
+      if (polled) {
+        poke(profileId, polled, 0, false);
       }
     },
     /** A poke for a change in the profile's Gmail page, once it has had time to sync. */

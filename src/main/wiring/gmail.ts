@@ -295,7 +295,7 @@ export const wireGmail = ({
               request.body,
               signal
             ),
-          poke: mail.poke,
+          pokeNow: mail.pokeNow,
           catchUp: catchUp.request,
           log,
         });

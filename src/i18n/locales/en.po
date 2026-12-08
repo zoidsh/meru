@@ -512,6 +512,11 @@ msgctxt "inbox action"
 msgid "Archive"
 msgstr "Archive"
 
+#. Said to screen readers while the unified inbox waits for Gmail to archive a message
+#: src/shell/inbox.tsx
+msgid "Archiving…"
+msgstr "Archiving…"
+
 #. Choice of the Copy code menu in Settings: the code is copied as soon as the email with it arrives
 #: src/settings/gmail-page.tsx
 msgid "As soon as it arrives"
@@ -1087,7 +1092,7 @@ msgstr "Copy URL"
 msgid "Copy version"
 msgstr "Copy version"
 
-#. Said in the unified inbox when archiving a message failed and the message was put back in the list
+#. Said in the unified inbox when archiving a message failed; the message stays in the list
 #: src/shell/inbox.tsx
 msgid "Couldn’t archive the message."
 msgstr "Couldn’t archive the message."
@@ -1122,12 +1127,12 @@ msgstr "Couldn’t load"
 msgid "Couldn't load what's new."
 msgstr "Couldn't load what's new."
 
-#. Said in the unified inbox when marking a message read failed and the message was put back in the list
+#. Said in the unified inbox when marking a message read failed; the message stays in the list
 #: src/shell/inbox.tsx
 msgid "Couldn’t mark the message as read."
 msgstr "Couldn’t mark the message as read."
 
-#. Said in the unified inbox when deleting a message failed and the message was put back in the list
+#. Said in the unified inbox when deleting a message failed; the message stays in the list
 #: src/shell/inbox.tsx
 msgid "Couldn’t move the message to Trash."
 msgstr "Couldn’t move the message to Trash."
@@ -1137,7 +1142,7 @@ msgstr "Couldn’t move the message to Trash."
 msgid "Couldn't open the file."
 msgstr "Couldn't open the file."
 
-#. Said in the unified inbox when reporting a message as spam failed and the message was put back in the list
+#. Said in the unified inbox when reporting a message as spam failed; the message stays in the list
 #: src/shell/inbox.tsx
 msgid "Couldn’t report the message as spam."
 msgstr "Couldn’t report the message as spam."
@@ -1722,11 +1727,6 @@ msgstr "Inspect Element"
 msgid "Issue: "
 msgstr "Issue: "
 
-#. Second sentence after an action in the unified inbox failed: the message shows in the list again
-#: src/shell/inbox.tsx
-msgid "It’s back in the list."
-msgstr "It’s back in the list."
-
 #. Explanation under the heading in place of a tab's page that crashed
 #: src/shell/tab-problem.tsx
 msgid "Its page quit unexpectedly. Reload it to carry on."
@@ -1951,6 +1951,11 @@ msgstr "Mark as Read"
 #: src/main/notifications.ts
 msgid "Mark as Spam"
 msgstr "Mark as Spam"
+
+#. Said to screen readers while the unified inbox waits for Gmail to mark a message read
+#: src/shell/inbox.tsx
+msgid "Marking as read…"
+msgstr "Marking as read…"
 
 #. Description of the Show the links mark switch in Settings; the tab is chosen with Open <app> Links Here in its context menu
 #: src/settings/tabs-apps-page.tsx
@@ -2221,6 +2226,11 @@ msgstr "Move to Trash"
 #: src/shell/downloads.tsx
 msgid "Moved or deleted"
 msgstr "Moved or deleted"
+
+#. Said to screen readers while the unified inbox waits for Gmail to move a message to Trash
+#: src/shell/inbox.tsx
+msgid "Moving to Trash…"
+msgstr "Moving to Trash…"
 
 #. Label of a profile's name on its page in Settings
 #. Label of the field in Settings that takes the name of a new saved search
@@ -2942,6 +2952,11 @@ msgstr "Report an Issue…"
 msgctxt "inbox action"
 msgid "Report spam"
 msgstr "Report spam"
+
+#. Said to screen readers while the unified inbox waits for Gmail to report a message as spam
+#: src/shell/inbox.tsx
+msgid "Reporting as spam…"
+msgstr "Reporting as spam…"
 
 #. Menu item in the Help menu that starts an email to Meru's support asking for a feature
 #: src/main/commands.ts

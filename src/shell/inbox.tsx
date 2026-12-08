@@ -8,7 +8,7 @@ import {
   OctagonAlertIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import type { ShellState } from "#contract/shell.ts";
@@ -30,6 +30,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#ui/empty.tsx";
+import { Spinner } from "#ui/spinner.tsx";
 
 import { useListSelection } from "./list-selection.ts";
 import type { ListRowProps } from "./list-selection.ts";
@@ -116,38 +117,88 @@ const useFailureText = (
     archive: t({
       message: "Couldn’t archive the message.",
       comment:
-        "Said in the unified inbox when archiving a message failed and the message was put back in the list",
+        "Said in the unified inbox when archiving a message failed; the message stays in the list",
     }),
     markAsRead: t({
       message: "Couldn’t mark the message as read.",
       comment:
-        "Said in the unified inbox when marking a message read failed and the message was put back in the list",
+        "Said in the unified inbox when marking a message read failed; the message stays in the list",
     }),
     delete: t({
       message: "Couldn’t move the message to Trash.",
       comment:
-        "Said in the unified inbox when deleting a message failed and the message was put back in the list",
+        "Said in the unified inbox when deleting a message failed; the message stays in the list",
     }),
     markAsSpam: t({
       message: "Couldn’t report the message as spam.",
       comment:
-        "Said in the unified inbox when reporting a message as spam failed and the message was put back in the list",
+        "Said in the unified inbox when reporting a message as spam failed; the message stays in the list",
     }),
   }[notice.action];
-  const why =
-    notice.reason === "signedOut"
-      ? t({
-          message: `${name} is signed out.`,
-          comment:
-            "Second sentence after an action in the unified inbox failed because the profile's Google account is signed out; {name} is the profile",
-        })
-      : t({
-          message: "It’s back in the list.",
-          comment:
-            "Second sentence after an action in the unified inbox failed: the message shows in the list again",
-        });
 
-  return `${failed} ${why}`;
+  return notice.reason === "signedOut"
+    ? `${failed} ${t({
+        message: `${name} is signed out.`,
+        comment:
+          "Second sentence after an action in the unified inbox failed because the profile's Google account is signed out; {name} is the profile",
+      })}`
+    : failed;
+};
+
+/**
+ * What screen readers are told of the row that last started waiting, until
+ * it stops; rows already waiting as the inbox opens are not told.
+ */
+const useWaitingText = (rows: readonly Row[]) => {
+  const { t } = useLingui();
+  const [seen, setSeen] = useState(rows);
+  const [spoken, setSpoken] = useState<{
+    key: string;
+    action: MailAction;
+  } | null>(null);
+
+  if (rows !== seen) {
+    const before = new Set(seen.filter((row) => row.waiting).map(keyOf));
+    const started = rows.find((row) => row.waiting && !before.has(keyOf(row)));
+
+    setSeen(rows);
+
+    if (started?.waiting) {
+      setSpoken({ key: keyOf(started), action: started.waiting });
+    } else if (
+      spoken &&
+      !rows.some((row) => row.waiting && keyOf(row) === spoken.key)
+    ) {
+      setSpoken(null);
+    }
+  }
+
+  if (!spoken) {
+    return "";
+  }
+
+  return {
+    archive: t({
+      message: "Archiving…",
+      comment:
+        "Said to screen readers while the unified inbox waits for Gmail to archive a message",
+    }),
+    markAsRead: t({
+      message: "Marking as read…",
+      comment:
+        "Said to screen readers while the unified inbox waits for Gmail to mark a message read",
+    }),
+    delete: t({
+      message: "Moving to Trash…",
+      comment:
+        "Said to screen readers while the unified inbox waits for Gmail to move a message to Trash",
+    }),
+    markAsSpam: t({
+      message: "Reporting as spam…",
+      comment:
+        "Said to screen readers while the unified inbox waits for Gmail to report a message as spam",
+    }),
+  }[spoken.action];
 };
 
 /** v3's three forms by the local clock, and the full date and time. */
@@ -250,7 +301,6 @@ const InboxRow = ({
   selection: ListRowProps;
   onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
 }) => {
-  const shortcutTitle = useShortcutTitle();
   const { t } = useLingui();
   const { short, full } = dates(row.issued);
   const { line, title } = sendersText(
@@ -263,12 +313,16 @@ const InboxRow = ({
   );
   const iconed = iconSenders(row);
   // Each cell draws the row's fill, as a table row has no rounded corners,
-  // in a selected CommandItem's colour and radius.
-  const cell = "h-8 py-0 group-data-selected:bg-muted";
+  // in a selected CommandItem's colour and radius. A waiting row dims what
+  // the cells hold, not the cells, so its fill stays as it is; the spinner
+  // in place of its time and actions is not dimmed.
+  const fill = "h-8 py-0 group-data-selected:bg-muted";
+  const cell = cn(fill, row.waiting && "*:opacity-50");
 
   return (
     <tr
       {...selection}
+      aria-busy={row.waiting ? true : undefined}
       className="group cursor-default text-sm outline-none"
       onKeyDown={onKeyDown}
       onClick={() => {
@@ -320,7 +374,7 @@ const InboxRow = ({
             <span className="truncate">{line}</span>
           </span>
         ) : (
-          line
+          <span>{line}</span>
         )}
       </td>
       <td className={cn(cell, "pl-3")}>
@@ -338,45 +392,73 @@ const InboxRow = ({
           )}
         </span>
       </td>
-      <td className={cn(cell, "relative rounded-r-sm pr-2 pl-3 text-right")}>
-        <time
-          dateTime={new Date(row.issued).toISOString()}
-          title={full}
-          className="text-xs whitespace-nowrap text-muted-foreground tabular-nums group-data-selected:invisible"
-        >
-          {short}
-        </time>
-        {/* Not hit-testable while hidden, so a click there opens the row. */}
-        <span className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-sm bg-linear-to-r from-transparent to-muted to-[16px] pl-4 opacity-0 group-data-selected:pointer-events-auto group-data-selected:opacity-100">
-          {ACTIONS.map((action) => (
-            <Button
-              key={action}
-              variant="ghost"
-              size="icon-xs"
-              // The list's keys are the keyboard's way to them.
-              tabIndex={-1}
-              aria-label={labels[action]}
-              aria-keyshortcuts={ACTION_SHORTCUTS[action]}
-              title={shortcutTitle(labels[action], ACTION_KEY_LABELS[action])}
-              // Keeps focus on the row, which the keys act from.
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              onClick={(event) => {
-                event.stopPropagation();
-                shellCalls().runInboxAction({
-                  profileId: row.profileId,
-                  messageId: row.messageId,
-                  action,
-                });
-              }}
-            >
-              {ACTION_ICONS[action]}
-            </Button>
-          ))}
-        </span>
+      <td className={cn(fill, "relative rounded-r-sm pr-2 pl-3 text-right")}>
+        {row.waiting ? (
+          // The live region above the list says what it waits for.
+          <span className="flex justify-end">
+            <Spinner aria-hidden className="text-muted-foreground" />
+          </span>
+        ) : (
+          <TimeAndActions row={row} short={short} full={full} labels={labels} />
+        )}
       </td>
     </tr>
+  );
+};
+
+/** A row's time, and in its place while selected, its action buttons. */
+const TimeAndActions = ({
+  row,
+  short,
+  full,
+  labels,
+}: {
+  row: Row;
+  short: string;
+  full: string;
+  labels: ActionLabels;
+}) => {
+  const shortcutTitle = useShortcutTitle();
+
+  return (
+    <>
+      <time
+        dateTime={new Date(row.issued).toISOString()}
+        title={full}
+        className="text-xs whitespace-nowrap text-muted-foreground tabular-nums group-data-selected:invisible"
+      >
+        {short}
+      </time>
+      {/* Not hit-testable while hidden, so a click there opens the row. */}
+      <span className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-sm bg-linear-to-r from-transparent to-muted to-[16px] pl-4 opacity-0 group-data-selected:pointer-events-auto group-data-selected:opacity-100">
+        {ACTIONS.map((action) => (
+          <Button
+            key={action}
+            variant="ghost"
+            size="icon-xs"
+            // The list's keys are the keyboard's way to them.
+            tabIndex={-1}
+            aria-label={labels[action]}
+            aria-keyshortcuts={ACTION_SHORTCUTS[action]}
+            title={shortcutTitle(labels[action], ACTION_KEY_LABELS[action])}
+            // Keeps focus on the row, which the keys act from.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={(event) => {
+              event.stopPropagation();
+              shellCalls().runInboxAction({
+                profileId: row.profileId,
+                messageId: row.messageId,
+                action,
+              });
+            }}
+          >
+            {ACTION_ICONS[action]}
+          </Button>
+        ))}
+      </span>
+    </>
   );
 };
 
@@ -395,6 +477,7 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
   const headingId = useId();
   const emptyId = useId();
   const failure = useFailureText(inbox.notice, profiles);
+  const waitingText = useWaitingText(rows);
   const dates = useDates();
   const labels = useActionLabels();
   const names = useMemo(
@@ -427,7 +510,9 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
     event.preventDefault();
 
     if (command.kind === "action") {
-      shellCalls().runInboxAction({ ...message, action: command.action });
+      if (!selected.waiting) {
+        shellCalls().runInboxAction({ ...message, action: command.action });
+      }
     } else if (command.kind === "open") {
       shellCalls().openInboxMessage(message);
     } else {
@@ -471,7 +556,7 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
             !failure && "sr-only"
           )}
         >
-          {failure}
+          {failure || waitingText}
         </output>
         {/* Its scrollbar hidden, as CommandList's is. */}
         <div className="no-scrollbar min-h-0 overflow-y-auto">

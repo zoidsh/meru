@@ -3,14 +3,18 @@ import { describe, expect, it } from "vitest";
 import type { FeedEntry } from "./feed.ts";
 import {
   INBOX_ROW_CAP,
-  afterPoll,
+  WAIT_LIMIT,
+  afterRead,
   dateForm,
+  expired,
   iconSenders,
   inboxKey,
   inboxRows,
+  newRechecks,
+  recheckAsked,
   sendersText,
 } from "./inbox.ts";
-import type { PendingAction } from "./inbox.ts";
+import type { Wait } from "./inbox.ts";
 
 const entry = (id: string, issued: number): FeedEntry => ({
   id,
@@ -38,7 +42,7 @@ describe(inboxRows, () => {
             },
             { id: "b", entries: [entry("b4", 40), entry("b1", 10)] },
           ],
-          new Set()
+          new Map()
         )
       )
     ).toStrictEqual(["b/b4", "a/a3", "a/a1", "a/a2", "b/b1"]);
@@ -48,7 +52,7 @@ describe(inboxRows, () => {
     const contributors = [{ name: "Ben Ng", address: "ben@example.com" }];
     const [row] = inboxRows(
       [{ id: "a", entries: [{ ...entry("a1", 10), contributors }] }],
-      new Set()
+      new Map()
     );
 
     expect(row).toStrictEqual({
@@ -60,21 +64,23 @@ describe(inboxRows, () => {
       subject: "Subject a1",
       summary: "Summary a1",
       issued: 10,
+      waiting: null,
     });
   });
 
-  it("leaves out a hidden message of its own profile only", () => {
+  it("marks a waiting row of its own profile only", () => {
     expect(
-      ids(
-        inboxRows(
-          [
-            { id: "a", entries: [entry("ff", 20)] },
-            { id: "b", entries: [entry("ff", 10)] },
-          ],
-          new Set([inboxKey("a", "ff")])
-        )
-      )
-    ).toStrictEqual(["b/ff"]);
+      inboxRows(
+        [
+          { id: "a", entries: [entry("ff", 20)] },
+          { id: "b", entries: [entry("ff", 10)] },
+        ],
+        new Map([[inboxKey("a", "ff"), { action: "markAsSpam" as const }]])
+      ).map((row) => [inboxKey(row.profileId, row.messageId), row.waiting])
+    ).toStrictEqual([
+      ["a/ff", "markAsSpam"],
+      ["b/ff", null],
+    ]);
   });
 
   it("keeps the newest rows up to the cap", () => {
@@ -84,7 +90,7 @@ describe(inboxRows, () => {
         entry(`m${index}`, profile * 20 + index)
       ),
     }));
-    const rows = inboxRows(profiles, new Set());
+    const rows = inboxRows(profiles, new Map());
 
     expect(rows).toHaveLength(INBOX_ROW_CAP);
     expect(rows[0]?.issued).toBe(599);
@@ -178,36 +184,142 @@ describe(iconSenders, () => {
   });
 });
 
-describe(afterPoll, () => {
-  const pending = new Map<string, PendingAction>([
-    [inboxKey("a", "01"), { phase: "running", profileId: "a" }],
-    [inboxKey("a", "02"), { phase: "done", profileId: "a", at: 100 }],
-    [inboxKey("a", "03"), { phase: "done", profileId: "a", at: 100 }],
-    [inboxKey("b", "04"), { phase: "done", profileId: "b", at: 100 }],
+const checking = (
+  profileId: string,
+  extra: Partial<Extract<Wait, { phase: "checking" }>> = {}
+): Wait => ({
+  action: "archive",
+  profileId,
+  phase: "checking",
+  endedAt: 100,
+  reads: 0,
+  ...extra,
+});
+
+/** What each wait came to: its key and end, or its key and what is left of it. */
+const outcome = ({ waits, ended }: ReturnType<typeof afterRead>) => ({
+  left: Object.fromEntries(waits),
+  ended: ended.map(({ key, end }) => [key, end]),
+});
+
+describe(afterRead, () => {
+  const waits = new Map<string, Wait>([
+    [
+      inboxKey("a", "01"),
+      { action: "delete", profileId: "a", phase: "running" },
+    ],
+    [inboxKey("a", "02"), checking("a")],
+    [inboxKey("b", "03"), checking("b")],
   ]);
 
-  it("keeps a done action's row hidden through a poll that started before it ended", () => {
-    expect([
-      ...afterPoll(pending, "a", 50, new Set(["01", "02"])).keys(),
-    ]).toStrictEqual(["a/01", "a/02", "b/04"]);
+  it("lets no poll that started before the request ended decide", () => {
+    expect(
+      outcome(afterRead(waits, "a", 99, new Set(["01", "02"])))
+    ).toStrictEqual({ left: Object.fromEntries(waits), ended: [] });
   });
 
-  it("keeps it hidden through a poll that started in the millisecond it ended", () => {
-    expect([
-      ...afterPoll(pending, "a", 100, new Set(["01", "02"])).keys(),
-    ]).toStrictEqual(["a/01", "a/02", "b/04"]);
+  it("counts a poll that started in the millisecond the request ended, which a stale read can only send to the recheck", () => {
+    expect(
+      outcome(afterRead(waits, "a", 100, new Set(["01", "02"]))).left["a/02"]
+    ).toStrictEqual(checking("a", { reads: 1 }));
   });
 
-  it("lets a poll that started after the action decide, and keeps the running one", () => {
-    expect([
-      ...afterPoll(pending, "a", 150, new Set(["01", "02", "03"])).keys(),
-    ]).toStrictEqual(["a/01", "b/04"]);
+  it("ends a wait as gone at the first counting read without the message, keeping the running one and another profile's", () => {
+    expect(outcome(afterRead(waits, "a", 150, new Set(["01"])))).toStrictEqual({
+      left: {
+        "a/01": waits.get("a/01"),
+        "b/03": waits.get("b/03"),
+      },
+      ended: [["a/02", "gone"]],
+    });
   });
 
-  it("forgets what the feed no longer lists, so it holds no more than the feeds do", () => {
-    expect([...afterPoll(pending, "a", 50, new Set()).keys()]).toStrictEqual([
-      "a/01",
-      "b/04",
+  it("wants a recheck after the first counting read with the message, and lets another read that lists it decide nothing until the recheck is asked for", () => {
+    const { waits: after } = afterRead(waits, "a", 150, new Set(["02"]));
+
+    expect([
+      after.get("a/02"),
+      newRechecks(waits, after),
+      outcome(afterRead(after, "a", 9000, new Set(["02"]))).ended,
+    ]).toStrictEqual([checking("a", { reads: 1 }), ["a/02"], []]);
+  });
+
+  it("ends a rechecked wait as refused when the read from the recheck still lists it, as gone when it does not, and lets an earlier read that lists it decide nothing", () => {
+    const rechecking = new Map([
+      [inboxKey("a", "02"), checking("a", { reads: 1, recheckAt: 2150 })],
+    ]);
+
+    expect([
+      outcome(afterRead(rechecking, "a", 2150, new Set(["02"]))).ended,
+      outcome(afterRead(rechecking, "a", 2150, new Set())).ended,
+      outcome(afterRead(rechecking, "a", 1000, new Set())).ended,
+      outcome(afterRead(rechecking, "a", 1000, new Set(["02"]))),
+    ]).toStrictEqual([
+      [["a/02", "refused"]],
+      [["a/02", "gone"]],
+      [["a/02", "gone"]],
+      { left: Object.fromEntries(rechecking), ended: [] },
+    ]);
+  });
+
+  it("decides nothing at a failed poll", () => {
+    expect(outcome(afterRead(waits, "a", 150, "failed"))).toStrictEqual({
+      left: Object.fromEntries(waits),
+      ended: [],
+    });
+  });
+
+  it("ends every wait of a signed-out profile, the running one too, and no other's", () => {
+    expect(outcome(afterRead(waits, "a", 50, "signedOut"))).toStrictEqual({
+      left: { "b/03": waits.get("b/03") },
+      ended: [
+        ["a/01", "signedOut"],
+        ["a/02", "signedOut"],
+      ],
+    });
+  });
+});
+
+describe(recheckAsked, () => {
+  it("stamps the time the recheck was asked for on the waits named that want one, and on no other", () => {
+    const waits = new Map<string, Wait>([
+      [inboxKey("a", "01"), checking("a", { reads: 1 })],
+      [inboxKey("a", "02"), checking("a", { reads: 1 })],
+      [inboxKey("a", "03"), checking("a")],
+      [inboxKey("a", "04"), checking("a", { reads: 1, recheckAt: 500 })],
+    ]);
+
+    expect(
+      Object.fromEntries(recheckAsked(waits, ["a/01", "a/03", "a/04"], 2150))
+    ).toStrictEqual({
+      "a/01": checking("a", { reads: 1, recheckAt: 2150 }),
+      "a/02": checking("a", { reads: 1 }),
+      "a/03": checking("a"),
+      "a/04": checking("a", { reads: 1, recheckAt: 500 }),
+    });
+  });
+});
+
+describe(expired, () => {
+  const waits = new Map<string, Wait>([
+    [
+      inboxKey("a", "01"),
+      { action: "delete", profileId: "a", phase: "running" },
+    ],
+    [inboxKey("a", "02"), checking("a")],
+    [inboxKey("b", "03"), checking("b", { endedAt: 5000 })],
+  ]);
+
+  it("ends as unconfirmed a wait 30 s past its request with no answer, and no running one or later one", () => {
+    expect([
+      outcome(expired(waits, 100 + WAIT_LIMIT - 1)).ended,
+      outcome(expired(waits, 100 + WAIT_LIMIT)),
+    ]).toStrictEqual([
+      [],
+      {
+        left: { "a/01": waits.get("a/01"), "b/03": waits.get("b/03") },
+        ended: [["a/02", "unconfirmed"]],
+      },
     ]);
   });
 });

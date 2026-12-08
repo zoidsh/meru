@@ -491,6 +491,58 @@ describe(createMailPoller, () => {
     expect(poller.mail("a").unreadCount).toBe(2);
   });
 
+  it("polls at once on pokeNow inside the 5 s after the last poll", async () => {
+    const { poller, answer, fetchesOf } = setup();
+
+    poller.reconcile(["a"], []);
+    await answer("a", feed(1));
+    poller.pokeNow("a");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchesOf("a")).toBe(2);
+  });
+
+  it("polls as the poll in flight ends on pokeNow during it, not 5 s later", async () => {
+    const { poller, answer, fetchesOf } = setup();
+
+    poller.reconcile(["a"], []);
+    poller.poke("a");
+    poller.pokeNow("a");
+    poller.poke("a");
+    await answer("a", feed(1));
+
+    expect(fetchesOf("a")).toBe(2);
+
+    await answer("a", feed(1));
+    await vi.advanceTimersByTimeAsync(POKE_THROTTLE);
+
+    expect(fetchesOf("a")).toBe(2);
+  });
+
+  it("costs a poll now and at most one more for a burst of pokeNow", async () => {
+    const { poller, answer, fetchesOf } = setup();
+
+    poller.reconcile(["a"], []);
+    await answer("a", feed(1));
+
+    for (let index = 0; index < 5; index += 1) {
+      poller.pokeNow("a");
+      // oxlint-disable-next-line no-await-in-loop -- the clock moves in turn
+      await vi.advanceTimersByTimeAsync(10);
+    }
+
+    expect(fetchesOf("a")).toBe(2);
+
+    await answer("a", feed(1));
+
+    expect(fetchesOf("a")).toBe(3);
+
+    await answer("a", feed(1));
+    await vi.advanceTimersByTimeAsync(POKE_THROTTLE);
+
+    expect(fetchesOf("a")).toBe(3);
+  });
+
   it("pokes every profile at once", async () => {
     const { poller, answer, fetchesOf } = setup();
 

@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
 import {
@@ -66,6 +66,49 @@ const grid = (overlay: Page) =>
   overlay
     .getByRole("dialog", { name: "Unified inbox" })
     .getByRole("grid", { name: "Unread messages" });
+
+const rowOf = (overlay: Page, subject: string) =>
+  grid(overlay).getByRole("row", { name: new RegExp(subject, "u") });
+
+/**
+ * Moves the pointer onto the row until it is selected. The list takes a
+ * move that tells no movement for one of Chromium's made-up ones, and a
+ * page busy enough to queue the moves sent to it hears them merged: the
+ * page's first so merged tells none, as one move straight onto a row can.
+ * A person's pointer reaches a row in many moves, which the next one
+ * selects; so here a move within the row follows until it does.
+ */
+const pointTo = async (overlay: Page, row: Locator) => {
+  await expect(async () => {
+    const box = await row.boundingBox();
+
+    if (!box) {
+      throw new Error("no such row");
+    }
+
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+
+    await overlay.mouse.move(x - 1, y);
+    await overlay.mouse.move(x, y);
+    await expect(row).toBeFocused({ timeout: 1000 });
+  }).toPass();
+};
+
+/** The polite live region above the list: a failure's notice, or what a row waits for. */
+const inboxStatus = (overlay: Page) =>
+  overlay.getByRole("dialog", { name: "Unified inbox" }).getByRole("status");
+
+/** How opaque the row's profile cell draws what it holds. */
+const opacityOf = (row: Locator) =>
+  row
+    .getByRole("gridcell")
+    .first()
+    .evaluate((cell) =>
+      cell.firstElementChild
+        ? getComputedStyle(cell.firstElementChild).opacity
+        : ""
+    );
 
 /** The subject of each row, top to bottom, from the cell that shows it with the summary. */
 const subjects = async (overlay: Page) => {
@@ -419,32 +462,6 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
   const list = grid(overlay);
   const inboxRow = (subject: string) =>
     list.getByRole("row", { name: new RegExp(subject, "u") });
-  /**
-   * Moves the pointer onto the row until it is selected. The list takes a
-   * move that tells no movement for one of Chromium's made-up ones, and a
-   * page busy enough to queue the moves sent to it hears them merged: the
-   * page's first so merged tells none, as one move straight onto a row can.
-   * A person's pointer reaches a row in many moves, which the next one
-   * selects; so here a move within the row follows until it does.
-   */
-  const pointTo = async (subject: string) => {
-    const row = inboxRow(subject);
-
-    await expect(async () => {
-      const box = await row.boundingBox();
-
-      if (!box) {
-        throw new Error(`no row ${subject}`);
-      }
-
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-
-      await overlay.mouse.move(x - 1, y);
-      await overlay.mouse.move(x, y);
-      await expect(row).toBeFocused({ timeout: 1000 });
-    }).toPass();
-  };
 
   await openInbox(shell, overlay);
   await expect
@@ -456,7 +473,7 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
   });
 
   await overlay.mouse.move(4, 4);
-  await pointTo("Subject a3");
+  await pointTo(overlay, inboxRow("Subject a3"));
   expect(await readListHighlight(list)).toStrictEqual({
     selected: [2],
     filled: [2],
@@ -478,7 +495,7 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
     filled: [2],
   });
 
-  await pointTo("Subject a1");
+  await pointTo(overlay, inboxRow("Subject a1"));
   await overlay.keyboard.press("ArrowDown");
   await expect(inboxRow("Subject b2")).toBeFocused();
   // The pointer, still over the first row, takes nothing back.
@@ -520,13 +537,12 @@ test("moves on from the row the pointer selected when a key follows the move at 
   });
 });
 
-test("at the smallest window with the sidebar wide, keeps the selected row's time and its last action inside the card", async ({
-  launchApp,
-  userDataDir,
-  standIn,
-}) => {
+/** The inbox open in the smallest window, the sidebar wide. */
+const openSmallest = async (
+  ...[launchApp, userDataDir, standIn]: Parameters<typeof launch>
+) => {
   // A second tab each, so the sidebar shows.
-  const { app, shell, overlay } = await launch(
+  const launched = await launch(
     launchApp,
     userDataDir,
     standIn,
@@ -546,6 +562,7 @@ test("at the smallest window with the sidebar wide, keeps the selected row's tim
       selectedTabId: `${id}-gmail`,
     }))
   );
+  const { app, shell, overlay } = launched;
 
   // Less than the minimum, which the window keeps to.
   await app.evaluate(({ BrowserWindow }) => {
@@ -563,6 +580,15 @@ test("at the smallest window with the sidebar wide, keeps the selected row's tim
   await shell.getByRole("button", { name: "Expand sidebar" }).click();
   await openInbox(shell, overlay);
 
+  return launched;
+};
+
+test("at the smallest window with the sidebar wide, keeps the selected row's time and its last action inside the card", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { overlay } = await openSmallest(launchApp, userDataDir, standIn);
   const card = overlay.getByRole("dialog", { name: "Unified inbox" });
   const first = grid(overlay).getByRole("row").first();
   const inside = async (part: typeof first) => {
@@ -591,6 +617,29 @@ test("at the smallest window with the sidebar wide, keeps the selected row's tim
   expect(
     await inside(first.getByRole("button", { name: /^Report spam/u }))
   ).toBeTruthy();
+});
+
+test("draws a waiting row at the smallest window with the sidebar wide, light and dark", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  onlyWithShots();
+
+  const { app, shell, overlay } = await openSmallest(
+    launchApp,
+    userDataDir,
+    standIn
+  );
+  const first = grid(overlay).getByRole("row").first();
+
+  const release = standIn.holdActions();
+
+  await overlay.keyboard.press("e");
+  await expect(first).toHaveAttribute("aria-busy", "true");
+  await overlay.mouse.move(4, 4);
+  await shootThemes(app, shell, "inbox-waiting-smallest");
+  release();
 });
 
 test("opens a row's message in Gmail where its profile's Gmail was closed", async ({
@@ -639,7 +688,7 @@ test("opens a row's message in Gmail where its profile's Gmail was closed", asyn
     .toStrictEqual([["gmail"], "gmail"]);
 });
 
-test("removes a row an action runs on, sends it for the row's profile, and the count follows", async ({
+test("keeps a row an action runs on in the list, dimmed and busy with no actions, sends it for the row's profile, and removes it once Gmail's feed no longer lists it, the count following", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -653,16 +702,35 @@ test("removes a row an action runs on, sends it for the row's profile, and the c
   });
   await openInbox(shell, overlay);
 
+  const release = standIn.holdActions();
+  const archived = rowOf(overlay, "Subject b2");
+
   // Gmail's keys: down to Work's row, and e archives it.
   await overlay.keyboard.press("j");
-  await expect(
-    grid(overlay).getByRole("row", { name: /Subject b2/u })
-  ).toBeFocused();
+  await expect(archived).toBeFocused();
   await overlay.keyboard.press("e");
 
-  await expect
-    .poll(() => subjects(overlay))
-    .toStrictEqual(["Subject a1", "Subject a3"]);
+  await expect(archived).toHaveAttribute("aria-busy", "true");
+  await expect(inboxStatus(overlay)).toHaveText("Archiving…");
+  expect(await subjects(overlay)).toStrictEqual([
+    "Subject a1",
+    "Subject b2",
+    "Subject a3",
+  ]);
+  expect(await opacityOf(archived)).toBe("0.5");
+  await expect(archived.getByRole("button")).toHaveCount(0);
+  await expect(archived.getByRole("gridcell").nth(3)).toHaveText("");
+  await expect(archived).toBeFocused();
+  // Its keys send nothing more while it waits.
+  await overlay.keyboard.press("e");
+  await overlay.keyboard.press("#");
+  await expect.poll(() => standIn.actions).toHaveLength(1);
+  release();
+
+  // Counted first, as `subjects` waits for good on a row that leaves under it.
+  await expect(grid(overlay).getByRole("row")).toHaveCount(2);
+  expect(await subjects(overlay)).toStrictEqual(["Subject a1", "Subject a3"]);
+  await expect(inboxStatus(overlay)).toHaveText("");
   // The row that took its place has the focus.
   await expect(
     grid(overlay).getByRole("row", { name: /Subject a3/u })
@@ -675,7 +743,8 @@ test("removes a row an action runs on, sends it for the row's profile, and the c
   await row.hover();
   await row.getByRole("button", { name: "Mark as read" }).click();
 
-  await expect.poll(() => subjects(overlay)).toStrictEqual(["Subject a1"]);
+  await expect(grid(overlay).getByRole("row")).toHaveCount(1);
+  expect(await subjects(overlay)).toStrictEqual(["Subject a1"]);
   await expect(profileTab(shell, "Home")).toHaveAccessibleName(
     "Home, 1 unread message"
   );
@@ -685,12 +754,13 @@ test("removes a row an action runs on, sends it for the row's profile, and the c
   ]);
 });
 
-test("hides a row while its action runs, then puts it back when Gmail refuses it, and says so", async ({
+test("keeps a row in the list while its action runs, opening it on Enter and still waiting on reopening, then puts it back to normal when Gmail refuses it, and says so", async ({
   launchApp,
   userDataDir,
   standIn,
 }) => {
-  const { shell, overlay } = await launch(launchApp, userDataDir, standIn);
+  const { app, shell, overlay } = await launch(launchApp, userDataDir, standIn);
+  const deleted = rowOf(overlay, "Subject a1");
 
   standIn.failActions("persist:p0");
 
@@ -702,20 +772,63 @@ test("hides a row while its action runs, then puts it back when Gmail refuses it
   await expect
     .poll(() => standIn.refusedActions)
     .toStrictEqual([{ account: "persist:p0", code: 9, messageId: "a1" }]);
+  await expect(deleted).toHaveAttribute("aria-busy", "true");
+
+  // Only its actions are off: Enter still opens it in its profile's Gmail.
+  await overlay.keyboard.press("Enter");
+  await expect(grid(overlay)).toBeHidden();
   await expect
-    .poll(() => subjects(overlay))
-    .toStrictEqual(["Subject b2", "Subject a3"]);
+    .poll(() => shownViews(app))
+    .toStrictEqual([
+      { url: messageLink(standIn.url, "a1"), partition: "persist:p0" },
+    ]);
+  await openInbox(shell, overlay);
+  await expect(deleted).toHaveAttribute("aria-busy", "true");
   release();
 
-  await expect(
-    overlay.getByText(
-      "Couldn’t move the message to Trash. It’s back in the list."
-    )
-  ).toBeVisible();
-  await expect
-    .poll(() => subjects(overlay))
-    .toStrictEqual(["Subject a1", "Subject b2", "Subject a3"]);
+  await expect(inboxStatus(overlay)).toHaveText(
+    "Couldn’t move the message to Trash."
+  );
+  await expect(deleted).not.toHaveAttribute("aria-busy");
+  await expect(deleted.getByRole("button", { name: "Delete" })).toBeVisible();
+  expect(await opacityOf(deleted)).toBe("1");
+  expect(await subjects(overlay)).toStrictEqual([
+    "Subject a1",
+    "Subject b2",
+    "Subject a3",
+  ]);
   expect(standIn.actions).toStrictEqual([]);
+});
+
+test("puts a row back to normal and says so when Gmail answers its action but its feed still lists the message after the recheck", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { shell, overlay } = await launch(launchApp, userDataDir, standIn);
+  const read = rowOf(overlay, "Subject a1");
+
+  await openInbox(shell, overlay);
+
+  const release = standIn.holdActions();
+
+  await overlay.keyboard.press("Shift+I");
+  await expect(read).toHaveAttribute("aria-busy", "true");
+  await expect(inboxStatus(overlay)).toHaveText("Marking as read…");
+  release();
+
+  await expect(inboxStatus(overlay)).toHaveText(
+    "Couldn’t mark the message as read."
+  );
+  await expect(read).not.toHaveAttribute("aria-busy");
+  expect(await subjects(overlay)).toStrictEqual([
+    "Subject a1",
+    "Subject b2",
+    "Subject a3",
+  ]);
+  expect(standIn.actions).toStrictEqual([
+    { account: "persist:p0", code: 3, messageId: "a1" },
+  ]);
 });
 
 test("closes as the shell reloads, which takes the overlay's document with it, and on Escape, a second click on its button, or the selected profile's button", async ({
@@ -877,7 +990,27 @@ test("draws the empty inbox before and after a feed has been read, light and dar
   }
 });
 
-/** The inbox open over `SHOT_MAIL` and Home's mail, drawn in each theme as `surface`. */
+/** The window drawn in each theme as `surface`. */
+const shootThemes = async (
+  app: ElectronApplication,
+  shell: Page,
+  surface: string
+) => {
+  for (const theme of THEMES) {
+    // The inbox's overlay over the page, as the window shows both.
+    // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
+    await emulateTheme(app, theme);
+    // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
+    await shootWindow(app, shell, shotPath(surface, theme));
+  }
+};
+
+/**
+ * The inbox open over `SHOT_MAIL` and Home's mail, drawn in each theme as
+ * `surface`; then its first row waiting on Archive, selected and not, the
+ * second waiting too, and both back with the notice once Gmail's feed
+ * still lists them.
+ */
 const shootInbox = async (
   { app, shell, overlay }: Awaited<ReturnType<typeof launch>>,
   standIn: StandIn,
@@ -894,17 +1027,30 @@ const shootInbox = async (
   await drawn?.();
   // Away from the rows, so none shows its actions.
   await overlay.mouse.move(4, 4);
+  await shootThemes(app, shell, surface);
 
-  for (const theme of THEMES) {
-    // The inbox's overlay over the page, as the window shows both.
-    // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
-    await emulateTheme(app, theme);
-    // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
-    await shootWindow(app, shell, shotPath(surface, theme));
-  }
+  const rows = grid(overlay).getByRole("row");
+  const release = standIn.holdActions();
+
+  await overlay.keyboard.press("e");
+  await expect(rows.nth(0)).toHaveAttribute("aria-busy", "true");
+  await shootThemes(app, shell, `${surface}-waiting`);
+  await overlay.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await shootThemes(app, shell, `${surface}-waiting-unselected`);
+  await overlay.keyboard.press("e");
+  await expect(rows.nth(1)).toHaveAttribute("aria-busy", "true");
+  await shootThemes(app, shell, `${surface}-waiting-two`);
+  release();
+  await expect(inboxStatus(overlay)).toHaveText(
+    "Couldn’t archive the message."
+  );
+  await expect(rows.nth(0)).not.toHaveAttribute("aria-busy");
+  await expect(rows.nth(1)).not.toHaveAttribute("aria-busy");
+  await shootThemes(app, shell, `${surface}-refused`);
 };
 
-test("draws the inbox, light and dark", async ({
+test("draws the inbox, its rows waiting and the notice of a refused action, light and dark", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -918,7 +1064,7 @@ test("draws the inbox, light and dark", async ({
   );
 });
 
-test("draws the inbox with sender icons, up to three a row, light and dark", async ({
+test("draws the inbox with sender icons, up to three a row, its rows waiting and the notice of a refused action, light and dark", async ({
   launchApp,
   userDataDir,
   standIn,

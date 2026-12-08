@@ -1,7 +1,16 @@
 import type { ShellState } from "#contract/shell.ts";
 import type { FeedOutcome } from "#core/feed.ts";
-import { afterPoll, iconSenders, inboxKey, inboxRows } from "#core/inbox.ts";
-import type { PendingAction } from "#core/inbox.ts";
+import {
+  WAIT_LIMIT,
+  afterRead,
+  expired,
+  iconSenders,
+  inboxKey,
+  inboxRows,
+  newRechecks,
+  recheckAsked,
+} from "#core/inbox.ts";
+import type { Wait, Waits } from "#core/inbox.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { ActionOutcome, MailAction } from "#core/mail-actions.ts";
@@ -10,11 +19,13 @@ import { senderDomain } from "#core/sender-icons.ts";
 import { enabledProfiles } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 
+import { PAGE_SYNC_WAIT } from "./mail.ts";
 import type { MailPoller } from "./mail.ts";
 import { profileDisplayName } from "./profile-copy.ts";
 
 export interface InboxDeps {
-  mail: Pick<MailPoller, "mail" | "entries">;
+  /** `pokeNow` asks for the recheck of a message the feed still lists. */
+  mail: Pick<MailPoller, "mail" | "entries" | "pokeNow">;
   /** Runs an action through the profile's session; never rejects. */
   run: (
     profileId: string,
@@ -60,12 +71,12 @@ const CLOSED: ShellState["inbox"] = {
 const hasProfilesToUnify = (state: State) => enabledProfiles(state).length > 1;
 
 /**
- * The unified inbox, an overlay: the rows it shows,
- * and the actions started from it. A row an action is running on, or has
- * just run on, is hidden until a poll that started after the action ended
- * says what the feed lists; one whose action failed comes back with a
- * notice. Only listed messages of a profile whose feed reads can be opened
- * or acted on, whatever the shell asks.
+ * The unified inbox, an overlay: the rows it shows, and the actions started
+ * from it. A row an action runs on stays in the list, waiting, until a poll
+ * of its profile that started once the action ended no longer lists it,
+ * which is when the row leaves; one Gmail refused, or whose action failed,
+ * stops waiting with a notice. Only listed messages of a profile whose feed
+ * reads can be opened or acted on, whatever the shell asks.
  */
 export const createInbox = ({
   mail,
@@ -85,7 +96,7 @@ export const createInbox = ({
   const listeners = new Set<() => void>();
   let state = initial;
   let notice: Notice = null;
-  let pending = new Map<string, PendingAction>();
+  let waits = new Map<string, Wait>();
 
   const notify = () => {
     for (const listener of listeners) {
@@ -94,6 +105,35 @@ export const createInbox = ({
   };
 
   const isOpen = () => overlay.isOpen();
+
+  /** Keeps what is left of the waits, logs what ended, and says whether any did. */
+  const settle = ({ waits: left, ended }: Waits) => {
+    waits = left;
+
+    for (const { wait, end } of ended) {
+      if (end === "refused") {
+        log("inbox-action-refused", {
+          profile: scrub.profile(wait.profileId),
+          action: wait.action,
+        });
+
+        if (isOpen()) {
+          notice = {
+            action: wait.action,
+            profileId: wait.profileId,
+            reason: "failed",
+          };
+        }
+      } else if (end === "unconfirmed") {
+        log("inbox-action-unconfirmed", {
+          profile: scrub.profile(wait.profileId),
+          action: wait.action,
+        });
+      }
+    }
+
+    return ended.length > 0;
+  };
 
   const close = () => {
     if (isOpen()) {
@@ -159,7 +199,7 @@ export const createInbox = ({
             id: profile.id,
             entries: mail.entries(profile.id),
           })),
-        new Set(pending.keys())
+        waits
       );
       const domains = new Set(
         rows.flatMap((row) =>
@@ -197,7 +237,7 @@ export const createInbox = ({
     ) => {
       const key = inboxKey(profileId, messageId);
 
-      if (!isOpen() || pending.has(key) || !listed(profileId, messageId)) {
+      if (!isOpen() || waits.has(key) || !listed(profileId, messageId)) {
         log("inbox-message-refused", {
           profile: scrub.profile(profileId),
           action,
@@ -207,24 +247,40 @@ export const createInbox = ({
         return;
       }
 
-      pending.set(key, { phase: "running", profileId });
+      waits.set(key, { action, profileId, phase: "running" });
       notice = null;
       notify();
 
       const outcome = await run(profileId, action, messageId);
 
-      // Its profile was removed meanwhile.
-      if (!pending.has(key)) {
+      // Its profile was removed or signed out meanwhile.
+      if (!waits.has(key)) {
         return;
       }
 
       if (outcome.kind === "ok") {
-        pending.set(key, { phase: "done", profileId, at: now() });
+        const endedAt = now();
+
+        waits.set(key, {
+          action,
+          profileId,
+          phase: "checking",
+          endedAt,
+          reads: 0,
+        });
+        setTimeout(() => {
+          // A timer can fire before `now` says its delay has passed.
+          const at = Math.max(now(), endedAt + WAIT_LIMIT);
+
+          if (settle(expired(waits, at)) && isOpen()) {
+            notify();
+          }
+        }, WAIT_LIMIT);
 
         return;
       }
 
-      pending.delete(key);
+      waits.delete(key);
 
       // A failure that lands after a close is not told on the next open.
       if (isOpen()) {
@@ -237,19 +293,31 @@ export const createInbox = ({
 
       notify();
     },
-    /** Told as each poll ends, which may confirm or give back hidden rows. */
+    /**
+     * Told as each poll ends, which may end waits, or ask for the recheck of
+     * a message the feed still lists.
+     */
     polled: (profileId: string, outcome: FeedOutcome, startedAt: number) => {
-      if (outcome.kind !== "failed") {
-        pending = afterPoll(
-          pending,
+      const before = waits;
+
+      settle(
+        afterRead(
+          waits,
           profileId,
           startedAt,
-          new Set(
-            outcome.kind === "feed"
-              ? outcome.feed.entries.map((entry) => entry.id)
-              : []
-          )
-        );
+          outcome.kind === "feed"
+            ? new Set(outcome.feed.entries.map((entry) => entry.id))
+            : outcome.kind
+        )
+      );
+
+      const rechecks = newRechecks(before, waits);
+
+      if (rechecks.length > 0) {
+        setTimeout(() => {
+          waits = recheckAsked(waits, rechecks, now());
+          mail.pokeNow(profileId);
+        }, PAGE_SYNC_WAIT);
       }
 
       if (isOpen()) {
@@ -266,9 +334,7 @@ export const createInbox = ({
       const ids = new Set(next.profiles.map((profile) => profile.id));
 
       state = next;
-      pending = new Map(
-        [...pending].filter(([, action]) => ids.has(action.profileId))
-      );
+      waits = new Map([...waits].filter(([, wait]) => ids.has(wait.profileId)));
 
       if (notice && !ids.has(notice.profileId)) {
         notice = null;

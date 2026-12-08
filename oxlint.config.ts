@@ -264,6 +264,16 @@ export default defineConfig({
       rules: { "jsx-a11y/prefer-tag-over-role": "off" },
     },
     {
+      // As the CLI writes it: a `role="status"` icon named in English
+      // "Loading", which nothing of ours lets anyone hear, since each use
+      // hides it and says what it waits for in words of its own.
+      files: ["src/ui/spinner.tsx"],
+      rules: {
+        "jsx-a11y/prefer-tag-over-role": "off",
+        "react/jsx-no-literals": "off",
+      },
+    },
+    {
       // As the CLI writes it: the thumbs counted through a nested ternary.
       files: ["src/ui/slider.tsx"],
       rules: { "no-nested-ternary": "off" },

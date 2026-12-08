@@ -53,7 +53,7 @@ const setup = (
 
       return answers(request, signal);
     },
-    poke: (profileId) => {
+    pokeNow: (profileId) => {
       poked.push(profileId);
     },
     catchUp: (profileId) => {
@@ -100,7 +100,7 @@ describe(createMailActions, () => {
     vi.useRealTimers();
   });
 
-  it("sends the action with the key and token the first answer gave, then pokes the feed and has the page catch up", async () => {
+  it("sends the action with the key and token the first answer gave, then asks for a poll of the feed at once and has the page catch up", async () => {
     const { actions, sent, poked, caughtUp, logged } = setup(
       keyThen(response(null))
     );
@@ -123,7 +123,7 @@ describe(createMailActions, () => {
     expect(logged).toStrictEqual([]);
   });
 
-  it("fails on Gmail's error, logging its code and nothing of its text, and neither pokes nor has the page catch up", async () => {
+  it("fails on Gmail's error, logging its code and nothing of its text, and neither asks for a poll nor has the page catch up", async () => {
     const { actions, poked, caughtUp, logged } = setup(
       keyThen(response([null, `Invalid action token for ${MESSAGE} ${IK}`, 10]))
     );
