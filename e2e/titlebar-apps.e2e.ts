@@ -2,8 +2,10 @@
 // order they show, how each click or key on one opens its app, and the one
 // button's chosen-apps launcher.
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
+import { delay } from "es-toolkit";
 
 import { OWN_WINDOW_FRAME_PREFIX } from "#core/own-window.ts";
+import { REPEAT_OPEN_MS } from "#core/titlebar-apps.ts";
 
 import {
   clickMenuItem,
@@ -270,7 +272,7 @@ const seedClicks = async (userDataDir: string, standIn: StandIn) => {
   await writeSettings(userDataDir, { titlebarAppsPlacement: "titlebar" });
 };
 
-test("a click opens a new selected tab last, beside one of the same app; a middle or Cmd or Ctrl click a background tab, with Shift as well a selected one, and Shift a window of its own; Enter and Space with those keys do the same, and a right click nothing", async ({
+test("a click, or a double click, opens one new selected tab last, beside one of the same app; a middle or Cmd or Ctrl click a background tab, with Shift as well a selected one, and Shift a window of its own; Enter and Space with those keys do the same, and a right click nothing", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -285,16 +287,22 @@ test("a click opens a new selected tab last, beside one of the same app; a middl
 
   await findPage(app, standIn.url);
 
-  await calendar.click();
+  // Every later count is exact, so a second tab from the double click shows.
+  await calendar.dblclick();
   await expect
     .poll(tabs)
     .toStrictEqual({ apps: ["gmail", "calendar", "calendar"], selected: 2 });
+  await delay(REPEAT_OPEN_MS);
 
   const opened = ["gmail", "calendar", "calendar"];
-  /** Expects one more tab of `app`, last, and the selected tab's place. */
+  /**
+   * Expects one more tab of `app`, last, and the selected tab's place, then
+   * waits out the guard that takes a quick second press for a double click.
+   */
   const expectOpened = async (appId: string, selected: number) => {
     opened.push(appId);
     await expect.poll(tabs).toStrictEqual({ apps: [...opened], selected });
+    await delay(REPEAT_OPEN_MS);
   };
 
   await drive.click({ button: "middle" });
@@ -418,6 +426,8 @@ test("a press on a button closes an open Unified inbox and leaves the find bar o
   const bar = overlay.getByRole("search", { name: "Find in page" });
 
   await expect(bar).toBeVisible();
+  // Past the guard that takes a quick second press for a double click.
+  await delay(REPEAT_OPEN_MS);
   await drive.click({ button: "middle" });
   await expect
     .poll(() => tabApps(userDataDir))
@@ -606,11 +616,15 @@ test("a launcher row opens as its button would and closes it: Enter and a click 
   const row = (name: string) => overlay.getByRole("option", { name });
   const tabs = () => readTabs(userDataDir);
   const opened = ["gmail"];
-  /** Expects one more tab of `appId`, last, the selected tab's place, and the launcher closed. */
+  /**
+   * Expects one more tab of `appId`, last, the selected tab's place, and the
+   * launcher closed, then waits out the double click's guard.
+   */
   const expectOpened = async (appId: string, selected: number) => {
     opened.push(appId);
     await expect.poll(tabs).toStrictEqual({ apps: [...opened], selected });
     await expect(dialog).toHaveCount(0);
+    await delay(REPEAT_OPEN_MS);
   };
   const openLauncher = async () => {
     await launcherButton.click();

@@ -261,3 +261,28 @@ export const keyRequest = (
   event.key === "Enter" || event.key === " "
     ? requestFromKeys(platform, event)
     : undefined;
+
+/**
+ * How long after an app's last activation another of the same app is taken
+ * for a double click or a held key's repeat rather than a second tab.
+ */
+export const REPEAT_OPEN_MS = 500;
+
+/**
+ * Whether an activation of an app opens it: not while the same app was
+ * last activated, opened or ignored, less than `REPEAT_OPEN_MS` before, so
+ * a double click, a burst of clicks or a held key opens one tab. Another
+ * app is never held back.
+ */
+export const createRepeatOpenGuard = () => {
+  const last = new Map<string, number>();
+
+  return (appId: string) => {
+    const now = Date.now();
+    const previous = last.get(appId);
+
+    last.set(appId, now);
+
+    return previous === undefined || now - previous >= REPEAT_OPEN_MS;
+  };
+};

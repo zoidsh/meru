@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { APPS } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
@@ -736,13 +736,18 @@ describe("opening an app's home as asked", () => {
   });
 
   it("opens a Google app button's app for the selected profile through the same path, a plain open beside a tab of the same app and selected, a background open unselected, a window request in its own window", async () => {
-    const { openApp, tabs } = run();
+    vi.useFakeTimers();
 
+    const { openApp, tabs } = run();
     const opened = [
       where(await openApp.openListed("calendar", "foreground")),
       where(await openApp.openListed("drive", "background")),
-      where(await openApp.openListed("calendar", "window")),
     ];
+
+    // Past the double click's guard on Calendar.
+    vi.advanceTimersByTime(500);
+    opened.push(where(await openApp.openListed("calendar", "window")));
+    vi.useRealTimers();
 
     expect([opened, tabs()]).toStrictEqual([
       [
@@ -786,6 +791,36 @@ describe("opening an app's home as asked", () => {
       ],
       [[APPS.find(({ id }) => id === "drive")?.home, { activate: false }]],
       "c1",
+    ]);
+  });
+
+  it("takes a second open of the same app within 500 ms of its last for a double click, opening nothing and logging it, while another app opens", async () => {
+    vi.useFakeTimers();
+
+    const recorded = recordedLog();
+    const { openApp, tabs } = run("tabs", [], { log: recorded.log });
+    const opened = [
+      where(await openApp.openListed("calendar", "foreground")),
+      where(await openApp.openListed("calendar", "foreground")),
+      where(await openApp.openListed("drive", "background")),
+    ];
+
+    vi.useRealTimers();
+
+    expect([opened, tabs()[0], recorded.lines]).toStrictEqual([
+      [
+        { tabId: "new-1", ownWindow: false },
+        undefined,
+        { tabId: "new-2", ownWindow: false },
+      ],
+      [
+        ["gmail", false],
+        ["c1", false],
+        ["s1", false],
+        ["new-1", false],
+        ["new-2", false],
+      ],
+      ["titlebar-app-repeat-ignored app=calendar"],
     ]);
   });
 

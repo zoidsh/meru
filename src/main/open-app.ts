@@ -9,7 +9,7 @@ import { splitFits, splitTarget } from "#core/split.ts";
 import { knownTabs, selectedProfile } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
 import type { OpenedTab, OpenHow, TabKey } from "#core/tabs.ts";
-import { titlebarApps } from "#core/titlebar-apps.ts";
+import { createRepeatOpenGuard, titlebarApps } from "#core/titlebar-apps.ts";
 import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import type { Size } from "#core/window-bounds.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
@@ -91,6 +91,10 @@ export const createOpenApp = ({
   pageSize,
   log,
 }: OpenAppDeps) => {
+  // Main, not each button, since the title bar, the sidebar's launcher and
+  // every shell document reach an app button's open through here alone.
+  const opensAgain = createRepeatOpenGuard();
+
   const current = () => {
     const open = overlays.current();
 
@@ -277,7 +281,8 @@ export const createOpenApp = ({
      * name another; with none shown on the free version, none. A pick from
      * the chosen-apps launcher closes it first, as New tab's does. The tab it
      * opened, so its caller can tell one in the main window; nothing when
-     * refused or sent to the browser.
+     * refused, taken for a repeat of the last activation of the same app, or
+     * sent to the browser.
      */
     openListed: (
       appId: string,
@@ -296,6 +301,12 @@ export const createOpenApp = ({
 
       if (!app) {
         log("titlebar-app-refused", { app: scrub.token(appId) });
+
+        return Promise.resolve(undefined);
+      }
+
+      if (!opensAgain(app.id)) {
+        log("titlebar-app-repeat-ignored", { app: scrub.token(app.id) });
 
         return Promise.resolve(undefined);
       }

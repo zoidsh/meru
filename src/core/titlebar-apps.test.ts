@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Platform } from "./platform.ts";
 import {
@@ -13,6 +13,7 @@ import {
   TITLEBAR_APP_IDS,
   addTitlebarApp,
   clickRequest,
+  createRepeatOpenGuard,
   keyRequest,
   moveTitlebarApp,
   removeTitlebarApp,
@@ -466,5 +467,46 @@ describe(keyRequest, () => {
         keyRequest("darwin", { key, ...keys("meta") })
       )
     ).toStrictEqual([undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe(createRepeatOpenGuard, () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("opens an app once for a second activation within 500 ms, again after 500 ms with none between, and another app inside the 500 ms", () => {
+    const opens = createRepeatOpenGuard();
+    const answers = [opens("calendar")];
+
+    vi.advanceTimersByTime(499);
+    answers.push(opens("calendar"), opens("drive"));
+    vi.advanceTimersByTime(500);
+    answers.push(opens("calendar"), opens("drive"));
+
+    expect(answers).toStrictEqual([true, false, true, true, true]);
+  });
+
+  it("counts from the last activation, opened or ignored, so a held key's repeat or a burst of clicks opens one tab", () => {
+    const opens = createRepeatOpenGuard();
+    const answers = [opens("calendar")];
+
+    for (let repeat = 0; repeat < 30; repeat += 1) {
+      vi.advanceTimersByTime(33);
+      answers.push(opens("calendar"));
+    }
+
+    vi.advanceTimersByTime(500);
+    answers.push(opens("calendar"));
+
+    expect(answers).toStrictEqual([
+      true,
+      ...Array.from({ length: 30 }, () => false),
+      true,
+    ]);
   });
 });
