@@ -20,6 +20,7 @@ import {
   CLIPPED_PARTS,
   clippedLinks,
   openClippedThread,
+  refreshedTimes,
 } from "./lib/stand-in.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 
@@ -73,11 +74,11 @@ const linksOf = (standIn: StandIn) =>
     signIn: `${new URL(standIn.signInUrl).origin}/`,
   });
 
-/** The served message's frame, shown. */
-const shownFrame = (standIn: StandIn) => ({
+/** A served message's frame, shown. */
+const shownFrame = (standIn: StandIn, id = CLIPPED_MESSAGES.served) => ({
   sandbox: "allow-same-origin",
   shown: true,
-  message: `#${CLIPPED_MESSAGES.served}`,
+  message: `#${id}`,
   view: "lg",
   text: [CLIPPED_PARTS.fullText, ...Object.keys(linksOf(standIn))],
   // Taken from every link, so a click navigates the frame.
@@ -94,9 +95,9 @@ const notices = (gmail: Page) =>
   gmail.getByRole("listitem").getByRole("link", { name: CLIPPED_PARTS.notice });
 
 /**
- * Clicks the link of that name in the frame as a pointer would, at its place
- * on the page once scrolled into view: the frame's scripts are off, and its
- * document is reached only from the page.
+ * Clicks the link of that name in the first frame as a pointer would, at its
+ * place on the page once scrolled into view: the frame's scripts are off,
+ * and its document is reached only from the page.
  */
 const clickInFrame = async (
   gmail: Page,
@@ -130,6 +131,28 @@ const contentsCount = (app: ElectronApplication) =>
       `${BrowserWindow.getAllWindows().length} windows, ${webContents.getAllWebContents().length} web contents`
   );
 
+interface HealthReport {
+  views: string[];
+  hooks: Record<string, string>;
+}
+
+/** Whether main took a health report from a Gmail page that is `found`. */
+const reported = async (
+  app: ElectronApplication,
+  found: (report: HealthReport) => boolean
+) => {
+  const reports = await app.evaluate(
+    () =>
+      (
+        Reflect.get(globalThis, "meruTestGmailPage") as {
+          health: HealthReport[];
+        }
+      ).health
+  );
+
+  return reports.some(found);
+};
+
 const askedLinks = (app: ElectronApplication) =>
   app.evaluate(
     () =>
@@ -140,7 +163,7 @@ const askedLinks = (app: ElectronApplication) =>
       )?.asked.map(({ detail }) => detail) ?? []
   );
 
-test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser on a click or a middle click, never as a tab, window or profile, while the frame stays, and off restores Gmail's body", async ({
+test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser on a click or a middle click, never as a tab, window or profile, while the frame stays, a collapsed one is framed as it is expanded, and off restores Gmail's bodies", async ({
   app,
   standIn,
 }) => {
@@ -150,7 +173,11 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
   const opened = [...Object.values(links), links[CLIPPED_PARTS.link]];
 
   await stubSystemBrowser(app);
-  await openClippedThread(gmail, [CLIPPED_MESSAGES.served]);
+  await openClippedThread(
+    gmail,
+    [CLIPPED_MESSAGES.served],
+    CLIPPED_MESSAGES.collapsed
+  );
 
   const page = await openGmailSettings(app);
 
@@ -187,10 +214,36 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
   expect(await contentsCount(app)).toBe(contents);
   expect(await frames(gmail)).toStrictEqual([shown]);
 
+  // The page's checks after its move to the thread are done, since a check
+  // reports only once it schedules no other, so only the press can frame
+  // the message expanded next.
+  await expect
+    .poll(() => reported(app, ({ views }) => views.includes("thread")))
+    .toBe(true);
+  // Expanding a message is no move within Gmail and no catch-up.
+  await gmail.evaluate(() => {
+    navigation.addEventListener("currententrychange", () => {
+      Reflect.set(globalThis, "meruTestMoves", true);
+    });
+  });
+  await gmail.getByText(CLIPPED_PARTS.collapsed).click();
+  await expect
+    .poll(() => frames(gmail), { timeout: 2000 })
+    .toStrictEqual([shown, shownFrame(standIn, CLIPPED_MESSAGES.collapsed)]);
+  await expect(clippedText(gmail, CLIPPED_MESSAGES.collapsed)).toBeHidden();
+  expect(
+    await gmail.evaluate(() => [
+      location.hash,
+      Reflect.get(globalThis, "meruTestMoves"),
+    ])
+  ).toStrictEqual(["#inbox/t1", undefined]);
+  await expect(gmail.getByText(refreshedTimes(0))).toBeAttached();
+
   await switchNamed(page, LABEL).click();
   await expect.poll(() => frames(gmail)).toStrictEqual([]);
   await expect(clippedText(gmail, CLIPPED_MESSAGES.served)).toBeVisible();
-  await expect(notices(gmail)).toBeVisible();
+  await expect(clippedText(gmail, CLIPPED_MESSAGES.collapsed)).toBeVisible();
+  await expect(notices(gmail).filter({ visible: true })).toHaveCount(2);
 });
 
 test("a message whose print view fails to load, or redirects, even to another print view, keeps Gmail's body and link, beside one that shows", async ({
@@ -237,15 +290,7 @@ test("the free version frames no clipped message, shows the switch as a Pro row,
   await openClippedThread(gmail, [CLIPPED_MESSAGES.served]);
   // The page's check has looked at the thread: a frame would be added there.
   await expect
-    .poll(() =>
-      app.evaluate(() =>
-        (
-          Reflect.get(globalThis, "meruTestGmailPage") as {
-            health: { hooks: Record<string, string> }[];
-          }
-        ).health.some(({ hooks }) => hooks.clipped === "matched")
-      )
-    )
+    .poll(() => reported(app, ({ hooks }) => hooks.clipped === "matched"))
     .toBe(true);
 
   const page = await openGmailSettings(app);

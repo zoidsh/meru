@@ -12,17 +12,23 @@ export const CLIPPED_PARTS = {
   notice: "View entire message",
   link: "A link in the long email",
   header: "Account header of the print view",
+  collapsed: "A collapsed long email",
 } as const;
 
 /**
- * The message whose print view the stand-in serves, one whose it fails, and
- * one whose it redirects to the served one's.
+ * The message whose print view the stand-in serves, one whose it fails, one
+ * whose it redirects to the served one's, and one it serves as well, which a
+ * thread can show collapsed.
  */
 export const CLIPPED_MESSAGES = {
   served: "msg-a:r9",
   failing: "msg-a:r8",
   redirecting: "msg-a:r7",
+  collapsed: "msg-a:r6",
 };
+
+/** How long the stand-in takes to draw a collapsed message's body once its row is clicked. */
+const EXPAND_MS = 300;
 
 const printLink = (id: string) =>
   `${FULL_MESSAGE_PATH}?ui=2&ik=1&view=lg&permmsgid=${id}`;
@@ -87,7 +93,10 @@ export const answerClippedPage = (
 ) => {
   const url = request.url ?? "";
 
-  if (url === printLink(CLIPPED_MESSAGES.served)) {
+  if (
+    url === printLink(CLIPPED_MESSAGES.served) ||
+    url === printLink(CLIPPED_MESSAGES.collapsed)
+  ) {
     response
       .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
       .end(printView(origins));
@@ -122,20 +131,31 @@ export const answerClippedPage = (
  * link to the message's print view. The page takes a `frame-src` as Gmail's
  * does, which keeps its frames on its own origin, so a link in a clipped
  * message's frame that went to the frame itself would be blocked, as live.
+ *
+ * A `collapsed` id is drawn last as Gmail draws a collapsed message, its
+ * row alone; a click on the row draws its clipped body a little later, with
+ * no move, as Gmail fetches it.
  */
-export const openClippedThread = (view: Page, ids: readonly string[]) =>
+export const openClippedThread = (
+  view: Page,
+  ids: readonly string[],
+  collapsed?: string
+) =>
   view.evaluate(
-    ([messages, parts, path]) => {
-      const markup = messages
-        .map(
-          (
-            id
-          ) => `<div role="listitem"><div data-message-id="#${id}"><div class="ii gt"><div class="a3s"><div>
+    ([messages, folded, parts, path, expandMs]) => {
+      const body = (id: string) => `<div class="ii gt"><div class="a3s"><div>
             <p>${parts.clippedText} ${id}</p>
             <div class="iX">[Message clipped]&nbsp; <a href="${path}?ui=2&amp;ik=1&amp;view=lg&amp;permmsgid=${id}" target="_blank">${parts.notice}</a></div>
-          </div></div></div></div></div>`
+          </div></div></div>`;
+      const markup = messages
+        .map(
+          (id) =>
+            `<div role="listitem"><div data-message-id="#${id}">${body(id)}</div></div>`
         )
         .join("");
+      const foldedMarkup = folded
+        ? `<div role="listitem"><div data-message-id="#${folded}"><div>${parts.collapsed}</div></div></div>`
+        : "";
 
       const policy = document.createElement("meta");
 
@@ -147,9 +167,25 @@ export const openClippedThread = (view: Page, ids: readonly string[]) =>
         .querySelector('[role="main"]')
         ?.insertAdjacentHTML(
           "beforeend",
-          `<h2 data-legacy-thread-id="t1">Thread</h2><div role="list">${markup}</div>`
+          `<h2 data-legacy-thread-id="t1">Thread</h2><div role="list">${markup}${foldedMarkup}</div>`
         );
+
+      if (folded) {
+        const row = document.querySelector(
+          `[data-message-id="#${folded}"] > div`
+        );
+
+        row?.addEventListener(
+          "click",
+          () => {
+            setTimeout(() => {
+              row.insertAdjacentHTML("afterend", body(folded));
+            }, expandMs);
+          },
+          { once: true }
+        );
+      }
       location.hash = "#inbox/t1";
     },
-    [ids, CLIPPED_PARTS, FULL_MESSAGE_PATH] as const
+    [ids, collapsed, CLIPPED_PARTS, FULL_MESSAGE_PATH, EXPAND_MS] as const
   );

@@ -201,7 +201,8 @@ const check = (): number | undefined => {
 /**
  * Gmail's theme picker changes the theme 275 to 340 ms after a press
  * (measured live), so a press is read at the next frame, then after 500 ms
- * and 1,500 ms for a slow page.
+ * and 1,500 ms for a slow page. A press that expands a message in an open
+ * thread is no move, so its clipped body is framed here too.
  */
 const readPressed = () => {
   readTheme();
@@ -209,6 +210,8 @@ const readPressed = () => {
   if (themeChecked) {
     tellDark(gmailDark);
   }
+
+  loadClipped(sheets.current()?.loadClippedMessages === true);
 };
 
 const schedule = (delay: number) => {
