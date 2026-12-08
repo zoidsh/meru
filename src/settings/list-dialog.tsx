@@ -21,10 +21,12 @@ import { ProBadge } from "./pro-badge.tsx";
  * The dialog's list, the one part of it that scrolls, faded at an edge
  * while rows are clipped there by shadcn's `scroll-fade`, a mask the
  * viewport's own scroll drives, so it needs no script and suits either
- * theme and any row's state.
+ * theme and any row's state. Its scroll padding is as deep as the fade's
+ * widest band, `min(12%, 40px)`, so a row scrolled into view by focus or a
+ * move stops clear of it.
  */
 export const ListScrollArea = ({ children }: { children: ReactNode }) => (
-  <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-72 [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]]:scroll-fade">
+  <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-72 [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]]:scroll-fade [&>[data-slot=scroll-area-viewport]]:scroll-py-10">
     {children}
   </ScrollArea>
 );

@@ -8,7 +8,13 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
-import { openProfiles, openSettings, profileRow } from "./lib/settings.ts";
+import {
+  listFades,
+  openProfiles,
+  openSettings,
+  profileRow,
+  scrollList,
+} from "./lib/settings.ts";
 import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 
@@ -125,58 +131,6 @@ const add = async (page: Page, query: string, name?: string) => {
 
   await addForm(page).getByRole("button", { name: "Save" }).click();
 };
-
-/**
- * Which edges of the dialog's list fade, read from the depths shadcn's
- * `scroll-fade` gives its mask at the top and the bottom.
- */
-const fades = (page: Page) =>
-  dialog(page)
-    .getByRole("button", { name: /^Move /u })
-    .first()
-    .evaluate((element) => {
-      const viewport = element.closest("[data-slot=scroll-area-viewport]");
-      const style = viewport ? getComputedStyle(viewport) : undefined;
-      // The animated value reads as a calc() mixing a percentage of the
-      // mask's height, so a probe as tall as the list resolves it.
-      const fadesAt = (edge: string) => {
-        const box = document.createElement("div");
-        const probe = document.createElement("div");
-
-        box.style.height = `${viewport?.clientHeight ?? 0}px`;
-        probe.style.height =
-          style?.getPropertyValue(`--scroll-fade-${edge}`) ?? "0px";
-        box.append(probe);
-        document.body.append(box);
-
-        const depth = probe.getBoundingClientRect().height;
-
-        box.remove();
-
-        return depth > 0;
-      };
-
-      return {
-        masked: style?.maskImage.includes("gradient") ?? false,
-        top: fadesAt("t"),
-        bottom: fadesAt("b"),
-      };
-    });
-
-/** Scrolls the dialog's list to its start, its middle or its end. */
-const scrollList = (page: Page, to: "start" | "middle" | "end") =>
-  dialog(page)
-    .getByRole("button", { name: /^Move /u })
-    .first()
-    .evaluate((element, where) => {
-      const viewport = element.closest("[data-slot=scroll-area-viewport]");
-
-      if (viewport) {
-        const range = viewport.scrollHeight - viewport.clientHeight;
-
-        viewport.scrollTop = { start: 0, middle: range / 2, end: range }[where];
-      }
-    }, to);
 
 /** The rows' names, else queries, in the order the dialog lists them. */
 const listed = (page: Page) =>
@@ -467,7 +421,7 @@ test("Manage… opens the dialog on its first handle; Escape, Done and a press o
   );
   await expect(handle(page, "is:unread")).toBeFocused();
   // Two rows clip nothing, so neither edge fades.
-  expect(await fades(page)).toStrictEqual({
+  expect(await listFades(dialog(page))).toStrictEqual({
     masked: true,
     top: false,
     bottom: false,
@@ -581,7 +535,7 @@ const twelve = Array.from({ length: 12 }, (_, at) => ({
   query: `label:list-${at + 1}`,
 }));
 
-test("twelve searches scroll inside the dialog under its title, over Add search, fading at the bottom at the top and at the top at the end, and a row moved past the bottom stays in view", async ({
+test("twelve searches scroll inside the dialog under its title, over Add search, fading at the bottom at the top and at the top at the end, and a row moved past the bottom stays in view clear of the fade", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -594,20 +548,24 @@ test("twelve searches scroll inside the dialog under its title, over Add search,
   await openDialog(page);
   await expect(handle(page, "label:list-1")).toBeFocused();
 
-  /** Whether the focused handle sits wholly inside the list's scrolling box. */
-  const focusedInView = () =>
+  /**
+   * Whether the focused handle sits inside the list's scrolling box clear
+   * of the fade at either edge, as deep as `scroll-fade`'s default band,
+   * `min(12%, 40px)` of the box.
+   */
+  const focusedClearOfFade = () =>
     page.evaluate(() => {
       const focused = document.activeElement;
-      const box = focused
-        ?.closest("[data-slot=scroll-area-viewport]")
-        ?.getBoundingClientRect();
+      const viewport = focused?.closest("[data-slot=scroll-area-viewport]");
+      const box = viewport?.getBoundingClientRect();
       const own = focused?.getBoundingClientRect();
+      const band = Math.min(0.12 * (viewport?.clientHeight ?? 0), 40);
 
       return (
         box !== undefined &&
         own !== undefined &&
-        own.top >= box.top &&
-        own.bottom <= box.bottom
+        own.top >= box.top + band &&
+        own.bottom <= box.bottom - band
       );
     });
 
@@ -625,13 +583,13 @@ test("twelve searches scroll inside the dialog under its title, over Add search,
   await expect(button(page, "Done")).toBeInViewport();
 
   await expect
-    .poll(() => fades(page))
+    .poll(() => listFades(dialog(page)))
     .toStrictEqual({ masked: true, top: false, bottom: true });
-  await scrollList(page, "end");
+  await scrollList(dialog(page), "end");
   await expect
-    .poll(() => fades(page))
+    .poll(() => listFades(dialog(page)))
     .toStrictEqual({ masked: true, top: true, bottom: false });
-  await scrollList(page, "start");
+  await scrollList(dialog(page), "start");
 
   // The last handle wholly in view, moved down a place past the bottom.
   const last = await handle(page, "label:list-1").evaluate((element) => {
@@ -646,10 +604,17 @@ test("twelve searches scroll inside the dialog under its title, over Add search,
       ?.replace(/^Move /u, "");
   });
 
+  const queries = twelve.map(({ query }) => query);
+  const from = queries.indexOf(last ?? "");
+  const moved = queries.toSpliced(from, 2, queries[from + 1] ?? "", last ?? "");
+
   await handle(page, last ?? "").focus();
   await page.keyboard.press("ArrowDown");
+  // The move scrolls its handle in the same commit that reorders the rows,
+  // so the handle's place is read once the order has changed, never before.
+  await expect.poll(() => listed(page)).toStrictEqual(moved);
   await expect(handle(page, last ?? "")).toBeFocused();
-  await expect.poll(focusedInView).toBeTruthy();
+  expect(await focusedClearOfFade()).toBeTruthy();
 });
 
 test("at the smallest Settings window, twelve searches with Add search refusing a repeat keep the whole dialog inside the window, the list scrolling", async ({
@@ -778,12 +743,12 @@ test.describe("shots", () => {
     await handle(page, "is:unread").focus();
     await shoot("settings-saved-searches-dialog-long");
 
-    await scrollList(page, "middle");
+    await scrollList(dialog(page), "middle");
     await expect
-      .poll(() => fades(page))
+      .poll(() => listFades(dialog(page)))
       .toStrictEqual({ masked: true, top: true, bottom: true });
     await shoot("settings-saved-searches-dialog-long-middle");
-    await scrollList(page, "start");
+    await scrollList(dialog(page), "start");
 
     await add(page, "is:unread");
     await expect(addForm(page).getByRole("alert")).toBeVisible();

@@ -9,7 +9,13 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
-import { openProfiles, openSettings, profileRow } from "./lib/settings.ts";
+import {
+  listFades,
+  openProfiles,
+  openSettings,
+  profileRow,
+  scrollList,
+} from "./lib/settings.ts";
 import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 import { CALENDAR_TITLE } from "./lib/stand-in.ts";
@@ -124,6 +130,12 @@ test("the Bookmarks card follows Saved searches with its count, and Manage… op
   await expect(button(page, "Move Roadmap")).toHaveAccessibleDescription(
     "Drag to reorder."
   );
+  // Three rows clip nothing, so neither edge fades.
+  expect(await listFades(dialog(page))).toStrictEqual({
+    masked: true,
+    top: false,
+    bottom: false,
+  });
   await expect
     .poll(() => listed(page))
     .toStrictEqual(["Roadmap", LONG_TITLE, "Budget"]);
@@ -276,6 +288,51 @@ test("a page bookmarked with Bookmark Tab shows in the card's count and the open
     .toStrictEqual([CALENDAR_TITLE, "Roadmap", "Notes"]);
 });
 
+/** Four bookmarks across three apps, one with a long title. */
+const SHORT = [
+  doc("a", "Roadmap"),
+  doc("b", LONG_TITLE),
+  doc("c", "Budget", "sheets"),
+  {
+    id: "d",
+    url: "https://calendar.google.com/calendar/u/0/r/week",
+    title: "Week",
+    app: "calendar",
+  },
+];
+
+/** Those and twelve more, enough for the list to scroll. */
+const LONG = [
+  ...SHORT,
+  ...Array.from({ length: 12 }, (_, at) =>
+    doc(`n${at}`, `Meeting notes ${at + 1}`)
+  ),
+];
+
+test("a long list fades at the bottom at the top, at the top at the end, and at both edges between", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await seed(userDataDir, standIn, LONG);
+
+  const app = await launchApp();
+  const page = await openHome(app);
+
+  await openDialog(page);
+  await expect
+    .poll(() => listFades(dialog(page)))
+    .toStrictEqual({ masked: true, top: false, bottom: true });
+  await scrollList(dialog(page), "middle");
+  await expect
+    .poll(() => listFades(dialog(page)))
+    .toStrictEqual({ masked: true, top: true, bottom: true });
+  await scrollList(dialog(page), "end");
+  await expect
+    .poll(() => listFades(dialog(page)))
+    .toStrictEqual({ masked: true, top: true, bottom: false });
+});
+
 /** Pictures the Settings window in each theme. */
 const shootEach = async (
   app: ElectronApplication,
@@ -298,25 +355,7 @@ test.describe("shots", () => {
     standIn,
     userDataDir,
   }) => {
-    const short = [
-      doc("a", "Roadmap"),
-      doc("b", LONG_TITLE),
-      doc("c", "Budget", "sheets"),
-      {
-        id: "d",
-        url: "https://calendar.google.com/calendar/u/0/r/week",
-        title: "Week",
-        app: "calendar",
-      },
-    ];
-    const long = [
-      ...short,
-      ...Array.from({ length: 12 }, (_, at) =>
-        doc(`n${at}`, `Meeting notes ${at + 1}`)
-      ),
-    ];
-
-    await seed(userDataDir, standIn, short);
+    await seed(userDataDir, standIn, SHORT);
 
     const first = await launchApp();
     const page = await openHome(first);
@@ -327,7 +366,7 @@ test.describe("shots", () => {
     await shootEach(first, page, "settings-bookmarks-dialog");
     await first.close();
 
-    await seed(userDataDir, standIn, long);
+    await seed(userDataDir, standIn, LONG);
 
     const second = await launchApp();
     const again = await openHome(second);
@@ -336,17 +375,10 @@ test.describe("shots", () => {
     await shootEach(second, again, "settings-bookmarks-dialog-long");
 
     // Halfway down, the list fading at both edges.
-    await dialog(again)
-      .getByRole("button", { name: /^Remove /u })
-      .first()
-      .evaluate((element) => {
-        const viewport = element.closest("[data-slot=scroll-area-viewport]");
-
-        if (viewport) {
-          viewport.scrollTop =
-            (viewport.scrollHeight - viewport.clientHeight) / 2;
-        }
-      });
+    await scrollList(dialog(again), "middle");
+    await expect
+      .poll(() => listFades(dialog(again)))
+      .toStrictEqual({ masked: true, top: true, bottom: true });
     await shootEach(second, again, "settings-bookmarks-dialog-long-middle");
   });
 });

@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 
 import {
   SHELL_URL,
@@ -303,3 +303,54 @@ export const switchNamed = (page: Page, name: string) =>
 
 export const pageLine = (page: Page, text: string | RegExp) =>
   page.getByRole("main").getByText(text);
+
+/** The scrolling box of a Saved searches or Bookmarks dialog's list. */
+const listViewport = (dialog: Locator) =>
+  dialog.getByRole("button", { name: /^Move /u }).first();
+
+/**
+ * Which edges of a Saved searches or Bookmarks dialog's list fade, read
+ * from the depths shadcn's `scroll-fade` gives its mask at the top and the
+ * bottom.
+ */
+export const listFades = (dialog: Locator) =>
+  listViewport(dialog).evaluate((element) => {
+    const viewport = element.closest("[data-slot=scroll-area-viewport]");
+    const style = viewport ? getComputedStyle(viewport) : undefined;
+    // The animated value reads as a calc() mixing a percentage of the
+    // mask's height, so a probe as tall as the list resolves it.
+    const fadesAt = (edge: string) => {
+      const box = document.createElement("div");
+      const probe = document.createElement("div");
+
+      box.style.height = `${viewport?.clientHeight ?? 0}px`;
+      probe.style.height =
+        style?.getPropertyValue(`--scroll-fade-${edge}`) ?? "0px";
+      box.append(probe);
+      document.body.append(box);
+
+      const depth = probe.getBoundingClientRect().height;
+
+      box.remove();
+
+      return depth > 0;
+    };
+
+    return {
+      masked: style?.maskImage.includes("gradient") ?? false,
+      top: fadesAt("t"),
+      bottom: fadesAt("b"),
+    };
+  });
+
+/** Scrolls a Saved searches or Bookmarks dialog's list to its start, middle or end. */
+export const scrollList = (dialog: Locator, to: "start" | "middle" | "end") =>
+  listViewport(dialog).evaluate((element, where) => {
+    const viewport = element.closest("[data-slot=scroll-area-viewport]");
+
+    if (viewport) {
+      const range = viewport.scrollHeight - viewport.clientHeight;
+
+      viewport.scrollTop = { start: 0, middle: range / 2, end: range }[where];
+    }
+  }, to);
