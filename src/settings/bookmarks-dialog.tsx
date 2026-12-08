@@ -8,9 +8,8 @@ import { APPS } from "#core/apps.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
 import { Button } from "#ui/button.tsx";
 import { FieldDescription, FieldGroup, FieldSeparator } from "#ui/field.tsx";
-import { ScrollArea } from "#ui/scroll-area.tsx";
 
-import { ListDialog } from "./list-dialog.tsx";
+import { ListDialog, ListScrollArea } from "./list-dialog.tsx";
 import { useReorder } from "./reorder.ts";
 import { settingsCalls } from "./sync.ts";
 
@@ -130,7 +129,7 @@ export const BookmarksDialog = ({
       doneRef={done}
     >
       {marks.length > 0 ? (
-        <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-72 [&>[data-slot=scroll-area-viewport]]:min-h-0">
+        <ListScrollArea>
           <FieldGroup className="py-px pr-3 pl-px">
             {marks.flatMap((mark, index) => {
               const row = reorder.row(mark.id);
@@ -206,7 +205,7 @@ export const BookmarksDialog = ({
               ];
             })}
           </FieldGroup>
-        </ScrollArea>
+        </ListScrollArea>
       ) : (
         // Takes focus once the last bookmark is removed, so it stays inside.
         <FieldDescription ref={empty} tabIndex={-1} className="outline-none">

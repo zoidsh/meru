@@ -31,9 +31,8 @@ import {
   FieldSet,
 } from "#ui/field.tsx";
 import { Input } from "#ui/input.tsx";
-import { ScrollArea } from "#ui/scroll-area.tsx";
 
-import { ListDialog } from "./list-dialog.tsx";
+import { ListDialog, ListScrollArea } from "./list-dialog.tsx";
 import { useReorder } from "./reorder.ts";
 import { settingsCalls } from "./sync.ts";
 
@@ -540,7 +539,7 @@ export const SavedSearchesDialog = ({
       }}
     >
       {searches.length > 0 ? (
-        <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-72 [&>[data-slot=scroll-area-viewport]]:min-h-0">
+        <ListScrollArea>
           <FieldGroup className="py-px pr-3 pl-px">
             {/* Flat and keyed, so a row keeps its element, and focus, as one before it goes. */}
             {searches.flatMap((search, index) => {
@@ -603,7 +602,7 @@ export const SavedSearchesDialog = ({
               ];
             })}
           </FieldGroup>
-        </ScrollArea>
+        </ListScrollArea>
       ) : (
         <FieldDescription>
           {t({

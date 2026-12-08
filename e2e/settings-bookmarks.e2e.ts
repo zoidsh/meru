@@ -334,5 +334,19 @@ test.describe("shots", () => {
 
     await openDialog(again);
     await shootEach(second, again, "settings-bookmarks-dialog-long");
+
+    // Halfway down, the list fading at both edges.
+    await dialog(again)
+      .getByRole("button", { name: /^Remove /u })
+      .first()
+      .evaluate((element) => {
+        const viewport = element.closest("[data-slot=scroll-area-viewport]");
+
+        if (viewport) {
+          viewport.scrollTop =
+            (viewport.scrollHeight - viewport.clientHeight) / 2;
+        }
+      });
+    await shootEach(second, again, "settings-bookmarks-dialog-long-middle");
   });
 });

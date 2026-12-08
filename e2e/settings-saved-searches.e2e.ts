@@ -126,6 +126,58 @@ const add = async (page: Page, query: string, name?: string) => {
   await addForm(page).getByRole("button", { name: "Save" }).click();
 };
 
+/**
+ * Which edges of the dialog's list fade, read from the depths shadcn's
+ * `scroll-fade` gives its mask at the top and the bottom.
+ */
+const fades = (page: Page) =>
+  dialog(page)
+    .getByRole("button", { name: /^Move /u })
+    .first()
+    .evaluate((element) => {
+      const viewport = element.closest("[data-slot=scroll-area-viewport]");
+      const style = viewport ? getComputedStyle(viewport) : undefined;
+      // The animated value reads as a calc() mixing a percentage of the
+      // mask's height, so a probe as tall as the list resolves it.
+      const fadesAt = (edge: string) => {
+        const box = document.createElement("div");
+        const probe = document.createElement("div");
+
+        box.style.height = `${viewport?.clientHeight ?? 0}px`;
+        probe.style.height =
+          style?.getPropertyValue(`--scroll-fade-${edge}`) ?? "0px";
+        box.append(probe);
+        document.body.append(box);
+
+        const depth = probe.getBoundingClientRect().height;
+
+        box.remove();
+
+        return depth > 0;
+      };
+
+      return {
+        masked: style?.maskImage.includes("gradient") ?? false,
+        top: fadesAt("t"),
+        bottom: fadesAt("b"),
+      };
+    });
+
+/** Scrolls the dialog's list to its start, its middle or its end. */
+const scrollList = (page: Page, to: "start" | "middle" | "end") =>
+  dialog(page)
+    .getByRole("button", { name: /^Move /u })
+    .first()
+    .evaluate((element, where) => {
+      const viewport = element.closest("[data-slot=scroll-area-viewport]");
+
+      if (viewport) {
+        const range = viewport.scrollHeight - viewport.clientHeight;
+
+        viewport.scrollTop = { start: 0, middle: range / 2, end: range }[where];
+      }
+    }, to);
+
 /** The rows' names, else queries, in the order the dialog lists them. */
 const listed = (page: Page) =>
   dialog(page)
@@ -414,6 +466,12 @@ test("Manage… opens the dialog on its first handle; Escape, Done and a press o
     "Open these from the title bar or from Saved Searches in the Mail menu."
   );
   await expect(handle(page, "is:unread")).toBeFocused();
+  // Two rows clip nothing, so neither edge fades.
+  expect(await fades(page)).toStrictEqual({
+    masked: true,
+    top: false,
+    bottom: false,
+  });
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   await expect(manage(page)).toBeFocused();
@@ -523,7 +581,7 @@ const twelve = Array.from({ length: 12 }, (_, at) => ({
   query: `label:list-${at + 1}`,
 }));
 
-test("twelve searches scroll inside the dialog under its title, over Add search, and a row moved past the bottom stays in view", async ({
+test("twelve searches scroll inside the dialog under its title, over Add search, fading at the bottom at the top and at the top at the end, and a row moved past the bottom stays in view", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -565,6 +623,15 @@ test("twelve searches scroll inside the dialog under its title, over Add search,
   ).toBeInViewport();
   await expect(button(page, "Add search")).toBeInViewport();
   await expect(button(page, "Done")).toBeInViewport();
+
+  await expect
+    .poll(() => fades(page))
+    .toStrictEqual({ masked: true, top: false, bottom: true });
+  await scrollList(page, "end");
+  await expect
+    .poll(() => fades(page))
+    .toStrictEqual({ masked: true, top: true, bottom: false });
+  await scrollList(page, "start");
 
   // The last handle wholly in view, moved down a place past the bottom.
   const last = await handle(page, "label:list-1").evaluate((element) => {
@@ -710,6 +777,13 @@ test.describe("shots", () => {
     await expectCount(page, "15 saved searches");
     await handle(page, "is:unread").focus();
     await shoot("settings-saved-searches-dialog-long");
+
+    await scrollList(page, "middle");
+    await expect
+      .poll(() => fades(page))
+      .toStrictEqual({ masked: true, top: true, bottom: true });
+    await shoot("settings-saved-searches-dialog-long-middle");
+    await scrollList(page, "start");
 
     await add(page, "is:unread");
     await expect(addForm(page).getByRole("alert")).toBeVisible();
