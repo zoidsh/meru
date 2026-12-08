@@ -415,7 +415,7 @@ const LinksMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
     <span
       aria-hidden
       data-links-mark
-      className="pointer-events-none absolute -bottom-1 -left-1 flex size-4 items-center justify-center rounded-full bg-secondary text-secondary-foreground [&_svg]:size-2.5!"
+      className="pointer-events-none absolute -bottom-1 -left-1 flex size-4 items-center justify-center rounded-full bg-secondary text-secondary-foreground ring-1 ring-shell [&_svg]:size-2.5!"
     >
       <MergeIcon />
     </span>
