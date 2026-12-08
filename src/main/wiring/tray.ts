@@ -58,7 +58,10 @@ export const wireTray = ({
   revealGmail: (profileId: string) => void;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
   /** Offers and runs the tray's Do Not Disturb as the application menu does. */
-  menu: Pick<ReturnType<typeof createApplicationMenu>, "offered">;
+  menu: Pick<
+    ReturnType<typeof createApplicationMenu>,
+    "offered" | "runCommand"
+  >;
   /** Pro coming or going changes Do Not Disturb's item, which Linux's menu holds set ahead. */
   entitlement: Pick<Entitlement, "onChange">;
   log: Log;
@@ -87,6 +90,9 @@ export const wireTray = ({
     },
     jumpTo: showGmail.jumpTo,
     doNotDisturb: () => menu.offered("doNotDisturb.toggle"),
+    toggleDoNotDisturb: () => {
+      menu.runCommand("doNotDisturb.toggle");
+    },
     quit: lifecycle.quit,
     log,
   });

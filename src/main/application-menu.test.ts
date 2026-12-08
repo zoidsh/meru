@@ -15,38 +15,9 @@ import {
   buildMenuTemplate,
   createApplicationMenu,
 } from "./application-menu.ts";
+import { contextOf, oneProfile } from "./command-context.fake.ts";
 import { COMMANDS } from "./commands.ts";
 import type { CommandActions, CommandContext } from "./commands.ts";
-
-const oneProfile: State = {
-  version: 1,
-  profiles: [newProfile("a", "Default")],
-  selectedProfileId: "a",
-};
-
-const contextOf = (): CommandContext => ({
-  state: oneProfile,
-  ownWindow: undefined,
-  settingsFocused: false,
-  settingsHistory: undefined,
-  doNotDisturb: undefined,
-  can: () => true,
-  canUpdate: true,
-  inboxOpen: false,
-  downloadsOpen: false,
-  openAppOpen: false,
-  savedSearchesOpen: false,
-  sidebarShown: false,
-  canReopen: false,
-  gmailReady: true,
-  navigation: null,
-  selectedTabAsleep: false,
-  findable: false,
-  canFindAgain: false,
-  bookmarked: undefined,
-  zoomable: true,
-  search: undefined,
-});
 
 const template = (platform: Platform, context = contextOf()) =>
   buildMenuTemplate({

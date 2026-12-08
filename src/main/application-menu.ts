@@ -716,16 +716,6 @@ export const buildMenuTemplate = ({
   ];
 };
 
-/** A command as a menu outside the application menu offers it. */
-export interface OfferedCommand {
-  title: string;
-  checked: boolean;
-  available: boolean;
-  /** Whether it is unavailable for the Meru Pro it needs. */
-  needsPro: boolean;
-  run: () => void;
-}
-
 export interface ApplicationMenuDeps {
   platform: Platform;
   zoom: MenuTemplateInput["zoom"];
@@ -863,31 +853,29 @@ export const createApplicationMenu = ({
     return command !== undefined || zoomed !== undefined;
   };
 
-  /**
-   * Runs the command with `id`, a saved search's among them, as its menu
-   * item would; one the run's Meru Pro refuses is refused into the log, as
-   * its item is disabled.
-   */
-  const runCommand = (id: string) => {
-    const command: Command | undefined =
-      commands().find((candidate) => candidate.id === id) ??
-      savedSearchCommands(context().state).find(({ open }) => open.id === id)
-        ?.open;
-
-    if (command && needsPro(command, context())) {
-      log("command-refused", {
-        command: scrub.token(id),
-        reason: "needs-pro",
-      });
-    } else if (command) {
-      void run(command);
-    }
-  };
-
   return {
-    runCommand,
-    /** The command with `id` as a menu offers it now, run as `runCommand` runs it. */
-    offered: (id: string): OfferedCommand | undefined => {
+    /**
+     * Runs the command with `id`, a saved search's among them, as its menu
+     * item would; one the run's Meru Pro refuses is refused into the log, as
+     * its item is disabled.
+     */
+    runCommand: (id: string) => {
+      const command: Command | undefined =
+        commands().find((candidate) => candidate.id === id) ??
+        savedSearchCommands(context().state).find(({ open }) => open.id === id)
+          ?.open;
+
+      if (command && needsPro(command, context())) {
+        log("command-refused", {
+          command: scrub.token(id),
+          reason: "needs-pro",
+        });
+      } else if (command) {
+        void run(command);
+      }
+    },
+    /** The command with `id` as a menu outside this one offers it now. */
+    offered: (id: string) => {
       const command = commands().find((candidate) => candidate.id === id);
 
       if (!command) {
@@ -901,9 +889,6 @@ export const createApplicationMenu = ({
         checked: command.isChecked?.(current) ?? false,
         available: isCommandAvailable(command, current),
         needsPro: needsPro(command, current),
-        run: () => {
-          runCommand(id);
-        },
       };
     },
     /** The Do Not Disturb menu as the application menu has it now. */

@@ -10,6 +10,7 @@ import type { DoNotDisturb, State } from "#core/state.ts";
 import type { TrayFactory, TrayMenuItem } from "#platform/tray.ts";
 
 import { createApplicationMenu } from "./application-menu.ts";
+import { contextOf } from "./command-context.fake.ts";
 import { COMMANDS } from "./commands.ts";
 import type { CommandActions } from "./commands.ts";
 import { createTray } from "./tray.ts";
@@ -128,6 +129,7 @@ const setup = ({
   settings = {} as Record<string, unknown>,
   pro = true,
   doNotDisturb = undefined as DoNotDisturb | undefined,
+  switchFails = false,
 } = {}) => {
   const fake = createFakeTrays();
   const counts = new Map<string, number | null>();
@@ -146,33 +148,20 @@ const setup = ({
     appName: "Meru",
     commands: () => COMMANDS,
     context: () => ({
-      state: stateOf(...names),
-      ownWindow: undefined,
-      settingsFocused: false,
-      settingsHistory: undefined,
+      ...contextOf(),
       doNotDisturb: holding,
       can: () => pro,
-      canUpdate: true,
-      inboxOpen: false,
-      downloadsOpen: false,
-      openAppOpen: false,
-      savedSearchesOpen: false,
-      sidebarShown: true,
-      canReopen: false,
-      gmailReady: true,
-      navigation: null,
-      selectedTabAsleep: false,
-      findable: false,
-      canFindAgain: false,
-      bookmarked: undefined,
-      zoomable: false,
-      search: undefined,
     }),
     actions: {
       switchDoNotDisturb: (choice) => {
         calls.push(
           choice === "off" ? "doNotDisturb off" : `doNotDisturb ${choice.id}`
         );
+
+        if (switchFails) {
+          return Promise.reject(new Error("The state could not be saved"));
+        }
+
         holding = choice === "off" ? undefined : { until: null };
 
         return Promise.resolve();
@@ -224,6 +213,9 @@ const setup = ({
       return Promise.resolve();
     },
     doNotDisturb: () => menu.offered("doNotDisturb.toggle"),
+    toggleDoNotDisturb: () => {
+      menu.runCommand("doNotDisturb.toggle");
+    },
     quit: () => {
       calls.push("quit");
     },
@@ -617,6 +609,25 @@ describe(createTray, () => {
       expect(
         app.events.filter((event) => event === "setContextMenu")
       ).toHaveLength(2);
+    });
+
+    it("sets Linux's menu again after a switch that fails, which Electron checked on the click", async () => {
+      const app = setup({
+        platform: "linux",
+        names: ["Home"],
+        switchFails: true,
+      });
+
+      app.tray.update();
+      clickLabel(app.icon()?.contextMenu, "Do Not Disturb");
+      await settle();
+      app.tray.update();
+
+      expect(app.calls).toStrictEqual(["doNotDisturb untilOff"]);
+      expect(
+        app.events.filter((event) => event === "setContextMenu")
+      ).toHaveLength(2);
+      expect(doNotDisturbItem(app.icon()?.contextMenu)?.checked).toBeFalsy();
     });
 
     it("shows it marked Pro, disabled and unchecked on the free version, and runs nothing", async () => {

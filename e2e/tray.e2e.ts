@@ -60,6 +60,8 @@ interface TrayState {
   title: string;
   /** Item labels, a separator as "-". */
   menu: string[];
+  /** Its checkbox item, Do Not Disturb. */
+  checkbox: { label: string; checked: boolean; enabled: boolean } | undefined;
 }
 
 /**
@@ -72,7 +74,12 @@ const readTray = (app: ElectronApplication) =>
       | {
           image: string;
           title: string;
-          menu: { kind: string; label?: string }[];
+          menu: {
+            kind: string;
+            label?: string;
+            checked?: boolean;
+            enabled?: boolean;
+          }[];
           rightClick: () => void;
         }
       | undefined;
@@ -85,46 +92,21 @@ const readTray = (app: ElectronApplication) =>
       tray.rightClick();
     }
 
+    const checkbox = tray.menu.find((item) => item.kind === "checkbox");
+
     return {
       image: tray.image,
       title: tray.title,
       menu: tray.menu.map((item) => item.label ?? "-"),
+      checkbox: checkbox && {
+        label: checkbox.label ?? "",
+        checked: checkbox.checked ?? false,
+        enabled: checkbox.enabled ?? false,
+      },
     };
   });
 
-/** The tray's checkbox item, as a click would open the menu. */
-const readTrayCheckbox = (app: ElectronApplication) =>
-  app.evaluate(() => {
-    const tray = Reflect.get(globalThis, "meruTestTray") as
-      | {
-          menu: {
-            kind: string;
-            label?: string;
-            checked?: boolean;
-            enabled?: boolean;
-          }[];
-          rightClick: () => void;
-        }
-      | undefined;
-
-    if (!tray) {
-      return;
-    }
-
-    if (process.platform !== "linux") {
-      tray.rightClick();
-    }
-
-    const item = tray.menu.find((candidate) => candidate.kind === "checkbox");
-
-    return (
-      item && {
-        label: item.label,
-        checked: item.checked,
-        enabled: item.enabled,
-      }
-    );
-  });
+const UNCHECKED = { label: "Do Not Disturb", checked: false, enabled: true };
 
 const readTrayMenu = async (app: ElectronApplication) => {
   const tray = await readTray(app);
@@ -239,6 +221,7 @@ test("shows the total on the badge and the tray, clears both at zero, and jumps 
         "-",
         QUIT,
       ],
+      checkbox: UNCHECKED,
     });
 
   standIn.setFeed("persist:p0", { unreadCount: 0 });
@@ -262,6 +245,7 @@ test("shows the total on the badge and the tray, clears both at zero, and jumps 
         "-",
         QUIT,
       ],
+      checkbox: UNCHECKED,
     });
 
   await app.evaluate(({ BrowserWindow }) => {
@@ -340,13 +324,7 @@ test("the tray's Do Not Disturb turns it on until turned off and off again, chec
   const app = await launchApp();
 
   await findPage(app, "meru-app:");
-  await expect
-    .poll(() => readTrayCheckbox(app))
-    .toStrictEqual({
-      label: "Do Not Disturb",
-      checked: false,
-      enabled: true,
-    });
+  await expect.poll(() => readTray(app)).toMatchObject({ checkbox: UNCHECKED });
 
   await clickTrayItem(app, "Do Not Disturb");
 
@@ -354,25 +332,22 @@ test("the tray's Do Not Disturb turns it on until turned off and off again, chec
     .poll(() => readState<{ doNotDisturb?: unknown }>(userDataDir))
     .toMatchObject({ doNotDisturb: { until: null } });
   await expect
-    .poll(() => readTrayCheckbox(app))
-    .toMatchObject({ checked: true });
+    .poll(() => readTray(app))
+    .toMatchObject({ checkbox: { ...UNCHECKED, checked: true } });
 
   await clickTrayItem(app, "Do Not Disturb");
 
   await expect
     .poll(() => readState<{ doNotDisturb?: unknown }>(userDataDir))
     .not.toHaveProperty("doNotDisturb");
-  await expect
-    .poll(() => readTrayCheckbox(app))
-    .toMatchObject({ checked: false });
+  await expect.poll(() => readTray(app)).toMatchObject({ checkbox: UNCHECKED });
 });
 
 test("the tray's Do Not Disturb is marked Pro, disabled and unchecked on the free version", async ({
   launchApp,
   userDataDir,
-  standIn,
 }) => {
-  await seed(userDataDir, standIn, { tray: true });
+  await writeSettings(userDataDir, { tray: true });
   await writeState(userDataDir, {
     profiles: [{ id: "p0", name: "Home" }],
     selectedProfileId: "p0",
@@ -387,11 +362,13 @@ test("the tray's Do Not Disturb is marked Pro, disabled and unchecked on the fre
 
   await findPage(app, "meru-app:");
   await expect
-    .poll(() => readTrayCheckbox(app))
-    .toStrictEqual({
-      label: "Do Not Disturb (Pro)",
-      checked: false,
-      enabled: false,
+    .poll(() => readTray(app))
+    .toMatchObject({
+      checkbox: {
+        label: "Do Not Disturb (Pro)",
+        checked: false,
+        enabled: false,
+      },
     });
 });
 

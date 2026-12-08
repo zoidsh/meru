@@ -19,7 +19,6 @@ import { totalUnread } from "#core/unread.ts";
 import type { TrayFactory, TrayIcon, TrayMenuItem } from "#platform/tray.ts";
 import type { AppWindow } from "#platform/window.ts";
 
-import type { OfferedCommand } from "./application-menu.ts";
 import { unreadText } from "./badge.ts";
 import { proMenuItem } from "./menu-labels.ts";
 import { profileDisplayName } from "./profile-copy.ts";
@@ -44,8 +43,10 @@ export interface TrayDeps {
   reveal: (profileId?: string) => void;
   /** Selects the profile and its Gmail tab. */
   jumpTo: (profileId: string) => Promise<void>;
-  /** Do Not Disturb's toggle as the application menu offers and runs it now. */
-  doNotDisturb: () => OfferedCommand | undefined;
+  /** Do Not Disturb's toggle as the application menu offers it now. */
+  doNotDisturb: () => TrayDoNotDisturb | undefined;
+  /** Runs that toggle as the application menu runs it. */
+  toggleDoNotDisturb: () => void;
   quit: () => void;
   log: Log;
 }
@@ -94,6 +95,7 @@ export const createTray = ({
   reveal,
   jumpTo,
   doNotDisturb,
+  toggleDoNotDisturb,
   quit,
   log,
 }: TrayDeps) => {
@@ -164,7 +166,12 @@ export const createTray = ({
             checked: !entry.needsPro && entry.checked,
             enabled: entry.available,
             click: () => {
-              doNotDisturb()?.run();
+              // Electron checks a clicked checkbox itself, so Linux's menu,
+              // set ahead, is set again at the next update even should the
+              // switch fail and leave the entries as they were.
+              delete shown?.menu;
+
+              toggleDoNotDisturb();
             },
           };
         }
@@ -206,24 +213,11 @@ export const createTray = ({
   // tray brings it back rather than hiding it.
   const windowShown = () => window.isVisible() && !window.isMinimized();
 
-  const doNotDisturbNow = (): TrayDoNotDisturb | undefined => {
-    const offered = doNotDisturb();
-
-    return (
-      offered && {
-        title: offered.title,
-        checked: offered.checked,
-        available: offered.available,
-        needsPro: offered.needsPro,
-      }
-    );
-  };
-
   const entriesNow = (listed = profiles()) =>
     trayEntries({
       profiles: listed,
       windowVisible: windowShown(),
-      doNotDisturb: doNotDisturbNow(),
+      doNotDisturb: doNotDisturb(),
     });
 
   const click = () => {
