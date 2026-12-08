@@ -17,7 +17,9 @@ import {
   DEV_PUBLIC_KEY,
   FORCED_TIERS,
   createStubEntitlementServer,
+  forcedRunSave,
 } from "../entitlement-stub.ts";
+import type { EntitlementSave } from "../entitlement-stub.ts";
 import { publicKeyFromRaw } from "../entitlement-token.ts";
 import { createEntitlement, saveEntitlementFile } from "../entitlement.ts";
 import { createLicenseRequests } from "../license-requests.ts";
@@ -36,11 +38,12 @@ import {
  * both files as they were.
  */
 const entitlementSource = (
-  userDataPath: string
+  userDataPath: string,
+  save: EntitlementSave
 ): {
   server: EntitlementServer;
   publicKey: KeyObject | undefined;
-  save?: (file: EntitlementFile) => Promise<void>;
+  save: EntitlementSave;
 } => {
   if (MERU_BUILD_MODE === "dev" || MERU_E2E_BUILD) {
     const forced =
@@ -60,11 +63,15 @@ const entitlementSource = (
         })
       ),
       publicKey: publicKeyFromRaw(DEV_PUBLIC_KEY),
-      ...(forced && { save: () => Promise.resolve() }),
+      save: forcedRunSave(forced, save),
     };
   }
 
-  return { server: createUnreachableEntitlementServer(), publicKey: undefined };
+  return {
+    server: createUnreachableEntitlementServer(),
+    publicKey: undefined,
+    save,
+  };
 };
 
 /**
@@ -90,11 +97,11 @@ export const wireEntitlement = async ({
 
     return "";
   });
-  const { save, ...source } = entitlementSource(lifecycle.userDataPath);
   const entitlement = createEntitlement({
     initial: suiteEntitlementFile(initial, deviceId),
-    save: save ?? ((next) => saveEntitlementFile(file, next)),
-    ...source,
+    ...entitlementSource(lifecycle.userDataPath, (next) =>
+      saveEntitlementFile(file, next)
+    ),
     deviceId,
     clipboard,
     now: Date.now,

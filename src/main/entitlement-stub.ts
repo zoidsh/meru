@@ -6,6 +6,7 @@
 // release.
 import { createHash, createPrivateKey, randomBytes, sign } from "node:crypto";
 
+import type { EntitlementFile } from "#core/entitlement-file.ts";
 import { DAY, OFFLINE_GRACE } from "#core/entitlement.ts";
 import type { Entitlement } from "#core/entitlement.ts";
 import { nextLocalDay } from "#core/trial-days.ts";
@@ -87,11 +88,23 @@ const FORCED_TRIAL_DAYS = 7;
 
 const unanswered = () => Promise.resolve({ error: "offline" } as const);
 
+export type EntitlementSave = (file: EntitlementFile) => Promise<void>;
+
 /**
- * The first instant of the calendar day `days` after today's, so a trial
- * ending then has `days` left whatever the hour or a clock change.
+ * The entitlement's save for a run: a forced one keeps it in memory alone,
+ * so the profile's next plain run finds `entitlement.json` as it was.
  */
-const startOfDayAfter = (now: number, days: number) => {
+export const forcedRunSave = (
+  forced: ForcedTier | undefined,
+  save: EntitlementSave
+): EntitlementSave => (forced ? () => Promise.resolve() : save);
+
+/**
+ * When a trial with `days` left ends: at a midnight rather than `days`
+ * times 24 hours on, which would leave one day fewer at midnight or across a
+ * clock change.
+ */
+const trialEndFor = (now: number, days: number) => {
   let instant = now;
 
   for (let day = 0; day <= days; day += 1) {
@@ -158,7 +171,7 @@ export const createStubEntitlementServer = ({
             ? token(deviceId, { tier: "pro", licensee: "Meru Developer" })
             : token(deviceId, {
                 tier: "trial",
-                trialEndsAt: startOfDayAfter(now(), FORCED_TRIAL_DAYS),
+                trialEndsAt: trialEndFor(now(), FORCED_TRIAL_DAYS),
               })
         );
       },

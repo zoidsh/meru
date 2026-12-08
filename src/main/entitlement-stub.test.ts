@@ -11,6 +11,7 @@ import {
   DEV_PUBLIC_KEY,
   FORCED_TIERS,
   createStubEntitlementServer,
+  forcedRunSave,
   signDevToken,
 } from "./entitlement-stub.ts";
 import type { ForcedTier } from "./entitlement-stub.ts";
@@ -195,9 +196,7 @@ const createProfile = (files = new Map<string, string>(), at = MIDDAY) => {
         stored === undefined
           ? { version: 1 }
           : (JSON.parse(stored) as EntitlementFile),
-      save: forced
-        ? () => Promise.resolve()
-        : (next) => saveEntitlementFile(store, next),
+      save: forcedRunSave(forced, (next) => saveEntitlementFile(store, next)),
       server: createStubEntitlementServer({
         file: fakeTextFile(STUB_PATH, files),
         now: () => now,
