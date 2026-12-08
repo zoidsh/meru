@@ -86,6 +86,7 @@ export function createNewEmailNotification({
       ipc.renderer.send(main.window.webContents, "notifications.playSound", {
         sound: licenseKey.isValid ? sound : "linen",
         volume: config.get("notifications.volume"),
+        sentAt: Date.now(),
       });
     });
   }

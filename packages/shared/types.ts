@@ -333,7 +333,9 @@ export type IpcRendererEvent = {
   "findInPage.activate": [];
   "findInPage.result": [result: { activeMatch: number; totalMatches: number }];
   "trial.changed": [trial: TrialState];
-  "notifications.playSound": [options: { sound: NotificationSound; volume: number }];
+  "notifications.playSound": [
+    options: { sound: NotificationSound; volume: number; sentAt: number },
+  ];
   "taskbar.setOverlayIcon": [unreadCount: number];
   "appUpdater.updateAvailable": [version: string | null];
   "appUpdater.updateNotVerified": [version: string | null];
