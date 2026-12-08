@@ -43,6 +43,11 @@ const loadClipped = clippedLoader(
   () => clippedTitle
 );
 
+/** Frames the clipped bodies shown, or takes every frame away, by the switch as it is. */
+const loadClippedNow = () => {
+  loadClipped(sheets.current()?.loadClippedMessages === true);
+};
+
 /** Whether Gmail's own theme is Dark, which the dark theme's layer needs. */
 let gmailDark = false;
 
@@ -156,7 +161,7 @@ const check = (): number | undefined => {
   tellDark(gmailDark);
   themeChecked = true;
   reportSenders();
-  loadClipped(sheets.current()?.loadClippedMessages === true);
+  loadClippedNow();
 
   const found = checkHealth({
     root: document,
@@ -218,7 +223,7 @@ const readPressed = () => {
     tellDark(gmailDark);
   }
 
-  loadClipped(sheets.current()?.loadClippedMessages === true);
+  loadClippedNow();
 };
 
 const schedule = (delay: number) => {

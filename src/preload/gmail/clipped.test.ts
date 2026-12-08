@@ -131,10 +131,8 @@ describe(clippedLoader, () => {
   });
 
   it("names each frame by the setup's title, and none with no title or an empty one", () => {
-    const setup: { clippedTitle?: string } = {};
-
     expect(named(() => "Entire message")).toStrictEqual(["Entire message"]);
-    expect(named(() => setup.clippedTitle)).toStrictEqual([null]);
+    expect(named((): undefined => {})).toStrictEqual([null]);
     expect(named(untitled)).toStrictEqual([null]);
   });
 
