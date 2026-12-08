@@ -885,6 +885,8 @@ class Ipc {
 
     ipc.main.on("notifications.showTestNotification", () => {
       createNewEmailNotification({
+        // Asked for in Settings, so its sound is never held back as one found at wake would be.
+        requested: true,
         // oxlint-disable-next-line lingui/no-unlocalized-strings -- a sender's name, which stays as it is
         title: "Tim from Meru",
         subtitle: t({
