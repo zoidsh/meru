@@ -402,7 +402,9 @@ const OwnWindowMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
 
 /**
  * The mark of the tab that opens its app's links: after the title in a row,
- * before any window mark, at the bottom left of a tile.
+ * before any window mark; on a tile a round badge hanging over its bottom
+ * left corner, clear of the window mark's bottom right and the unread
+ * count's and the cross's top right.
  */
 const LinksMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
   if (!shown) {
@@ -413,7 +415,7 @@ const LinksMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
     <span
       aria-hidden
       data-links-mark
-      className="pointer-events-none absolute -bottom-[3px] -left-[3px] flex rounded-[3px] bg-shell text-muted-foreground [&_svg]:size-3!"
+      className="pointer-events-none absolute -bottom-1 -left-1 flex size-4 items-center justify-center rounded-full bg-secondary text-secondary-foreground [&_svg]:size-2.5!"
     >
       <MergeIcon />
     </span>
