@@ -618,6 +618,29 @@ describe(createInbox, () => {
     expect(app.rows()).toStrictEqual(["a/a1", "a/a2"]);
   });
 
+  it("gives up 30 s after the request with the notice when a read still listed it and its recheck failed, as Gmail most likely refused it", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+
+    const endedAt = await act(app, ["b", "b1", "delete"]);
+
+    app.poll("b", [entry("b1", 20)], endedAt);
+    vi.advanceTimersByTime(PAGE_SYNC_WAIT);
+    app.pollEnded("b", "failed", Date.now());
+    vi.advanceTimersByTime(endedAt + WAIT_LIMIT - 1 - Date.now());
+
+    expect(app.waiting()[1]).toStrictEqual(["b/b1", "delete"]);
+
+    vi.advanceTimersByTime(1);
+
+    expect([app.waiting()[1], app.inbox.shellSlice().notice]).toStrictEqual([
+      ["b/b1", null],
+      { action: "delete", profileId: "b", reason: "failed" },
+    ]);
+    expect(app.logs.at(-1)).toMatch(/^inbox-action-refused .*action=delete/u);
+  });
+
   it("shows a row still waiting as waiting when closed and opened again", async () => {
     const app = setup();
 

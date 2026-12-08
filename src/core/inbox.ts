@@ -114,7 +114,8 @@ export type Wait =
 
 /**
  * How a wait ended: its message no longer listed, still listed at the
- * recheck, its profile signed out, or no answer within `WAIT_LIMIT`.
+ * recheck or at `WAIT_LIMIT` after one read listed it, its profile signed
+ * out, or no read within `WAIT_LIMIT`.
  */
 export type WaitEnd = "gone" | "refused" | "signedOut" | "unconfirmed";
 
@@ -209,7 +210,11 @@ export const recheckAsked = (
     ])
   );
 
-/** The waits left at `now`, and those that have had no answer within `WAIT_LIMIT`. */
+/**
+ * The waits left at `now`, and those that have had no answer within
+ * `WAIT_LIMIT`: refused if a read still listed the message, as its recheck
+ * would most likely have said, else unconfirmed.
+ */
 export const expired = (
   waits: ReadonlyMap<string, Wait>,
   now: number
@@ -219,7 +224,11 @@ export const expired = (
 
   for (const [key, wait] of waits) {
     if (wait.phase === "checking" && now - wait.endedAt >= WAIT_LIMIT) {
-      ended.push({ key, wait, end: "unconfirmed" });
+      ended.push({
+        key,
+        wait,
+        end: wait.reads === 1 ? "refused" : "unconfirmed",
+      });
     } else {
       left.set(key, wait);
     }

@@ -308,9 +308,10 @@ describe(expired, () => {
     ],
     [inboxKey("a", "02"), checking("a")],
     [inboxKey("b", "03"), checking("b", { endedAt: 5000 })],
+    [inboxKey("a", "04"), checking("a", { reads: 1, recheckAt: 2100 })],
   ]);
 
-  it("ends as unconfirmed a wait 30 s past its request with no answer, and no running one or later one", () => {
+  it("ends a wait 30 s past its request as unconfirmed with no read, as refused once a read listed its message, and no running one or later one", () => {
     expect([
       outcome(expired(waits, 100 + WAIT_LIMIT - 1)).ended,
       outcome(expired(waits, 100 + WAIT_LIMIT)),
@@ -318,7 +319,10 @@ describe(expired, () => {
       [],
       {
         left: { "a/01": waits.get("a/01"), "b/03": waits.get("b/03") },
-        ended: [["a/02", "unconfirmed"]],
+        ended: [
+          ["a/02", "unconfirmed"],
+          ["a/04", "refused"],
+        ],
       },
     ]);
   });
