@@ -1437,6 +1437,11 @@ msgstr "Enter license key…"
 msgid "Enter License Key…"
 msgstr "Enter License Key…"
 
+#. Accessible name of the frame that shows a long email in full in place of Gmail's clipped one; read by screen readers, never shown
+#: src/main/gmail-page.ts
+msgid "Entire message"
+msgstr "Entire message"
+
 #. Days of a window of quiet hours, in the Settings caption naming the value under All profiles, as in 22:00–07:00 every day
 #: src/settings/scope.ts
 msgid "every day"

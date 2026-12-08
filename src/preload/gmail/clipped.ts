@@ -31,11 +31,13 @@ export interface FrameStyler {
  * body the page shows that has no frame yet, or, off, takes every frame
  * away, which shows each body as Gmail left it. A body whose frame failed
  * keeps Gmail's link from then on. A click or middle click on a link in a
- * frame is `openLink`'s, never the frame's.
+ * frame is `openLink`'s, never the frame's. Each frame is named by
+ * `title`, when it gives one.
  */
 export const clippedLoader = (
   styler: FrameStyler,
-  openLink: (href: string) => void
+  openLink: (href: string) => void,
+  title: () => string | undefined
 ) => {
   const failed = new WeakSet<Element>();
   let made = 0;
@@ -73,6 +75,12 @@ export const clippedLoader = (
       }
     };
     const timer = setTimeout(fail, TIMEOUT_MS);
+    const name = title();
+
+    if (name) {
+      // An iframe's accessible name, which draws no tooltip over its document.
+      frame.title = name;
+    }
 
     made += 1;
     frame.name = `${CLIPPED_FRAME_NAME}${made}`;

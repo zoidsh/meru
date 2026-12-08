@@ -113,13 +113,18 @@ export interface GmailHealth {
   ms: number;
 }
 
+/** The longest name of a clipped message's frame a page takes. */
+const CLIPPED_TITLE_MAX = 200;
+
 /**
- * What a page needs of main before anything else: every feature's stylesheet
- * and the hooks it selects by.
+ * What a page needs of main before anything else: every feature's stylesheet,
+ * the hooks it selects by, and the accessible name of a clipped message's
+ * frame in Meru's language.
  */
 export interface GmailSetup {
   stylesheets: Record<GmailFeature, string>;
   hooks: PageHook[];
+  clippedTitle?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -147,12 +152,17 @@ const isPageHook = (value: unknown) =>
   (value.witness === undefined || typeof value.witness === "string") &&
   isStrings(value.requiredIn);
 
+const isClippedTitle = (title: unknown) =>
+  title === undefined ||
+  (typeof title === "string" && title.length <= CLIPPED_TITLE_MAX);
+
 /** The page's check of a setup message, which only main sends. */
 export const isGmailSetup = (value: unknown): value is GmailSetup =>
   isRecord(value) &&
   isPerFeature(value.stylesheets, (sheet) => typeof sheet === "string") &&
   Array.isArray(value.hooks) &&
-  value.hooks.every(isPageHook);
+  value.hooks.every(isPageHook) &&
+  isClippedTitle(value.clippedTitle);
 
 /** The page's check of a features message, the same as main's schema. */
 export const isGmailFeatures = (value: unknown): value is GmailFeatures =>

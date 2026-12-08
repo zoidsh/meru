@@ -55,6 +55,20 @@ const noLinks = () => {
   throw new Error("No link can be clicked here");
 };
 
+/** A setup with an empty name for the frame, which names none. */
+const untitled = () => "";
+
+/** The title of each frame a loader with that title adds to a thread. */
+const named = (title: () => string | undefined) => {
+  const document = thread(["msg-a:r1"]);
+
+  clippedLoader(styler, noLinks, title)(true);
+
+  return [...document.querySelectorAll("iframe")].map((frame) =>
+    frame.getAttribute("title")
+  );
+};
+
 const LINK = "https://example.com/a";
 
 /**
@@ -101,7 +115,7 @@ describe(clippedLoader, () => {
 
   it("frames each clipped body once, sandboxed, on the print view of its own message", () => {
     const document = thread(["msg-a:r1", "msg-a:r2"]);
-    const load = clippedLoader(styler, noLinks);
+    const load = clippedLoader(styler, noLinks, untitled);
 
     load(true);
     load(true);
@@ -116,11 +130,19 @@ describe(clippedLoader, () => {
     );
   });
 
+  it("names each frame by the setup's title, and none with no title or an empty one", () => {
+    const setup: { clippedTitle?: string } = {};
+
+    expect(named(() => "Entire message")).toStrictEqual(["Entire message"]);
+    expect(named(() => setup.clippedTitle)).toStrictEqual([null]);
+    expect(named(untitled)).toStrictEqual([null]);
+  });
+
   it("frames nothing with no hook for it in the table", () => {
     const document = thread(["msg-a:r1"]);
 
     keepHooks([]);
-    clippedLoader(styler, noLinks)(true);
+    clippedLoader(styler, noLinks, untitled)(true);
 
     expect(frames(document)).toStrictEqual([]);
   });
@@ -128,14 +150,14 @@ describe(clippedLoader, () => {
   it("frames no body whose link names another message", () => {
     const document = thread(["msg-a:r1"], () => "msg-a:r9");
 
-    clippedLoader(styler, noLinks)(true);
+    clippedLoader(styler, noLinks, untitled)(true);
 
     expect(frames(document)).toStrictEqual([]);
   });
 
   it("takes away a frame that has not loaded in time, and never frames its body again", () => {
     const document = thread(["msg-a:r1"]);
-    const load = clippedLoader(styler, noLinks);
+    const load = clippedLoader(styler, noLinks, untitled);
 
     load(true);
     vi.advanceTimersByTime(CLIPPED_FRAME_TIMEOUT_MS - 1);
@@ -150,7 +172,7 @@ describe(clippedLoader, () => {
 
   it("takes away a frame whose load shows no print view it can read, and never frames its body again", () => {
     const document = thread(["msg-a:r1", "msg-a:r2"]);
-    const load = clippedLoader(styler, noLinks);
+    const load = clippedLoader(styler, noLinks, untitled);
 
     load(true);
     // No document to read, as for an error page off Gmail's origin.
@@ -167,7 +189,8 @@ describe(clippedLoader, () => {
     const opened: string[] = [];
     const load = clippedLoader(
       { findFrameByName: () => ({ insertCSS: () => "" }) },
-      (href) => opened.push(href)
+      (href) => opened.push(href),
+      untitled
     );
 
     vi.stubGlobal(
@@ -208,7 +231,7 @@ describe(clippedLoader, () => {
 
   it("off, takes every frame away, and on again frames each body anew", () => {
     const document = thread(["msg-a:r1"]);
-    const load = clippedLoader(styler, noLinks);
+    const load = clippedLoader(styler, noLinks, untitled);
 
     load(true);
     load(false);

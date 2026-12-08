@@ -163,7 +163,7 @@ const askedLinks = (app: ElectronApplication) =>
       )?.asked.map(({ detail }) => detail) ?? []
   );
 
-test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser on a click or a middle click, never as a tab, window or profile, while the frame stays, a collapsed one is framed as it is expanded, and off restores Gmail's bodies", async ({
+test("on, a clipped message shows in full in a sandboxed frame in place of Gmail's cut body, each link in it opens in the default browser on a click or a middle click, never as a tab, window or profile, while the frame stays, a collapsed one is framed as it is expanded, each frame is named, and off restores Gmail's bodies", async ({
   app,
   standIn,
 }) => {
@@ -189,6 +189,7 @@ test("on, a clipped message shows in full in a sandboxed frame in place of Gmail
   await expect.poll(() => frames(gmail)).toStrictEqual([shown]);
   await expect(clippedText(gmail, CLIPPED_MESSAGES.served)).toBeHidden();
   await expect(notices(gmail)).toBeHidden();
+  await expect(gmail.getByTitle("Entire message")).toBeVisible();
 
   const contents = await contentsCount(app);
 

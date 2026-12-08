@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+
 import { isSentNotice } from "#contract/gmail-channels.ts";
 import type { SentNotice } from "#contract/gmail-channels.ts";
 import {
@@ -288,9 +290,21 @@ export const serveGmailContract = ({
     });
   };
 
-  /** Sends a new document the setup, which it needs before anything else. */
+  /**
+   * Sends a new document the setup, which it needs before anything else,
+   * in Meru's language as it is now.
+   */
   const sendSetup = (webContentsId: number) => {
-    ipc.send(webContentsId, GMAIL_CHANNELS.setup, setup, {
+    const message: GmailSetup = {
+      ...setup,
+      clippedTitle: t({
+        message: "Entire message",
+        comment:
+          "Accessible name of the frame that shows a long email in full in place of Gmail's clipped one; read by screen readers, never shown",
+      }),
+    };
+
+    ipc.send(webContentsId, GMAIL_CHANNELS.setup, message, {
       mainFrameOrigin: gmailOrigin,
     });
   };

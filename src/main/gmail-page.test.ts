@@ -256,7 +256,7 @@ const setup = (
 };
 
 describe(serveGmailContract, () => {
-  it("answers a Gmail view's handshake with the switches, for its main frame on Gmail's origin alone", () => {
+  it("answers a Gmail view's handshake with its setup, the clipped frame's name in English among it, and the switches, for its main frame on Gmail's origin alone", () => {
     const contract = setup();
 
     contract.shake(from(GMAIL_VIEW));
@@ -265,7 +265,11 @@ describe(serveGmailContract, () => {
       {
         to: GMAIL_VIEW,
         channel: GMAIL_CHANNELS.setup,
-        message: { stylesheets: gmailStylesheets(), hooks: pageHooks() },
+        message: {
+          stylesheets: gmailStylesheets(),
+          hooks: pageHooks(),
+          clippedTitle: "Entire message",
+        },
         options: { mainFrameOrigin: GMAIL_ORIGIN },
       },
       {
@@ -1113,7 +1117,11 @@ describe("a link clicked in a clipped message", () => {
 const setupOf = (to: number) => ({
   to,
   channel: GMAIL_CHANNELS.setup,
-  message: { stylesheets: gmailStylesheets(), hooks: pageHooks() },
+  message: {
+    stylesheets: gmailStylesheets(),
+    hooks: pageHooks(),
+    clippedTitle: "Entire message",
+  },
   options: { mainFrameOrigin: GMAIL_ORIGIN },
 });
 

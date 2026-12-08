@@ -32,9 +32,16 @@ const unreadCount = watchUnreadCount(document, (text) => {
   ipcRenderer.send(GMAIL_CHANNELS.unreadCount, text);
 });
 
-const loadClipped = clippedLoader(webFrame, (href) => {
-  ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
-});
+/** The setup's name for a clipped message's frame. */
+let clippedTitle: string | undefined;
+
+const loadClipped = clippedLoader(
+  webFrame,
+  (href) => {
+    ipcRenderer.send(GMAIL_CHANNELS.clippedLink, href);
+  },
+  () => clippedTitle
+);
 
 /** Whether Gmail's own theme is Dark, which the dark theme's layer needs. */
 let gmailDark = false;
@@ -272,6 +279,7 @@ ipcRenderer.on(GMAIL_CHANNELS.setup, (_event, message: unknown) => {
 
   if (kept) {
     keepHooks(kept.hooks);
+    ({ clippedTitle } = kept);
   }
 });
 ipcRenderer.on(GMAIL_CHANNELS.features, (_event, message: unknown) => {

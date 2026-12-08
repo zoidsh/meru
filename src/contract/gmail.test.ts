@@ -62,6 +62,10 @@ describe(isGmailSetup, () => {
   const { witness: _witness, ...unwitnessed } = hook;
   const hooks = [hook, unwitnessed];
 
+  /** Whether a setup with that name for the clipped frame passes. */
+  const takes = (clippedTitle: unknown) =>
+    isGmailSetup({ stylesheets, hooks, clippedTitle });
+
   it("holds a stylesheet for every feature and nothing else, and its hooks", () => {
     expect(isGmailSetup({ stylesheets, hooks })).toBeTruthy();
     expect(
@@ -97,6 +101,17 @@ describe(isGmailSetup, () => {
     ]) {
       expect(isGmailSetup(sample)).toBeFalsy();
     }
+  });
+
+  it("takes a name for the clipped frame of up to 200 characters, or none, and refuses any other", () => {
+    expect(
+      ["Entire message", "x".repeat(200), "", undefined].map(takes)
+    ).toStrictEqual([true, true, true, true]);
+    expect(["x".repeat(201), 1, null].map(takes)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("refuses hooks that are missing, no array, or hold a malformed hook", () => {
