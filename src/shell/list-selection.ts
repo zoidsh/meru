@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import { flushSync } from "react-dom";
 
 /**
  * The one selected row of a titled overlay's list, as a Command list has its
@@ -107,7 +108,12 @@ export const useListSelection = (keys: readonly string[]) => {
 
         if (moved && !selected) {
           scrollToSelected.current = false;
-          select(index);
+          // React draws a pointer move's update in a later task, and
+          // Chromium runs a key that came in meanwhile first, which would
+          // then move from, or act on, the row selected before.
+          flushSync(() => {
+            select(index);
+          });
         }
       },
     };

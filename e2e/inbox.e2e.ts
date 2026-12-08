@@ -466,6 +466,37 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
   });
 });
 
+test("moves on from the row the pointer selected when a key follows the move at once, before anything else runs", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { shell, overlay } = await launch(launchApp, userDataDir, standIn);
+  const list = grid(overlay);
+
+  await openInbox(shell, overlay);
+  await overlay.keyboard.press("End");
+  await expect(list.getByRole("row", { name: /Subject a3/u })).toBeFocused();
+
+  // One task, as input that comes faster than the page draws lands.
+  await overlay.evaluate(() => {
+    const [first] = document.querySelectorAll('[role="grid"] tr');
+
+    first?.dispatchEvent(
+      new PointerEvent("pointermove", { bubbles: true, movementY: -1 })
+    );
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
+    );
+  });
+
+  await expect(list.getByRole("row", { name: /Subject b2/u })).toBeFocused();
+  expect(await readListHighlight(list)).toStrictEqual({
+    selected: [1],
+    filled: [1],
+  });
+});
+
 test("at the smallest window with the sidebar wide, keeps the selected row's time and its last action inside the card", async ({
   launchApp,
   userDataDir,
