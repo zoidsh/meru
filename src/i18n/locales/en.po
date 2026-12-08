@@ -1396,6 +1396,12 @@ msgstr "Duplicate"
 msgid "Edit"
 msgstr "Edit"
 
+#. Button on the user styles row in Settings; opens a menu with Open in editor and Show in folder
+#: src/settings/gmail-page.tsx
+msgctxt "user styles"
+msgid "Edit"
+msgstr "Edit"
+
 #. Heading of the group of Settings about whether email links clicked anywhere on the computer open in Meru
 #: src/settings/general-page.tsx
 msgid "Email links"

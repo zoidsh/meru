@@ -366,11 +366,19 @@ const USER_STYLES_DESCRIPTION =
 const userStylesFile = (userDataDir: string) =>
   path.join(userDataDir, "gmail-user-styles.css");
 
-const openInEditor = (page: Page) =>
-  page.getByRole("button", { name: "Open in editor" });
+/** The user styles row's one button, which opens its menu. */
+const edit = (page: Page) =>
+  page.getByRole("button", { name: "Edit", exact: true });
 
-const showInFolder = (page: Page) =>
-  page.getByRole("button", { name: "Show in folder" });
+/** Chooses an item from Edit's menu, which closes it. */
+const chooseFromEdit = async (
+  page: Page,
+  item: "Open in editor" | "Show in folder"
+) => {
+  await edit(page).click();
+  await page.getByRole("menuitem", { name: item }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+};
 
 /** What the suite's path opener would have opened and shown. */
 const capturedPaths = (app: ElectronApplication) =>
@@ -419,17 +427,20 @@ test("User styles sits alone in a last group, Advanced, and its buttons create t
   expect(legends.slice(-2)).toStrictEqual(["Verification codes", "Advanced"]);
   await expect(
     page.getByRole("group", { name: "Advanced" }).getByRole("button")
-  ).toHaveText(["Open in editor", "Show in folder"]);
+  ).toHaveText(["Edit"]);
   await expect(page.getByText("User styles", { exact: true })).toBeVisible();
-  await expect(openInEditor(page)).toHaveAccessibleDescription(
-    USER_STYLES_DESCRIPTION
-  );
-  await expect(showInFolder(page)).toHaveAccessibleDescription(
-    USER_STYLES_DESCRIPTION
-  );
+  await expect(edit(page)).toHaveAccessibleDescription(USER_STYLES_DESCRIPTION);
+  await edit(page).click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open in editor",
+    "Show in folder",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(edit(page)).toBeFocused();
   await expect(access(file)).rejects.toMatchObject({ code: "ENOENT" });
 
-  await openInEditor(page).click();
+  await chooseFromEdit(page, "Open in editor");
   await expect
     .poll(() => capturedPaths(app))
     .toStrictEqual({
@@ -439,8 +450,8 @@ test("User styles sits alone in a last group, Advanced, and its buttons create t
   await expect(readFile(file, "utf-8")).resolves.toBe("");
 
   await writeFile(file, "a { color: red }");
-  await showInFolder(page).click();
-  await showInFolder(page).click();
+  await chooseFromEdit(page, "Show in folder");
+  await chooseFromEdit(page, "Show in folder");
   await expect
     .poll(() => capturedPaths(app))
     .toStrictEqual({
@@ -479,27 +490,25 @@ test("User styles warns of a file over 256 KB once Settings comes forward, and t
   await writeFile(file, "a".repeat(300 * 1024));
   await emitSettingsFocus(app, "blur");
   await emitSettingsFocus(app, "focus");
-  await expect(openInEditor(page)).toHaveAccessibleDescription(
+  await expect(edit(page)).toHaveAccessibleDescription(
     `${USER_STYLES_DESCRIPTION} ${warning}`
   );
 
   await writeFile(file, "a".repeat(256 * 1024));
   await emitSettingsFocus(app, "blur");
   await emitSettingsFocus(app, "focus");
-  await expect(openInEditor(page)).toHaveAccessibleDescription(
-    USER_STYLES_DESCRIPTION
-  );
+  await expect(edit(page)).toHaveAccessibleDescription(USER_STYLES_DESCRIPTION);
 
   // Windows' file modes take no read permission away.
   if (process.platform !== "win32") {
     await chmod(file, 0o000);
     await emitSettingsFocus(app, "blur");
     await emitSettingsFocus(app, "focus");
-    await expect(openInEditor(page)).toHaveAccessibleDescription(
+    await expect(edit(page)).toHaveAccessibleDescription(
       `${USER_STYLES_DESCRIPTION} Meru can't read this file.`
     );
 
-    await openInEditor(page).click();
+    await chooseFromEdit(page, "Open in editor");
     await expect(page.getByRole("alert")).toHaveText("Couldn't open the file.");
     await chmod(file, 0o600);
   }
@@ -519,12 +528,9 @@ test("User styles opens no folder in the file's place, says it couldn't open the
   const error = "Couldn't open the file.";
 
   await openGmail(page);
-  await openInEditor(page).click();
+  await chooseFromEdit(page, "Open in editor");
   await expect(page.getByRole("alert")).toHaveText(error);
-  await expect(openInEditor(page)).toHaveAccessibleDescription(
-    `${USER_STYLES_DESCRIPTION} Meru can't read this file. ${error}`
-  );
-  await expect(showInFolder(page)).toHaveAccessibleDescription(
+  await expect(edit(page)).toHaveAccessibleDescription(
     `${USER_STYLES_DESCRIPTION} Meru can't read this file. ${error}`
   );
 
@@ -532,7 +538,7 @@ test("User styles opens no folder in the file's place, says it couldn't open the
   await openGmail(page);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  await showInFolder(page).click();
+  await chooseFromEdit(page, "Show in folder");
   await expect
     .poll(() => capturedPaths(app))
     .toStrictEqual({
@@ -558,18 +564,15 @@ test("on the free version User styles is a Pro row, disabled, creating nothing, 
   const page = await openSettings(app);
 
   await openGmail(page);
-  await expect(openInEditor(page)).toBeDisabled();
-  await expect(showInFolder(page)).toBeDisabled();
-  await expect(openInEditor(page)).toHaveAccessibleDescription(
-    USER_STYLES_DESCRIPTION
-  );
+  await expect(edit(page)).toBeDisabled();
+  await expect(edit(page)).toHaveAccessibleDescription(USER_STYLES_DESCRIPTION);
   await expect(
     page.getByRole("button", { name: "Meru Pro User styles", exact: true })
   ).toBeVisible();
 
   // Pressed past the disabled state, as a click that lands anyway would be.
-  await openInEditor(page).click({ force: true });
-  await showInFolder(page).click({ force: true });
+  await edit(page).click({ force: true });
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(access(file)).rejects.toMatchObject({ code: "ENOENT" });
 
   await openSection(page, "Meru Pro");
@@ -583,13 +586,12 @@ test("on the free version User styles is a Pro row, disabled, creating nothing, 
   ).toBeVisible();
 
   await openGmail(page);
-  await expect(openInEditor(page)).toBeEnabled();
-  await expect(showInFolder(page)).toBeEnabled();
+  await expect(edit(page)).toBeEnabled();
 
   await writeFile(file, "a".repeat(300 * 1024));
   await emitSettingsFocus(app, "blur");
   await emitSettingsFocus(app, "focus");
-  await expect(openInEditor(page)).toHaveAccessibleDescription(
+  await expect(edit(page)).toHaveAccessibleDescription(
     `${USER_STYLES_DESCRIPTION} This file is over 256 KB, which can slow Gmail down.`
   );
   await expect
@@ -608,8 +610,7 @@ test("the keyboard reaches every control in the page's order", async ({
     ...SWITCHES.map(([label]) => switchNamed(page, label)),
     copyMode(page),
     afterCopy(page),
-    openInEditor(page),
-    showInFolder(page),
+    edit(page),
   ];
 
   await openGmail(page);
@@ -653,6 +654,12 @@ test.describe("shots", () => {
 
     await afterCopy(page).scrollIntoViewIfNeeded();
     await shoot("settings-gmail-bottom");
+
+    await edit(page).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await shoot("settings-gmail-user-styles-menu");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
 
     await switchNamed(page, "Find verification codes").click();
     await expect(copyMode(page)).toBeDisabled();

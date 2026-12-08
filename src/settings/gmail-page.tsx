@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { GMAIL_PAGE_KEYS, SettingChange } from "#contract/settings.ts";
@@ -11,6 +12,13 @@ import type {
   VerificationCodeCopyMode,
 } from "#core/settings.ts";
 import { Button } from "#ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#ui/dropdown-menu.tsx";
 import {
   Select,
   SelectContent,
@@ -472,7 +480,7 @@ export const GmailPage = () => {
 
 /**
  * The person's own CSS for Gmail: opened in their editor or shown in its
- * folder, with what main last found of the file.
+ * folder from Edit's menu, with what main last found of the file.
  */
 const UserStylesRow = () => {
   const { t } = useLingui();
@@ -542,39 +550,54 @@ const UserStylesRow = () => {
       pro={pro}
     >
       {(ids) => (
-        <div className="flex flex-col gap-2">
-          <Button
-            variant="outline"
-            size="sm"
+        <DropdownMenu>
+          <DropdownMenuTrigger
             disabled={pro}
-            aria-describedby={ids.description || undefined}
-            onClick={() => {
-              void open("editor");
-            }}
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                aria-describedby={ids.description || undefined}
+              />
+            }
           >
             {t({
-              message: "Open in editor",
-              comment:
-                "Button in Settings that opens the person's CSS file for Gmail in the app their system uses for CSS files, creating the file if it does not exist",
-            })}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pro}
-            aria-describedby={ids.description || undefined}
-            onClick={() => {
-              void open("folder");
-            }}
-          >
-            {t({
-              message: "Show in folder",
+              message: "Edit",
+              // Apart from the app menu's Edit, which a language may name otherwise.
               context: "user styles",
               comment:
-                "Button in Settings that shows the person's CSS file for Gmail in Finder, File Explorer or the file manager, creating the file if it does not exist",
+                "Button on the user styles row in Settings; opens a menu with Open in editor and Show in folder",
             })}
-          </Button>
-        </div>
+            <ChevronDownIcon data-icon="inline-end" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() => {
+                  void open("editor");
+                }}
+              >
+                {t({
+                  message: "Open in editor",
+                  comment:
+                    "Button in Settings that opens the person's CSS file for Gmail in the app their system uses for CSS files, creating the file if it does not exist",
+                })}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  void open("folder");
+                }}
+              >
+                {t({
+                  message: "Show in folder",
+                  context: "user styles",
+                  comment:
+                    "Button in Settings that shows the person's CSS file for Gmail in Finder, File Explorer or the file manager, creating the file if it does not exist",
+                })}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </SettingRow>
   );
