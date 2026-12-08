@@ -49,6 +49,15 @@ const SOUND_FILES: Record<NotificationSound, string> = {
   hush,
 };
 
+/**
+ * The most a request may be off main's clock and still play. Requests held in
+ * a renderer frozen by sleep all come out at wake, which main's own cancel
+ * would reach only after, and would play as one loud pile. It sits under
+ * main's two seconds to answer and far above a message's hop to the idle
+ * shell.
+ */
+export const SOUND_STALE_MS = 1000;
+
 interface Playable {
   volume: number;
   play: () => Promise<void>;
@@ -56,13 +65,15 @@ interface Playable {
 
 /**
  * Plays each sound main asks for that `soundMessageSchema` accepts, telling
- * main whether it started, and ignores the rest, which main then counts as
- * unanswered. Returns what stops listening.
+ * main whether it started, refuses one sent more than `SOUND_STALE_MS` from
+ * now, and ignores the rest, which main then counts as unanswered. Returns
+ * what stops listening.
  */
 export const playSounds = (
   bridge: Pick<ShellBridge, "onSound" | "soundPlayed">,
   createAudio: (src: string) => Playable = (src) => new Audio(src),
-  log: (message: string) => void = console.error
+  log: (message: string) => void = console.error,
+  now: () => number = Date.now
 ) => {
   const play = async (payload: unknown) => {
     const message = soundMessageSchema.safeParse(payload);
@@ -73,7 +84,18 @@ export const playSounds = (
       return;
     }
 
-    const { id, sound, volume } = message.data;
+    const { id, sound, volume, sentAt } = message.data;
+
+    if (Math.abs(now() - sentAt) > SOUND_STALE_MS) {
+      bridge.soundPlayed({
+        id,
+        played: false,
+        stale: true,
+      } satisfies SoundPlayed);
+
+      return;
+    }
+
     const audio = createAudio(SOUND_FILES[sound]);
 
     audio.volume = volume;

@@ -13,18 +13,23 @@ export const soundRequestSchema = z.object({
 
 export type SoundRequest = z.output<typeof soundRequestSchema>;
 
-/** Main to the shell, on `SHELL_CHANNELS.sound`: a `SoundRequest` numbered for its reply. */
+/**
+ * Main to the shell, on `SHELL_CHANNELS.sound`: a `SoundRequest` numbered for
+ * its reply, with main's `Date.now()` as it was sent.
+ */
 export const soundMessageSchema = z.extend(soundRequestSchema, {
   id: z.int().check(z.nonnegative()),
+  sentAt: z.number(),
 });
 
 /**
  * Shell to main, on `SHELL_CHANNELS.soundPlayed`: whether the sound `id` names
- * started playing.
+ * started playing, and `stale` when it was refused for arriving too late.
  */
 export const soundPlayedSchema = z.strictObject({
   id: z.int().check(z.nonnegative()),
   played: z.boolean(),
+  stale: z.optional(z.literal(true)),
 });
 
 export type SoundPlayed = z.output<typeof soundPlayedSchema>;

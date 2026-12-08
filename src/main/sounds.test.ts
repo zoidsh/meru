@@ -64,10 +64,12 @@ describe(createSoundOutput, () => {
     vi.useRealTimers();
   });
 
-  it("sends each sound, numbered, to the shell's main frame on the shell's origin alone", () => {
+  it("sends each sound, numbered and stamped with when it was sent, to the shell's main frame on the shell's origin alone", () => {
     const { output, sent, logs, play } = setup();
 
+    vi.setSystemTime(1000);
     play();
+    vi.setSystemTime(1500);
     play("duet");
 
     expect([output.quiet, sent, logs]).toStrictEqual([
@@ -76,13 +78,13 @@ describe(createSoundOutput, () => {
         [
           7,
           SHELL_CHANNELS.sound,
-          { id: 0, sound: "welcome", volume: 0.5 },
+          { id: 0, sound: "welcome", volume: 0.5, sentAt: 1000 },
           { mainFrameOrigin: SHELL_ORIGIN },
         ],
         [
           7,
           SHELL_CHANNELS.sound,
-          { id: 1, sound: "duet", volume: 0.5 },
+          { id: 1, sound: "duet", volume: 0.5, sentAt: 1500 },
           { mainFrameOrigin: SHELL_ORIGIN },
         ],
       ],
@@ -110,6 +112,25 @@ describe(createSoundOutput, () => {
     expect([settled, logs]).toStrictEqual([
       [false],
       ["sound-unheard sound=welcome reason=failed"],
+    ]);
+  });
+
+  it("gives nothing back for a sound the shell refused as stale, in time or late", () => {
+    const { settled, logs, play, reply } = setup();
+
+    play();
+    reply({ id: 0, played: false, stale: true });
+    play();
+    vi.advanceTimersByTime(2500);
+    reply({ id: 1, played: false, stale: true });
+
+    expect([settled, logs]).toStrictEqual([
+      [false],
+      [
+        "sound-stale sound=welcome",
+        "sound-unheard sound=welcome reason=unanswered",
+        "sound-stale sound=welcome",
+      ],
     ]);
   });
 

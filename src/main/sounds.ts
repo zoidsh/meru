@@ -85,7 +85,7 @@ export const createSoundOutput = ({
       return;
     }
 
-    const { id, played } = reply.data;
+    const { id, played, stale } = reply.data;
     const entry = pending.get(id);
 
     if (!entry) {
@@ -95,7 +95,11 @@ export const createSoundOutput = ({
     clearTimeout(entry.timer);
     pending.delete(id);
 
-    if (entry.late) {
+    // Refused for arriving late, as from a renderer frozen by sleep: it gives
+    // nothing back, so a pile at wake frees no later sound.
+    if (stale) {
+      log("sound-stale", { sound: entry.sound });
+    } else if (entry.late) {
       if (played) {
         log("sound-late", { sound: entry.sound });
         entry.settle?.(true);
@@ -115,7 +119,7 @@ export const createSoundOutput = ({
       const sent = ipc.send(
         shellId,
         SHELL_CHANNELS.sound,
-        { id, ...request },
+        { id, ...request, sentAt: Date.now() },
         { mainFrameOrigin: shellOrigin }
       );
 
