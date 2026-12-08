@@ -11,7 +11,11 @@ import {
 } from "#core/gmail-hash.ts";
 import { pageHooks } from "#core/gmail-hooks.ts";
 import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
-import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-views.ts";
+import {
+  GMAIL_FEATURES,
+  HOOK_NAMES,
+  gmailFeatures,
+} from "#core/gmail-views.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { createInitialSettings } from "#core/settings.ts";
@@ -430,6 +434,25 @@ describe(serveGmailContract, () => {
     expect(contract.reports.map((report) => report.hooks.footer)).toStrictEqual(
       ["broken", "matched"]
     );
+  });
+
+  it("names every absent hook in the log, however many there are", () => {
+    const contract = setup();
+    const absent = HOOK_NAMES.filter((name) => name !== "unreadCount");
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.report(from(GMAIL_VIEW), {
+      ...HEALTH,
+      hooks: {
+        ...Object.fromEntries(absent.map((name) => [name, "absent"])),
+        unreadCount: "matched",
+      },
+    });
+
+    expect(absent.length).toBeGreaterThanOrEqual(20);
+    expect(contract.logs).toStrictEqual([
+      `gmail-hooks-checked tab="profile 1 tab 1 gmail" views=list absent=${absent.join("+")} ms=2`,
+    ]);
   });
 
   it("logs a page's note of an unreadable theme once, as a change of its own", () => {

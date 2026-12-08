@@ -71,16 +71,16 @@ export interface GmailPageDeps {
 }
 
 /**
- * The hooks a report gives `status`, joined by `+`; empty for none. The
- * unread count is absent exactly while nothing is unread, so naming it
- * absent would put in the log whether the inbox has unread mail.
+ * The hooks a report gives `status`. The unread count is absent exactly while
+ * nothing is unread, so naming it absent would put in the log whether the
+ * inbox has unread mail.
  */
 const hooksThat = (health: GmailHealth, status: "broken" | "absent") =>
   HOOK_NAMES.filter(
     (name) =>
       health.hooks[name] === status &&
       !(name === "unreadCount" && status === "absent")
-  ).join("+");
+  );
 
 /**
  * Serves Gmail's page contract: the switches, to a page that shakes hands and
@@ -406,7 +406,7 @@ export const serveGmailContract = ({
     const views = health.data.views.join("+") || "none";
     const broken = hooksThat(health.data, "broken");
     const absent = hooksThat(health.data, "absent");
-    const line = `${tabKey(key)} ${views} ${broken} ${absent} ${health.data.theme ?? ""}`;
+    const line = `${tabKey(key)} ${views} ${broken.join("+")} ${absent.join("+")} ${health.data.theme ?? ""}`;
 
     if (reports.get(sender.webContentsId) === line) {
       return;
@@ -416,8 +416,8 @@ export const serveGmailContract = ({
     log("gmail-hooks-checked", {
       tab: scrub.tab(key),
       views: scrub.token(views),
-      broken: broken === "" ? undefined : scrub.token(broken),
-      absent: absent === "" ? undefined : scrub.token(absent),
+      broken: broken.length === 0 ? undefined : scrub.tokens(broken),
+      absent: absent.length === 0 ? undefined : scrub.tokens(absent),
       theme: health.data.theme,
       ms: health.data.ms,
     });

@@ -149,6 +149,22 @@ describe("the scrubbers", () => {
     );
   });
 
+  it("check each of a list of words on its own, so a long list is written whole and a bad word alone is other", () => {
+    const many = Array.from({ length: 30 }, (_, index) => `hook${index}`);
+
+    expect(many.join("+").length).toBeGreaterThan(64);
+    expect(
+      line({
+        pair: scrub.tokens(["footer", "promo"]),
+        many: scrub.tokens(many),
+        typed: scrub.tokens(["footer", "Ada Lovelace", "promo"]),
+        empty: scrub.tokens([]),
+      })
+    ).toBe(
+      `1970-01-01T00:00:00.000Z event pair=footer+promo many=${many.join("+")} typed=footer+other+promo empty=none`
+    );
+  });
+
   it("scrub what an error carries", () => {
     const error = Object.assign(
       new Error(

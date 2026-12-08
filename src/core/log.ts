@@ -263,9 +263,19 @@ const codeField = (value: unknown) => scrubbed(() => codeText(value));
  * typed or a page or file supplied, which the pattern alone cannot tell from
  * one of these.
  */
+const tokenText = (value: string | undefined) =>
+  value !== undefined && /^[\w.:@+-]{1,64}$/u.test(value) ? value : "other";
+
 const tokenField = (value: string | undefined) =>
+  scrubbed(() => tokenText(value));
+
+/**
+ * Words as `tokenField` takes them, each checked on its own and joined by
+ * `+`, so a long list is written whole; "none" for an empty one.
+ */
+const tokensField = (values: readonly string[]) =>
   scrubbed(() =>
-    value !== undefined && /^[\w.:@+-]{1,64}$/u.test(value) ? value : "other"
+    values.length === 0 ? "none" : values.map(tokenText).join("+")
   );
 
 /** Top-level domains besides the two-letter ones, as a host ends with. */
@@ -604,6 +614,7 @@ export const scrub = {
   path: pathField,
   code: codeField,
   token: tokenField,
+  tokens: tokensField,
   error: failureField,
   stack: stackField,
 };
