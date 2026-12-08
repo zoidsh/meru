@@ -67,6 +67,54 @@ export const parseLaunchArgs = (argv: readonly string[]): LaunchArgs => {
   };
 };
 
+export const DEV_ENTITLEMENTS = ["pro", "trial"] as const;
+
+export type DevEntitlement = (typeof DEV_ENTITLEMENTS)[number];
+
+/**
+ * `pnpm dev`'s own `--entitlement`, taken out of `argv` so it never reaches
+ * Electron; the rest is left as typed.
+ */
+export const takeDevEntitlement = (
+  argv: readonly string[]
+): { entitlement: DevEntitlement | undefined; rest: string[] } => {
+  const { tokens } = parseArgs({
+    args: [...argv],
+    options: { entitlement: { type: "string" } },
+    strict: false,
+    allowPositionals: true,
+    tokens: true,
+  });
+
+  let entitlement: string | undefined;
+  const taken = new Set<number>();
+
+  for (const token of tokens) {
+    if (token.kind === "option" && token.name === "entitlement") {
+      entitlement = token.value ?? "";
+      taken.add(token.index);
+
+      if (!token.inlineValue && token.value !== undefined) {
+        taken.add(token.index + 1);
+      }
+    }
+  }
+
+  if (
+    entitlement !== undefined &&
+    !DEV_ENTITLEMENTS.includes(entitlement as DevEntitlement)
+  ) {
+    throw new Error(
+      `--entitlement needs "pro" or "trial", not "${entitlement}".`
+    );
+  }
+
+  return {
+    entitlement: entitlement as DevEntitlement | undefined,
+    rest: argv.filter((_, index) => !taken.has(index)),
+  };
+};
+
 export interface GitCheckout {
   gitDir: string;
   commonDir: string;

@@ -17,7 +17,7 @@ import {
   repositoryRoot,
   writeAppManifest,
 } from "./lib/bundles.ts";
-import { exitCodeFor } from "./lib/launch-args.ts";
+import { exitCodeFor, takeDevEntitlement } from "./lib/launch-args.ts";
 import {
   readLaunchArgs,
   spawnElectron,
@@ -83,7 +83,21 @@ process.once("exit", () => {
   }
 });
 
-const { args, profile } = readLaunchArgs();
+const readDevArgs = () => {
+  try {
+    return takeDevEntitlement(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+};
+
+const { entitlement, rest } = readDevArgs();
+const { args, profile } = readLaunchArgs(rest);
+
+if (entitlement) {
+  console.log(`Entitlement: forced to ${entitlement}, saving nothing`);
+}
 
 /** One per run, stamped by Vite on what it injects and allowed by the app. */
 const nonce = randomBytes(16).toString("base64url");
@@ -100,7 +114,12 @@ const startElectron = (devServerUrl: string) => {
     appDir: outDir("dev"),
     args,
     profile,
-    env: { MERU_DEV_SERVER_URL: devServerUrl, MERU_DEV_CSP_NONCE: nonce },
+    env: {
+      MERU_DEV_SERVER_URL: devServerUrl,
+      MERU_DEV_CSP_NONCE: nonce,
+      // Set either way, so one left in the shell never forces a plain run.
+      MERU_DEV_ENTITLEMENT: entitlement ?? "",
+    },
   });
 
   electron = child;

@@ -43,9 +43,9 @@ const readGitCheckout = (): GitCheckout | undefined => {
 };
 
 /** The script's arguments and the profile they pick; a bad one ends the script. */
-export const readLaunchArgs = () => {
+export const readLaunchArgs = (argv = process.argv.slice(2)) => {
   try {
-    const args = parseLaunchArgs(process.argv.slice(2));
+    const args = parseLaunchArgs(argv);
 
     return {
       args,

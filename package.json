@@ -10,6 +10,8 @@
     "build": "node scripts/build.ts",
     "check": "pnpm lint && pnpm fmt:check && pnpm types && pnpm i18n:check",
     "dev": "node scripts/dev.ts",
+    "dev:pro": "node scripts/dev.ts --entitlement pro",
+    "dev:trial": "node scripts/dev.ts --entitlement trial",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "i18n:check": "lingui check sync --clean",

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultProfileFor, parseLaunchArgs } from "./launch-args.ts";
+import {
+  defaultProfileFor,
+  parseLaunchArgs,
+  takeDevEntitlement,
+} from "./launch-args.ts";
 
 describe(parseLaunchArgs, () => {
   it("reads its own flags and passes the rest to Electron as typed", () => {
@@ -85,5 +89,45 @@ describe(defaultProfileFor, () => {
         toplevel: "/repo/.claude/worktrees/rebase",
       })
     ).toBe("rebase");
+  });
+});
+
+describe(takeDevEntitlement, () => {
+  it("takes --entitlement out, either spelling, and leaves every other flag for the launch", () => {
+    expect(
+      takeDevEntitlement([
+        "--profile",
+        "signed-in",
+        "--entitlement",
+        "pro",
+        "--background",
+        "--inspect=0",
+      ])
+    ).toStrictEqual({
+      entitlement: "pro",
+      rest: ["--profile", "signed-in", "--background", "--inspect=0"],
+    });
+    expect(takeDevEntitlement(["--entitlement=trial", "x"])).toStrictEqual({
+      entitlement: "trial",
+      rest: ["x"],
+    });
+  });
+
+  it("forces nothing without the flag", () => {
+    expect(takeDevEntitlement(["--background"])).toStrictEqual({
+      entitlement: undefined,
+      rest: ["--background"],
+    });
+  });
+
+  it("refuses any value but pro or trial, naming both", () => {
+    for (const argv of [
+      ["--entitlement", "free"],
+      ["--entitlement"],
+      ["--entitlement=", "--background"],
+      ["--entitlement", "--background"],
+    ]) {
+      expect(() => takeDevEntitlement(argv)).toThrow(/"pro" or "trial"/u);
+    }
   });
 });

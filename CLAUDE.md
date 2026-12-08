@@ -9,6 +9,7 @@ Setup is `mise install`, then `pnpm install --frozen-lockfile`; after changing a
 | Task | Command |
 | --- | --- |
 | Run with rebuild-on-change | `pnpm dev`, flags below |
+| The same, as Meru Pro / on the trial | `pnpm dev:pro` / `pnpm dev:trial`, same flags |
 | Build into `out/prod`, then run it | `pnpm build`, `pnpm start` (same flags) |
 | Lint, format check, types, catalog sync | `pnpm check` |
 | Unit tests, one file, one name | `pnpm test`, `pnpm test src/core/window-bounds`, `pnpm test -t "name"` |
@@ -46,6 +47,7 @@ Compare `MERU_BUILD_MODE` and `MERU_E2E_BUILD` directly, never through a variabl
 - `--debug-port <n>` opens Chromium's remote debugging port; `0` lets Chromium pick and print one.
 - `--background`, or `MERU_BACKGROUND=1` (which `.claude/settings.json` sets), opens the window without taking the foreground or focus. On this shared Mac drive it over CDP, never by raising it.
 - A page that prints or shows an `alert`, `confirm` or `prompt` (Gmail's Print all, a discard in its pop-out) brings the app forward even under the background flag; when driving Gmail live, replace `window.print`, `alert`, `confirm` and `prompt` in each page through `executeJavaScript` before any click. A link that leaves Meru for the default browser shows a native alert first, so a driven dev profile sets `"confirmLinks": false` in its `settings.json` or clicks no such link.
+- `pnpm dev:pro` runs as Meru Pro, licensed with no key or device name, and `pnpm dev:trial` on the trial with 7 days left, whatever the profile's record; either answers every other license call as offline and writes neither `entitlement.json` nor `entitlement-stub.json`. A plain `pnpm dev` follows the profile's own record.
 - Any other flag passes through to Electron. `pnpm dev` serves the shell from Vite on `PORT`, or a free port.
 - On the Mac mini the `v4` worktree's `.meru/signed-in` holds the Google test account: `--profile signed-in` there, one app at a time, never with `--debug-port`, which Google refuses; a second copy of the session gets signed out. `--inspect=0` opens main's inspector alone, enough to watch a view.
 
