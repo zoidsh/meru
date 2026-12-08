@@ -91,7 +91,11 @@ describe(trayImageNames, () => {
 describe(trayEntries, () => {
   it("offers show and quit with no unread mail", () => {
     expect(
-      trayEntries({ profiles: [HOME], windowVisible: false })
+      trayEntries({
+        profiles: [HOME],
+        windowVisible: false,
+        doNotDisturb: undefined,
+      })
     ).toStrictEqual([
       { kind: "profile", profileId: "p0", name: "Home", unreadCount: 0 },
       { kind: "separator" },
@@ -106,11 +110,33 @@ describe(trayEntries, () => {
       trayEntries({
         profiles: [HOME, WORK, { id: "p2", name: "Out", unreadCount: null }],
         windowVisible: true,
+        doNotDisturb: undefined,
       })
     ).toStrictEqual([
       { kind: "profile", profileId: "p0", name: "Home", unreadCount: 0 },
       { kind: "profile", profileId: "p1", name: "Work", unreadCount: 3 },
       { kind: "profile", profileId: "p2", name: "Out", unreadCount: 0 },
+      { kind: "separator" },
+      { kind: "toggle", hides: true },
+      { kind: "separator" },
+      { kind: "quit" },
+    ]);
+  });
+
+  it("sets Do Not Disturb apart between the profiles and show or hide", () => {
+    const doNotDisturb = {
+      title: "Do Not Disturb",
+      checked: true,
+      available: true,
+      needsPro: false,
+    };
+
+    expect(
+      trayEntries({ profiles: [HOME], windowVisible: true, doNotDisturb })
+    ).toStrictEqual([
+      { kind: "profile", profileId: "p0", name: "Home", unreadCount: 0 },
+      { kind: "separator" },
+      { kind: "doNotDisturb", ...doNotDisturb },
       { kind: "separator" },
       { kind: "toggle", hides: true },
       { kind: "separator" },

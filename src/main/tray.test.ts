@@ -6,9 +6,12 @@ import type { Platform } from "#core/platform.ts";
 import { createInitialSettings, readSetting } from "#core/settings.ts";
 import type { SettingKey, SettingValue } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
-import type { State } from "#core/state.ts";
+import type { DoNotDisturb, State } from "#core/state.ts";
 import type { TrayFactory, TrayMenuItem } from "#platform/tray.ts";
 
+import { createApplicationMenu } from "./application-menu.ts";
+import { COMMANDS } from "./commands.ts";
+import type { CommandActions } from "./commands.ts";
 import { createTray } from "./tray.ts";
 
 /** One fake icon at a time, as the app has. */
@@ -74,21 +77,34 @@ const createFakeTrays = () => {
 };
 
 const labels = (items: readonly TrayMenuItem[] | undefined) =>
-  items?.map((item) => (item.kind === "item" ? item.label : "-"));
+  items?.map((item) => (item.kind === "separator" ? "-" : item.label));
 
 const clickLabel = (
   items: readonly TrayMenuItem[] | undefined,
   label: string
 ) => {
   const item = items?.find(
-    (candidate) => candidate.kind === "item" && candidate.label === label
+    (candidate) => candidate.kind !== "separator" && candidate.label === label
   );
 
-  if (item?.kind !== "item") {
+  if (item === undefined || item.kind === "separator") {
     throw new Error(`No item ${label}`);
   }
 
   item.click();
+};
+
+/** The menu's Do Not Disturb item, its click aside. */
+const doNotDisturbItem = (items: readonly TrayMenuItem[] | undefined) => {
+  const item = items?.find((candidate) => candidate.kind === "checkbox");
+
+  if (item?.kind !== "checkbox") {
+    return item;
+  }
+
+  const { click: _click, ...shown } = item;
+
+  return shown;
 };
 
 const stateOf = (...names: string[]): State => {
@@ -110,6 +126,8 @@ const setup = ({
   names = ["Home", "Work"],
   disabled = [] as string[],
   settings = {} as Record<string, unknown>,
+  pro = true,
+  doNotDisturb = undefined as DoNotDisturb | undefined,
 } = {}) => {
   const fake = createFakeTrays();
   const counts = new Map<string, number | null>();
@@ -119,6 +137,52 @@ const setup = ({
   let minimized = false;
   let dark = false;
   let locale = "en";
+  let holding = doNotDisturb;
+
+  // The application menu itself, so the tray's item is the registry's own
+  // command, run as the menu runs it.
+  const menu = createApplicationMenu({
+    platform,
+    appName: "Meru",
+    commands: () => COMMANDS,
+    context: () => ({
+      state: stateOf(...names),
+      ownWindow: undefined,
+      settingsFocused: false,
+      settingsHistory: undefined,
+      doNotDisturb: holding,
+      can: () => pro,
+      canUpdate: true,
+      inboxOpen: false,
+      downloadsOpen: false,
+      openAppOpen: false,
+      savedSearchesOpen: false,
+      sidebarShown: true,
+      canReopen: false,
+      gmailReady: true,
+      navigation: null,
+      selectedTabAsleep: false,
+      findable: false,
+      canFindAgain: false,
+      bookmarked: undefined,
+      zoomable: false,
+      search: undefined,
+    }),
+    actions: {
+      switchDoNotDisturb: (choice) => {
+        calls.push(
+          choice === "off" ? "doNotDisturb off" : `doNotDisturb ${choice.id}`
+        );
+        holding = choice === "off" ? undefined : { until: null };
+
+        return Promise.resolve();
+      },
+    } as Partial<CommandActions> as CommandActions,
+    locale: () => locale,
+    zoom: () => false,
+    setMenu: () => false,
+    log: silentLog,
+  });
 
   const tray = createTray({
     trays: fake.trays,
@@ -159,6 +223,7 @@ const setup = ({
 
       return Promise.resolve();
     },
+    doNotDisturb: () => menu.offered("doNotDisturb.toggle"),
     quit: () => {
       calls.push("quit");
     },
@@ -196,6 +261,18 @@ const setup = ({
     setLocale: (next: string) => {
       locale = next;
       tray.update();
+    },
+    /** As the state's change tells the tray, whatever switched it. */
+    setDoNotDisturb: (next: DoNotDisturb | undefined) => {
+      holding = next;
+      tray.update();
+    },
+    /** The menu as a right click opens it on macOS. */
+    open: () => {
+      tray.update();
+      fake.icon()?.rightClick?.();
+
+      return fake.icon()?.popped;
     },
   };
 };
@@ -281,6 +358,8 @@ describe(createTray, () => {
         "Home",
         "Work (99+)",
         "-",
+        "Do Not Disturb",
+        "-",
         "Hide Meru",
         "-",
         platform === "darwin" ? "Quit Meru" : "Exit",
@@ -296,6 +375,8 @@ describe(createTray, () => {
     expect(labels(app.icon()?.contextMenu)).toStrictEqual([
       "Home",
       "-",
+      "Do Not Disturb",
+      "-",
       "Hide Meru",
       "-",
       "Quit",
@@ -306,6 +387,8 @@ describe(createTray, () => {
 
     expect(labels(app.icon()?.contextMenu)).toStrictEqual([
       "Home",
+      "-",
+      "Do Not Disturb",
       "-",
       "Show Meru",
       "-",
@@ -455,5 +538,102 @@ describe(createTray, () => {
     clickLabel(app.icon()?.popped, "Exit");
 
     expect(app.calls).toStrictEqual(["quit"]);
+  });
+
+  describe("Do Not Disturb", () => {
+    const IN_AN_HOUR = Date.now() + 60 * 60 * 1000;
+
+    it("offers it unchecked while off, set apart after the profiles, with no key", () => {
+      const menu = setup().open();
+
+      expect(labels(menu)).toStrictEqual([
+        "Home",
+        "Work",
+        "-",
+        "Do Not Disturb",
+        "-",
+        "Hide Meru",
+        "-",
+        "Quit Meru",
+      ]);
+      expect(doNotDisturbItem(menu)).toStrictEqual({
+        kind: "checkbox",
+        label: "Do Not Disturb",
+        checked: false,
+        enabled: true,
+      });
+    });
+
+    it("checks it while it holds, until turned off or for a duration", () => {
+      for (const doNotDisturb of [{ until: null }, { until: IN_AN_HOUR }]) {
+        expect(doNotDisturbItem(setup({ doNotDisturb }).open())).toStrictEqual({
+          kind: "checkbox",
+          label: "Do Not Disturb",
+          checked: true,
+          enabled: true,
+        });
+      }
+    });
+
+    it("turns it on until turned off when off", async () => {
+      const app = setup();
+
+      clickLabel(app.open(), "Do Not Disturb");
+      await settle();
+
+      expect(app.calls).toStrictEqual(["doNotDisturb untilOff"]);
+      expect(doNotDisturbItem(app.open())?.checked).toBeTruthy();
+    });
+
+    it("turns it off when on, whether until turned off or for a duration", async () => {
+      for (const doNotDisturb of [{ until: null }, { until: IN_AN_HOUR }]) {
+        const app = setup({ doNotDisturb });
+
+        clickLabel(app.open(), "Do Not Disturb");
+        // oxlint-disable-next-line no-await-in-loop -- one app after another
+        await settle();
+
+        expect(app.calls).toStrictEqual(["doNotDisturb off"]);
+        expect(doNotDisturbItem(app.open())?.checked).toBeFalsy();
+      }
+    });
+
+    it("reads it as the menu opens, whatever switched it meanwhile", () => {
+      const app = setup();
+
+      app.open();
+      app.setDoNotDisturb({ until: IN_AN_HOUR });
+
+      expect(doNotDisturbItem(app.open())?.checked).toBeTruthy();
+    });
+
+    it("sets Linux's menu again as it switches", () => {
+      const app = setup({ platform: "linux", names: ["Home"] });
+
+      app.tray.update();
+      app.setDoNotDisturb({ until: null });
+
+      expect(doNotDisturbItem(app.icon()?.contextMenu)?.checked).toBeTruthy();
+      expect(
+        app.events.filter((event) => event === "setContextMenu")
+      ).toHaveLength(2);
+    });
+
+    it("shows it marked Pro, disabled and unchecked on the free version, and runs nothing", async () => {
+      const app = setup({ pro: false, doNotDisturb: { until: null } });
+      const menu = app.open();
+
+      expect(doNotDisturbItem(menu)).toStrictEqual({
+        kind: "checkbox",
+        label: "Do Not Disturb (Pro)",
+        checked: false,
+        enabled: false,
+      });
+
+      clickLabel(menu, "Do Not Disturb (Pro)");
+      await settle();
+
+      expect(app.calls).toStrictEqual([]);
+    });
   });
 });

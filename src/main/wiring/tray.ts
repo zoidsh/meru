@@ -3,9 +3,11 @@ import type { Platform } from "#core/platform.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import type { createTheme } from "#platform/theme.ts";
 
+import type { createApplicationMenu } from "../application-menu.ts";
 import { createUnreadBadge } from "../badge.ts";
 import type { createDoNotDisturb } from "../do-not-disturb.ts";
 import { createDockIcon } from "../dock.ts";
+import type { Entitlement } from "../entitlement.ts";
 import type { Language } from "../language.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
@@ -36,6 +38,8 @@ export const wireTray = ({
   showGmail,
   revealGmail,
   doNotDisturb,
+  menu,
+  entitlement,
   log,
 }: {
   platform: Platform;
@@ -53,6 +57,10 @@ export const wireTray = ({
   showGmail: ReturnType<typeof createShowGmail>;
   revealGmail: (profileId: string) => void;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
+  /** Offers and runs the tray's Do Not Disturb as the application menu does. */
+  menu: Pick<ReturnType<typeof createApplicationMenu>, "offered">;
+  /** Pro coming or going changes Do Not Disturb's item, which Linux's menu holds set ahead. */
+  entitlement: Pick<Entitlement, "onChange">;
   log: Log;
 }) => {
   const reveal = () => {
@@ -78,6 +86,7 @@ export const wireTray = ({
       }
     },
     jumpTo: showGmail.jumpTo,
+    doNotDisturb: () => menu.offered("doNotDisturb.toggle"),
     quit: lifecycle.quit,
     log,
   });
@@ -119,6 +128,7 @@ export const wireTray = ({
   });
   theme.onChange(tray.update);
   language.onChange(tray.update);
+  entitlement.onChange(tray.update);
   // Linux's menu is set on the icon before it opens, so its Show or Hide is
   // set again as the window shows or hides. Elsewhere the menu and the click
   // read `isVisible()` as they happen, since on macOS Electron's `show` and

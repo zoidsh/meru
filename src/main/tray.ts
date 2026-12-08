@@ -14,12 +14,14 @@ import {
   trayImageName,
   trayMenuOpensOnClick,
 } from "#core/tray.ts";
-import type { TrayEntry, TrayProfile } from "#core/tray.ts";
+import type { TrayDoNotDisturb, TrayEntry, TrayProfile } from "#core/tray.ts";
 import { totalUnread } from "#core/unread.ts";
 import type { TrayFactory, TrayIcon, TrayMenuItem } from "#platform/tray.ts";
 import type { AppWindow } from "#platform/window.ts";
 
+import type { OfferedCommand } from "./application-menu.ts";
 import { unreadText } from "./badge.ts";
+import { proMenuItem } from "./menu-labels.ts";
 import { profileDisplayName } from "./profile-copy.ts";
 
 export interface TrayDeps {
@@ -42,6 +44,8 @@ export interface TrayDeps {
   reveal: (profileId?: string) => void;
   /** Selects the profile and its Gmail tab. */
   jumpTo: (profileId: string) => Promise<void>;
+  /** Do Not Disturb's toggle as the application menu offers and runs it now. */
+  doNotDisturb: () => OfferedCommand | undefined;
   quit: () => void;
   log: Log;
 }
@@ -89,6 +93,7 @@ export const createTray = ({
   window,
   reveal,
   jumpTo,
+  doNotDisturb,
   quit,
   log,
 }: TrayDeps) => {
@@ -148,6 +153,21 @@ export const createTray = ({
             },
           };
         }
+        case "doNotDisturb": {
+          // As the application menu shows it on the free version: marked,
+          // disabled and unchecked, whatever the stored state says.
+          return {
+            kind: "checkbox",
+            label: entry.needsPro
+              ? (proMenuItem(entry.title).label ?? entry.title)
+              : entry.title,
+            checked: !entry.needsPro && entry.checked,
+            enabled: entry.available,
+            click: () => {
+              doNotDisturb()?.run();
+            },
+          };
+        }
         case "toggle": {
           return entry.hides
             ? {
@@ -186,8 +206,25 @@ export const createTray = ({
   // tray brings it back rather than hiding it.
   const windowShown = () => window.isVisible() && !window.isMinimized();
 
-  const entriesNow = () =>
-    trayEntries({ profiles: profiles(), windowVisible: windowShown() });
+  const doNotDisturbNow = (): TrayDoNotDisturb | undefined => {
+    const offered = doNotDisturb();
+
+    return (
+      offered && {
+        title: offered.title,
+        checked: offered.checked,
+        available: offered.available,
+        needsPro: offered.needsPro,
+      }
+    );
+  };
+
+  const entriesNow = (listed = profiles()) =>
+    trayEntries({
+      profiles: listed,
+      windowVisible: windowShown(),
+      doNotDisturb: doNotDisturbNow(),
+    });
 
   const click = () => {
     const action = trayClick({
@@ -264,7 +301,7 @@ export const createTray = ({
       }
 
       const entries = trayMenuOpensOnClick(platform)
-        ? trayEntries({ profiles: listed, windowVisible: windowShown() })
+        ? entriesNow(listed)
         : undefined;
 
       const menuShown =

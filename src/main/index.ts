@@ -1071,6 +1071,8 @@ const start = async () => {
     showGmail,
     revealGmail,
     doNotDisturb,
+    menu,
+    entitlement,
   });
 
   followLicenseNotice({

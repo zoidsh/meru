@@ -4,6 +4,13 @@ import { Menu, Tray, nativeImage } from "electron";
 
 export type TrayMenuItem =
   | { kind: "item"; label: string; click: () => void }
+  | {
+      kind: "checkbox";
+      label: string;
+      checked: boolean;
+      enabled: boolean;
+      click: () => void;
+    }
   | { kind: "separator" };
 
 export interface TrayIcon {
@@ -27,11 +34,25 @@ export interface TrayFactory {
 
 const buildMenu = (items: readonly TrayMenuItem[]) =>
   Menu.buildFromTemplate(
-    items.map((item) =>
-      item.kind === "separator"
-        ? { type: "separator" as const }
-        : { label: item.label, click: item.click }
-    )
+    items.map((item) => {
+      switch (item.kind) {
+        case "separator": {
+          return { type: "separator" as const };
+        }
+        case "checkbox": {
+          return {
+            type: "checkbox" as const,
+            label: item.label,
+            checked: item.checked,
+            enabled: item.enabled,
+            click: item.click,
+          };
+        }
+        default: {
+          return { label: item.label, click: item.click };
+        }
+      }
+    })
   );
 
 /**
@@ -87,7 +108,7 @@ interface CapturedTray {
   menu: readonly TrayMenuItem[];
   click: () => void;
   rightClick: () => void;
-  /** Clicks the item of `menu` with this label. */
+  /** Clicks the item of `menu` with this label, as a person could: an enabled one. */
   clickItem: (label: string) => void;
 }
 
@@ -117,11 +138,16 @@ export const createCapturedTrayFactory = (): TrayFactory => ({
       },
       clickItem: (label) => {
         const item = captured.menu.find(
-          (candidate) => candidate.kind === "item" && candidate.label === label
+          (candidate) =>
+            candidate.kind !== "separator" && candidate.label === label
         );
 
-        if (item?.kind !== "item") {
+        if (item === undefined || item.kind === "separator") {
           throw new Error(`The tray's menu has no item ${label}`);
+        }
+
+        if (item.kind === "checkbox" && !item.enabled) {
+          throw new Error(`The tray's item ${label} is disabled`);
         }
 
         item.click();

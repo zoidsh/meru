@@ -50,20 +50,34 @@ export interface TrayProfile {
   unreadCount: number | null;
 }
 
+/** Do Not Disturb's toggle as the application menu offers it now. */
+export interface TrayDoNotDisturb {
+  title: string;
+  checked: boolean;
+  available: boolean;
+  needsPro: boolean;
+}
+
 export type TrayEntry =
   | { kind: "profile"; profileId: string; name: string; unreadCount: number }
   | { kind: "separator" }
+  | ({ kind: "doNotDisturb" } & TrayDoNotDisturb)
   /** Hides the window while it shows, else shows it. */
   | { kind: "toggle"; hides: boolean }
   | { kind: "quit" };
 
-/** The tray's menu: each profile and its count, show or hide, then quit. */
+/**
+ * The tray's menu: each profile and its count, Do Not Disturb where it is
+ * offered, show or hide, then quit.
+ */
 export const trayEntries = ({
   profiles,
   windowVisible,
+  doNotDisturb,
 }: {
   profiles: readonly TrayProfile[];
   windowVisible: boolean;
+  doNotDisturb: TrayDoNotDisturb | undefined;
 }): TrayEntry[] => [
   ...profiles.map((profile) => ({
     kind: "profile" as const,
@@ -72,6 +86,12 @@ export const trayEntries = ({
     unreadCount: profile.unreadCount ?? 0,
   })),
   { kind: "separator" },
+  ...(doNotDisturb
+    ? [
+        { kind: "doNotDisturb" as const, ...doNotDisturb },
+        { kind: "separator" as const },
+      ]
+    : []),
   { kind: "toggle", hides: windowVisible },
   { kind: "separator" },
   { kind: "quit" },

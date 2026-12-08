@@ -1,10 +1,16 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+
 import type { ElectronApplication, Page } from "@playwright/test";
 
 import { DEV_IDENTITY } from "#core/app-identity.ts";
+import { DAY } from "#core/entitlement.ts";
 
 import {
+  NO_TRIAL,
   expect,
   findPage,
+  readState,
   shownViews,
   test,
   writeSettings,
@@ -84,6 +90,40 @@ const readTray = (app: ElectronApplication) =>
       title: tray.title,
       menu: tray.menu.map((item) => item.label ?? "-"),
     };
+  });
+
+/** The tray's checkbox item, as a click would open the menu. */
+const readTrayCheckbox = (app: ElectronApplication) =>
+  app.evaluate(() => {
+    const tray = Reflect.get(globalThis, "meruTestTray") as
+      | {
+          menu: {
+            kind: string;
+            label?: string;
+            checked?: boolean;
+            enabled?: boolean;
+          }[];
+          rightClick: () => void;
+        }
+      | undefined;
+
+    if (!tray) {
+      return;
+    }
+
+    if (process.platform !== "linux") {
+      tray.rightClick();
+    }
+
+    const item = tray.menu.find((candidate) => candidate.kind === "checkbox");
+
+    return (
+      item && {
+        label: item.label,
+        checked: item.checked,
+        enabled: item.enabled,
+      }
+    );
   });
 
 const readTrayMenu = async (app: ElectronApplication) => {
@@ -189,7 +229,16 @@ test("shows the total on the badge and the tray, clears both at zero, and jumps 
         ? "IconMenuBarTemplate.png"
         : expect.stringMatching(/^IconTrayUnread-/u),
       title: isMacOS ? "120" : "",
-      menu: ["Home (99+)", "Work", "-", `Hide ${productName}`, "-", QUIT],
+      menu: [
+        "Home (99+)",
+        "Work",
+        "-",
+        "Do Not Disturb",
+        "-",
+        `Hide ${productName}`,
+        "-",
+        QUIT,
+      ],
     });
 
   standIn.setFeed("persist:p0", { unreadCount: 0 });
@@ -203,7 +252,16 @@ test("shows the total on the badge and the tray, clears both at zero, and jumps 
         ? "IconMenuBarTemplate.png"
         : expect.stringMatching(/^IconTray-/u),
       title: "",
-      menu: ["Home", "Work", "-", `Hide ${productName}`, "-", QUIT],
+      menu: [
+        "Home",
+        "Work",
+        "-",
+        "Do Not Disturb",
+        "-",
+        `Hide ${productName}`,
+        "-",
+        QUIT,
+      ],
     });
 
   await app.evaluate(({ BrowserWindow }) => {
@@ -270,6 +328,71 @@ test("the tray opens Gmail at its home in a profile where Gmail was closed", asy
   await expect
     .poll(() => shownViews(app))
     .toStrictEqual([{ url: standIn.url, partition: "persist:p1" }]);
+});
+
+test("the tray's Do Not Disturb turns it on until turned off and off again, checked while it holds", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seed(userDataDir, standIn, { tray: true });
+
+  const app = await launchApp();
+
+  await findPage(app, "meru-app:");
+  await expect
+    .poll(() => readTrayCheckbox(app))
+    .toStrictEqual({
+      label: "Do Not Disturb",
+      checked: false,
+      enabled: true,
+    });
+
+  await clickTrayItem(app, "Do Not Disturb");
+
+  await expect
+    .poll(() => readState<{ doNotDisturb?: unknown }>(userDataDir))
+    .toMatchObject({ doNotDisturb: { until: null } });
+  await expect
+    .poll(() => readTrayCheckbox(app))
+    .toMatchObject({ checked: true });
+
+  await clickTrayItem(app, "Do Not Disturb");
+
+  await expect
+    .poll(() => readState<{ doNotDisturb?: unknown }>(userDataDir))
+    .not.toHaveProperty("doNotDisturb");
+  await expect
+    .poll(() => readTrayCheckbox(app))
+    .toMatchObject({ checked: false });
+});
+
+test("the tray's Do Not Disturb is marked Pro, disabled and unchecked on the free version", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seed(userDataDir, standIn, { tray: true });
+  await writeState(userDataDir, {
+    profiles: [{ id: "p0", name: "Home" }],
+    selectedProfileId: "p0",
+    doNotDisturb: { until: null },
+  });
+  await writeFile(
+    path.join(userDataDir, "entitlement-stub.json"),
+    JSON.stringify({ trialStartedAt: Date.now() - 15 * DAY, licenses: {} })
+  );
+
+  const app = await launchApp(NO_TRIAL);
+
+  await findPage(app, "meru-app:");
+  await expect
+    .poll(() => readTrayCheckbox(app))
+    .toStrictEqual({
+      label: "Do Not Disturb (Pro)",
+      checked: false,
+      enabled: false,
+    });
 });
 
 test("closing the window with the tray shown hides it, and the tray's Show or a second launch brings it back", async ({
