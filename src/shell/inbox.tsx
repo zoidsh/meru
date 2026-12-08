@@ -491,7 +491,10 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
           >
             <colgroup>
               <col className="w-[92px]" />
-              <col className="w-[200px]" />
+              {/* Narrower where the overlay's container, and so the card,
+                  is under 508px wide, which would leave the subject under
+                  120px beside 200px of senders. */}
+              <col className="w-[120px] @min-[508px]:w-[200px]" />
               <col />
               <col className="w-20" />
             </colgroup>

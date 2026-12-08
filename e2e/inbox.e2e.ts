@@ -466,6 +466,71 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
   });
 });
 
+test("at the smallest window with the sidebar wide, keeps the selected row's time and its last action inside the card", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  // A second tab each, so the sidebar shows.
+  const { app, shell, overlay } = await launch(
+    launchApp,
+    userDataDir,
+    standIn,
+    undefined,
+    PROFILES.map(({ id, name }) => ({
+      id,
+      name,
+      tabs: [
+        { id: `${id}-gmail`, app: "gmail", url: standIn.url, title: "" },
+        {
+          id: `${id}-c1`,
+          app: "calendar",
+          url: standIn.calendarUrl,
+          title: "",
+        },
+      ],
+      selectedTabId: `${id}-gmail`,
+    }))
+  );
+
+  // Less than the minimum, which the window keeps to.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
+  });
+  await expect.poll(() => shell.evaluate(() => window.innerWidth)).toBe(576);
+  await shell.getByRole("button", { name: "Expand sidebar" }).click();
+  await openInbox(shell, overlay);
+
+  const card = overlay.getByRole("dialog", { name: "Unified inbox" });
+  const first = grid(overlay).getByRole("row").first();
+  const inside = async (part: typeof first) => {
+    const [outer, inner] = await Promise.all([
+      card.boundingBox(),
+      part.boundingBox(),
+    ]);
+
+    return (
+      outer !== null &&
+      inner !== null &&
+      inner.x >= outer.x &&
+      inner.x + inner.width <= outer.x + outer.width
+    );
+  };
+
+  await expect(first).toBeFocused();
+  await expect(
+    first.getByRole("button", { name: /^Report spam/u })
+  ).toBeVisible();
+  expect(await inside(first.getByRole("gridcell").nth(3))).toBeTruthy();
+  // A row not selected shows its time rather than its actions.
+  expect(
+    await inside(grid(overlay).getByRole("row").nth(1).getByRole("time"))
+  ).toBeTruthy();
+  expect(
+    await inside(first.getByRole("button", { name: /^Report spam/u }))
+  ).toBeTruthy();
+});
+
 test("opens a row's message in Gmail where its profile's Gmail was closed", async ({
   launchApp,
   userDataDir,
