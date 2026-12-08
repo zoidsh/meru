@@ -1,6 +1,6 @@
 import type { ShellState } from "#contract/shell.ts";
 import type { FeedOutcome } from "#core/feed.ts";
-import { afterPoll, inboxKey, inboxRows } from "#core/inbox.ts";
+import { afterPoll, iconSenders, inboxKey, inboxRows } from "#core/inbox.ts";
 import type { PendingAction } from "#core/inbox.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
@@ -162,7 +162,9 @@ export const createInbox = ({
         new Set(pending.keys())
       );
       const domains = new Set(
-        rows.flatMap((row) => senderDomain(row.senderAddress) ?? [])
+        rows.flatMap((row) =>
+          iconSenders(row).flatMap(({ address }) => senderDomain(address) ?? [])
+        )
       );
 
       return {

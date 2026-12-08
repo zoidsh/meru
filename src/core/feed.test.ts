@@ -23,6 +23,7 @@ const entry = ({
   name = "Ada Lovelace",
   email = "ada@example.com",
   issued = "2026-11-17T09:30:00Z",
+  contributors = "",
 } = {}) => `<entry>
 <title>${title}</title>
 <summary>${summary}</summary>
@@ -31,7 +32,14 @@ ${link(id)}
 <issued>${issued}</issued>
 <id>tag:gmail.google.com,2004:${id}</id>
 <author><name>${name}</name><email>${email}</email></author>
+${contributors}
 </entry>`;
+
+const contributor = (name: string, email: string) =>
+  `<contributor><name>${name}</name><email>${email}</email></contributor>`;
+
+const contributorsOf = (contributors: string) =>
+  parseFeed(feed("1", entry({ contributors })))?.entries[0]?.contributors;
 
 const feed = (
   fullcount: string,
@@ -78,6 +86,7 @@ describe(parseFeed, () => {
           summary: "Are we still on?",
           senderName: "Ada Lovelace",
           senderAddress: "ada@example.com",
+          contributors: [],
           issued: Date.parse("2026-11-17T09:30:00Z"),
         },
         {
@@ -87,6 +96,7 @@ describe(parseFeed, () => {
           summary: "",
           senderName: "",
           senderAddress: "billing@example.com",
+          contributors: [],
           issued: Date.parse("2026-11-16T08:00:00Z"),
         },
       ],
@@ -164,6 +174,65 @@ describe(parseFeed, () => {
     ["markup that does not close", "<feed><fullcount>1</fullcount></entry>"],
   ])("refuses %s", (_case, text) => {
     expect(parseFeed(text)).toBeUndefined();
+  });
+});
+
+describe("an entry's contributors", () => {
+  it("are none for an entry with no contributor", () => {
+    expect(contributorsOf("")).toStrictEqual([]);
+  });
+
+  it("are the one an entry names", () => {
+    expect(
+      contributorsOf(contributor("Ben Ng", "ben@example.com"))
+    ).toStrictEqual([{ name: "Ben Ng", address: "ben@example.com" }]);
+  });
+
+  it("are every one an entry names, in its order, decoded, one with no name kept", () => {
+    expect(
+      contributorsOf(
+        `${contributor("Ben &amp; Co", "ben@example.com")}<contributor><email>cy@example.com</email></contributor>${contributor("Dee", "dee@example.com")}`
+      )
+    ).toStrictEqual([
+      { name: "Ben & Co", address: "ben@example.com" },
+      { name: "", address: "cy@example.com" },
+      { name: "Dee", address: "dee@example.com" },
+    ]);
+  });
+
+  it("leave out one with no address", () => {
+    expect(
+      contributorsOf(
+        `<contributor><name>Ben Ng</name></contributor>${contributor("Cy", "")}${contributor("Dee", "dee@example.com")}`
+      )
+    ).toStrictEqual([{ name: "Dee", address: "dee@example.com" }]);
+  });
+
+  it("leave out one whose address repeats the author's or an earlier one's in another case", () => {
+    expect(
+      contributorsOf(
+        contributor("Ada", "ADA@Example.com") +
+          contributor("Ben", "ben@example.com") +
+          contributor("Ben Ng", "Ben@example.COM") +
+          contributor("Cy", "cy@example.com")
+      )
+    ).toStrictEqual([
+      { name: "Ben", address: "ben@example.com" },
+      { name: "Cy", address: "cy@example.com" },
+    ]);
+  });
+
+  it("stop at ten, repeats not counted", () => {
+    const read = contributorsOf(
+      contributor("Ada", "ada@example.com") +
+        Array.from({ length: 11 }, (_, index) =>
+          contributor(`C${index}`, `c${index}@example.com`)
+        ).join("")
+    );
+
+    expect(read?.map(({ name }) => name)).toStrictEqual(
+      Array.from({ length: 10 }, (_, index) => `C${index}`)
+    );
   });
 });
 

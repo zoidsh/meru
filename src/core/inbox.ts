@@ -1,4 +1,4 @@
-import type { FeedEntry } from "./feed.ts";
+import type { FeedEntry, Sender } from "./feed.ts";
 
 /**
  * At most this many rows reach the shell, so ten profiles' 20 apiece and
@@ -12,6 +12,8 @@ export interface InboxRow {
   messageId: string;
   senderName: string;
   senderAddress: string;
+  /** The thread's other senders, as `FeedEntry` has them. */
+  contributors: Sender[];
   subject: string;
   summary: string;
   issued: number;
@@ -39,6 +41,7 @@ export const inboxRows = (
           messageId: entry.id,
           senderName: entry.senderName,
           senderAddress: entry.senderAddress,
+          contributors: [...entry.contributors],
           subject: entry.subject,
           summary: entry.summary,
           issued: entry.issued,
@@ -46,6 +49,45 @@ export const inboxRows = (
     )
     .toSorted((a, b) => b.issued - a.issued)
     .slice(0, INBOX_ROW_CAP);
+
+type Senders = Pick<InboxRow, "senderName" | "senderAddress" | "contributors">;
+
+/** At most this many senders of a row show an icon. */
+const ICONS_SHOWN = 3;
+
+/** The senders of a row whose icons show: the author's first. */
+export const iconSenders = (row: Senders): Sender[] => [
+  { name: row.senderName, address: row.senderAddress },
+  ...row.contributors.slice(0, ICONS_SHOWN - 1),
+];
+
+const firstName = ({ name, address }: Sender) => {
+  const [first = ""] = name.trim().split(/\s/u);
+  const at = address.indexOf("@");
+
+  return first || (at === -1 ? address : address.slice(0, at));
+};
+
+const fullName = ({ name, address }: Sender) =>
+  name ? `${name} <${address}>` : address;
+
+/**
+ * What a row's sender cell says: its line, the author's name or address
+ * alone, or with contributors each sender's first name, and its tooltip,
+ * every sender as mail clients write one. `joiner` goes between senders.
+ */
+export const sendersText = (row: Senders, joiner: string) => {
+  const author = { name: row.senderName, address: row.senderAddress };
+  const senders = [author, ...row.contributors];
+
+  return {
+    line:
+      row.contributors.length === 0
+        ? author.name || author.address
+        : senders.map(firstName).join(joiner),
+    title: senders.map(fullName).join(joiner),
+  };
+};
 
 /**
  * An action the inbox started on a message: running, or done at `at` and

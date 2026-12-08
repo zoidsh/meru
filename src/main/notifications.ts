@@ -158,6 +158,7 @@ const testEntry = (): FeedEntry => ({
       "Sender of the stand-in email in the test notification Settings shows: a person's name and the app's",
   }),
   senderAddress: "",
+  contributors: [],
   issued: 0,
 });
 

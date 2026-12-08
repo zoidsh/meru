@@ -5,8 +5,10 @@ import {
   INBOX_ROW_CAP,
   afterPoll,
   dateForm,
+  iconSenders,
   inboxKey,
   inboxRows,
+  sendersText,
 } from "./inbox.ts";
 import type { PendingAction } from "./inbox.ts";
 
@@ -17,6 +19,7 @@ const entry = (id: string, issued: number): FeedEntry => ({
   summary: `Summary ${id}`,
   senderName: `Sender ${id}`,
   senderAddress: `${id}@example.com`,
+  contributors: [],
   issued,
 });
 
@@ -42,8 +45,9 @@ describe(inboxRows, () => {
   });
 
   it("carries what a row shows and no link", () => {
+    const contributors = [{ name: "Ben Ng", address: "ben@example.com" }];
     const [row] = inboxRows(
-      [{ id: "a", entries: [entry("a1", 10)] }],
+      [{ id: "a", entries: [{ ...entry("a1", 10), contributors }] }],
       new Set()
     );
 
@@ -52,6 +56,7 @@ describe(inboxRows, () => {
       messageId: "a1",
       senderName: "Sender a1",
       senderAddress: "a1@example.com",
+      contributors,
       subject: "Subject a1",
       summary: "Summary a1",
       issued: 10,
@@ -84,6 +89,92 @@ describe(inboxRows, () => {
     expect(rows).toHaveLength(INBOX_ROW_CAP);
     expect(rows[0]?.issued).toBe(599);
     expect(rows.at(-1)?.issued).toBe(600 - INBOX_ROW_CAP);
+  });
+});
+
+const ADA = { senderName: "Ada Lovelace", senderAddress: "ada@example.com" };
+
+describe(sendersText, () => {
+  it("names one sender by the whole name, the tooltip with the address", () => {
+    expect(sendersText({ ...ADA, contributors: [] }, ", ")).toStrictEqual({
+      line: "Ada Lovelace",
+      title: "Ada Lovelace <ada@example.com>",
+    });
+  });
+
+  it("names one sender with no name by the whole address, alone in the tooltip", () => {
+    expect(
+      sendersText(
+        { senderName: "", senderAddress: "ada@example.com", contributors: [] },
+        ", "
+      )
+    ).toStrictEqual({ line: "ada@example.com", title: "ada@example.com" });
+  });
+
+  it("names several senders by their first names, one with no name by its address's local part", () => {
+    expect(
+      sendersText(
+        {
+          ...ADA,
+          contributors: [
+            { name: "Ben Ng", address: "ben@example.com" },
+            { name: "", address: "cy@example.com" },
+          ],
+        },
+        ", "
+      )
+    ).toStrictEqual({
+      line: "Ada, Ben, cy",
+      title:
+        "Ada Lovelace <ada@example.com>, Ben Ng <ben@example.com>, cy@example.com",
+    });
+  });
+
+  it("takes a first name after leading whitespace", () => {
+    expect(
+      sendersText(
+        {
+          ...ADA,
+          contributors: [{ name: " \tBen Ng", address: "ben@example.com" }],
+        },
+        ", "
+      ).line
+    ).toBe("Ada, Ben");
+  });
+
+  it("uses a nameless address with no @ whole", () => {
+    expect(
+      sendersText(
+        { ...ADA, contributors: [{ name: "", address: "postmaster" }] },
+        ", "
+      ).line
+    ).toBe("Ada, postmaster");
+  });
+
+  it("puts the joiner it is given between senders", () => {
+    expect(
+      sendersText(
+        { ...ADA, contributors: [{ name: "Ben", address: "ben@example.com" }] },
+        "、"
+      )
+    ).toStrictEqual({
+      line: "Ada、Ben",
+      title: "Ada Lovelace <ada@example.com>、Ben <ben@example.com>",
+    });
+  });
+});
+
+describe(iconSenders, () => {
+  it("is the author and the first two contributors", () => {
+    expect(
+      iconSenders({
+        ...ADA,
+        contributors: ["ben", "cy", "dee"].map((name) => ({
+          name,
+          address: `${name}@example.com`,
+        })),
+      }).map(({ address }) => address)
+    ).toStrictEqual(["ada@example.com", "ben@example.com", "cy@example.com"]);
   });
 });
 

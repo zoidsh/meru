@@ -25,6 +25,7 @@ import {
 } from "./lib/shots.ts";
 import type { StandIn, StandInMail } from "./lib/stand-in.ts";
 import { messageLink, signIn } from "./lib/stand-in.ts";
+import { solidPng, startIconService } from "./lib/stand-in/sender-icons.ts";
 
 const PROFILES = [
   { id: "p0", name: "Home" },
@@ -108,11 +109,12 @@ const overlayShown = (app: ElectronApplication) =>
  * inbox is opened from the titlebar once every profile has been polled.
  */
 const launch = async (
-  launchApp: () => Promise<ElectronApplication>,
+  launchApp: (env?: Record<string, string>) => Promise<ElectronApplication>,
   userDataDir: string,
   standIn: StandIn,
   settings?: object,
-  profiles: object[] = PROFILES
+  profiles: object[] = PROFILES,
+  env?: Record<string, string>
 ) => {
   await writeState(userDataDir, { profiles, selectedProfileId: "p0" });
 
@@ -123,7 +125,7 @@ const launch = async (
   standIn.setFeed("persist:p0", { unreadCount: 2, mail: HOME_MAIL });
   standIn.setFeed("persist:p1", { unreadCount: 1, mail: WORK_MAIL });
 
-  const app = await launchApp();
+  const app = await launchApp(env);
   const shell = await findPage(app, "meru-app:");
 
   await findPage(app, standIn.url);
@@ -173,7 +175,18 @@ test("lists every profile's mail newest first in an overlay over the page, says 
   const { app, shell, overlay } = await launch(launchApp, userDataDir, standIn);
   const home = [{ url: standIn.url, partition: "persist:p0" }];
 
-  standIn.setFeed("persist:p1", { unreadCount: 40, mail: WORK_MAIL });
+  standIn.setFeed("persist:p1", {
+    unreadCount: 40,
+    mail: WORK_MAIL.map((each) => ({
+      ...each,
+      senderName: "Ada Lovelace",
+      senderAddress: "ada@example.com",
+      contributors: [
+        { name: "Ben Ng", address: "ben@example.com" },
+        { name: "", address: "cy@example.com" },
+      ],
+    })),
+  });
   await pollAll(app);
   await expect(profileTab(shell, "Work")).toHaveAccessibleName(
     "Work, 40 unread messages"
@@ -186,9 +199,23 @@ test("lists every profile's mail newest first in an overlay over the page, says 
   await expect
     .poll(() => subjects(overlay))
     .toStrictEqual(["Subject a1", "Subject b2", "Subject a3"]);
+
+  const threeSenders = grid(overlay).getByRole("row", { name: /Subject b2/u });
+
+  await expect(threeSenders).toContainText("Work");
+  await expect(threeSenders.getByRole("gridcell").nth(1)).toHaveText(
+    "Ada, Ben, cy"
+  );
+  await expect(threeSenders.getByRole("gridcell").nth(1)).toHaveAttribute(
+    "title",
+    "Ada Lovelace <ada@example.com>, Ben Ng <ben@example.com>, cy@example.com"
+  );
   await expect(
-    grid(overlay).getByRole("row", { name: /Subject b2/u })
-  ).toContainText("Work");
+    grid(overlay)
+      .getByRole("row", { name: /Subject a1/u })
+      .getByRole("gridcell")
+      .nth(1)
+  ).toHaveAttribute("title", "Sender a1 <a1@example.com>");
   await expect(overlay.getByText(/Club/u)).toHaveCount(0);
   await expect(
     overlay.getByText("Work: the newest 1 of 40 unread")
@@ -610,8 +637,47 @@ test("closes as the shell reloads, which takes the overlay's document with it, a
     .toStrictEqual([{ url: standIn.url, partition: "persist:p0" }]);
 });
 
-/** Rows that stretch a row: a long subject and sender, a right-to-left subject, no summary. */
+/**
+ * Rows that stretch a row: a long subject and sender, a right-to-left
+ * subject, no summary, no sender's name, and two, three and five senders,
+ * one of them nameless, from domains with an icon and without.
+ */
 const SHOT_MAIL: StandInMail[] = [
+  {
+    id: "c4",
+    subject: "Re: Lunch on Friday",
+    summary: "Works for me, the usual place?",
+    senderName: "Grace Hopper",
+    senderAddress: "grace@a.example",
+    contributors: [{ name: "Ben Ng", address: "ben@b.example" }],
+    issued: new Date(Date.now() - 20 * 60_000).toISOString(),
+  },
+  {
+    id: "c5",
+    subject: "Re: The launch checklist",
+    summary: "I added the last two items",
+    senderName: "Ada Lovelace",
+    senderAddress: "ada@a.example",
+    contributors: [
+      { name: "Ben Ng", address: "ben@b.example" },
+      { name: "", address: "cy@c.example" },
+    ],
+    issued: new Date(Date.now() - 30 * 60_000).toISOString(),
+  },
+  {
+    id: "c6",
+    subject: "Re: Offsite venues",
+    summary: "Let us decide by Wednesday",
+    senderName: "Dee Okafor",
+    senderAddress: "dee@d.example",
+    contributors: [
+      { name: "Ada Lovelace", address: "ada@a.example" },
+      { name: "Ben Ng", address: "ben@b.example" },
+      { name: "Eve Martin", address: "eve@c.example" },
+      { name: "Finn O'Brien", address: "finn@d.example" },
+    ],
+    issued: new Date(Date.now() - 40 * 60_000).toISOString(),
+  },
   {
     id: "c1",
     subject:
@@ -684,22 +750,21 @@ test("draws the empty inbox before and after a feed has been read, light and dar
   }
 });
 
-test("draws the inbox, light and dark", async ({
-  launchApp,
-  userDataDir,
-  standIn,
-}) => {
-  onlyWithShots();
-
-  const { app, shell, overlay } = await launch(launchApp, userDataDir, standIn);
-
+/** The inbox open over `SHOT_MAIL` and Home's mail, drawn in each theme as `surface`. */
+const shootInbox = async (
+  { app, shell, overlay }: Awaited<ReturnType<typeof launch>>,
+  standIn: StandIn,
+  surface: string,
+  drawn?: () => Promise<void>
+) => {
   standIn.setFeed("persist:p1", { unreadCount: 40, mail: SHOT_MAIL });
   await pollAll(app);
   await expect(profileTab(shell, "Work")).toHaveAccessibleName(
     "Work, 40 unread messages"
   );
   await openInbox(shell, overlay);
-  await expect(grid(overlay).getByRole("row")).toHaveCount(5);
+  await expect(grid(overlay).getByRole("row")).toHaveCount(8);
+  await drawn?.();
   // Away from the rows, so none shows its actions.
   await overlay.mouse.move(4, 4);
 
@@ -708,6 +773,57 @@ test("draws the inbox, light and dark", async ({
     // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
     await emulateTheme(app, theme);
     // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
-    await shootWindow(app, shell, shotPath("inbox", theme));
+    await shootWindow(app, shell, shotPath(surface, theme));
+  }
+};
+
+test("draws the inbox, light and dark", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  onlyWithShots();
+
+  await shootInbox(
+    await launch(launchApp, userDataDir, standIn),
+    standIn,
+    "inbox"
+  );
+});
+
+test("draws the inbox with sender icons, up to three a row, light and dark", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  onlyWithShots();
+
+  // c.example and example.com have none, so their senders show the fallback.
+  const service = await startIconService({
+    "a.example": solidPng([26, 115, 232]),
+    "b.example": solidPng([217, 48, 37]),
+    "d.example": solidPng([30, 142, 62]),
+  });
+
+  try {
+    const launched = await launch(
+      launchApp,
+      userDataDir,
+      standIn,
+      { showSenderIcons: true },
+      PROFILES,
+      { MERU_TEST_SENDER_ICONS_URL: service.url }
+    );
+
+    await shootInbox(launched, standIn, "inbox-senders", async () => {
+      // Each icon of a domain that has one has loaded: two in each row of
+      // several senders, the third of c5's being c.example's fallback, and
+      // three in c6's.
+      await expect(
+        grid(launched.overlay).getByAltText(/^[abd]\.example$/u)
+      ).toHaveCount(2 + 2 + 3);
+    });
+  } finally {
+    await service.close();
   }
 });

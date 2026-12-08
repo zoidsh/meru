@@ -22,6 +22,8 @@ export interface StandInMail {
   summary: string;
   senderName: string;
   senderAddress: string;
+  /** The thread's other senders, each written as a `contributor`. */
+  contributors?: { name: string; address: string }[];
   /** When it arrived, as the feed writes it; 17 November 2026, 09:00 UTC when not given. */
   issued?: string;
 }
@@ -109,6 +111,12 @@ ${mail
 <link rel="alternate" href="${escapeXml(messageLink(gmailUrl, entry.id))}" type="text/html" />
 <issued>${entry.issued ?? "2026-11-17T09:00:00Z"}</issued>
 <author><name>${escapeXml(entry.senderName)}</name><email>${escapeXml(entry.senderAddress)}</email></author>
+${(entry.contributors ?? [])
+  .map(
+    (contributor) =>
+      `<contributor><name>${escapeXml(contributor.name)}</name><email>${escapeXml(contributor.address)}</email></contributor>`
+  )
+  .join("\n")}
 </entry>`
   )
   .join("\n")}

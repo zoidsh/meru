@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. Between the senders' first names in a unified inbox row, and between the senders in its tooltip, as in "Ada, Ben, Cy"; keep the space if your language uses one
+#: src/shell/inbox.tsx
+msgid ", "
+msgstr ", "
+
 #. Under the Unified inbox title: how many unread messages the list below shows
 #. placeholder {0}: rows.length
 #: src/shell/inbox.tsx

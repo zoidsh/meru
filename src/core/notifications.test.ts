@@ -23,6 +23,7 @@ const entry = (id: string, overrides: Partial<FeedEntry> = {}): FeedEntry => ({
   summary: `Summary ${id}`,
   senderName: `Sender ${id}`,
   senderAddress: `${id}@example.com`,
+  contributors: [],
   issued: 0,
   ...overrides,
 });

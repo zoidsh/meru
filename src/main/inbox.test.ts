@@ -19,8 +19,11 @@ const entry = (id: string, issued: number): FeedEntry => ({
   summary: "",
   senderName: `Sender ${id}`,
   senderAddress: `${id}@example.com`,
+  contributors: [],
   issued,
 });
+
+const sender = (address: string) => ({ name: address, address });
 
 const two: State = {
   version: 1,
@@ -200,6 +203,56 @@ describe(createInbox, () => {
       "a.example": icon,
     });
     expect(asked).toStrictEqual([["a.example"]]);
+  });
+
+  it("asks for the icons of a row's first two contributors' domains, not a third's", () => {
+    const asked: string[][] = [];
+    const app = setup(
+      two,
+      () => true,
+      (domains) => {
+        asked.push([...domains]);
+
+        return {};
+      }
+    );
+
+    app.feeds.a = {
+      status: "ok",
+      entries: [
+        {
+          ...entry("a1", 30),
+          senderAddress: "ada@a.example",
+          contributors: [
+            sender("ben@b.example"),
+            sender("cy@c.example"),
+            sender("dee@d.example"),
+          ],
+        },
+      ],
+    };
+    app.feeds.b = { status: "ok", entries: [] };
+    app.inbox.setOpen(true);
+    app.inbox.shellSlice();
+
+    expect(asked).toStrictEqual([["a.example", "b.example", "c.example"]]);
+  });
+
+  it("sends a row's ten contributors whole", () => {
+    const contributors = Array.from({ length: 10 }, (_, index) =>
+      sender(`c${index}@example.com`)
+    );
+    const app = setup();
+
+    app.feeds.a = {
+      status: "ok",
+      entries: [{ ...entry("a1", 30), contributors }],
+    };
+    app.inbox.setOpen(true);
+
+    expect(app.inbox.shellSlice().rows[0]?.contributors).toStrictEqual(
+      contributors
+    );
   });
 
   it("leaves out the mail of a profile whose own setting keeps it from the inbox, and shows it again once that goes", async () => {

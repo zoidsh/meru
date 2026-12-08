@@ -2,7 +2,7 @@ import { pick } from "es-toolkit";
 import { z } from "zod/mini";
 
 import { APP_IDS } from "#core/apps.ts";
-import { MAIL_STATUSES } from "#core/feed.ts";
+import { CONTRIBUTOR_CAP, MAIL_STATUSES } from "#core/feed.ts";
 import { FIND_TERM_MAX_LENGTH } from "#core/find.ts";
 import { INBOX_ROW_CAP } from "#core/inbox.ts";
 import { MAIL_ACTIONS } from "#core/mail-actions.ts";
@@ -649,6 +649,10 @@ export const SHELL_STATE = {
           messageId,
           senderName: z.string(),
           senderAddress: z.string(),
+          /** The thread's other senders, in the feed's order, no repeats. */
+          contributors: z
+            .array(z.object({ name: z.string(), address: z.string() }))
+            .check(z.maxLength(CONTRIBUTOR_CAP)),
           subject: z.string(),
           summary: z.string(),
           /** When it arrived, in milliseconds since the epoch. */

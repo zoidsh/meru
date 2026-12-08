@@ -26,6 +26,7 @@ const feed = (unreadCount: number, address?: string): FeedOutcome => ({
         summary: "",
         senderName: "Ada",
         senderAddress: "ada@example.com",
+        contributors: [],
         issued: 0,
       },
     ],

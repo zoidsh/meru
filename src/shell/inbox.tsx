@@ -13,10 +13,15 @@ import type { KeyboardEvent, ReactNode } from "react";
 
 import type { ShellState } from "#contract/shell.ts";
 import { inboxKeyCommand } from "#core/inbox-keys.ts";
-import { dateForm, inboxKey } from "#core/inbox.ts";
+import { dateForm, iconSenders, inboxKey, sendersText } from "#core/inbox.ts";
 import type { MailAction } from "#core/mail-actions.ts";
 import { senderDomain } from "#core/sender-icons.ts";
-import { Avatar, AvatarFallback, AvatarImage } from "#ui/avatar.tsx";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarGroup,
+  AvatarImage,
+} from "#ui/avatar.tsx";
 import { Button } from "#ui/button.tsx";
 import {
   Empty,
@@ -207,6 +212,24 @@ const MoreNotes = ({ profiles }: { profiles: readonly InboxProfile[] }) => {
 type Dates = ReturnType<typeof useDates>;
 type ActionLabels = ReturnType<typeof useActionLabels>;
 
+/** A sender's website icon, or the neutral fallback where its domain has none. */
+const SenderIcon = ({
+  address,
+  icons,
+}: {
+  address: string;
+  icons: NonNullable<InboxState["senderIcons"]>;
+}) => {
+  const domain = senderDomain(address) ?? "";
+
+  return (
+    <Avatar size="sm" aria-hidden>
+      <AvatarImage src={icons[domain]} alt={domain} />
+      <AvatarFallback />
+    </Avatar>
+  );
+};
+
 const InboxRow = ({
   row,
   profileName,
@@ -227,9 +250,17 @@ const InboxRow = ({
   onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
 }) => {
   const shortcutTitle = useShortcutTitle();
+  const { t } = useLingui();
   const { short, full } = dates(row.issued);
-  const sender = row.senderName || row.senderAddress;
-  const domain = senderDomain(row.senderAddress) ?? "";
+  const { line, title } = sendersText(
+    row,
+    t({
+      message: ", ",
+      comment:
+        'Between the senders\' first names in a unified inbox row, and between the senders in its tooltip, as in "Ada, Ben, Cy"; keep the space if your language uses one',
+    })
+  );
+  const iconed = iconSenders(row);
   // Each cell draws the row's fill, as a table row has no rounded corners,
   // in a selected CommandItem's colour and radius.
   const cell = "h-8 py-0 group-data-selected:bg-muted";
@@ -262,21 +293,31 @@ const InboxRow = ({
       </td>
       <td
         dir="auto"
+        title={title}
         // A right-to-left name keeps its own direction but lines up with the
         // column, as the subject does.
         className={cn(cell, "truncate pl-3 text-left font-medium")}
       >
         {senderIcons ? (
           <span className="flex items-center gap-2">
-            {/* The name beside it says whose it is. */}
-            <Avatar size="sm" aria-hidden>
-              <AvatarImage src={senderIcons[domain]} alt={domain} />
-              <AvatarFallback />
-            </Avatar>
-            <span className="truncate">{sender}</span>
+            {/* The names beside them say whose they are. */}
+            {iconed.length === 1 ? (
+              <SenderIcon address={row.senderAddress} icons={senderIcons} />
+            ) : (
+              <AvatarGroup aria-hidden className="shrink-0">
+                {iconed.map(({ address }) => (
+                  <SenderIcon
+                    key={address}
+                    address={address}
+                    icons={senderIcons}
+                  />
+                ))}
+              </AvatarGroup>
+            )}
+            <span className="truncate">{line}</span>
           </span>
         ) : (
-          sender
+          line
         )}
       </td>
       <td className={cn(cell, "pl-3")}>

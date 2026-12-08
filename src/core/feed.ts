@@ -1,6 +1,15 @@
 import { parse } from "txml/txml";
 import type { TNode } from "txml/txml";
 
+/** Someone who wrote in a thread, as the feed names them. */
+export interface Sender {
+  name: string;
+  address: string;
+}
+
+/** At most this many of an entry's contributors are kept. */
+export const CONTRIBUTOR_CAP = 10;
+
 /** One unread message, as Gmail's Atom feed describes it. */
 export interface FeedEntry {
   /** The `message_id` of the entry's link, lowercase hex, which names a message. */
@@ -12,6 +21,12 @@ export interface FeedEntry {
   summary: string;
   senderName: string;
   senderAddress: string;
+  /**
+   * The thread's other senders in the feed's order, at most
+   * `CONTRIBUTOR_CAP`, none repeating the author's address or an earlier
+   * one's in any case.
+   */
+  contributors: readonly Sender[];
   /** When the message arrived, in milliseconds since the epoch. */
   issued: number;
 }
@@ -93,6 +108,32 @@ const textOf = (node: TNode | undefined) =>
     .join("")
     .toWellFormed();
 
+const contributorsOf = (entry: TNode, authorAddress: string) => {
+  const seen = new Set([authorAddress.toLowerCase()]);
+  const contributors: Sender[] = [];
+
+  for (const child of entry.children.filter(isNode)) {
+    if (contributors.length === CONTRIBUTOR_CAP) {
+      break;
+    }
+
+    const address =
+      child.tagName === "contributor"
+        ? textOf(childNamed(child, "email"))
+        : undefined;
+
+    if (address && !seen.has(address.toLowerCase())) {
+      seen.add(address.toLowerCase());
+      contributors.push({
+        name: textOf(childNamed(child, "name")) ?? "",
+        address,
+      });
+    }
+  }
+
+  return contributors;
+};
+
 const parseEntry = (entry: TNode): FeedEntry | undefined => {
   const href = childNamed(entry, "link")?.attributes.href;
   const author = childNamed(entry, "author");
@@ -117,6 +158,7 @@ const parseEntry = (entry: TNode): FeedEntry | undefined => {
     summary: textOf(childNamed(entry, "summary")) ?? "",
     senderName: textOf(childNamed(author, "name")) ?? "",
     senderAddress,
+    contributors: contributorsOf(entry, senderAddress),
     issued,
   };
 };

@@ -43,6 +43,7 @@ const entry = (id: string, link = `${INBOX}?message_id=${id}`): FeedEntry => ({
   summary: `Summary ${id}`,
   senderName: `Sender ${id}`,
   senderAddress: `${id}@example.com`,
+  contributors: [],
   issued: 0,
 });
 
