@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Platform } from "./platform.ts";
 import {
@@ -470,37 +470,41 @@ describe(keyRequest, () => {
   });
 });
 
+/** A guard on a clock the test moves on by hand. */
+const guarded = () => {
+  let clock = 0;
+
+  return {
+    opens: createRepeatOpenGuard(() => clock),
+    advance: (ms: number) => {
+      clock += ms;
+    },
+  };
+};
+
 describe(createRepeatOpenGuard, () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("opens an app once for a second activation within 500 ms, again after 500 ms with none between, and another app inside the 500 ms", () => {
-    const opens = createRepeatOpenGuard();
+    const { opens, advance } = guarded();
     const answers = [opens("calendar")];
 
-    vi.advanceTimersByTime(499);
+    advance(499);
     answers.push(opens("calendar"), opens("drive"));
-    vi.advanceTimersByTime(500);
+    advance(500);
     answers.push(opens("calendar"), opens("drive"));
 
     expect(answers).toStrictEqual([true, false, true, true, true]);
   });
 
   it("counts from the last activation, opened or ignored, so a held key's repeat or a burst of clicks opens one tab", () => {
-    const opens = createRepeatOpenGuard();
+    const { opens, advance } = guarded();
     const answers = [opens("calendar")];
 
     for (let repeat = 0; repeat < 30; repeat += 1) {
-      vi.advanceTimersByTime(33);
+      advance(33);
       answers.push(opens("calendar"));
     }
 
-    vi.advanceTimersByTime(500);
+    advance(500);
     answers.push(opens("calendar"));
 
     expect(answers).toStrictEqual([

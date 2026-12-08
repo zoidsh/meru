@@ -60,6 +60,8 @@ export interface OpenAppDeps {
   pageUrl: (key: TabKey) => string | undefined;
   /** The page area's size now, which a split must leave room in. */
   pageSize: () => Size;
+  /** A clock in milliseconds that never steps back. */
+  clock: () => number;
   log: Log;
 }
 
@@ -89,11 +91,12 @@ export const createOpenApp = ({
   removeBookmark,
   pageUrl,
   pageSize,
+  clock,
   log,
 }: OpenAppDeps) => {
   // Main, not each button, since the title bar, the sidebar's launcher and
   // every shell document reach an app button's open through here alone.
-  const opensAgain = createRepeatOpenGuard();
+  const opensAgain = createRepeatOpenGuard(clock);
 
   const current = () => {
     const open = overlays.current();

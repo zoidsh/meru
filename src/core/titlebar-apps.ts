@@ -272,17 +272,18 @@ export const REPEAT_OPEN_MS = 500;
  * Whether an activation of an app opens it: not while the same app was
  * last activated, opened or ignored, less than `REPEAT_OPEN_MS` before, so
  * a double click, a burst of clicks or a held key opens one tab. Another
- * app is never held back.
+ * app is never held back. `now` is in milliseconds and must not step back,
+ * or a button would stay shut until the clock caught up.
  */
-export const createRepeatOpenGuard = () => {
+export const createRepeatOpenGuard = (now: () => number) => {
   const last = new Map<string, number>();
 
   return (appId: string) => {
-    const now = Date.now();
+    const at = now();
     const previous = last.get(appId);
 
-    last.set(appId, now);
+    last.set(appId, at);
 
-    return previous === undefined || now - previous >= REPEAT_OPEN_MS;
+    return previous === undefined || at - previous >= REPEAT_OPEN_MS;
   };
 };

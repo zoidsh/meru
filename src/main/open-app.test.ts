@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { APPS } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
@@ -109,6 +109,7 @@ const setup = (
     },
     pageUrl: (key) => pages[key.tabId],
     pageSize: () => pageSize ?? { width: 1000, height: 700 },
+    clock: () => 0,
     log: silentLog,
   });
 
@@ -569,6 +570,7 @@ describe("opening an app's home as asked", () => {
     } = {}
   ) => {
     let ids = 0;
+    let clock = 0;
     let open = overlay;
     const pages: Partial<Record<string, string>> = {};
     const browser: unknown[] = [];
@@ -623,6 +625,7 @@ describe("opening an app's home as asked", () => {
       removeBookmark: () => Promise.resolve(),
       pageUrl: (key) => pages[key.tabId],
       pageSize: () => ({ width: 1000, height: 700 }),
+      clock: () => clock,
       log,
     });
 
@@ -639,7 +642,17 @@ describe("opening an app's home as asked", () => {
       ];
     };
 
-    return { openApp, browser, tabs, profiles, overlay: () => open };
+    return {
+      openApp,
+      browser,
+      tabs,
+      profiles,
+      overlay: () => open,
+      /** Moves the clock the double click's guard reads on. */
+      advance: (ms: number) => {
+        clock += ms;
+      },
+    };
   };
 
   it("opens a plain open as New tab does, a new tab after the last, selected, though the profile has a tab of the same app", async () => {
@@ -736,18 +749,15 @@ describe("opening an app's home as asked", () => {
   });
 
   it("opens a Google app button's app for the selected profile through the same path, a plain open beside a tab of the same app and selected, a background open unselected, a window request in its own window", async () => {
-    vi.useFakeTimers();
-
-    const { openApp, tabs } = run();
+    const { openApp, tabs, advance } = run();
     const opened = [
       where(await openApp.openListed("calendar", "foreground")),
       where(await openApp.openListed("drive", "background")),
     ];
 
     // Past the double click's guard on Calendar.
-    vi.advanceTimersByTime(500);
+    advance(500);
     opened.push(where(await openApp.openListed("calendar", "window")));
-    vi.useRealTimers();
 
     expect([opened, tabs()]).toStrictEqual([
       [
@@ -795,17 +805,15 @@ describe("opening an app's home as asked", () => {
   });
 
   it("takes a second open of the same app within 500 ms of its last for a double click, opening nothing and logging it, while another app opens", async () => {
-    vi.useFakeTimers();
-
     const recorded = recordedLog();
-    const { openApp, tabs } = run("tabs", [], { log: recorded.log });
-    const opened = [
-      where(await openApp.openListed("calendar", "foreground")),
-      where(await openApp.openListed("calendar", "foreground")),
-      where(await openApp.openListed("drive", "background")),
-    ];
+    const { openApp, tabs, advance } = run("tabs", [], { log: recorded.log });
+    const opened = [where(await openApp.openListed("calendar", "foreground"))];
 
-    vi.useRealTimers();
+    advance(499);
+    opened.push(
+      where(await openApp.openListed("calendar", "foreground")),
+      where(await openApp.openListed("drive", "background"))
+    );
 
     expect([opened, tabs()[0], recorded.lines]).toStrictEqual([
       [

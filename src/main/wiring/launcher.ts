@@ -65,6 +65,8 @@ export const wireLauncher = ({
     pageUrl: livePageUrl,
     pageSize: () =>
       contentViewBounds(shell.window.getContentAreaSize(), frame(), platform),
+    // Monotonic, so a clock set back never holds an app's button shut.
+    clock: () => performance.now(),
     log,
   });
 
