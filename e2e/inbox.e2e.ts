@@ -419,6 +419,32 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
   const list = grid(overlay);
   const inboxRow = (subject: string) =>
     list.getByRole("row", { name: new RegExp(subject, "u") });
+  /**
+   * Moves the pointer onto the row until it is selected. The list takes a
+   * move that tells no movement for one of Chromium's made-up ones, and a
+   * page busy enough to queue the moves sent to it hears them merged: the
+   * page's first so merged tells none, as one move straight onto a row can.
+   * A person's pointer reaches a row in many moves, which the next one
+   * selects; so here a move within the row follows until it does.
+   */
+  const pointTo = async (subject: string) => {
+    const row = inboxRow(subject);
+
+    await expect(async () => {
+      const box = await row.boundingBox();
+
+      if (!box) {
+        throw new Error(`no row ${subject}`);
+      }
+
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+
+      await overlay.mouse.move(x - 1, y);
+      await overlay.mouse.move(x, y);
+      await expect(row).toBeFocused({ timeout: 1000 });
+    }).toPass();
+  };
 
   await openInbox(shell, overlay);
   await expect
@@ -429,11 +455,8 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
     filled: [0],
   });
 
-  // The pointer arrives in the card; the first move a page hears tells no
-  // movement, as Chromium's own made-up moves do not.
   await overlay.mouse.move(4, 4);
-  await inboxRow("Subject a3").hover();
-  await expect(inboxRow("Subject a3")).toBeFocused();
+  await pointTo("Subject a3");
   expect(await readListHighlight(list)).toStrictEqual({
     selected: [2],
     filled: [2],
@@ -455,7 +478,7 @@ test("moves the one selected row to the pointer as it moves over a row, showing 
     filled: [2],
   });
 
-  await inboxRow("Subject a1").hover();
+  await pointTo("Subject a1");
   await overlay.keyboard.press("ArrowDown");
   await expect(inboxRow("Subject b2")).toBeFocused();
   // The pointer, still over the first row, takes nothing back.
