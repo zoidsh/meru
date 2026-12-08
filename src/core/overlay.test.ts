@@ -355,13 +355,14 @@ describe(leavesViewFree, () => {
 });
 
 describe(overlayWidth, () => {
-  it("is wide for the unified inbox, medium for New tab and Downloads, narrow for Saved searches", () => {
+  it("is the inbox's own for the unified inbox, wide for the screen picker, medium for New tab and Downloads, narrow for Saved searches", () => {
     expect([
       overlayWidth({ kind: "inbox" }),
+      overlayWidth({ kind: "screen-picker" }),
       overlayWidth(openAppA),
       overlayWidth({ kind: "downloads" }),
       overlayWidth(searchesA),
-    ]).toStrictEqual(["wide", "medium", "medium", "narrow"]);
+    ]).toStrictEqual(["inbox", "wide", "medium", "medium", "narrow"]);
   });
 });
 

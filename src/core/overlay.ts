@@ -169,8 +169,16 @@ export const TOAST_VIEW = { width: 416, height: 96 } as const;
  */
 export const UPDATE_CARD_VIEW = { width: 328, height: 132 } as const;
 
-/** The card's width for each width class, in CSS pixels. */
-export const OVERLAY_WIDTHS = { narrow: 320, medium: 448, wide: 704 } as const;
+/**
+ * The card's width for each width class, in CSS pixels. The unified inbox's
+ * is the wide one plus its sender column's room for several senders.
+ */
+export const OVERLAY_WIDTHS = {
+  narrow: 320,
+  medium: 448,
+  wide: 704,
+  inbox: 752,
+} as const;
 
 export type OverlayWidth = keyof typeof OVERLAY_WIDTHS;
 
@@ -180,9 +188,11 @@ export const overlayWidth = (overlay: Pick<Overlay, "kind">): OverlayWidth => {
     return "narrow";
   }
 
-  return overlay.kind === "inbox" || overlay.kind === "screen-picker"
-    ? "wide"
-    : "medium";
+  if (overlay.kind === "inbox") {
+    return "inbox";
+  }
+
+  return overlay.kind === "screen-picker" ? "wide" : "medium";
 };
 
 /**

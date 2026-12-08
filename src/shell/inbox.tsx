@@ -223,7 +223,8 @@ const SenderIcon = ({
   const domain = senderDomain(address) ?? "";
 
   return (
-    <Avatar size="sm" aria-hidden>
+    // The CLI's `data-[size=sm]:size-6` outranks a plain `size-4`.
+    <Avatar size="sm" aria-hidden className="data-[size=sm]:size-4">
       <AvatarImage src={icons[domain]} alt={domain} />
       <AvatarFallback />
     </Avatar>
@@ -304,7 +305,9 @@ const InboxRow = ({
             {iconed.length === 1 ? (
               <SenderIcon address={row.senderAddress} icons={senderIcons} />
             ) : (
-              <AvatarGroup aria-hidden className="shrink-0">
+              // Ringed in the card's fill and a selected row's, which
+              // the group's own `ring-background` is not.
+              <AvatarGroup className="shrink-0 -space-x-1 *:data-[slot=avatar]:ring-1 *:data-[slot=avatar]:ring-card group-data-selected:*:data-[slot=avatar]:ring-muted">
                 {iconed.map(({ address }) => (
                   <SenderIcon
                     key={address}
@@ -488,7 +491,7 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
           >
             <colgroup>
               <col className="w-[92px]" />
-              <col className="w-[152px]" />
+              <col className="w-[200px]" />
               <col />
               <col className="w-20" />
             </colgroup>
