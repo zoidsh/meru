@@ -1,3 +1,4 @@
+import type { KeyObject } from "node:crypto";
 import path from "node:path";
 
 import type { EntitlementFile } from "#core/entitlement-file.ts";
@@ -7,12 +8,14 @@ import type { createAppLifecycle } from "#platform/app.ts";
 import type { Clipboard } from "#platform/clipboard.ts";
 import { readDeviceId } from "#platform/device-id.ts";
 import { createUnreachableEntitlementServer } from "#platform/entitlement-server.ts";
+import type { EntitlementServer } from "#platform/entitlement-server.ts";
 import { createPower } from "#platform/power.ts";
 import { createTextFile } from "#platform/text-file.ts";
 import type { TextFile } from "#platform/text-file.ts";
 
 import {
   DEV_PUBLIC_KEY,
+  FORCED_TIERS,
   createStubEntitlementServer,
 } from "../entitlement-stub.ts";
 import { publicKeyFromRaw } from "../entitlement-token.ts";
@@ -28,9 +31,23 @@ import {
  * The server and the key its tokens verify with. Development and the suite
  * get the stand-in; a release, until the entitlement API exists, a server
  * that never answers and no key, so it holds no token and gates nothing.
+ * `pnpm dev:pro` and `pnpm dev:trial` force the stand-in's answer and keep
+ * the entitlement in memory alone, so the profile's next plain run finds
+ * both files as they were.
  */
-const entitlementSource = (userDataPath: string) => {
+const entitlementSource = (
+  userDataPath: string
+): {
+  server: EntitlementServer;
+  publicKey: KeyObject | undefined;
+  save?: (file: EntitlementFile) => Promise<void>;
+} => {
   if (MERU_BUILD_MODE === "dev" || MERU_E2E_BUILD) {
+    const forced =
+      MERU_BUILD_MODE === "dev"
+        ? FORCED_TIERS.find((tier) => tier === process.env.MERU_DEV_ENTITLEMENT)
+        : undefined;
+
     return {
       server: suiteEntitlementServer(
         createStubEntitlementServer({
@@ -39,9 +56,11 @@ const entitlementSource = (userDataPath: string) => {
           ),
           now: Date.now,
           offline: () => process.env.MERU_STUB_OFFLINE === "1",
+          forced,
         })
       ),
       publicKey: publicKeyFromRaw(DEV_PUBLIC_KEY),
+      ...(forced && { save: () => Promise.resolve() }),
     };
   }
 
@@ -71,10 +90,11 @@ export const wireEntitlement = async ({
 
     return "";
   });
+  const { save, ...source } = entitlementSource(lifecycle.userDataPath);
   const entitlement = createEntitlement({
     initial: suiteEntitlementFile(initial, deviceId),
-    save: (next) => saveEntitlementFile(file, next),
-    ...entitlementSource(lifecycle.userDataPath),
+    save: save ?? ((next) => saveEntitlementFile(file, next)),
+    ...source,
     deviceId,
     clipboard,
     now: Date.now,

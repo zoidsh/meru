@@ -8,6 +8,7 @@ import { createHash, createPrivateKey, randomBytes, sign } from "node:crypto";
 
 import { DAY, OFFLINE_GRACE } from "#core/entitlement.ts";
 import type { Entitlement } from "#core/entitlement.ts";
+import { nextLocalDay } from "#core/trial-days.ts";
 import type {
   DeactivationAnswer,
   ServerAnswer,
@@ -77,21 +78,50 @@ const readRecord = async (file: TextFile): Promise<StubRecord> => {
   }
 };
 
+/** What `pnpm dev:pro` and `pnpm dev:trial` make every refresh answer. */
+export type ForcedTier = "pro" | "trial";
+
+export const FORCED_TIERS: readonly ForcedTier[] = ["pro", "trial"];
+
+const FORCED_TRIAL_DAYS = 7;
+
+const unanswered = () => Promise.resolve({ error: "offline" } as const);
+
+/**
+ * The first instant of the calendar day `days` after today's, so a trial
+ * ending then has `days` left whatever the hour or a clock change.
+ */
+const startOfDayAfter = (now: number, days: number) => {
+  let instant = now;
+
+  for (let day = 0; day <= days; day += 1) {
+    instant = nextLocalDay(instant);
+  }
+
+  return instant;
+};
+
 /**
  * Answers as the entitlement API would, from a file of its own in the user
  * data folder, so a development profile's trial runs 14 days from its first
  * launch. A key of the right shape activates, except one that starts
  * `MERU-USED-`, which is at its device limit, and one that starts
  * `MERU-0000-`, which no license has. `offline` makes it answer nothing.
+ *
+ * `forced` answers every refresh with that tier, Pro as a license with no
+ * device name or a trial with 7 days left, and every other call as offline,
+ * so a forced run neither reads nor writes the file.
  */
 export const createStubEntitlementServer = ({
   file,
   now,
   offline,
+  forced,
 }: {
   file: TextFile;
   now: () => number;
   offline: () => boolean;
+  forced?: ForcedTier | undefined;
 }): EntitlementServer => {
   const token = (
     deviceId: string,
@@ -115,6 +145,28 @@ export const createStubEntitlementServer = ({
 
   const licensed = (deviceId: string, deviceLabel: string) =>
     token(deviceId, { tier: "pro", licensee: "Meru Developer", deviceLabel });
+
+  if (forced) {
+    return {
+      refresh: ({ deviceId }) => {
+        if (offline()) {
+          return unanswered();
+        }
+
+        return Promise.resolve(
+          forced === "pro"
+            ? token(deviceId, { tier: "pro", licensee: "Meru Developer" })
+            : token(deviceId, {
+                tier: "trial",
+                trialEndsAt: startOfDayAfter(now(), FORCED_TRIAL_DAYS),
+              })
+        );
+      },
+      activate: unanswered,
+      setDeviceLabel: unanswered,
+      deactivate: unanswered,
+    };
+  }
 
   const answer = async <Answer extends ServerAnswer | DeactivationAnswer>(
     handle: (record: StubRecord) => Answer

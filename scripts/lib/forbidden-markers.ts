@@ -24,6 +24,10 @@ export const FORBIDDEN_IN_PROD: readonly { marker: string; why: string }[] = [
     marker: "toggleDevTools",
     why: "only a development build offers the developer tools in its menu",
   },
+  {
+    marker: "MERU_DEV_ENTITLEMENT",
+    why: "only a development build may force the stand-in's answer to Pro or the trial",
+  },
 ];
 
 /** What only the end-to-end suite's build may hold. */
