@@ -106,6 +106,24 @@ export const createInbox = ({
 
   const isOpen = () => overlay.isOpen();
 
+  let told = 0;
+
+  /**
+   * Tells of a failed action while the inbox is open; one that lands after
+   * a close is not told on the next open. Each has an id of its own, so the
+   * same failure twice is two notices.
+   */
+  const tell = (
+    action: MailAction,
+    profileId: string,
+    reason: "failed" | "signedOut"
+  ) => {
+    if (isOpen()) {
+      told += 1;
+      notice = { action, profileId, reason, id: told };
+    }
+  };
+
   /** Keeps what is left of the waits, logs what ended, and says whether any did. */
   const settle = ({ waits: left, ended }: Waits) => {
     waits = left;
@@ -117,13 +135,7 @@ export const createInbox = ({
           action: wait.action,
         });
 
-        if (isOpen()) {
-          notice = {
-            action: wait.action,
-            profileId: wait.profileId,
-            reason: "failed",
-          };
-        }
+        tell(wait.action, wait.profileId, "failed");
       } else if (end === "unconfirmed") {
         log("inbox-action-unconfirmed", {
           profile: scrub.profile(wait.profileId),
@@ -282,14 +294,11 @@ export const createInbox = ({
 
       waits.delete(key);
 
-      // A failure that lands after a close is not told on the next open.
-      if (isOpen()) {
-        notice = {
-          action,
-          profileId,
-          reason: outcome.kind === "signedOut" ? "signedOut" : "failed",
-        };
-      }
+      tell(
+        action,
+        profileId,
+        outcome.kind === "signedOut" ? "signedOut" : "failed"
+      );
 
       notify();
     },

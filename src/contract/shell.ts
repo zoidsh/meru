@@ -678,6 +678,8 @@ export const SHELL_STATE = {
         action: z.enum(MAIL_ACTIONS),
         profileId,
         reason: z.enum(["failed", "signedOut"]),
+        /** New for each failure, so the same one twice shows twice. */
+        id: z.int().check(z.positive()),
       })
     ),
   }),

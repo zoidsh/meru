@@ -8,13 +8,14 @@ import {
   OctagonAlertIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import type { ShellState } from "#contract/shell.ts";
 import { inboxKeyCommand } from "#core/inbox-keys.ts";
 import { dateForm, iconSenders, inboxKey, sendersText } from "#core/inbox.ts";
 import type { MailAction } from "#core/mail-actions.ts";
+import { TOAST_DURATION } from "#core/overlay.ts";
 import { senderDomain } from "#core/sender-icons.ts";
 import {
   Avatar,
@@ -31,6 +32,16 @@ import {
   EmptyTitle,
 } from "#ui/empty.tsx";
 import { Spinner } from "#ui/spinner.tsx";
+import {
+  Toast as ToastRoot,
+  ToastContent,
+  ToastPortal,
+  ToastProvider,
+  ToastTitle,
+  ToastViewport,
+  createToastManager,
+  useToastManager,
+} from "#ui/toast.tsx";
 
 import { useListSelection } from "./list-selection.ts";
 import type { ListRowProps } from "./list-selection.ts";
@@ -143,6 +154,84 @@ const useFailureText = (
           "Second sentence after an action in the unified inbox failed because the profile's Google account is signed out; {name} is the profile",
       })}`
     : failed;
+};
+
+type ToastManager = ReturnType<typeof createToastManager>;
+
+const NoticeList = ({ manager }: { manager: ToastManager }) => {
+  const { toasts } = useToastManager();
+
+  return toasts.map((notice) => (
+    <ToastRoot
+      key={notice.id}
+      toast={notice}
+      // A press on it closes it alone, not the inbox, and leaves the
+      // focus on the row the keys act from.
+      data-overlay-card
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onClick={() => {
+        manager.close(notice.id);
+      }}
+    >
+      <ToastContent>
+        <ToastTitle className="line-clamp-2 min-w-0 flex-1" />
+      </ToastContent>
+    </ToastRoot>
+  ));
+};
+
+/**
+ * An action's failure, as a toast at the page area's bottom right, where
+ * the main window's own toasts show, drawn in the inbox's document since
+ * one overlay shows at a time; nothing in the card moves for it. A new
+ * notice replaces it and its time starts again; it goes after
+ * `TOAST_DURATION`, which nothing pauses, as a plain toast's does.
+ */
+const ActionNotice = ({
+  id,
+  text,
+  target,
+}: {
+  id: number | undefined;
+  text: string;
+  target: Document;
+}) => {
+  const { t } = useLingui();
+  const manager = useMemo(() => createToastManager(), []);
+
+  useEffect(() => {
+    if (id === undefined) {
+      return;
+    }
+
+    const shown = manager.add({ title: text, timeout: 0 });
+    const timer = setTimeout(() => {
+      manager.close(shown);
+    }, TOAST_DURATION);
+
+    return () => {
+      clearTimeout(timer);
+      manager.close(shown);
+    };
+  }, [manager, id, text]);
+
+  return (
+    <ToastProvider toastManager={manager}>
+      <ToastPortal container={target.body}>
+        <ToastViewport
+          aria-label={t({
+            message: "Notifications",
+            comment:
+              "Accessible name of the region at the foot of the window that holds Meru's short notices, such as one saying there is not enough room to split",
+          })}
+        >
+          <NoticeList manager={manager} />
+        </ToastViewport>
+      </ToastPortal>
+    </ToastProvider>
+  );
 };
 
 /**
@@ -467,7 +556,14 @@ const TimeAndActions = ({
  * rows while it is open and keeps them, so a reload shows the same list.
  * The arrows and Gmail's keys move, open and act on the selected row.
  */
-export const Inbox = ({ inbox }: { inbox: InboxState }) => {
+export const Inbox = ({
+  inbox,
+  target,
+}: {
+  inbox: InboxState;
+  /** The overlay's document, which an action's failure is portalled into. */
+  target: Document;
+}) => {
   const { t } = useLingui();
   const { rows, profiles } = inbox;
   const colors = useShellState("profiles");
@@ -549,15 +645,10 @@ export const Inbox = ({ inbox }: { inbox: InboxState }) => {
       }
     >
       <TitledOverlayBody>
-        <output
-          aria-live="polite"
-          className={cn(
-            "mb-1 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive",
-            !failure && "sr-only"
-          )}
-        >
-          {failure || waitingText}
+        <output aria-live="polite" className="sr-only">
+          {waitingText}
         </output>
+        <ActionNotice id={inbox.notice?.id} text={failure} target={target} />
         {/* Its scrollbar hidden, as CommandList's is. */}
         <div className="no-scrollbar min-h-0 overflow-y-auto">
           <table

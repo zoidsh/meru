@@ -1,6 +1,8 @@
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
+import { TOAST_DURATION } from "#core/overlay.ts";
+
 import {
   clickMenuItem,
   expect,
@@ -95,9 +97,15 @@ const pointTo = async (overlay: Page, row: Locator) => {
   }).toPass();
 };
 
-/** The polite live region above the list: a failure's notice, or what a row waits for. */
+/** The polite live region above the list, which says what a row waits for. */
 const inboxStatus = (overlay: Page) =>
   overlay.getByRole("dialog", { name: "Unified inbox" }).getByRole("status");
+
+/** An action's failure, in the toast region at the page area's foot. */
+const failureNotice = (overlay: Page, text: string) =>
+  overlay
+    .getByRole("region", { name: /^Notifications/u })
+    .getByText(text, { exact: true });
 
 /** How opaque the row's profile cell draws what it holds. */
 const opacityOf = (row: Locator) =>
@@ -784,11 +792,38 @@ test("keeps a row in the list while its action runs, opening it on Enter and sti
     ]);
   await openInbox(shell, overlay);
   await expect(deleted).toHaveAttribute("aria-busy", "true");
+
+  const first = grid(overlay).getByRole("row").first();
+  const before = await first.boundingBox();
+  const notice = failureNotice(overlay, "Couldn’t move the message to Trash.");
+
   release();
 
-  await expect(inboxStatus(overlay)).toHaveText(
-    "Couldn’t move the message to Trash."
-  );
+  await expect(notice).toBeVisible();
+  // Nothing in the card moved for it.
+  expect(await first.boundingBox()).toStrictEqual(before);
+
+  // In view at the bottom right of the page area, as the main window's own
+  // toasts are, once it has slid in.
+  await expect
+    .poll(async () => {
+      const [box, view] = await Promise.all([
+        notice.boundingBox(),
+        overlay.evaluate(() => ({
+          width: window.innerWidth,
+          height: window.innerHeight,
+        })),
+      ]);
+
+      return (
+        box !== null &&
+        box.x > view.width / 2 &&
+        box.x + box.width <= view.width &&
+        box.y > view.height / 2 &&
+        box.y + box.height <= view.height
+      );
+    })
+    .toBe(true);
   await expect(deleted).not.toHaveAttribute("aria-busy");
   await expect(deleted.getByRole("button", { name: "Delete" })).toBeVisible();
   expect(await opacityOf(deleted)).toBe("1");
@@ -798,6 +833,11 @@ test("keeps a row in the list while its action runs, opening it on Enter and sti
     "Subject a3",
   ]);
   expect(standIn.actions).toStrictEqual([]);
+
+  // It leaves by itself, the inbox staying open and its rows where they were.
+  await expect(notice).toBeHidden({ timeout: TOAST_DURATION + 5000 });
+  await expect(grid(overlay)).toBeVisible();
+  expect(await first.boundingBox()).toStrictEqual(before);
 });
 
 test("puts a row back to normal and says so when Gmail answers its action but its feed still lists the message after the recheck", async ({
@@ -817,10 +857,17 @@ test("puts a row back to normal and says so when Gmail answers its action but it
   await expect(inboxStatus(overlay)).toHaveText("Marking as read…");
   release();
 
-  await expect(inboxStatus(overlay)).toHaveText(
-    "Couldn’t mark the message as read."
-  );
+  await expect(
+    failureNotice(overlay, "Couldn’t mark the message as read.")
+  ).toBeVisible();
   await expect(read).not.toHaveAttribute("aria-busy");
+
+  // A press on it closes it alone, not the inbox.
+  await failureNotice(overlay, "Couldn’t mark the message as read.").click();
+  await expect(
+    failureNotice(overlay, "Couldn’t mark the message as read.")
+  ).toBeHidden();
+  await expect(grid(overlay)).toBeVisible();
   expect(await subjects(overlay)).toStrictEqual([
     "Subject a1",
     "Subject b2",
@@ -1042,11 +1089,11 @@ const shootInbox = async (
   await expect(rows.nth(1)).toHaveAttribute("aria-busy", "true");
   await shootThemes(app, shell, `${surface}-waiting-two`);
   release();
-  await expect(inboxStatus(overlay)).toHaveText(
-    "Couldn’t archive the message."
-  );
   await expect(rows.nth(0)).not.toHaveAttribute("aria-busy");
   await expect(rows.nth(1)).not.toHaveAttribute("aria-busy");
+  await expect(
+    failureNotice(overlay, "Couldn’t archive the message.")
+  ).toBeVisible();
   await shootThemes(app, shell, `${surface}-refused`);
 };
 

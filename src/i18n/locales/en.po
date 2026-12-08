@@ -2412,8 +2412,10 @@ msgid "Not signed in"
 msgstr "Not signed in"
 
 #. Accessible name of the region at the foot of the window that holds Meru's short notices, such as one saying there is not enough room to split
+#. Accessible name of the region at the foot of the window that holds Meru's short notices, such as one saying there is not enough room to split
 #. Name of the Settings section for notifications, the unread badge and Do Not Disturb, in its list and as its title
 #: src/settings/app.tsx
+#: src/shell/inbox.tsx
 #: src/shell/toast.tsx
 msgid "Notifications"
 msgstr "Notifications"

@@ -110,7 +110,7 @@ const OverlayContent = ({
 
   switch (open.kind) {
     case "inbox": {
-      drawn = inbox?.open && <Inbox inbox={inbox} />;
+      drawn = inbox?.open && <Inbox inbox={inbox} target={target} />;
       break;
     }
     case "downloads": {

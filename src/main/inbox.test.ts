@@ -528,7 +528,7 @@ describe(createInbox, () => {
         ["b/b1", null],
         ["a/a2", null],
       ],
-      { action: "markAsRead", profileId: "a", reason: "failed" },
+      { action: "markAsRead", profileId: "a", reason: "failed", id: 1 },
     ]);
     expect(app.logs.at(-1)).toMatch(
       /^inbox-action-refused .*action=markAsRead/u
@@ -567,7 +567,7 @@ describe(createInbox, () => {
         ["b/b1", null],
         ["a/a2", null],
       ],
-      { action: "delete", profileId: "a", reason: "failed" },
+      { action: "delete", profileId: "a", reason: "failed", id: 1 },
     ]);
 
     const signedOut = app.inbox.runAction("b", "b1", "markAsSpam");
@@ -580,6 +580,7 @@ describe(createInbox, () => {
       action: "markAsSpam",
       profileId: "b",
       reason: "signedOut",
+      id: 2,
     });
 
     app.inbox.setOpen(false);
@@ -636,9 +637,31 @@ describe(createInbox, () => {
 
     expect([app.waiting()[1], app.inbox.shellSlice().notice]).toStrictEqual([
       ["b/b1", null],
-      { action: "delete", profileId: "b", reason: "failed" },
+      { action: "delete", profileId: "b", reason: "failed", id: 1 },
     ]);
     expect(app.logs.at(-1)).toMatch(/^inbox-action-refused .*action=delete/u);
+  });
+
+  it("tells a second failure of the same action as a notice of its own, which replaces the first", async () => {
+    const app = setup();
+
+    app.inbox.setOpen(true);
+
+    const first = app.inbox.runAction("a", "a1", "delete");
+    const second = app.inbox.runAction("a", "a2", "delete");
+
+    app.runs[0]?.settle({ kind: "failed", reason: "timed out" });
+    await first;
+
+    const told = app.inbox.shellSlice().notice;
+
+    app.runs[1]?.settle({ kind: "failed", reason: "timed out" });
+    await second;
+
+    expect([told, app.inbox.shellSlice().notice]).toStrictEqual([
+      { action: "delete", profileId: "a", reason: "failed", id: 1 },
+      { action: "delete", profileId: "a", reason: "failed", id: 2 },
+    ]);
   });
 
   it("shows a row still waiting as waiting when closed and opened again", async () => {
