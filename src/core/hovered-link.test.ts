@@ -128,7 +128,18 @@ describe("the script that draws the pill", () => {
   it("carries the text as JSON data, so a quote in it cannot end the string", () => {
     const pill = { origin: "https://example.com", rest: `/"),alert(1),("` };
 
-    expect(hoveredLinkScript(pill)).toContain(`(${JSON.stringify(pill)})`);
-    expect(hoveredLinkScript(undefined)).toMatch(/\(null\)$/u);
+    expect(hoveredLinkScript(pill, false)).toContain(
+      `(${JSON.stringify(pill)}, false)`
+    );
+    expect(hoveredLinkScript(undefined, false)).toMatch(/\(null, false\)$/u);
+  });
+
+  it("takes its colours from the theme it is told, never the page's colour scheme", () => {
+    const pill = { origin: "https://example.com", rest: "/" };
+
+    expect(hoveredLinkScript(pill, true)).toMatch(/, true\)$/u);
+    expect(hoveredLinkScript(pill, false)).toMatch(/, false\)$/u);
+    expect(hoveredLinkScript(pill, true)).toContain("div[data-dark]");
+    expect(hoveredLinkScript(pill, true)).not.toContain("prefers-color-scheme");
   });
 });

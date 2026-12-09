@@ -16,8 +16,8 @@ export interface HoveredLink {
   pageUrl: string;
   /** Where the link leads, or `""` once the pointer is on none. */
   targetUrl: string;
-  /** Shows `pill` in the page's top document, or hides it. */
-  draw: (pill: ShownLink | undefined) => Promise<void>;
+  /** Shows `pill` in the page's top document, dark or light, or hides it. */
+  draw: (pill: ShownLink | undefined, dark: boolean) => Promise<void>;
 }
 
 export interface HoveredLinks {
@@ -37,10 +37,10 @@ export const createHoveredLinks = (): HoveredLinks => ({
           webContentsId: contents.id,
           pageUrl: contents.getURL(),
           targetUrl,
-          draw: async (pill) => {
+          draw: async (pill, dark) => {
             await contents.executeJavaScriptInIsolatedWorld(
               HOVERED_LINK_WORLD,
-              [{ code: hoveredLinkScript(pill) }]
+              [{ code: hoveredLinkScript(pill, dark) }]
             );
           },
         });

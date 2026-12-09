@@ -27,11 +27,12 @@ export const hoveredLinkText = (
 // Security Policy: text goes in through `textContent` alone and styles through
 // the CSSOM and a constructed sheet, neither of which they block. The host's
 // own declarations are inline and important so no rule of the page's can
-// reach it; inside the shadow root the page's rules do not apply. The page's
-// `prefers-color-scheme` is Meru's theme, which main sets for every page.
+// reach it; inside the shadow root the page's rules do not apply. Main says
+// whether Meru is dark rather than the page's `prefers-color-scheme`, which
+// main emulates dark on Gmail's page while its emails are shown dark.
 // Narrower than its text, the pill cuts the rest to nothing before the
 // origin, which then ends in an ellipsis rather than being clipped unseen.
-const DRAW = `(pill) => {
+const DRAW = `(pill, dark) => {
   const key = Symbol.for("meru.hoveredLink");
   let drawn = globalThis[key];
 
@@ -93,12 +94,10 @@ const DRAW = `(pill) => {
         visibility: visible;
         transition: opacity 120ms;
       }
-      @media (prefers-color-scheme: dark) {
-        div {
-          border-color: #5f6368;
-          background: #303134;
-          color: #e8eaed;
-        }
+      div[data-dark] {
+        border-color: #5f6368;
+        background: #303134;
+        color: #e8eaed;
       }
       @media (prefers-reduced-motion: reduce) {
         div, div[data-shown] {
@@ -127,13 +126,15 @@ const DRAW = `(pill) => {
   } else {
     drawn.origin.textContent = pill.origin;
     drawn.rest.textContent = pill.rest;
+    drawn.box.toggleAttribute("data-dark", dark);
     drawn.box.setAttribute("data-shown", "");
   }
 }`;
 
 /**
- * The script that shows `pill` at the bottom left of the page, or hides it
- * when `undefined`. The pill is passed as JSON, never spliced into the code.
+ * The script that shows `pill` at the bottom left of the page, in Meru's dark
+ * colours when `dark`, or hides it when `undefined`. The pill is passed as
+ * JSON, never spliced into the code.
  */
-export const hoveredLinkScript = (pill: ShownLink | undefined) =>
-  `(${DRAW})(${JSON.stringify(pill ?? null)})`;
+export const hoveredLinkScript = (pill: ShownLink | undefined, dark: boolean) =>
+  `(${DRAW})(${JSON.stringify(pill ?? null)}, ${JSON.stringify(dark)})`;

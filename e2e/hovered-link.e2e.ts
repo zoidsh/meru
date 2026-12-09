@@ -1,9 +1,13 @@
-import type { Page } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 
 import { expect, findPage, test, writeState } from "./lib/app.ts";
 import { findTitlebar } from "./lib/own-window.ts";
 import { hoverUntil } from "./lib/pointer.ts";
-import { ELSEWHERE_URL, NEXT_WEEK_PATH } from "./lib/stand-in.ts";
+import {
+  ELSEWHERE_URL,
+  NEXT_WEEK_PATH,
+  openDarkThread,
+} from "./lib/stand-in.ts";
 
 /** Hovers the link named `name`, then the page's empty corner. */
 const hoverOnAndOff = async (page: Page, name: string, shown: string) => {
@@ -95,4 +99,53 @@ test("a hovered link's URL shows at the bottom left of the page, in a tab's own 
     .boundingBox();
 
   expect(origin?.x).toBeLessThan(rest?.x ?? 0);
+});
+
+const setSetting = (
+  app: ElectronApplication,
+  key: "extendDarkTheme" | "theme",
+  value: boolean | string
+) =>
+  app.evaluate(
+    async (_electron, [name, next]) => {
+      const settings = Reflect.get(globalThis, "meruTestSettings") as {
+        set: (key: string, value: unknown) => Promise<void>;
+      };
+
+      await settings.set(name, next);
+    },
+    [key, value] as const
+  );
+
+/** The pill's background as drawn for the link named "Another site". */
+const pillBackground = async (page: Page) => {
+  const pill = page.getByText(ELSEWHERE_URL, { exact: true });
+
+  await page.mouse.move(1, 1);
+  await expect(pill).toBeHidden();
+  await page.getByRole("link", { name: "Another site" }).hover();
+  await expect(pill).toBeVisible();
+
+  return pill.evaluate((box) => getComputedStyle(box).backgroundColor);
+};
+
+test("the pill takes Meru's theme while Gmail's page is emulated dark for its dark emails", async ({
+  app,
+  standIn,
+}) => {
+  const gmail = await findPage(app, standIn.url);
+
+  await setSetting(app, "extendDarkTheme", true);
+  await openDarkThread(gmail, true);
+  await expect
+    .poll(() =>
+      gmail.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)
+    )
+    .toBe(true);
+
+  await setSetting(app, "theme", "light");
+  expect(await pillBackground(gmail)).toBe("rgb(248, 249, 250)");
+
+  await setSetting(app, "theme", "dark");
+  expect(await pillBackground(gmail)).toBe("rgb(48, 49, 52)");
 });

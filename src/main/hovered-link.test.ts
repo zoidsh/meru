@@ -26,14 +26,20 @@ const SHOWN = { origin: "https://example.com", rest: "/elsewhere" };
 /** Meru's feature over pages that record each pill drawn in them. */
 const setUp = ({ refuse = false } = {}) => {
   const drawn: (ShownLink | undefined)[] = [];
-  const hovered = createHoveredLink({ identify: (id) => IDENTITIES[id] });
+  const darks: boolean[] = [];
+  let dark = false;
+  const hovered = createHoveredLink({
+    identify: (id) => IDENTITIES[id],
+    isDark: () => dark,
+  });
   const hover = (webContentsId: number, targetUrl: string) => {
     const link: HoveredLink = {
       webContentsId,
       pageUrl: PAGE,
       targetUrl,
-      draw: (pill) => {
+      draw: (pill, isDark) => {
         drawn.push(pill);
+        darks.push(isDark);
 
         return refuse
           ? Promise.reject(new Error("Script failed to execute"))
@@ -44,7 +50,11 @@ const setUp = ({ refuse = false } = {}) => {
     hovered.follow(link);
   };
 
-  return { drawn, hover };
+  const setDark = (value: boolean) => {
+    dark = value;
+  };
+
+  return { drawn, darks, hover, setDark };
 };
 
 describe("a hovered link's URL", () => {
@@ -55,6 +65,16 @@ describe("a hovered link's URL", () => {
     hover(GMAIL, "");
 
     expect(drawn).toStrictEqual([SHOWN, undefined]);
+  });
+
+  it("draws in Meru's theme as it is at each hover", () => {
+    const { darks, hover, setDark } = setUp();
+
+    hover(GMAIL, ELSEWHERE);
+    setDark(true);
+    hover(GMAIL, ELSEWHERE);
+
+    expect(darks).toStrictEqual([false, true]);
   });
 
   it("shows in a window a page opened", () => {
