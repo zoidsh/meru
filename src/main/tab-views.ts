@@ -942,11 +942,20 @@ export const createTabViews = ({
     closeView(key, tab.view);
   };
 
-  const frontTab = () => (front === undefined ? undefined : tabs.get(front));
+  /**
+   * The tab under `key` as what Meru asks of it sees it: none once the main
+   * window is gone, as Meru quits, since the pages went with it and a
+   * page's getters then throw, while a page forgotten as it goes still
+   * refreshes the menu, which reads the front tab's.
+   */
+  const live = (key: string) =>
+    window.isDestroyed() ? undefined : tabs.get(key);
+
+  const frontTab = () => (front === undefined ? undefined : live(front));
 
   /** The tab `key` names, or the front tab without one. */
   const target = (key: TabKey | undefined) =>
-    key === undefined ? frontTab() : tabs.get(tabKey(key));
+    key === undefined ? frontTab() : live(tabKey(key));
 
   /** Places every view again; the shell hears of the panes' new places. */
   const relayout = () => {
@@ -1280,7 +1289,7 @@ export const createTabViews = ({
     closeIfOnlyDownloading: (webContentsId: number) => {
       const key = pageViews.get(webContentsId);
       const from = key === undefined ? undefined : openedFrom.get(key);
-      const tab = key === undefined ? undefined : tabs.get(key);
+      const tab = key === undefined ? undefined : live(key);
 
       if (!from || !tab || tab.view.url() !== "") {
         return;
@@ -1446,14 +1455,14 @@ export const createTabViews = ({
     /** Whether the tab's page is in its own window and shows there. */
     showsInWindow: (key: TabKey) => {
       const keyed = tabKey(key);
-      const tab = tabs.get(keyed);
+      const tab = live(keyed);
 
       return inWindows.has(keyed) && tab !== undefined && shows(keyed, tab);
     },
     /** What focuses the page in the tab's own window, while it shows. */
     ownWindowFocuser: (key: TabKey) => {
       const keyed = tabKey(key);
-      const tab = tabs.get(keyed);
+      const tab = live(keyed);
 
       return inWindows.has(keyed) && tab && shows(keyed, tab)
         ? tab.view.focus
@@ -1463,7 +1472,7 @@ export const createTabViews = ({
     relayout,
     /** What focuses the front tab's view; nothing unless it is showing. */
     focuser: () => {
-      const tab = front === undefined ? undefined : tabs.get(front);
+      const tab = front === undefined ? undefined : live(front);
 
       return front !== undefined && tab && shows(front, tab)
         ? tab.view.focus
@@ -1483,19 +1492,19 @@ export const createTabViews = ({
     /** Whether the tab's page shows, in the main window or its own. */
     isShown: (key: TabKey) => {
       const keyed = tabKey(key);
-      const tab = tabs.get(keyed);
+      const tab = live(keyed);
 
       return tab !== undefined && shows(keyed, tab);
     },
     /** Whether the tab has a page, shown or hidden; one closed or asleep has none. */
     hasPage: (key: TabKey) => tabs.has(tabKey(key)),
     /** Whether the tab's page is playing sound; one with no page is not. */
-    audible: (key: TabKey) => tabs.get(tabKey(key))?.view.audible() ?? false,
+    audible: (key: TabKey) => live(tabKey(key))?.view.audible() ?? false,
     /** Searches the tab's page, if it has a view; answers the search's id. */
     findInPage: (key: TabKey, term: string, options: FindOptions) =>
-      tabs.get(tabKey(key))?.view.findInPage(term, options),
+      live(tabKey(key))?.view.findInPage(term, options),
     stopFindInPage: (key: TabKey, keepSelection: boolean) => {
-      tabs.get(tabKey(key))?.view.stopFindInPage(keepSelection);
+      live(tabKey(key))?.view.stopFindInPage(keepSelection);
     },
     /** Whether any tab of the profile has a view, shown or hidden. */
     hasView: (profileId: string) =>
@@ -1560,13 +1569,13 @@ export const createTabViews = ({
      * rather than as last saved; nothing for a tab with no view.
      */
     page: (key: TabKey) => {
-      const tab = tabs.get(tabKey(key));
+      const tab = live(tabKey(key));
 
       return tab && { url: tab.view.url(), title: tab.title };
     },
     /** Each tab's status; one with no view, asleep or never loaded, is unloaded. */
     status: (key: TabKey): TabStatus =>
-      tabs.get(tabKey(key))?.status ?? { kind: "unloaded" },
+      live(tabKey(key))?.status ?? { kind: "unloaded" },
     onChange: (listener: () => void) => {
       listeners.add(listener);
     },

@@ -16,8 +16,16 @@ test("quitting with Gmail's tab and a card open logs no interrupted quit", async
   userDataDir,
 }) => {
   const app = await launchApp();
+  const mainLog = path.join(userDataDir, "logs", "main.log");
 
   await findPage(app, standIn.url);
+  // Gmail's page reported its health, so its going at the quit refreshes
+  // the menu, which reads the front tab's page.
+  await expect
+    .poll(() => readFile(mainLog, "utf-8").catch(() => ""), {
+      timeout: 15_000,
+    })
+    .toContain("gmail-hooks-checked");
   const overlay = await findOverlayDocument(app);
 
   await clickMenuItem(app, "app.open");
@@ -36,10 +44,7 @@ test("quitting with Gmail's tab and a card open logs no interrupted quit", async
 
   await exited;
 
-  const log = await readFile(
-    path.join(userDataDir, "logs", "main.log"),
-    "utf-8"
-  );
+  const log = await readFile(mainLog, "utf-8");
 
   expect(log).toContain("app-quitting");
   expect(log).not.toContain("quit-interrupted");

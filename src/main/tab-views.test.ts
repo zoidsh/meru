@@ -143,6 +143,13 @@ const setup = async ({
   let hosts = MAIN_HOST;
   let ownWindowResize: ((key: TabKey) => void) | undefined;
   let mainDestroyed = false;
+  const alive = <T>(value: T) => {
+    if (mainDestroyed) {
+      throw new TypeError("Object has been destroyed");
+    }
+
+    return value;
+  };
 
   const profiles = createProfiles({
     initial: state,
@@ -235,8 +242,9 @@ const setup = async ({
           goBack: () => view.moves.push("back"),
           goForward: () => view.moves.push("forward"),
           stop: () => view.moves.push("stop"),
-          navigation: () => view.navigation,
-          url: () => view.committed,
+          // As Electron's, a page's getters throw once its window is gone.
+          navigation: () => alive(view.navigation),
+          url: () => alive(view.committed),
           evaluate: () => Promise.resolve(view.partition),
           loadURL: (url) => {
             view.loaded.push(url);
@@ -284,7 +292,7 @@ const setup = async ({
             view.finds.push(`stop ${keepSelection}`);
           },
           setZoomFactor: (factor) => view.zooms.push(factor),
-          audible: () => view.audible,
+          audible: () => alive(view.audible),
           moveTo: ({ hostId }) => {
             view.host = hostId;
           },
@@ -1022,6 +1030,24 @@ describe(createTabViews, () => {
       window.profiles.moveToMainWindow(calendar, false)
     ).resolves.toBeTruthy();
     expect(window.windowEvents).toStrictEqual(["open a/c1", "moved a/c1"]);
+  });
+
+  it("answers no page for any tab once the main window is gone, as Meru quits, so the menu refreshed as a page is forgotten reads none", async () => {
+    const window = await setup();
+    const gmail = { profileId: "a", tabId: "gmail" };
+
+    expect(window.tabs.page(gmail)).toBeDefined();
+
+    window.destroyMain();
+
+    expect([
+      window.tabs.navigation(),
+      window.tabs.navigation(gmail),
+      window.tabs.page(gmail),
+      window.tabs.audible(gmail),
+      window.tabs.findable(),
+      window.tabs.focuser(),
+    ]).toStrictEqual([null, null, undefined, false, undefined, undefined]);
   });
 
   it("closes a sleeping profile's own windows, the tab back in the main window with its view closed", async () => {
