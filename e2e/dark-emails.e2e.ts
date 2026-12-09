@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
 import { SHELL_URL, expect, findPage, test } from "./lib/app.ts";
+import { paintedGrey } from "./lib/paint.ts";
 import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
 import type { Theme } from "./lib/shots.ts";
 import {
@@ -63,63 +64,6 @@ const addSwatches = (view: Page) =>
 const openSwatchedThread = async (view: Page) => {
   await openDarkThread(view, true);
   await addSwatches(view);
-};
-
-/**
- * The grey a swatch paints at its centre, as the page's web contents
- * captures it: Chromium's auto dark is in paint alone, so no computed style
- * shows it. Each swatch is a neutral grey, so the bitmap's channel order
- * does not matter.
- */
-const paintedGrey = async (
-  app: ElectronApplication,
-  page: Page,
-  target: Locator,
-  /** How far across the target, from its left, to read. */
-  across = 0.5
-) => {
-  await target.scrollIntoViewIfNeeded();
-  // A capture holds the last frame drawn, so one is drawn after any change.
-  await page.evaluate(
-    () =>
-      // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
-      new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      })
-  );
-
-  const box = await target.boundingBox();
-
-  if (!box) {
-    throw new Error("The swatch is not drawn");
-  }
-
-  return app.evaluate(
-    async ({ webContents }, { url, x, y }) => {
-      const contents = webContents
-        .getAllWebContents()
-        .find((candidate) => candidate.getURL() === url);
-
-      if (!contents) {
-        throw new Error("No web contents shows the page");
-      }
-
-      const image = await contents.capturePage({ x, y, width: 1, height: 1 });
-
-      const [grey] = image.toBitmap();
-
-      if (grey === undefined) {
-        throw new Error("Nothing was captured");
-      }
-
-      return grey;
-    },
-    {
-      url: page.url(),
-      x: Math.round(box.x + box.width * across),
-      y: Math.round(box.y + box.height / 2),
-    }
-  );
 };
 
 /** Whether main's own debugger is attached to the page's web contents. */

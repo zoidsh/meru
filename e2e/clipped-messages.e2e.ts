@@ -14,6 +14,7 @@ import {
   test,
   writeSettings,
 } from "./lib/app.ts";
+import { paintedGrey } from "./lib/paint.ts";
 import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
 import {
   CLIPPED_MESSAGES,
@@ -21,6 +22,7 @@ import {
   clippedLinks,
   openClippedThread,
   refreshedTimes,
+  setGmailDark,
 } from "./lib/stand-in.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 
@@ -271,6 +273,61 @@ test("a message whose print view fails to load, or redirects, even to another pr
   // The two kept messages' alone: the other is hidden with its body.
   await expect(notices(gmail)).toHaveCount(2);
   expect(await readOpenedExternally(app)).toStrictEqual([]);
+});
+
+/** Whether main's own debugger is attached to the page's web contents. */
+const debuggerAttached = (app: ElectronApplication, url: string) =>
+  app.evaluate(
+    ({ webContents }, pageUrl) =>
+      webContents
+        .getAllWebContents()
+        .find((candidate) => candidate.getURL().startsWith(pageUrl))
+        ?.debugger.isAttached() ?? false,
+    url
+  );
+
+/** `DARK.card`, `rgb(230, 230, 230)`, as Chromium's auto dark paints it. */
+const CARD_PAINTED = 46;
+
+test("a shown message's frame is clear, so under the dark layer it reads the body's card's shade, and under Gmail's light theme Gmail's white, as the card of a body beside it does", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeSettings(userDataDir, {
+    loadClippedMessages: true,
+    extendDarkTheme: true,
+  });
+
+  const app = await launchApp();
+  const gmail = await findPage(app, standIn.url);
+
+  await gmail.evaluate(() => {
+    document.body.style.backgroundColor = "rgb(17, 17, 17)";
+  });
+  await openClippedThread(gmail, [
+    CLIPPED_MESSAGES.served,
+    CLIPPED_MESSAGES.failing,
+  ]);
+  await expect.poll(() => frames(gmail)).toStrictEqual([shownFrame(standIn)]);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
+
+  // Right of the message's short lines, where only its canvas is drawn.
+  const frame = gmail.getByTitle("Entire message");
+  const card = clippedText(gmail, CLIPPED_MESSAGES.failing);
+  const greys = async () => [
+    await paintedGrey(app, gmail, frame, 0.9),
+    await paintedGrey(app, gmail, card, 0.9),
+  ];
+
+  // Within 3 of it, `closeTo`'s digits being half the margin's tenth power.
+  const onCard = expect.closeTo(CARD_PAINTED, -Math.log10(6));
+
+  await expect.poll(greys).toStrictEqual([onCard, onCard]);
+
+  await setGmailDark(gmail, false);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(false);
+  await expect.poll(greys).toStrictEqual([255, 255]);
 });
 
 test("the free version frames no clipped message, shows the switch as a Pro row, and keeps it stored on", async ({

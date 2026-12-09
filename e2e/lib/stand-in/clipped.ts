@@ -58,7 +58,8 @@ export const clippedLinks = (
 const printView = (origins: Origins) =>
   page(
     "Print view",
-    `<div class="bodycontainer">
+    `<style>html, body { background: #ffffff; }</style>
+    <div class="bodycontainer">
       <table><tbody><tr><td>${CLIPPED_PARTS.header}</td></tr></tbody></table>
       <hr>
       <div class="maincontent">

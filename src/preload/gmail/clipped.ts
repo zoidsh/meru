@@ -85,9 +85,11 @@ export const clippedLoader = (
     made += 1;
     frame.name = `${CLIPPED_FRAME_NAME}${made}`;
     frame.setAttribute("sandbox", CLIPPED_FRAME_SANDBOX);
-    // The print view draws on the canvas, light whatever Gmail's theme.
+    // Clear, with the print view's own white cleared too, so the body's card
+    // shows through: under auto dark a white of the frame's would land on
+    // mail's own dark rather than the card's shade.
     frame.style.cssText =
-      "display:block;width:100%;height:0;border:0;background:#fff";
+      "display:block;width:100%;height:0;border:0;background:transparent";
     frame.addEventListener("load", () => {
       clearTimeout(timer);
 
