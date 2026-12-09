@@ -24,6 +24,7 @@ import {
   findWindowCard,
   windowCardOpen,
 } from "./lib/own-window.ts";
+import { pointTo } from "./lib/pointer.ts";
 import {
   THEMES,
   emulateTheme,
@@ -758,8 +759,7 @@ test("moves the one selected row to the pointer as it moves over a row, keeping 
   // movement, as Chromium's own made-up moves do not.
   await overlay.mouse.move(4, 4);
   // One that does nothing when chosen is selected all the same.
-  await row(overlay, "c.pdf").hover();
-  await expect(row(overlay, "c.pdf")).toBeFocused();
+  await pointTo(overlay, row(overlay, "c.pdf"));
   expect(await readListHighlight(list)).toStrictEqual({
     selected: [2],
     filled: [2],
@@ -789,7 +789,7 @@ test("moves the one selected row to the pointer as it moves over a row, keeping 
     filled: [2],
   });
 
-  await row(overlay, "b.pdf").hover();
+  await pointTo(overlay, row(overlay, "b.pdf"));
   await overlay.keyboard.press("ArrowDown");
   await expect(row(overlay, "c.pdf")).toBeFocused();
   // The pointer, still over b.pdf, takes nothing back.
@@ -1014,7 +1014,7 @@ test("draws the titlebar button and the card in every state, light and dark", as
     ] as const) {
       // Another row selected, by the pointer passing over it.
       // oxlint-disable-next-line no-await-in-loop -- one row at a time
-      await row(overlay, "Old notes.txt").hover();
+      await pointTo(overlay, row(overlay, "Old notes.txt"));
       // oxlint-disable-next-line no-await-in-loop -- one row at a time
       await restPointer(overlay);
       // oxlint-disable-next-line no-await-in-loop -- one row at a time
@@ -1023,7 +1023,7 @@ test("draws the titlebar button and the card in every state, light and dark", as
       });
       // Selected by the pointer over it, so a running one shows Cancel.
       // oxlint-disable-next-line no-await-in-loop -- one row at a time
-      await row(overlay, fileName).hover();
+      await pointTo(overlay, row(overlay, fileName));
       // Its buttons fade in.
       // oxlint-disable-next-line no-await-in-loop -- one row at a time
       await delay(300);
