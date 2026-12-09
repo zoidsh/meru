@@ -25,6 +25,9 @@ export const DARK_PARTS = {
   mimicReplyBar: "Reply bar written in mail",
   attachment: "Stand-in attachment.pdf",
   mimicAttachment: "Attachment written in mail.pdf",
+  star: "Not starred",
+  starred: "Starred",
+  mimicStar: "Star written in mail",
   quickSettings: "Quick settings",
   themeTile: "Theme",
 } as const;
@@ -75,7 +78,7 @@ const GMAIL_DARK_PAGE = "rgb(17, 17, 17)";
  * What a sender can write into a body or a draft: Gmail's own classes and
  * roles, a menu, a dialog, a form and a body of Gmail's shape within.
  */
-const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div>${attachmentTile(DARK_PARTS.mimicAttachment)}</div>
+const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div><div class="zd" role="checkbox" aria-checked="false" aria-label="${DARK_PARTS.mimicStar}"><span class="T-KT"></span></div>${attachmentTile(DARK_PARTS.mimicAttachment)}</div>
           <div role="menu"><div class="J-N J-N-JT"><div class="J-N-Jz">Item<div class="J-N-JX"></div></div></div><div class="J-Kh"></div></div>
           <div role="alertdialog"><h3 class="uW2Fw-bHp">Title</h3><label>Label<input></label><span class="mUIrbf-anl">Link</span></div>
           <div class="ii gt"><div class="a3s"><p>Nested</p></div></div>
@@ -108,6 +111,8 @@ const darkPane = (mail: string) => `<style>
       .aZo { display: inline-block; width: 180px; }
       .aQy, .aSG { display: block; background-color: rgb(255, 255, 255); }
       .aQy { color: inherit; text-decoration: none; }
+      .T-KT::before { content: ""; display: inline-block; width: 20px; height: 20px; background-color: ${SPRITE_GREY}; opacity: 0.71; }
+      .T-KT.byM::before { background-color: rgb(11, 87, 208); opacity: 1; }
       .aSG { height: 40px; }
       .aYy { background-color: rgb(245, 245, 245); }
       .aV3 { color: rgb(119, 119, 119); }
@@ -120,7 +125,8 @@ const darkPane = (mail: string) => `<style>
       <h2 class="hP" data-legacy-thread-id="t1">${DARK_PARTS.subject}</h2>
       <div role="list"><div role="listitem"><div data-message-id="#msg-a:r9">
         <span class="gD">${DARK_PARTS.sender}</span>
-        <table><tr><td class="ady"><div class="ajy" role="button" aria-label="${DARK_PARTS.showDetails}"><img class="ajz" alt="" src="${spriteImage}"></div></td></tr></table>
+        <table><tr><td class="ady"><div class="ajy" role="button" aria-label="${DARK_PARTS.showDetails}"><img class="ajz" alt="" src="${spriteImage}"></div></td>
+          <td class="gH"><div class="zd" role="checkbox" aria-checked="false" tabindex="0" aria-label="${DARK_PARTS.star}"><span class="T-KT"></span></div><div class="zd" role="checkbox" aria-checked="true" tabindex="0" aria-label="${DARK_PARTS.starred}"><span class="T-KT byM"></span></div></td></tr></table>
         <div class="gs"><div class="ii gt"><div class="a3s">
           <p>${DARK_PARTS.body}</p>
           ${mail}

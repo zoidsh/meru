@@ -57,6 +57,8 @@ const ICON = { fill: DARK.secondary };
 // are a light one.
 const SPRITE = { filter: "invert(1)" };
 const DIVIDER = { "border-color": DARK.divider };
+// Lightens Gmail's blue star in its own hue, about 6.5:1 on the dark pane.
+const STARRED = "invert(1) hue-rotate(180deg)";
 
 /**
  * A card is opted in to Chromium's auto dark, which main turns on for the
@@ -203,7 +205,17 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       ...paint("darkComposePaint", DARK_PAINT.compose.afterSprite, SPRITE),
       target: (match) => `${match}::after`,
     },
-    paint("darkMessagePaint", undefined, SPRITE),
+    paint("darkMessagePaint", DARK_PAINT.message.sprite, SPRITE),
+    {
+      ...paint("darkMessagePaint", DARK_PAINT.message.star, SPRITE),
+      target: (match) => `${match}::before`,
+    },
+    {
+      ...paint("darkMessagePaint", DARK_PAINT.message.starred, {
+        filter: STARRED,
+      }),
+      target: (match) => `${match}::before`,
+    },
     paint("darkPaneEdge", undefined, { "box-shadow": "none" }),
     paint("darkAttachmentTile", undefined, {
       "background-color": DARK.raised,

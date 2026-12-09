@@ -31,11 +31,11 @@ const POPUPS = `<div role="menu" class="J-M">
  * dialog. `mail` is what a body and the drafts hold.
  */
 const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
-  <div role="main"><div class="${pane}">
+  <div role="main"><div gh="tl"><div role="checkbox" aria-checked="false"><span class="aXw T-KT"></span></div></div><div class="${pane}">
     <h2 class="hP" data-legacy-thread-id="t1">Subject</h2>
     <div class="lnBNA">By Gemini <a class="R6DxZc">Learn more</a></div>
     <div role="list"><div role="listitem"><div data-message-id="m1">
-      <span class="gD">Sender</span><table><tr><td class="ady"><div class="ajy" role="button"><img class="ajz"></div></td></tr></table><span class="go">address</span><span class="g3">date</span><div class="iA g6"><span>snippet</span></div>
+      <span class="gD">Sender</span><table><tr><td class="ady"><div class="ajy" role="button"><img class="ajz"></div></td><td class="gH"><div class="zd" role="checkbox" aria-checked="false"><span class="T-KT"></span></div><div class="zd" role="checkbox" aria-checked="true"><span class="T-KT byM"></span></div></td></tr></table><span class="go">address</span><span class="g3">date</span><div class="iA g6"><span>snippet</span></div>
       <span class="hb"><span class="g2">to</span></span>
       <div class="gs"><div><div class="ii gt"><div class="a3s">${mail}</div></div>
         <div class="hq gt"><span class="aVW">One attachment</span><span class="mUIrbf-anl">Add to Drive</span>
@@ -340,6 +340,7 @@ describe("the parts the live pass found light", () => {
     ["darkPaneEdge", 1],
     ["darkAttachmentTile", 3],
     ["darkAttachmentText", 4],
+    ["darkMessagePaint", 3],
   ])(
     "%s takes Gmail's own %i, and none of the same classes in a body or a draft",
     (name, count) => {

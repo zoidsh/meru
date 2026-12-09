@@ -65,6 +65,11 @@ const parts = (view: Page) => ({
   body: view.getByText(DARK_PARTS.body),
   replyBar: view.getByRole("group", { name: DARK_PARTS.replyBar }),
   attachment: view.getByText(DARK_PARTS.attachment),
+  star: view.getByRole("checkbox", { name: DARK_PARTS.star, exact: true }),
+  starred: view.getByRole("checkbox", {
+    name: DARK_PARTS.starred,
+    exact: true,
+  }),
 });
 
 /** What paints an attachment's tile, read from its name. */
@@ -86,6 +91,14 @@ const tileColours = (name: Locator) =>
       frame: read(".aVY", "border-top-color"),
     };
   });
+
+/** The filter on the star a checkbox draws as its child's `::before`. */
+const starFilter = (checkbox: Locator) =>
+  checkbox.evaluate((element) =>
+    element.firstElementChild
+      ? getComputedStyle(element.firstElementChild, "::before").filter
+      : ""
+  );
 
 /** Gmail's own tile, which a renamed hook or a copy in mail keeps. */
 const GMAIL_TILE = {
@@ -177,6 +190,8 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
     size: DARK.secondary,
     frame: DARK.divider,
   });
+  expect(await starFilter(each.star)).toBe("invert(1)");
+  expect(await starFilter(each.starred)).toBe("invert(1) hue-rotate(180deg)");
   await expect
     .poll(() => lastHooks(app), { timeout: 15_000 })
     .toMatchObject({
@@ -184,6 +199,7 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
       darkPaneEdge: "matched",
       darkAttachmentTile: "matched",
       darkAttachmentText: "matched",
+      darkMessagePaint: "matched",
       darkPaneText: "matched",
       darkSubject: "matched",
       darkSender: "matched",
@@ -215,6 +231,8 @@ test("leaves Gmail's page as Gmail draws it while Gmail is not Dark, and darkens
   expect(await style(each.subject, "color")).toBe("rgb(31, 31, 31)");
   expect(await style(each.replyBar, "box-shadow")).toBe(REPLY_BAR_SHADOW);
   expect(await tileColours(each.attachment)).toStrictEqual(GMAIL_TILE);
+  expect(await starFilter(each.star)).toBe("none");
+  expect(await starFilter(each.starred)).toBe("none");
   expect(await holderStyle(each.body, "background-color", 2)).toBe(CLEAR);
 
   await setGmailDark(view, true);
@@ -291,6 +309,16 @@ test("switches the dark theme off and on while the page stays loaded, changing n
   for (const name of tiles) {
     // oxlint-disable-next-line no-await-in-loop -- one copy after the other
     expect(await tileColours(name)).toStrictEqual(GMAIL_TILE);
+  }
+
+  const stars = await view
+    .getByRole("checkbox", { name: DARK_PARTS.mimicStar })
+    .all();
+
+  expect(stars).toHaveLength(2);
+  for (const star of stars) {
+    // oxlint-disable-next-line no-await-in-loop -- one copy after the other
+    expect(await starFilter(star)).toBe("none");
   }
   expect(
     await view.evaluate(() => Reflect.get(window, "keptAcrossSwitches"))

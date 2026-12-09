@@ -114,9 +114,27 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "c1626600bb620722167ef2941113a676c4c31eeea5a02e4b2454e3638e0a6950",
-      16_975,
+      "d5e010600e631cd2f99f970e4cc40e46c87e340c9ef96367ea67e130e3340f90",
+      17_601,
     ]);
+  });
+
+  it("lightens a message header's star by its checkbox's state, the unstarred outline inverted and the starred blue in its own hue", () => {
+    expect(findHook("darkMessagePaint").scope).toBe("message");
+    expect(
+      darkRules(
+        "darkMessagePaint",
+        '.iY [role="checkbox"][aria-checked="false"] > .T-KT',
+        "::before"
+      )
+    ).toStrictEqual(["filter: invert(1) !important;"]);
+    expect(
+      darkRules(
+        "darkMessagePaint",
+        '.iY [role="checkbox"][aria-checked="true"] > .T-KT',
+        "::before"
+      )
+    ).toStrictEqual(["filter: invert(1) hue-rotate(180deg) !important;"]);
   });
 
   it("clears the light shadow along the sticky reply bar's top, through the leaf's guard", () => {
