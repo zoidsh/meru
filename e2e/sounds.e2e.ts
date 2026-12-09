@@ -1,3 +1,6 @@
+import { readdir } from "node:fs/promises";
+import path from "node:path";
+
 import type { ElectronApplication } from "@playwright/test";
 import { delay } from "es-toolkit";
 
@@ -63,6 +66,47 @@ const arrive = async (
 
   return app;
 };
+
+/**
+ * Where the shell's page finds a bundled sound, read from the build the
+ * suite packed, so it holds whatever name the build gave the file.
+ */
+const shellSound = async () => {
+  const shellOut = path.join(import.meta.dirname, "..", "out", "e2e", "shell");
+  const files = await readdir(shellOut, { recursive: true });
+  const found = files.find((file) =>
+    /(?:^|[/\\])welcome[^/\\]*\.wav$/u.test(file)
+  );
+
+  if (!found) {
+    throw new Error(`No welcome sound in ${shellOut}`);
+  }
+
+  return found.split(path.sep).join("/");
+};
+
+test("the shell's page loads a bundled sound over the app's scheme, never playing it", async ({
+  shell,
+}) => {
+  const src = await shellSound();
+  // Loaded muted and never played, so nothing is heard.
+  const loaded = await shell.evaluate((file) => {
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const audio = new Audio(file);
+
+    audio.muted = true;
+    audio.addEventListener("canplaythrough", () => {
+      resolve("canplaythrough");
+    });
+    audio.addEventListener("error", () => {
+      resolve(`error: ${audio.error?.message ?? "unknown"}`);
+    });
+
+    return promise;
+  }, src);
+
+  expect(loaded).toBe("canplaythrough");
+});
 
 test("new mail asks for one sound, the chosen one at the chosen volume, and each notification is silent", async ({
   launchApp,
