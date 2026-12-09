@@ -9,6 +9,11 @@ import type {
 
 const SOUND = String.raw`C:\Users\Ada Love\AppData\Roaming\Meru\notification-sounds\welcome-100-1a2b3c4d.wav`;
 
+/** Electron's words for each failure, in English. */
+const SETTINGS_REFUSED =
+  "Notification failed - Settings prevent the notification from being delivered. (HRESULT: -2143420143)";
+const XML_REJECTED = "XML: Invalid XML, ERROR  (HRESULT: -1072897500)";
+
 interface Made {
   options: NotificationConstructorOptions;
   events: SystemNotificationEvents;
@@ -61,8 +66,7 @@ const setup = (platform: NodeJS.Platform = "win32") => {
       onClick: () => told.push("click"),
       onAction: (index) => told.push(`action ${index}`),
       onGone: () => told.push("gone"),
-      onSoundFailed: (replacementShown) =>
-        told.push(`sound failed, shown again: ${replacementShown}`),
+      onSoundFailed: (reason) => told.push(`sound failed: ${reason}`),
     }
   );
 
@@ -123,10 +127,10 @@ describe(createNotifier, () => {
     );
   });
 
-  it("shows it again silent through the plain options when the toast fails, and tells the caller its sound is due only once that one shows", () => {
+  it("shows it again silent through the plain options when the toast fails for another reason, and tells the caller its sound is due", () => {
     const { made, told } = setup();
 
-    made[0]?.events.onFailed();
+    made[0]?.events.onFailed(XML_REJECTED);
 
     expect(made[1]?.options).toStrictEqual({
       title: "Ada",
@@ -135,56 +139,65 @@ describe(createNotifier, () => {
       actions: [{ type: "button", text: "Archive" }],
     });
     expect(made[1]?.shown).toBeTruthy();
-    expect(told).toStrictEqual([]);
-
-    made[1]?.events.onShow();
-
-    expect(told).toStrictEqual(["sound failed, shown again: true"]);
+    expect(told).toStrictEqual(["sound failed: failed"]);
   });
 
-  it("tells the caller nothing for the toast's own show", () => {
+  it("shows nothing again and is gone when Windows' settings refuse the toast, however the error is worded", () => {
+    for (const error of [
+      SETTINGS_REFUSED,
+      "Benachrichtigung fehlgeschlagen (HRESULT: -2143420143)",
+      "0x803E0111",
+    ]) {
+      const { made, told } = setup();
+
+      made[0]?.events.onFailed(error);
+
+      expect([made.length, told]).toStrictEqual([
+        1,
+        ["sound failed: settings", "gone"],
+      ]);
+    }
+  });
+
+  it("acts once on a toast that fails twice", () => {
     const { made, told } = setup();
 
-    made[0]?.events.onShow();
+    made[0]?.events.onFailed(XML_REJECTED);
+    made[0]?.events.onFailed(XML_REJECTED);
 
-    expect(told).toStrictEqual([]);
+    expect([made.length, told]).toStrictEqual([2, ["sound failed: failed"]]);
   });
 
   it("is gone once, when the one shown again is, and its events are the caller's", () => {
     const { made, told } = setup();
 
-    made[0]?.events.onFailed();
-    made[1]?.events.onShow();
+    made[0]?.events.onFailed(XML_REJECTED);
     made[1]?.events.onAction(0);
     made[1]?.events.onClose();
 
-    expect(told).toStrictEqual([
-      "sound failed, shown again: true",
-      "gone",
-      "action 0",
-    ]);
+    expect(told).toStrictEqual(["sound failed: failed", "gone", "action 0"]);
     expect(made[1]?.closed).toBeTruthy();
   });
 
   it("closes the one shown again, not the toast that failed", () => {
     const { made, told, shown } = setup();
 
-    made[0]?.events.onFailed();
+    made[0]?.events.onFailed(XML_REJECTED);
     shown?.close();
 
     expect([made[0]?.closed, made[1]?.closed]).toStrictEqual([false, true]);
-    expect(told).toStrictEqual(["gone"]);
+    expect(told).toStrictEqual(["sound failed: failed", "gone"]);
   });
 
-  it("is gone, with no sound due and no other try, when the one shown again fails too", () => {
+  it("is gone, with no other try, when the one shown again fails too, and says so", () => {
     const { made, told } = setup();
 
-    made[0]?.events.onFailed();
-    made[1]?.events.onFailed();
+    made[0]?.events.onFailed(XML_REJECTED);
+    made[1]?.events.onFailed(SETTINGS_REFUSED);
 
     expect([made.length, told]).toStrictEqual([
       2,
-      ["gone", "sound failed, shown again: false"],
+      ["sound failed: failed", "sound failed: fallbackFailed", "gone"],
     ]);
   });
 
@@ -200,7 +213,7 @@ describe(createNotifier, () => {
         onSoundFailed: () => told.push("sound failed"),
       }
     );
-    made[0]?.events.onFailed();
+    made[0]?.events.onFailed(XML_REJECTED);
 
     expect([made.length, told]).toStrictEqual([1, ["gone"]]);
   });

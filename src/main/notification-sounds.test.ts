@@ -5,12 +5,16 @@ import { recordInto } from "#core/log.fake.ts";
 import { createInitialSettings, readSetting } from "#core/settings.ts";
 import type { Settings } from "#core/settings.ts";
 import { SOUND_QUIET_PERIOD } from "#core/sounds.ts";
-import type { Notifier } from "#platform/notifications.ts";
+import type { NotificationEvents, Notifier } from "#platform/notifications.ts";
 import type { Power } from "#platform/power.ts";
 
 import { OLD_MAIL, createSoundingNotifier } from "./notification-sounds.ts";
 import { WAKE_HOLD, createSoundHold } from "./sound-hold.ts";
 import type { SoundSettle } from "./sounds.ts";
+
+type FailReason = Parameters<
+  NonNullable<NotificationEvents["onSoundFailed"]>
+>[0];
 
 const NOW = new Date(2026, 10, 17, 14);
 const noop = () => {};
@@ -28,7 +32,7 @@ const setup = (
 ) => {
   const silent: (boolean | undefined)[] = [];
   const shownSounds: (string | undefined)[] = [];
-  const soundFailures: ((shown: boolean) => void)[] = [];
+  const soundFailures: ((reason: FailReason) => void)[] = [];
   const played: SoundRequest[] = [];
   const settles: (SoundSettle | undefined)[] = [];
   const playedAsked: (boolean | undefined)[] = [];
@@ -119,10 +123,10 @@ const setup = (
     shownSounds,
     /**
      * The system fails the notification numbered `index` of those with a
-     * file, and shows the silent one in its place or fails that too.
+     * file, for `reason`.
      */
-    failSound: (index: number, shown: boolean) => {
-      soundFailures[index]?.(shown);
+    failSound: (index: number, reason: FailReason) => {
+      soundFailures[index]?.(reason);
     },
     played: () => played.map(({ sound }) => sound),
     requests: played,
@@ -541,14 +545,14 @@ describe("a sound the system plays from its file", () => {
     ]).toStrictEqual([[undefined], [false], [undefined], [true]]);
   });
 
-  it("plays in the shell once the system fails the notification and shows it again silent, logged without the file", () => {
+  it("plays in the shell once the system fails the notification for another reason than its settings, logged without the file", () => {
     const { mail, failSound, logs, requests } = setup(
       { notificationSoundVolume: 0.4 },
       { files: new Map([["welcome 0.4", WELCOME]]) }
     );
 
     mail();
-    failSound(0, true);
+    failSound(0, "failed");
 
     expect([logs, requests]).toStrictEqual([
       ["toast-xml-failed sound=welcome"],
@@ -556,24 +560,48 @@ describe("a sound the system plays from its file", () => {
     ]);
   });
 
-  it("plays nothing when the one shown again fails too, as with the app's notifications switched off, and frees the quiet period", () => {
+  it("plays nothing when the system's settings refuse the notification, as with the app's notifications switched off, and frees the quiet period", () => {
     const { mail, failSound, logs, requests, shownSounds, pass } = setup(
       {},
       { files: ready() }
     );
 
     mail();
-    failSound(0, false);
+    failSound(0, "settings");
     pass(1000);
     mail();
 
     expect([logs, requests, shownSounds]).toStrictEqual([
-      [
-        "toast-xml-failed sound=welcome",
-        "sound-unheard sound=welcome reason=failed",
-      ],
+      ["sound-unheard sound=welcome reason=settings"],
       [],
       [WELCOME, WELCOME],
+    ]);
+  });
+
+  it("decides a failed notification's sound once, however often it is told", () => {
+    const { mail, failSound, logs, requests } = setup({}, { files: ready() });
+
+    mail();
+    failSound(0, "failed");
+    failSound(0, "failed");
+    failSound(0, "settings");
+
+    expect([logs, requests]).toStrictEqual([
+      ["toast-xml-failed sound=welcome"],
+      [{ sound: "welcome", volume: 1 }],
+    ]);
+  });
+
+  it("only logs a silent replacement that fails after its sound was sent", () => {
+    const { mail, failSound, logs, requests } = setup({}, { files: ready() });
+
+    mail();
+    failSound(0, "failed");
+    failSound(0, "fallbackFailed");
+
+    expect([logs, requests]).toStrictEqual([
+      ["toast-xml-failed sound=welcome", "toast-fallback-failed sound=welcome"],
+      [{ sound: "welcome", volume: 1 }],
     ]);
   });
 
@@ -584,7 +612,7 @@ describe("a sound the system plays from its file", () => {
     );
 
     mail();
-    failSound(0, true);
+    failSound(0, "failed");
     settle(0, false);
     pass(1000);
     mail();

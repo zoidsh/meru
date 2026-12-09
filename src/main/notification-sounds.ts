@@ -152,6 +152,41 @@ export const createSoundingNotifier = ({
       ? files?.ready(request.sound, request.volume)
       : undefined;
 
+  /**
+   * What a toast that failed to carry its sound leaves due, decided once: no
+   * sound when the person switched the app's notifications off, else the
+   * shell's. A silent replacement that fails after is only logged, since its
+   * sound may already be playing.
+   */
+  const soundFailedFor = (
+    request: SoundRequest,
+    settle: (heard: boolean) => void
+  ): NonNullable<NotificationEvents["onSoundFailed"]> => {
+    let decided = false;
+
+    return (reason) => {
+      if (reason === "fallbackFailed") {
+        log("toast-fallback-failed", { sound: request.sound });
+
+        return;
+      }
+
+      if (decided) {
+        return;
+      }
+
+      decided = true;
+
+      if (reason === "settings") {
+        log("sound-unheard", { sound: request.sound, reason: "settings" });
+        settle(false);
+      } else {
+        log("toast-xml-failed", { sound: request.sound });
+        output.play(request, settle);
+      }
+    };
+  };
+
   return {
     show: (content, events, { role, profileId, asked, silent, issued }) => {
       if (silent) {
@@ -187,19 +222,7 @@ export const createSoundingNotifier = ({
               { ...content, silent: false, sound: file },
               {
                 ...events,
-                onSoundFailed: (shown) => {
-                  log("toast-xml-failed", { sound: request.sound });
-
-                  if (shown) {
-                    output.play(request, settle);
-                  } else {
-                    log("sound-unheard", {
-                      sound: request.sound,
-                      reason: "failed",
-                    });
-                    settle(false);
-                  }
-                },
+                onSoundFailed: soundFailedFor(request, settle),
               }
             )
           : notifier.show(

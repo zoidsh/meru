@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 
 import type { NotificationConstructorOptions } from "electron";
+import { once } from "es-toolkit";
 
 import { escapeNotificationMarkup } from "#core/notifications.ts";
 import { toastXml } from "#core/toast-xml.ts";
@@ -34,12 +35,13 @@ export interface NotificationEvents {
   /** Once, as it is clicked, closed or fails, after which nothing comes of it. */
   onGone: () => void;
   /**
-   * The one with a `sound` failed and was shown again silent, without it:
-   * told `true` once that one shows, so its sound is the caller's to play,
-   * or `false` when it fails too, as it does while the person has switched
-   * the app's notifications off, so no sound is due.
+   * The one with a `sound` failed: `settings` when the person switched the
+   * app's notifications off, so nothing is shown and no sound is due;
+   * `failed` for any other reason, when it is shown again silent and its
+   * sound is the caller's to play; `fallbackFailed` when that one fails too,
+   * too late to take the sound back.
    */
-  onSoundFailed?: (shown: boolean) => void;
+  onSoundFailed?: (reason: "settings" | "failed" | "fallbackFailed") => void;
 }
 
 export interface ShownNotification {
@@ -143,13 +145,22 @@ export const toastSoundUrl = (path: string) =>
     (run) => decodeURIComponent(run)
   );
 
+/**
+ * Windows' "Settings prevent the notification from being delivered",
+ * 0x803E0111, which Electron writes in decimal in its otherwise translated
+ * error: the person switched the app's notifications off.
+ */
+const REFUSED_BY_SETTINGS = /-2143420143(?!\d)|0x803E0111(?![\dA-F])/iu;
+
+const isRefusedBySettings = (error: string) => REFUSED_BY_SETTINGS.test(error);
+
 /** What the system tells of one notification, each at most once. */
 export interface SystemNotificationEvents {
-  onShow: () => void;
   onClick: () => void;
   onAction: (index: number) => void;
   onClose: () => void;
-  onFailed: () => void;
+  /** With the system's error, as Electron words it. */
+  onFailed: (error: string) => void;
 }
 
 export interface SystemNotification {
@@ -180,24 +191,13 @@ export const createNotifier = (system: NotificationSystem): Notifier => {
 
       let current: SystemNotification;
 
+      /** `onFailed` answers whether another took its place, so it is not gone. */
       const present = (
         options: NotificationConstructorOptions,
-        {
-          replaceOnFailure,
-          onShown,
-          onFailed,
-        }: {
-          /** Another takes its place when it fails, so it is not gone. */
-          replaceOnFailure?: boolean;
-          onShown?: () => void;
-          onFailed?: () => void;
-        } = {}
+        onFailed?: (error: string) => boolean
       ) => {
         let replaced = false;
         const notification = system.create(options, {
-          onShow: () => {
-            onShown?.();
-          },
           onClick: () => {
             holder.release(notification);
             onClick();
@@ -210,11 +210,10 @@ export const createNotifier = (system: NotificationSystem): Notifier => {
           onClose: () => {
             holder.release(notification);
           },
-          onFailed: () => {
-            replaced = replaceOnFailure === true;
+          onFailed: once((why: string) => {
+            replaced = onFailed?.(why) ?? false;
             holder.release(notification);
-            onFailed?.();
-          },
+          }),
         });
 
         current = notification;
@@ -228,17 +227,24 @@ export const createNotifier = (system: NotificationSystem): Notifier => {
 
       if (system.platform === "win32" && content.sound) {
         // A toast that failed was never shown, so its sound never played.
-        present(toastOptions(content, content.sound), {
-          replaceOnFailure: true,
-          onFailed: () => {
-            present(
-              plainOptions(system.platform, { ...content, silent: true }),
-              {
-                onShown: () => onSoundFailed?.(true),
-                onFailed: () => onSoundFailed?.(false),
-              }
-            );
-          },
+        present(toastOptions(content, content.sound), (why) => {
+          if (isRefusedBySettings(why)) {
+            onSoundFailed?.("settings");
+
+            return false;
+          }
+
+          present(
+            plainOptions(system.platform, { ...content, silent: true }),
+            () => {
+              onSoundFailed?.("fallbackFailed");
+
+              return false;
+            }
+          );
+          onSoundFailed?.("failed");
+
+          return true;
         });
       } else {
         present(plainOptions(system.platform, content));
