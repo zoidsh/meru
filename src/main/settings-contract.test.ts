@@ -169,6 +169,7 @@ const setup = (
     log: silentLog,
   });
   const played: SoundRequest[] = [];
+  const playedAsked: (boolean | undefined)[] = [];
   const tested: (string | undefined)[] = [];
   const pages = createSettingsPages();
   // Each profile's feed answers at once with what the test puts here.
@@ -325,8 +326,13 @@ const setup = (
     },
     doNotDisturb,
     sound: {
-      play: (request: SoundRequest) => {
+      play: (
+        request: SoundRequest,
+        _settle: unknown,
+        askedFor: boolean | undefined
+      ) => {
         played.push(request);
+        playedAsked.push(askedFor);
       },
     },
     pages,
@@ -419,6 +425,7 @@ const setup = (
     saved,
     announced,
     played,
+    playedAsked,
     tested,
     asked,
     addedBy,
@@ -509,6 +516,15 @@ describe(settingsHandlers, () => {
     await app.handlers.previewSound({ sound: "knock" });
 
     expect(app.played).toStrictEqual([{ sound: "knock", volume: 0.4 }]);
+    app.dispose();
+  });
+
+  it("previews a sound as asked for, so the desktop's Do Not Disturb never holds it", async () => {
+    const app = setup(stateOf("Work"));
+
+    await app.handlers.previewSound({ sound: "welcome" });
+
+    expect(app.playedAsked).toStrictEqual([true]);
     app.dispose();
   });
 

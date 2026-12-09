@@ -172,7 +172,8 @@ export const createSoundingNotifier = ({
             sound: sound.play,
             volume: setting("notificationSoundVolume"),
           },
-          startsQuietPeriod ? settle : undefined
+          startsQuietPeriod ? settle : undefined,
+          asked
         );
       }
 

@@ -22,6 +22,7 @@ const setup = (
   const silent: (boolean | undefined)[] = [];
   const played: SoundRequest[] = [];
   const settles: (SoundSettle | undefined)[] = [];
+  const playedAsked: (boolean | undefined)[] = [];
   const settings: Settings = { ...createInitialSettings(), ...changed };
   let clock = NOW;
   const logs: string[] = [];
@@ -50,9 +51,10 @@ const setup = (
     now: () => clock,
     output: {
       quiet: false,
-      play: (request, settle) => {
+      play: (request, settle, asked) => {
         played.push(request);
         settles.push(settle);
+        playedAsked.push(asked);
 
         // As the real output does when the shell is gone.
         if (unsent) {
@@ -102,6 +104,7 @@ const setup = (
       settles[index]?.(heard);
     },
     settles,
+    playedAsked,
     pass: (milliseconds: number) => {
       clock = new Date(clock.getTime() + milliseconds);
     },
@@ -252,6 +255,17 @@ describe(createSoundingNotifier, () => {
     askedMail();
 
     expect([played(), settles]).toStrictEqual([["welcome"], [undefined]]);
+  });
+
+  it("plays an asked sound as asked for, so the desktop's Do Not Disturb never holds it, and new mail's as not", () => {
+    const { mail, askedMail, playedAsked, pass } = setup();
+
+    askedMail();
+    mail();
+    pass(SOUND_QUIET_PERIOD);
+    mail();
+
+    expect(playedAsked).toStrictEqual([true, undefined, undefined]);
   });
 
   it("shows every notification silent and sends no sound while the hold is on, a download's too", () => {

@@ -305,6 +305,16 @@ describe(createSoundOutput, () => {
     ]);
   });
 
+  it("sends a sound the person asked for at once, whatever the desktop's Do Not Disturb says", () => {
+    const { output, sent, logs } = setup({
+      systemQuiet: fakeSystemQuiet({ current: { quiet: true } }),
+    });
+
+    output.play({ sound: "duet", volume: 1 }, undefined, true);
+
+    expect([sent.length, logs]).toStrictEqual([1, []]);
+  });
+
   it("stamps a sound sent after the read with when the read ended, so the shell never counts the read's time against it", async () => {
     const { sent, play } = setup({
       systemQuiet: fakeSystemQuiet({ current: { quiet: false } }, 400),

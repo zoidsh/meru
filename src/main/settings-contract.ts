@@ -318,10 +318,14 @@ export const settingsHandlers = ({
           throw new Error(`The sound ${name} needs Meru Pro`);
         }
 
-        sound.play({
-          sound: name,
-          volume: settings.get("notificationSoundVolume"),
-        });
+        sound.play(
+          {
+            sound: name,
+            volume: settings.get("notificationSoundVolume"),
+          },
+          undefined,
+          true
+        );
       }),
     showTestNotification: ({ profileId }) =>
       Promise.try(() => {

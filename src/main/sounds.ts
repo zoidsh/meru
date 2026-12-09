@@ -23,7 +23,8 @@ export type SoundSettle = (heard: boolean) => void;
 export interface SoundOutput {
   /** Every notification shown silent, so the system's sound never plays either. */
   quiet: boolean;
-  play: (request: SoundRequest, settle?: SoundSettle) => void;
+  /** A sound `asked` for by the person plays whatever the desktop's Do Not Disturb says. */
+  play: (request: SoundRequest, settle?: SoundSettle, asked?: boolean) => void;
 }
 
 interface Pending {
@@ -184,8 +185,8 @@ export const createSoundOutput = ({
 
   return {
     quiet: false,
-    play: (request, settle) => {
-      if (systemQuiet) {
+    play: (request, settle, asked) => {
+      if (systemQuiet && !asked) {
         void sendUnlessQuiet(systemQuiet, request, settle);
       } else {
         send(request, settle);
