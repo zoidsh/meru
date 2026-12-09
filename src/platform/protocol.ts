@@ -26,7 +26,15 @@ export const createAppProtocol = (): AppProtocol => ({
     protocol.registerSchemesAsPrivileged([
       {
         scheme,
-        privileges: { standard: true, secure: true, supportFetchAPI: true },
+        privileges: {
+          standard: true,
+          secure: true,
+          supportFetchAPI: true,
+          // A media element refuses a file served from a folder, whose
+          // response has no length, unless the scheme streams; `fetch` and a
+          // file in the archive load either way.
+          stream: true,
+        },
       },
     ]);
   },
