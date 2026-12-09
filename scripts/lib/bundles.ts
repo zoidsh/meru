@@ -1,4 +1,4 @@
-import { copyFile, rm, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, readdir, rm, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { BuildOptions } from "rolldown";
@@ -76,6 +76,27 @@ export const copyTrayImages = async (target: BuildTarget) => {
         path.join(directory, name)
       )
     )
+  );
+};
+
+/**
+ * Meru's sounds under their own names into `sounds` beside main's bundle,
+ * which main reads to write the files a system plays itself, since Vite
+ * hashes the names of the shell's copies.
+ */
+export const copySounds = async (target: BuildTarget) => {
+  const from = path.join(repositoryRoot, "src", "shell", "sounds");
+  const directory = path.join(outDir(target), "sounds");
+
+  const names = await readdir(from);
+
+  await mkdir(directory, { recursive: true });
+  await Promise.all(
+    names
+      .filter((name) => name.endsWith(".wav"))
+      .map((name) =>
+        copyFile(path.join(from, name), path.join(directory, name))
+      )
   );
 };
 
