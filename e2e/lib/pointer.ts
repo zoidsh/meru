@@ -26,3 +26,30 @@ export const pointTo = async (page: Page, row: Locator) => {
     await expect(row).toBeFocused({ timeout: 1000 });
   }).toPass();
 };
+
+/**
+ * Moves the pointer onto `target` until `shown` shows, as a hover would: a
+ * page busy enough to merge the moves sent to it can hear none that reaches
+ * a link, so its URL is never told. A move within the target follows until
+ * `shown` does.
+ */
+export const hoverUntil = async (
+  page: Page,
+  target: Locator,
+  shown: Locator
+) => {
+  await expect(async () => {
+    const box = await target.boundingBox();
+
+    if (!box) {
+      throw new Error("no such target");
+    }
+
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+
+    await page.mouse.move(x - 1, y);
+    await page.mouse.move(x, y);
+    await expect(shown).toBeVisible({ timeout: 1000 });
+  }).toPass();
+};
