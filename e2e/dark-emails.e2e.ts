@@ -7,13 +7,16 @@ import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
 import type { Theme } from "./lib/shots.ts";
 import {
   DARK_PARTS,
+  ELSEWHERE_URL,
   LOADER_MS,
   POPOUT_PATH,
   POPOUT_TITLE,
   RICH_MAIL,
   SIGN_IN_TITLE,
   armQuickSettings,
+  maximiseCompose,
   openDarkThread,
+  openLabelDialog,
   pickGmailTheme,
   pillNames,
 } from "./lib/stand-in.ts";
@@ -726,4 +729,83 @@ test.describe("pictures", () => {
       .scrollIntoViewIfNeeded();
     await shootWindow(app, shell, shotPath("dark-emails-reply", "dark"));
   });
+
+  for (const theme of THEMES) {
+    test(`the dark theme's leftovers under Gmail's Dark, Meru's theme ${theme}`, async ({
+      app,
+      standIn,
+    }) => {
+      const view = await findPage(app, standIn.url);
+      const shell = await findPage(app, SHELL_URL);
+      const shoot = (surface: string) =>
+        shootWindow(app, shell, shotPath(`dark-leftovers-${surface}`, theme));
+
+      await setSetting(app, "theme", theme);
+      // The shell alone: Gmail's page keeps the scheme main gives it.
+      await shell.emulateMedia({ colorScheme: theme });
+      await setDarkTheme(app, true);
+      await openDarkThread(view, true);
+      await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
+      await delay(2500);
+
+      await view
+        .getByRole("checkbox", { name: DARK_PARTS.star, exact: true })
+        .scrollIntoViewIfNeeded();
+      await shoot("stars");
+      await view.getByText(DARK_PARTS.attachment).scrollIntoViewIfNeeded();
+      await shoot("attachment");
+
+      await view.evaluate(() => {
+        scrollTo(0, 0);
+      });
+      await view.getByRole("link", { name: "Another site" }).hover();
+      await expect(
+        view.getByText(ELSEWHERE_URL, { exact: true })
+      ).toBeVisible();
+      await delay(300);
+      await shoot("hovered-link");
+      await view.mouse.move(1, 1);
+
+      await maximiseCompose(view, true);
+      await view
+        .getByRole("dialog", { name: DARK_PARTS.compose })
+        .scrollIntoViewIfNeeded();
+      await shoot("maximised-compose");
+      await maximiseCompose(view, false);
+
+      await openLabelDialog(view);
+
+      const dialog = view.getByRole("alertdialog", {
+        name: DARK_PARTS.labelDialog,
+      });
+
+      await dialog.scrollIntoViewIfNeeded();
+      await shoot("label-dialog");
+      await dialog.getByRole("textbox").fill("Work");
+      await shoot("label-dialog-named");
+
+      // Quick settings' panel 110 ms after a pick of Default applies, while
+      // a read only at 500 ms would still draw it dark over the light page.
+      await armQuickSettings(view, false);
+      await view
+        .getByRole("menuitemradio", { name: DARK_PARTS.themeTile })
+        .click();
+      await view.evaluate(
+        () =>
+          // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
+          new Promise((resolve) => {
+            const check = () => {
+              if (Reflect.get(window, "themeAppliedAt") === undefined) {
+                requestAnimationFrame(check);
+              } else {
+                setTimeout(resolve, 110);
+              }
+            };
+
+            check();
+          })
+      );
+      await shoot("quick-settings");
+    });
+  }
 });

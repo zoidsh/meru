@@ -16,6 +16,7 @@ import {
 } from "./lib/app.ts";
 import { paintedGrey } from "./lib/paint.ts";
 import { openSection, openSettings, switchNamed } from "./lib/settings.ts";
+import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
 import {
   CLIPPED_MESSAGES,
   CLIPPED_PARTS,
@@ -328,6 +329,47 @@ test("a shown message's frame is clear, so under the dark layer it reads the bod
   await setGmailDark(gmail, false);
   await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(false);
   await expect.poll(greys).toStrictEqual([255, 255]);
+});
+
+test.describe("pictures", () => {
+  test.beforeEach(onlyWithShots);
+
+  for (const theme of THEMES) {
+    test(`a clipped message's frame beside a body's card under Gmail's Dark, Meru's theme ${theme}`, async ({
+      launchApp,
+      userDataDir,
+      standIn,
+    }) => {
+      await writeSettings(userDataDir, {
+        loadClippedMessages: true,
+        extendDarkTheme: true,
+        theme,
+      });
+
+      const app = await launchApp();
+      const gmail = await findPage(app, standIn.url);
+      const shell = await findPage(app, "meru-app://shell");
+
+      await shell.emulateMedia({ colorScheme: theme });
+      await gmail.evaluate(() => {
+        document.body.style.backgroundColor = "rgb(17, 17, 17)";
+      });
+      await openClippedThread(gmail, [
+        CLIPPED_MESSAGES.failing,
+        CLIPPED_MESSAGES.served,
+      ]);
+      await expect
+        .poll(() => frames(gmail))
+        .toStrictEqual([shownFrame(standIn)]);
+      await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
+      await gmail.getByTitle("Entire message").scrollIntoViewIfNeeded();
+      await shootWindow(
+        app,
+        shell,
+        shotPath("dark-leftovers-clipped-frame", theme)
+      );
+    });
+  }
 });
 
 test("the free version frames no clipped message, shows the switch as a Pro row, and keeps it stored on", async ({
