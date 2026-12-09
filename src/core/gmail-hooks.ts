@@ -49,8 +49,11 @@ const STORAGE_LINK = 'a[href*="/settings/storage"]';
 /** A draft's text as its writer types it, which Gmail sends as written. */
 const EDITOR = "[contenteditable]";
 
-/** Gmail's docked compose window, apart from a reply inline in a thread. */
-const DOCKED = ".AD";
+/**
+ * Gmail's compose window, apart from a reply inline in a thread: docked in
+ * `.AD`, or maximised, when Gmail moves its dialog out of `.AD`.
+ */
+const COMPOSE_WINDOW = ':is(.AD, .Hd[role="dialog"])';
 
 /** The conversation pane, whose white is Gmail's literal, not a variable. */
 const PANE = ".iY";
@@ -96,17 +99,23 @@ export const DARK_TEXT = {
     frame: parts(TILE, [".aVY", ".aZm"]),
   },
   compose: {
-    primary: parts(DOCKED, [".a3I", ".a3E span", ".az2 .J-JN-M-I-Jm span"]),
-    secondary: parts(DOCKED, [".gO", ".aB"]),
-    divider: parts(DOCKED, [".aoD"]),
-    icon: parts(DOCKED, ["svg.aoH"]),
+    primary: parts(COMPOSE_WINDOW, [
+      ".a3I",
+      ".a3E span",
+      ".az2 .J-JN-M-I-Jm span",
+    ]),
+    secondary: parts(COMPOSE_WINDOW, [".gO", ".aB"]),
+    divider: parts(COMPOSE_WINDOW, [".aoD"]),
+    icon: parts(COMPOSE_WINDOW, ["svg.aoH"]),
+    // The Subject field, whose hint Gmail draws too faint on the dark window.
+    hint: parts(COMPOSE_WINDOW, ["input.aoT"]),
     // The reply's header: its type button and the line of its recipients.
     reply: parts(PANE, ["table.IG .J-JN-M-I.Un", "table.IG .oL.aDm"]),
-    font: [DOCKED, PANE].flatMap((surface) =>
+    font: [COMPOSE_WINDOW, PANE].flatMap((surface) =>
       parts(surface, ['.aX .J-Z .J-Z-M-I-Jm[role="option"]'])
     ),
     // Gmail fills an icon alike whatever its button's state.
-    disabled: [DOCKED, PANE].flatMap((surface) =>
+    disabled: [COMPOSE_WINDOW, PANE].flatMap((surface) =>
       parts(surface, ["button:disabled svg.aoH"])
     ),
   },
@@ -125,7 +134,7 @@ export const DARK_TEXT = {
 export const DARK_PAINT = {
   compose: {
     sprite: [
-      ...[DOCKED, PANE].flatMap((surface) =>
+      ...[COMPOSE_WINDOW, PANE].flatMap((surface) =>
         parts(surface, [
           ".btC .aaA",
           ".btC .og",
@@ -140,7 +149,7 @@ export const DARK_PAINT = {
       // The reply type's and the pop-out's, in the reply's header.
       ...parts(PANE, ["table.IG img.mL", "table.IG span.Sz.SB"]),
       // The From row's arrow, on an account that sends as another address.
-      ...parts(DOCKED, [".az2 .J-JN-M-I-JG"]),
+      ...parts(COMPOSE_WINDOW, [".az2 .J-JN-M-I-JG"]),
     ],
     // The reply type's arrow, a background of the button's own pseudo-element.
     afterSprite: parts(PANE, ["table.IG .J-JN-M-I.Un"]),
@@ -191,14 +200,20 @@ const REPLY_SURFACE = parts(PANE, ["td.I5", "table.IG", ".qz"]);
  * a generated class, which nothing steadier around it names, so it is
  * fragile.
  */
-const COMPOSE_PILLS = [DOCKED, PANE].flatMap((surface) =>
+const COMPOSE_PILLS = [COMPOSE_WINDOW, PANE].flatMap((surface) =>
   parts(surface, ['.aX .J-Z[role="toolbar"]', ".Bswxkd", ".qz .et .ajR"])
 );
 
 export const COMPOSE_SURFACE = {
-  window: parts(DOCKED, [".aaZ"]),
-  header: parts(DOCKED, [".l.m"]),
-  clear: parts(DOCKED, [".aGb", ".aDj", ".qz", "input.agP", "input.aoT"]),
+  window: parts(COMPOSE_WINDOW, [".aaZ"]),
+  header: parts(COMPOSE_WINDOW, [".l.m"]),
+  clear: parts(COMPOSE_WINDOW, [
+    ".aGb",
+    ".aDj",
+    ".qz",
+    "input.agP",
+    "input.aoT",
+  ]),
 } as const;
 
 const PRINT_VIEW_LINK = 'a[href*="view=lg"][href*="permmsgid="]';

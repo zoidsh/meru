@@ -114,9 +114,19 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "d5e010600e631cd2f99f970e4cc40e46c87e340c9ef96367ea67e130e3340f90",
-      17_601,
+      "20051849b086efa971853ef8a07e1f31d9b30bf116d44aa859be0e6ec9f4dd5f",
+      18_428,
     ]);
+  });
+
+  it("gives the Subject field's hint the layer's secondary text, in the docked and the maximised compose", () => {
+    expect(
+      darkRules(
+        "darkComposeText",
+        ':is(.AD, .Hd[role="dialog"]) input.aoT',
+        "::placeholder"
+      )
+    ).toStrictEqual(["color: rgba(255, 255, 255, 0.7) !important;"]);
   });
 
   it("lightens a message header's star by its checkbox's state, the unstarred outline inverted and the starred blue in its own hue", () => {

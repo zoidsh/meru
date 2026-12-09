@@ -229,6 +229,10 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
     },
     paint("darkComposeText", DARK_TEXT.compose.divider, DIVIDER),
     paint("darkComposeText", DARK_TEXT.compose.icon, ICON),
+    {
+      ...paint("darkComposeText", DARK_TEXT.compose.hint, SECONDARY),
+      target: (match) => `${match}::placeholder`,
+    },
     paint("darkComposeText", DARK_TEXT.compose.font, SECONDARY),
     // After every icon's fill, which it takes back on a disabled button.
     paint("darkComposeText", DARK_TEXT.compose.disabled, {

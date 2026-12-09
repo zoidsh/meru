@@ -350,6 +350,30 @@ describe("the parts the live pass found light", () => {
       expect(parts.filter(isMail)).toStrictEqual([]);
     }
   );
+
+  it.each<HookName>([
+    "darkCompose",
+    "darkComposeText",
+    "darkComposePills",
+    "darkComposePaint",
+  ])(
+    "%s takes the maximised compose, which Gmail moves out of its dock, as it takes the docked one",
+    (name) => {
+      const docked = gmail("");
+      const maximised = docked.replace(
+        '<div class="AD"><div role="dialog">',
+        '<div class="AD"><div class="Hd"></div></div><div><div class="nH Hd" role="dialog">'
+      );
+      const count = (html: string) => taken(name, html).length;
+
+      expect(maximised).not.toBe(docked);
+      expect(count(maximised)).toBe(count(docked));
+      // Without its own class the moved dialog is no compose of Gmail's.
+      expect(
+        count(maximised.replace('class="nH Hd"', 'class="nH"'))
+      ).toBeLessThan(count(docked));
+    }
+  );
 });
 
 describe("the dark theme's menus and dialogs", () => {

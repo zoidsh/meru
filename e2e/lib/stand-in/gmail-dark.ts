@@ -28,6 +28,8 @@ export const DARK_PARTS = {
   star: "Not starred",
   starred: "Starred",
   mimicStar: "Star written in mail",
+  subjectField: "Subject",
+  mimicComposeHeader: "Compose header written in mail",
   quickSettings: "Quick settings",
   themeTile: "Theme",
 } as const;
@@ -78,7 +80,7 @@ const GMAIL_DARK_PAGE = "rgb(17, 17, 17)";
  * What a sender can write into a body or a draft: Gmail's own classes and
  * roles, a menu, a dialog, a form and a body of Gmail's shape within.
  */
-const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div><div class="zd" role="checkbox" aria-checked="false" aria-label="${DARK_PARTS.mimicStar}"><span class="T-KT"></span></div>${attachmentTile(DARK_PARTS.mimicAttachment)}</div>
+const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div><div class="Hd" role="dialog"><div class="l m" role="group" aria-label="${DARK_PARTS.mimicComposeHeader}"></div></div><div class="zd" role="checkbox" aria-checked="false" aria-label="${DARK_PARTS.mimicStar}"><span class="T-KT"></span></div>${attachmentTile(DARK_PARTS.mimicAttachment)}</div>
           <div role="menu"><div class="J-N J-N-JT"><div class="J-N-Jz">Item<div class="J-N-JX"></div></div></div><div class="J-Kh"></div></div>
           <div role="alertdialog"><h3 class="uW2Fw-bHp">Title</h3><label>Label<input></label><span class="mUIrbf-anl">Link</span></div>
           <div class="ii gt"><div class="a3s"><p>Nested</p></div></div>
@@ -111,6 +113,8 @@ const darkPane = (mail: string) => `<style>
       .aZo { display: inline-block; width: 180px; }
       .aQy, .aSG { display: block; background-color: rgb(255, 255, 255); }
       .aQy { color: inherit; text-decoration: none; }
+      .l.m { background-color: rgb(240, 244, 249); }
+      input.aoT::placeholder { color: rgb(117, 117, 117); }
       .T-KT::before { content: ""; display: inline-block; width: 20px; height: 20px; background-color: ${SPRITE_GREY}; opacity: 0.71; }
       .T-KT.byM::before { background-color: rgb(11, 87, 208); opacity: 1; }
       .aSG { height: 40px; }
@@ -147,7 +151,7 @@ const darkPane = (mail: string) => `<style>
 const DARK_COMPOSE = `<div class="AD"><div class="aoI" role="dialog" aria-label="${DARK_PARTS.compose}">
       <div class="l m"><h2 class="a3E"><div class="a3I">${DARK_PARTS.compose}</div></h2></div>
       <div class="aaZ"><div data-compose-id="c1">
-        <div class="aGb"><input class="agP" aria-label="${DARK_PARTS.to}"></div>
+        <div class="aGb"><input class="agP" aria-label="${DARK_PARTS.to}"><input class="aoT" placeholder="${DARK_PARTS.subjectField}"></div>
         <div class="az2"><div class="J-JN-M-I-JG" role="img" aria-label="${DARK_PARTS.fromArrow}"></div></div>
         <table><tr><td class="Ap"><div g_editable="true" contenteditable="true" role="textbox" aria-label="${DARK_PARTS.editor}"><p>Draft text</p><div class="aaZ">Pasted</div>${HOSTILE_MAIL.replace(DARK_PARTS.mimic, "Pasted heading")}</div></td></tr></table>
         ${pills("docked")}
@@ -195,6 +199,25 @@ export const openDarkThread = (
     },
     [darkPane(mail), DARK_COMPOSE, dark ? GMAIL_DARK_PAGE : ""] as const
   );
+
+/**
+ * Maximises the docked compose as Gmail does, moving its dialog out of `.AD`
+ * to the end of the page under Gmail's class for it, or docks it back.
+ */
+export const maximiseCompose = (view: Page, maximised: boolean) =>
+  view.evaluate((full) => {
+    const dialog = document
+      .querySelector('[data-compose-id="c1"]')
+      ?.closest('[role="dialog"]');
+    const dock = document.querySelector(".AD");
+
+    if (!dialog || !dock) {
+      throw new Error("The stand-in has no docked compose");
+    }
+
+    dialog.classList.toggle("Hd", full);
+    (full ? document.body : dock).append(dialog);
+  }, maximised);
 
 /** Turns Gmail's theme Dark or back, then moves within the page, as Gmail would. */
 export const setGmailDark = (view: Page, dark: boolean) =>

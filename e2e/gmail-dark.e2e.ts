@@ -7,6 +7,7 @@ import { expect, findPage, test } from "./lib/app.ts";
 import {
   DARK_PARTS,
   REPLY_BAR_SHADOW,
+  maximiseCompose,
   openDarkThread,
   setGmailDark,
 } from "./lib/stand-in.ts";
@@ -99,6 +100,35 @@ const starFilter = (checkbox: Locator) =>
       ? getComputedStyle(element.firstElementChild, "::before").filter
       : ""
   );
+
+/** What paints the compose window's parts, read from its dialog. */
+const composeColours = (dialog: Locator) =>
+  dialog.evaluate((element) => {
+    const read = (selector: string, property: string, pseudo?: string) => {
+      const part = element.querySelector(selector);
+
+      return part
+        ? getComputedStyle(part, pseudo).getPropertyValue(property)
+        : "";
+    };
+
+    return {
+      window: read(".aaZ", "background-color"),
+      header: read(".l.m", "background-color"),
+      title: read(".a3I", "color"),
+      to: read("input.agP", "background-color"),
+      hint: read("input.aoT", "color", "::placeholder"),
+    };
+  });
+
+/** The compose window as the dark layer draws it, docked or maximised. */
+const DARK_COMPOSE_COLOURS = {
+  window: DARK.surface,
+  header: DARK.raised,
+  title: DARK.text,
+  to: CLEAR,
+  hint: DARK.secondary,
+};
 
 /** Gmail's own tile, which a renamed hook or a copy in mail keeps. */
 const GMAIL_TILE = {
@@ -214,6 +244,36 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
     });
 });
 
+test("darkens the maximised compose, which Gmail moves out of its dock, as the docked one, and the docked one again once it is put back", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const compose = view.getByRole("dialog", { name: DARK_PARTS.compose });
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect.poll(() => paneBackground(view)).toBe(CLEAR);
+  expect(await composeColours(compose)).toStrictEqual(DARK_COMPOSE_COLOURS);
+
+  await maximiseCompose(view, true);
+  expect(
+    await compose.evaluate((dialog) => dialog.closest(".AD") === null)
+  ).toBe(true);
+  expect(await composeColours(compose)).toStrictEqual(DARK_COMPOSE_COLOURS);
+
+  await maximiseCompose(view, false);
+  expect(await composeColours(compose)).toStrictEqual(DARK_COMPOSE_COLOURS);
+
+  await setDarkTheme(app, false);
+  await maximiseCompose(view, true);
+  await expect.poll(() => paneBackground(view)).toBe(WHITE);
+  expect(await composeColours(compose)).toMatchObject({
+    header: "rgb(240, 244, 249)",
+    hint: "rgb(117, 117, 117)",
+  });
+});
+
 test("leaves Gmail's page as Gmail draws it while Gmail is not Dark, and darkens it from the next move once Gmail is", async ({
   app,
   standIn,
@@ -309,6 +369,16 @@ test("switches the dark theme off and on while the page stays loaded, changing n
   for (const name of tiles) {
     // oxlint-disable-next-line no-await-in-loop -- one copy after the other
     expect(await tileColours(name)).toStrictEqual(GMAIL_TILE);
+  }
+
+  const headers = await view
+    .getByRole("group", { name: DARK_PARTS.mimicComposeHeader })
+    .all();
+
+  expect(headers).toHaveLength(2);
+  for (const header of headers) {
+    // oxlint-disable-next-line no-await-in-loop -- one copy after the other
+    expect(await style(header, "background-color")).toBe("rgb(240, 244, 249)");
   }
 
   const stars = await view
