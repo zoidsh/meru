@@ -14,7 +14,10 @@ const text = (bytes: Uint8Array, at: number) =>
  * clamped, every byte outside the samples kept. Throws for any other file,
  * since scaling another encoding's bytes as 16-bit samples makes noise.
  */
-export const scaleWav = (wav: Uint8Array, gain: number): Uint8Array => {
+export const scaleWav = (
+  wav: Uint8Array,
+  gain: number
+): Uint8Array<ArrayBuffer> => {
   if (wav.length < 12 || text(wav, 0) !== "RIFF" || text(wav, 8) !== "WAVE") {
     throw new Error("Not a WAV file");
   }
