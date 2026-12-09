@@ -11,6 +11,7 @@ import {
   POPOUT_TITLE,
   RICH_MAIL,
   SIGN_IN_TITLE,
+  armQuickSettings,
   openDarkThread,
   pickGmailTheme,
   pillNames,
@@ -111,6 +112,8 @@ const ENABLED_ICON = overRaised(0.7);
 const DISABLED_ICON = overRaised(0.38);
 
 const CLEAR = "rgba(0, 0, 0, 0)";
+
+const SURFACE_RGB = "rgb(44, 44, 44)";
 
 const WHITE_RGB = "rgb(255, 255, 255)";
 
@@ -295,6 +298,101 @@ test("follows Gmail's theme picker, which applies a pick after the press, both w
     .poll(() => debuggerAttached(app, standIn.url), { timeout: 1500 })
     .toBe(true);
   expect(await paneBackground()).toBe(CLEAR);
+});
+
+/**
+ * How long after the stand-in's pick, `since` its `themePickedAt` or its
+ * `themeAppliedAt`, `target`'s background first reads other than `was`,
+ * sampled at each frame; started before the pick.
+ */
+const turnsAfter = (
+  target: Locator,
+  was: string,
+  since: "themePickedAt" | "themeAppliedAt"
+) =>
+  target.evaluate(
+    (element, [before, mark]) =>
+      // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
+      new Promise<number>((resolve) => {
+        const sample = () => {
+          const at = Reflect.get(window, mark) as number | undefined;
+
+          if (
+            at !== undefined &&
+            getComputedStyle(element).backgroundColor !== before
+          ) {
+            resolve(performance.now() - at);
+
+            return;
+          }
+
+          requestAnimationFrame(sample);
+        };
+
+        sample();
+      }),
+    [was, since] as const
+  );
+
+test("follows a pick in quick settings by the keyboard within 600 ms, and leaves its panel dark over the light page under 150 ms after a pick by pointer applies", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const pane = view.getByRole("region", { name: DARK_PARTS.pane });
+  const menu = view.getByRole("menu", { name: DARK_PARTS.quickSettings });
+  const tile = view.getByRole("menuitemradio", { name: DARK_PARTS.themeTile });
+
+  await setDarkTheme(app, true);
+  await openSwatchedThread(view);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
+  // Past the document's first check, and every check its move scheduled.
+  await delay(2500);
+
+  await armQuickSettings(view, false);
+  await expect
+    .poll(() =>
+      menu.evaluate((element) => getComputedStyle(element).backgroundColor)
+    )
+    .toBe(SURFACE_RGB);
+
+  const keyboard = turnsAfter(pane, CLEAR, "themePickedAt");
+
+  await tile.focus();
+  await view.keyboard.press("Enter");
+
+  const keyboardMs = await keyboard;
+
+  test.info().annotations.push({
+    type: "keyboard pick, layer off after",
+    description: `${Math.round(keyboardMs)} ms`,
+  });
+  expect(keyboardMs).toBeLessThan(600);
+  await expect
+    .poll(() => debuggerAttached(app, standIn.url), { timeout: 1500 })
+    .toBe(false);
+
+  await armQuickSettings(view, true);
+  await tile.click();
+  await expect
+    .poll(() => debuggerAttached(app, standIn.url), { timeout: 1500 })
+    .toBe(true);
+  // Past the last read of that pick.
+  await delay(1600);
+
+  await armQuickSettings(view, false);
+
+  const pointer = turnsAfter(menu, SURFACE_RGB, "themeAppliedAt");
+
+  await tile.click();
+
+  const pointerMs = await pointer;
+
+  test.info().annotations.push({
+    type: "pointer pick, panel dark after it applied",
+    description: `${Math.round(pointerMs)} ms`,
+  });
+  expect(pointerMs).toBeLessThan(150);
 });
 
 test("darkens the light pills of a reply and the docked compose, inverts their icons and the reply header's, and keeps the stuck Send bar's backdrop opaque", async ({

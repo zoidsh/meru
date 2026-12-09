@@ -12,6 +12,7 @@ import { composeInWindow, composeWindow } from "./compose.ts";
 import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { keepHooks, keptHooks, pageHook } from "./hooks.ts";
+import { followPicks } from "./picks.ts";
 import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
 import { watchUnreadCount } from "./unread-count.ts";
@@ -62,9 +63,6 @@ let themeChecked = false;
 
 /** Whether the last settled check found a body or the editor outside its card. */
 let cardsBroken = false;
-
-let themeFrame = 0;
-let themeTimer: ReturnType<typeof setTimeout> | undefined;
 
 let stopWatchingSent: (() => void) | undefined;
 
@@ -211,19 +209,20 @@ const check = (): number | undefined => {
 };
 
 /**
- * Gmail's theme picker changes the theme 275 to 340 ms after a press
- * (measured live), so a press is read at the next frame, then after 500 ms
- * and 1,500 ms for a slow page. A press that expands a message in an open
- * thread is no move, so its clipped body is framed here too.
+ * A pick in Gmail's theme picker, read until it applies. A press that
+ * expands a message in an open thread is no move, so its clipped body is
+ * framed at the fuller reads too.
  */
-const readPressed = () => {
+const readPicked = (full: boolean) => {
   readTheme();
 
   if (themeChecked) {
     tellDark(gmailDark);
   }
 
-  loadClippedNow();
+  if (full) {
+    loadClippedNow();
+  }
 };
 
 const schedule = (delay: number) => {
@@ -255,25 +254,8 @@ const startChecking = () => {
   // Gmail moves between views by the history API as well as by the hash,
   // which only the Navigation API hears.
   navigation.addEventListener("currententrychange", viewChanged);
-  // Gmail's theme picker changes the theme with no move, on a press.
-  document.addEventListener(
-    "pointerup",
-    () => {
-      if (themeFrame === 0) {
-        themeFrame = requestAnimationFrame(() => {
-          themeFrame = 0;
-          readPressed();
-        });
-      }
-
-      clearTimeout(themeTimer);
-      themeTimer = setTimeout(() => {
-        readPressed();
-        themeTimer = setTimeout(readPressed, 1000);
-      }, 500);
-    },
-    { capture: true, passive: true }
-  );
+  // Gmail's theme picker changes the theme with no move.
+  followPicks(document, readPicked, requestAnimationFrame);
   viewChanged();
 };
 

@@ -23,6 +23,8 @@ export const DARK_PARTS = {
   backdrop: "Behind the Send bar",
   replyBar: "Reply and forward",
   mimicReplyBar: "Reply bar written in mail",
+  quickSettings: "Quick settings",
+  themeTile: "Theme",
 } as const;
 
 /** Names of the light pills of a reply (`reply`) or the docked compose (`docked`). */
@@ -200,3 +202,52 @@ export const pickGmailTheme = async (view: Page, dark: boolean) => {
   );
   await view.getByRole("heading", { name: DARK_PARTS.subject }).click();
 };
+
+/**
+ * Gmail's quick settings, a white menu whose tile picks Gmail's theme Dark
+ * or Default, 300 ms after a click or Enter on it, as Gmail's applies a pick.
+ * The page keeps when the pick came, `themePickedAt`, and when it applied,
+ * `themeAppliedAt`, by `performance.now()`.
+ */
+export const armQuickSettings = (view: Page, dark: boolean) =>
+  view.evaluate(
+    ([page, names]) => {
+      // The mail on the page holds a menu of a sender's too.
+      const own = `[role="menu"][aria-label="${names.menu}"]`;
+
+      if (!document.querySelector(own)) {
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<div role="menu" aria-label="${names.menu}" style="position: fixed; top: 8px; right: 8px; width: 200px; height: 80px; background-color: rgb(255, 255, 255)"><div role="menuitemradio" tabindex="0" aria-label="${names.tile}" style="width: 40px; height: 40px"></div></div>`
+        );
+      }
+
+      const tile = document.querySelector(`${own} [role="menuitemradio"]`);
+      const controller = new AbortController();
+      const pick = () => {
+        controller.abort();
+        Reflect.set(window, "themePickedAt", performance.now());
+        setTimeout(() => {
+          document.body.style.backgroundColor = page;
+          Reflect.set(window, "themeAppliedAt", performance.now());
+        }, 300);
+      };
+
+      Reflect.deleteProperty(window, "themePickedAt");
+      Reflect.deleteProperty(window, "themeAppliedAt");
+      tile?.addEventListener("click", pick, { signal: controller.signal });
+      tile?.addEventListener(
+        "keydown",
+        (event) => {
+          if ((event as KeyboardEvent).key === "Enter") {
+            pick();
+          }
+        },
+        { signal: controller.signal }
+      );
+    },
+    [
+      dark ? GMAIL_DARK_PAGE : "",
+      { menu: DARK_PARTS.quickSettings, tile: DARK_PARTS.themeTile },
+    ] as const
+  );
