@@ -102,6 +102,13 @@ export const plainWindow = (
   // fires when another window covers it whole, and not at all when a window
   // already covered is hidden.
   const hidden: (() => void)[] = [];
+  // A closing window and its root view can still fire as it goes, and every
+  // getter of a destroyed window throws "Object has been destroyed".
+  const whileAlive = (listener: () => void) => () => {
+    if (!window.isDestroyed()) {
+      listener();
+    }
+  };
 
   return {
     host: viewHost(window),
@@ -126,16 +133,20 @@ export const plainWindow = (
     // The root view rather than the window's content size, which on Windows
     // changes after a hidden window is first shown with no `resize`.
     getContentAreaSize: () => {
+      if (window.isDestroyed()) {
+        return { width: 0, height: 0 };
+      }
+
       const { width, height } = window.contentView.getBounds();
 
       return { width, height };
     },
     onContentAreaResize: (listener) => {
-      window.contentView.on("bounds-changed", listener);
+      window.contentView.on("bounds-changed", whileAlive(listener));
     },
     onBoundsChange: (listener) => {
-      window.on("resize", listener);
-      window.on("move", listener);
+      window.on("resize", whileAlive(listener));
+      window.on("move", whileAlive(listener));
     },
     onClose: (listener) => {
       window.on("close", listener);
@@ -144,10 +155,10 @@ export const plainWindow = (
       window.on("closed", listener);
     },
     onFocus: (listener) => {
-      window.on("focus", listener);
+      window.on("focus", whileAlive(listener));
     },
     onBlur: (listener) => {
-      window.on("blur", listener);
+      window.on("blur", whileAlive(listener));
     },
     onHide: (listener) => {
       hidden.push(listener);

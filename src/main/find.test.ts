@@ -39,7 +39,12 @@ const setup = () => {
   let requestId = 0;
 
   const focus = createFocus({
-    window: { isFocused: () => true, isVisible: () => true, on: () => false },
+    window: {
+      isDestroyed: () => false,
+      isFocused: () => true,
+      isVisible: () => true,
+      on: () => false,
+    },
     ownWindow: () => ({ isFocused: () => false, isVisible: () => false }),
     focusWhileInactive: false,
     overlayCoversPages: () => false,

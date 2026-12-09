@@ -38,14 +38,16 @@ describe(createFailures, () => {
     expect(calls.filter((call) => call.startsWith("dialog"))).toHaveLength(1);
   });
 
-  it("lets a quit go on when it interrupts startup, with no dialog", () => {
+  it("lets a quit go on when it interrupts startup, logging where, with no dialog", () => {
     const { calls, failures } = setup();
 
     failures.markQuitting();
     failures.report(new Error("ERR_ABORTED (-3) loading 'meru-app://shell/'"));
 
     expect(calls).toStrictEqual([
-      `log: quit-interrupted error="ERR_ABORTED (-3) loading 'meru-app:'"`,
+      expect.stringMatching(
+        /^log: quit-interrupted error="ERR_ABORTED \(-3\) loading 'meru-app:' \| at /u
+      ),
     ]);
   });
 

@@ -7,7 +7,20 @@ import type { FocusTarget } from "./focus.ts";
 const setup = ({ focusWhileInactive = false } = {}) => {
   const listeners = new Map<string, (() => void)[]>();
   const focused: string[] = [];
-  const window = { focused: false, visible: false, covered: false };
+  const window = {
+    focused: false,
+    visible: false,
+    covered: false,
+    destroyed: false,
+  };
+  /** As Electron's, a destroyed window's getters throw. */
+  const alive = <T>(value: T) => {
+    if (window.destroyed) {
+      throw new TypeError("Object has been destroyed");
+    }
+
+    return value;
+  };
   /** The tab's own window, while it is open. */
   const own = { open: true, focused: false, visible: true };
   /** The web contents there to focus, by name; a gone one is missing. */
@@ -15,8 +28,9 @@ const setup = ({ focusWhileInactive = false } = {}) => {
 
   const focus = createFocus({
     window: {
-      isFocused: () => window.focused,
-      isVisible: () => window.visible,
+      isDestroyed: () => window.destroyed,
+      isFocused: () => alive(window.focused),
+      isVisible: () => alive(window.visible),
       on: (event, listener) => {
         listeners.set(event, [...(listeners.get(event) ?? []), listener]);
       },
@@ -166,6 +180,16 @@ describe(createFocus, () => {
     focus.noteFocused(overlay);
 
     expect(focus.focused()).toStrictEqual(overlay);
+  });
+
+  it("moves no focus once the window is destroyed, as a card closing with it gives its focus back", () => {
+    const { focus, focused, window } = setup({ focusWhileInactive: true });
+
+    window.focused = true;
+    window.destroyed = true;
+    focus.focus([{ kind: "shell" }]);
+
+    expect([focused, focus.windowActive()]).toStrictEqual([[], false]);
   });
 
   it("gives focus taken unasked back on the next turn to what held it, an overlay keeping it, or the front page", () => {

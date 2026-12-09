@@ -16,7 +16,7 @@ export type FocusTarget =
   | { kind: "windowCard"; key: TabKey };
 
 export interface FocusDeps {
-  window: Pick<AppWindow, "isFocused" | "isVisible" | "on">;
+  window: Pick<AppWindow, "isDestroyed" | "isFocused" | "isVisible" | "on">;
   /**
    * Focus may move while the window is not the one keys go to. Only where
    * the app can never be activated, as under the test flag, since focusing a
@@ -54,8 +54,11 @@ export const createFocus = ({
   let pendingGivesBack = false;
   const listeners = new Set<() => void>();
 
+  // A card's view goes as the window closes and gives its focus back, after
+  // the window is destroyed, whose getters then throw.
   const mayFocus = () =>
-    window.isFocused() || (focusWhileInactive && window.isVisible());
+    !window.isDestroyed() &&
+    (window.isFocused() || (focusWhileInactive && window.isVisible()));
 
   const apply = (preferences: readonly FocusTarget[], inactive = false) => {
     for (const target of preferences) {

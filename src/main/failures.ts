@@ -78,7 +78,7 @@ export const createFailures = ({
       } else if (phase === "running") {
         log("main-error", { error: scrub.stack(error) });
       } else if (phase === "quitting") {
-        log("quit-interrupted", { error: scrub.error(error) });
+        log("quit-interrupted", { error: scrub.stack(error) });
       }
     },
   };
