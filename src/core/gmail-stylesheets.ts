@@ -205,6 +205,16 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
     },
     paint("darkMessagePaint", undefined, SPRITE),
     paint("darkPaneEdge", undefined, { "box-shadow": "none" }),
+    paint("darkAttachmentTile", undefined, {
+      "background-color": DARK.raised,
+    }),
+    paint("darkAttachmentText", DARK_TEXT.attachment.name, TEXT),
+    paint("darkAttachmentText", DARK_TEXT.attachment.size, SECONDARY),
+    paint("darkAttachmentText", DARK_TEXT.attachment.frame, DIVIDER),
+    {
+      ...paint("darkAttachmentText", DARK_TEXT.attachment.frame, DIVIDER),
+      target: (match) => `${match}::after`,
+    },
     paint("darkComposeText", DARK_TEXT.compose.divider, DIVIDER),
     paint("darkComposeText", DARK_TEXT.compose.icon, ICON),
     paint("darkComposeText", DARK_TEXT.compose.font, SECONDARY),

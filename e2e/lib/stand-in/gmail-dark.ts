@@ -23,6 +23,8 @@ export const DARK_PARTS = {
   backdrop: "Behind the Send bar",
   replyBar: "Reply and forward",
   mimicReplyBar: "Reply bar written in mail",
+  attachment: "Stand-in attachment.pdf",
+  mimicAttachment: "Attachment written in mail.pdf",
   quickSettings: "Quick settings",
   themeTile: "Theme",
 } as const;
@@ -55,6 +57,14 @@ const pills = (where: "reply" | "docked") => {
         <div class="Bswxkd" role="group" aria-label="${names.undo}"><button aria-label="${names.undoButton}">${ICON}</button><button disabled aria-label="${names.redoButton}">${ICON}</button></div>`;
 };
 
+/**
+ * An attachment's tile in a message's attachment block, as Gmail draws it:
+ * its link, the box around the file type's icon and the bar with its name
+ * and size, framed by a light 1 px border.
+ */
+const attachmentTile = (name: string) =>
+  `<div class="hq gt"><div class="aQH"><span class="aZo"><a class="aQy e" role="link" tabindex="0" href="#attachment"><div><div class="aSG"></div><div class="aVY aZn"><div class="aZm"></div></div><div class="aSH"><div class="aYy"><div class="aYz"><div class="a12"><div class="aQA"><span class="aV3">${name}</span></div><div class="aYp"><span>12 KB</span></div></div></div></div></div></div></a></span></div></div>`;
+
 /** Gmail's light shadow along the top of its sticky Reply and Forward bar. */
 export const REPLY_BAR_SHADOW = "rgb(232, 234, 237) 0px -3px 2px -2px";
 
@@ -65,7 +75,7 @@ const GMAIL_DARK_PAGE = "rgb(17, 17, 17)";
  * What a sender can write into a body or a draft: Gmail's own classes and
  * roles, a menu, a dialog, a form and a body of Gmail's shape within.
  */
-const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div></div>
+const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div>${attachmentTile(DARK_PARTS.mimicAttachment)}</div>
           <div role="menu"><div class="J-N J-N-JT"><div class="J-N-Jz">Item<div class="J-N-JX"></div></div></div><div class="J-Kh"></div></div>
           <div role="alertdialog"><h3 class="uW2Fw-bHp">Title</h3><label>Label<input></label><span class="mUIrbf-anl">Link</span></div>
           <div class="ii gt"><div class="a3s"><p>Nested</p></div></div>
@@ -95,6 +105,16 @@ const darkPane = (mail: string) => `<style>
       .oL.aDm { color: rgb(68, 71, 70); }
       .aC2 { background-color: rgb(255, 255, 255); height: 24px; }
       .btDi4d { box-shadow: ${REPLY_BAR_SHADOW}; }
+      .aZo { display: inline-block; width: 180px; }
+      .aQy, .aSG { display: block; background-color: rgb(255, 255, 255); }
+      .aQy { color: inherit; text-decoration: none; }
+      .aSG { height: 40px; }
+      .aYy { background-color: rgb(245, 245, 245); }
+      .aV3 { color: rgb(119, 119, 119); }
+      .aYp { color: rgb(170, 170, 170); }
+      .aVY { border-top: 1px solid rgb(229, 229, 229); }
+      .aZm { border-left: 1px solid rgb(229, 229, 229); }
+      .aZm::after { content: ""; border-right: 1px solid rgb(229, 229, 229); }
     </style>
     <div class="nH a98 iY" role="region" aria-label="${DARK_PARTS.pane}">
       <h2 class="hP" data-legacy-thread-id="t1">${DARK_PARTS.subject}</h2>
@@ -104,7 +124,7 @@ const darkPane = (mail: string) => `<style>
         <div class="gs"><div class="ii gt"><div class="a3s">
           <p>${DARK_PARTS.body}</p>
           ${mail}
-        </div></div></div>
+        </div></div>${attachmentTile(DARK_PARTS.attachment)}</div>
       </div></div></div>
       <div class="btDi4d" role="group" aria-label="${DARK_PARTS.replyBar}"><span class="ams" role="link" tabindex="0">${DARK_PARTS.reply}</span></div>
       <div data-compose-id="r1"><table><tr><td class="I5">

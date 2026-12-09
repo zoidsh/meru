@@ -64,7 +64,38 @@ const parts = (view: Page) => ({
   editor: view.getByRole("textbox", { name: DARK_PARTS.editor }),
   body: view.getByText(DARK_PARTS.body),
   replyBar: view.getByRole("group", { name: DARK_PARTS.replyBar }),
+  attachment: view.getByText(DARK_PARTS.attachment),
 });
+
+/** What paints an attachment's tile, read from its name. */
+const tileColours = (name: Locator) =>
+  name.evaluate((element) => {
+    const tile = element.closest(".aZo");
+    const read = (selector: string, property: string) => {
+      const part = tile?.querySelector(selector);
+
+      return part ? getComputedStyle(part).getPropertyValue(property) : "";
+    };
+
+    return {
+      link: read(".aQy", "background-color"),
+      box: read(".aSG", "background-color"),
+      bar: read(".aYy", "background-color"),
+      name: getComputedStyle(element).color,
+      size: read(".aYp", "color"),
+      frame: read(".aVY", "border-top-color"),
+    };
+  });
+
+/** Gmail's own tile, which a renamed hook or a copy in mail keeps. */
+const GMAIL_TILE = {
+  link: WHITE,
+  box: WHITE,
+  bar: "rgb(245, 245, 245)",
+  name: "rgb(119, 119, 119)",
+  size: "rgb(170, 170, 170)",
+  frame: "rgb(229, 229, 229)",
+};
 
 /** Each copy of a part written in a body or a draft, as a sender can. */
 const mimicked = (view: Page, name: string) =>
@@ -138,11 +169,21 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
   expect(await style(each.body, "color")).toBe(DARK.cardText);
   expect(await style(each.replyBar, "box-shadow")).toBe("none");
   expect(await style(each.replyBar, "background-color")).toBe(DARK.surface);
+  expect(await tileColours(each.attachment)).toStrictEqual({
+    link: DARK.raised,
+    box: DARK.raised,
+    bar: DARK.raised,
+    name: DARK.text,
+    size: DARK.secondary,
+    frame: DARK.divider,
+  });
   await expect
     .poll(() => lastHooks(app), { timeout: 15_000 })
     .toMatchObject({
       darkPane: "matched",
       darkPaneEdge: "matched",
+      darkAttachmentTile: "matched",
+      darkAttachmentText: "matched",
       darkPaneText: "matched",
       darkSubject: "matched",
       darkSender: "matched",
@@ -173,6 +214,7 @@ test("leaves Gmail's page as Gmail draws it while Gmail is not Dark, and darkens
   expect(await paneBackground(view)).toBe(WHITE);
   expect(await style(each.subject, "color")).toBe("rgb(31, 31, 31)");
   expect(await style(each.replyBar, "box-shadow")).toBe(REPLY_BAR_SHADOW);
+  expect(await tileColours(each.attachment)).toStrictEqual(GMAIL_TILE);
   expect(await holderStyle(each.body, "background-color", 2)).toBe(CLEAR);
 
   await setGmailDark(view, true);
@@ -241,6 +283,14 @@ test("switches the dark theme off and on while the page stays loaded, changing n
   for (const bar of mimics) {
     // oxlint-disable-next-line no-await-in-loop -- one copy after the other
     expect(await style(bar, "box-shadow")).toBe(REPLY_BAR_SHADOW);
+  }
+
+  const tiles = await view.getByText(DARK_PARTS.mimicAttachment).all();
+
+  expect(tiles).toHaveLength(2);
+  for (const name of tiles) {
+    // oxlint-disable-next-line no-await-in-loop -- one copy after the other
+    expect(await tileColours(name)).toStrictEqual(GMAIL_TILE);
   }
   expect(
     await view.evaluate(() => Reflect.get(window, "keptAcrossSwitches"))

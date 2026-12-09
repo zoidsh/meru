@@ -9,6 +9,7 @@ import {
   senderIconsStylesheet,
 } from "./gmail-stylesheets.ts";
 import { GMAIL_FEATURES } from "./gmail-views.ts";
+import type { HookName } from "./gmail-views.ts";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 const GIF = "data:image/gif;base64,R0lGODlh";
@@ -51,6 +52,16 @@ const drawn = (
         (sender) => sender.closest("tr")?.id
       );
     });
+
+/** The declarations of each dark rule on `anchor` of hook `name`, through its guard, `pseudo` after it. */
+const darkRules = (name: HookName, anchor: string, pseudo = "") => {
+  const selector = `${guardedSelector(findHook(name), anchor)}${pseudo} { `;
+
+  return featureStylesheet("extendDarkTheme")
+    .split("\n")
+    .filter((rule) => rule.startsWith(selector))
+    .map((rule) => rule.slice(selector.length, -2));
+};
 
 describe("the feature rules", () => {
   it("name hooks the registry holds, with anchors of theirs", () => {
@@ -103,22 +114,44 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "5adba11e1ee30b67b4e5719defb8bd24d3b3f1e2262eadb00fd99487a2f0f78b",
-      15_245,
+      "c1626600bb620722167ef2941113a676c4c31eeea5a02e4b2454e3638e0a6950",
+      16_975,
     ]);
   });
 
   it("clears the light shadow along the sticky reply bar's top, through the leaf's guard", () => {
-    const hook = findHook("darkPaneEdge");
+    expect(findHook("darkPaneEdge").scope).toBe("leaf");
+    expect(darkRules("darkPaneEdge", ".iY .btDi4d")).toStrictEqual([
+      "box-shadow: none !important;",
+    ]);
+  });
 
-    expect(hook.scope).toBe("leaf");
-    expect(
-      featureStylesheet("extendDarkTheme")
-        .split("\n")
-        .filter((rule) => rule.startsWith(".iY .btDi4d:"))
-    ).toContain(
-      `${guardedSelector(hook, ".iY .btDi4d")} { box-shadow: none !important; }`
-    );
+  it("raises an attachment's tile from Gmail's part of a message, its name and size in the layer's text, its frame a divider", () => {
+    expect(findHook("darkAttachmentTile").scope).toBe("message");
+    expect(findHook("darkAttachmentText").scope).toBe("ink");
+
+    for (const part of [".aQy", ".aSG", ".aYy"]) {
+      expect(
+        darkRules("darkAttachmentTile", `.hq.gt .aZo ${part}`)
+      ).toStrictEqual(["background-color: rgb(51, 51, 51) !important;"]);
+    }
+
+    expect(darkRules("darkAttachmentText", ".hq.gt .aZo .aV3")).toStrictEqual([
+      "color: rgba(255, 255, 255, 0.87) !important;",
+    ]);
+    expect(darkRules("darkAttachmentText", ".hq.gt .aZo .aYp")).toStrictEqual([
+      "color: rgba(255, 255, 255, 0.7) !important;",
+    ]);
+
+    for (const part of [".aVY", ".aZm"]) {
+      for (const pseudo of ["", "::after"]) {
+        expect(
+          darkRules("darkAttachmentText", `.hq.gt .aZo ${part}`, pseudo)
+        ).toStrictEqual([
+          "border-color: rgba(255, 255, 255, 0.12) !important;",
+        ]);
+      }
+    }
   });
 
   it("is one rule per anchor of each rule's hook, its guarded match where it targets nothing else", () => {

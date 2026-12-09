@@ -38,7 +38,9 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
       <span class="gD">Sender</span><table><tr><td class="ady"><div class="ajy" role="button"><img class="ajz"></div></td></tr></table><span class="go">address</span><span class="g3">date</span><div class="iA g6"><span>snippet</span></div>
       <span class="hb"><span class="g2">to</span></span>
       <div class="gs"><div><div class="ii gt"><div class="a3s">${mail}</div></div>
-        <div class="hq gt"><span class="aVW">One attachment</span><span class="mUIrbf-anl">Add to Drive</span></div>
+        <div class="hq gt"><span class="aVW">One attachment</span><span class="mUIrbf-anl">Add to Drive</span>
+          <div class="aQH"><span class="aZo"><a class="aQy" role="link"><div><div class="aSG"></div><div class="aVY aZn"><div class="aZm"></div></div><div class="aSH"><div class="aYy"><div class="aYz"><div class="a12"><div class="aQA"><span class="aV3">file.pdf</span></div><div class="aYp"><span>12 KB</span></div></div></div></div></div></div></a></span></div>
+        </div>
       </div></div>
     </div></div></div>
     <div class="btDi4d"><span class="ams" role="link">Reply</span><svg class="aoH"></svg></div>
@@ -93,7 +95,7 @@ const DARK_HOOKS = [...new Set(DARK_RULES.map(({ hook }) => hook))];
 const RULES = featureStylesheet("extendDarkTheme")
   .split("\n")
   .map((rule) =>
-    rule.slice(0, rule.lastIndexOf(" { ")).replace(/::after$/u, "")
+    rule.slice(0, rule.lastIndexOf(" { ")).replace(/::[a-z-]+$/u, "")
   );
 
 const CARDS = DARK_RULES.flatMap(({ hook, only }) =>
@@ -325,13 +327,28 @@ const taken = (name: HookName, html: string) => {
 };
 
 describe("the reply bar's edge", () => {
-  it("takes the bar while it holds Reply and Forward alone, never while it holds a reply's draft, nor a copy in mail", () => {
+  it("takes the bar while it holds Reply and Forward alone, never while it holds a reply's draft", () => {
     const bars = taken("darkPaneEdge", gmail(MIMIC));
 
     expect(bars).toHaveLength(1);
     expect(bars[0]?.querySelector('[role="link"]')?.textContent).toBe("Reply");
-    expect(bars.filter(isMail)).toStrictEqual([]);
   });
+});
+
+describe("the parts the live pass found light", () => {
+  it.each<[HookName, number]>([
+    ["darkPaneEdge", 1],
+    ["darkAttachmentTile", 3],
+    ["darkAttachmentText", 4],
+  ])(
+    "%s takes Gmail's own %i, and none of the same classes in a body or a draft",
+    (name, count) => {
+      const parts = taken(name, gmail(MIMIC));
+
+      expect(parts).toHaveLength(count);
+      expect(parts.filter(isMail)).toStrictEqual([]);
+    }
+  );
 });
 
 describe("the dark theme's menus and dialogs", () => {

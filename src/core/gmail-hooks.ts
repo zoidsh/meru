@@ -59,6 +59,9 @@ const MENU = '[role="menu"]';
 
 const DIALOG = '[role="alertdialog"]';
 
+/** An attachment's tile, in Gmail's own part of a message. */
+const TILE = ".hq.gt .aZo";
+
 /** Each of a surface's parts, as one anchor apiece. */
 const parts = (surface: string, names: readonly string[]) =>
   names.map((name) => `${surface} ${name}`);
@@ -84,6 +87,13 @@ export const DARK_TEXT = {
     ]),
     button: parts(PANE, [".ams"]),
     icon: parts(PANE, ["svg.aoH"]),
+  },
+  attachment: {
+    name: parts(TILE, [".aV3"]),
+    // The file's size, under its name while the tile is hovered.
+    size: parts(TILE, [".aYp"]),
+    // Its 1 px frame, a border of each and of the second's `::after`.
+    frame: parts(TILE, [".aVY", ".aZm"]),
   },
   compose: {
     primary: parts(DOCKED, [".a3I", ".a3E span", ".az2 .J-JN-M-I-Jm span"]),
@@ -161,6 +171,12 @@ export const PANE_SURFACE = {
   // it once it sticks, which hide the reply's text scrolled beneath.
   belowSendBar: parts(PANE, [".aC2", ".aC3"]),
 } as const;
+
+/**
+ * What paints an attachment's tile white: its link, the box around the file
+ * type's icon, and the bar its name is on. `.aZo` itself paints nothing.
+ */
+const ATTACHMENT_SURFACE = parts(TILE, [".aQy", ".aSG", ".aYy"]);
 
 /** A reply inline in a thread: its card, its header row and the frame around its editor. */
 const REPLY_SURFACE = parts(PANE, ["td.I5", "table.IG", ".qz"]);
@@ -324,6 +340,18 @@ export const HOOKS: readonly Hook[] = [
     name: "darkMessagePaint",
     scope: "message",
     anchors: Object.values(DARK_PAINT.message).flat(),
+    requiredIn: [],
+  },
+  {
+    name: "darkAttachmentTile",
+    scope: "message",
+    anchors: ATTACHMENT_SURFACE,
+    requiredIn: [],
+  },
+  {
+    name: "darkAttachmentText",
+    scope: "ink",
+    anchors: Object.values(DARK_TEXT.attachment).flat(),
     requiredIn: [],
   },
   {
