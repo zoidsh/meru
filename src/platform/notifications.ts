@@ -1,6 +1,5 @@
 import { pathToFileURL } from "node:url";
 
-import { Notification } from "electron";
 import type { NotificationConstructorOptions } from "electron";
 
 import { escapeNotificationMarkup } from "#core/notifications.ts";
@@ -92,14 +91,13 @@ const createHolder = <Held>(closeHeld: (held: Held) => void) => {
   };
 };
 
-const plainOptions = ({
-  actions,
-  sound: _sound,
-  ...shown
-}: NotificationContent): NotificationConstructorOptions => ({
+const plainOptions = (
+  platform: NodeJS.Platform,
+  { actions, sound: _sound, ...shown }: NotificationContent
+): NotificationConstructorOptions => ({
   ...shown,
   // Only Linux's servers read a body as markup.
-  ...(process.platform === "linux"
+  ...(platform === "linux"
     ? { body: escapeNotificationMarkup(shown.body) }
     : {}),
   ...(actions
@@ -125,49 +123,73 @@ const toastOptions = (
       body: content.body,
       actions: content.actions,
       timeoutType: content.timeoutType,
-      audio: pathToFileURL(sound).href,
+      audio: pathToFileURL(sound, { windows: true }).href,
     }),
   };
 };
 
-export const createNotifier = (): Notifier => {
-  const holder = createHolder<Notification>((notification) => {
+/** What the system tells of one notification, each at most once. */
+export interface SystemNotificationEvents {
+  onClick: () => void;
+  onAction: (index: number) => void;
+  onClose: () => void;
+  onFailed: () => void;
+}
+
+export interface SystemNotification {
+  show: () => void;
+  close: () => void;
+}
+
+/** The system's notifications, Electron's in the app, taken as an argument so tests can fake them. */
+export interface NotificationSystem {
+  platform: NodeJS.Platform;
+  isSupported: () => boolean;
+  create: (
+    options: NotificationConstructorOptions,
+    events: SystemNotificationEvents
+  ) => SystemNotification;
+}
+
+export const createNotifier = (system: NotificationSystem): Notifier => {
+  const holder = createHolder<SystemNotification>((notification) => {
     notification.close();
   });
 
   return {
     show: (content, { onClick, onAction, onGone, onSoundFailed }) => {
-      if (!Notification.isSupported()) {
+      if (!system.isSupported()) {
         return;
       }
 
-      let current: Notification;
+      let current: SystemNotification;
 
       const present = (
         options: NotificationConstructorOptions,
         onFailed?: () => void
       ) => {
-        const notification = new Notification(options);
         let replaced = false;
+        const notification = system.create(options, {
+          onClick: () => {
+            holder.release(notification);
+            onClick();
+          },
+          onAction: (index) => {
+            holder.release(notification);
+            notification.close();
+            onAction?.(index);
+          },
+          onClose: () => {
+            holder.release(notification);
+          },
+          onFailed: () => {
+            replaced = onFailed !== undefined;
+            holder.release(notification);
+            onFailed?.();
+          },
+        });
 
         current = notification;
-        notification.once("click", () => {
-          holder.release(notification);
-          onClick();
-        });
-        notification.once("action", ({ actionIndex }) => {
-          holder.release(notification);
-          notification.close();
-          onAction?.(actionIndex);
-        });
-        notification.once("close", () => {
-          holder.release(notification);
-        });
-        notification.once("failed", () => {
-          replaced = onFailed !== undefined;
-          holder.release(notification);
-          onFailed?.();
-        });
         holder.hold(notification, () => {
           if (!replaced) {
             onGone();
@@ -176,14 +198,14 @@ export const createNotifier = (): Notifier => {
         notification.show();
       };
 
-      if (process.platform === "win32" && content.sound) {
+      if (system.platform === "win32" && content.sound) {
         // A toast that failed was never shown, so its sound never played.
         present(toastOptions(content, content.sound), () => {
-          present(plainOptions({ ...content, silent: true }));
+          present(plainOptions(system.platform, { ...content, silent: true }));
           onSoundFailed?.();
         });
       } else {
-        present(plainOptions(content));
+        present(plainOptions(system.platform, content));
       }
 
       return {

@@ -1,0 +1,162 @@
+import type { NotificationConstructorOptions } from "electron";
+import { describe, expect, it } from "vitest";
+
+import { createNotifier } from "./notifications.ts";
+import type {
+  NotificationSystem,
+  SystemNotificationEvents,
+} from "./notifications.ts";
+
+const SOUND = String.raw`C:\Users\Ada Love\AppData\Roaming\Meru\notification-sounds\welcome-100-1a2b3c4d.wav`;
+
+interface Made {
+  options: NotificationConstructorOptions;
+  events: SystemNotificationEvents;
+  shown: boolean;
+  closed: boolean;
+}
+
+/** The system's notifications, each kept with what it was made with. */
+const fakeSystem = (platform: NodeJS.Platform) => {
+  const made: Made[] = [];
+  const system: NotificationSystem = {
+    platform,
+    isSupported: () => true,
+    create: (options, events) => {
+      const notification: Made = {
+        options,
+        events,
+        shown: false,
+        closed: false,
+      };
+
+      made.push(notification);
+
+      return {
+        show: () => {
+          notification.shown = true;
+        },
+        close: () => {
+          notification.closed = true;
+        },
+      };
+    },
+  };
+
+  return { system, made };
+};
+
+const setup = (platform: NodeJS.Platform = "win32") => {
+  const { system, made } = fakeSystem(platform);
+  const told: string[] = [];
+  const notifier = createNotifier(system);
+  const shown = notifier.show(
+    {
+      title: "Ada",
+      body: "Lunch?",
+      actions: ["Archive"],
+      sound: SOUND,
+    },
+    {
+      onClick: () => told.push("click"),
+      onAction: (index) => told.push(`action ${index}`),
+      onGone: () => told.push("gone"),
+      onSoundFailed: () => told.push("sound failed"),
+    }
+  );
+
+  return { made, told, shown };
+};
+
+describe(createNotifier, () => {
+  it("shows one with a sound on Windows as its own toast XML, with the file's URL and an id its buttons name", () => {
+    const { made } = setup();
+    const [toast] = made;
+    const id = toast?.options.id ?? "";
+
+    expect(made).toHaveLength(1);
+    expect(toast?.shown).toBeTruthy();
+    expect(Object.keys(toast?.options ?? {}).toSorted()).toStrictEqual([
+      "id",
+      "toastXml",
+    ]);
+    expect(toast?.options.toastXml).toContain(
+      '<audio src="file:///C:/Users/Ada%20Love/AppData/Roaming/Meru/notification-sounds/welcome-100-1a2b3c4d.wav"/>'
+    );
+    expect(toast?.options.toastXml).toContain(
+      `arguments="type=action&amp;action=0&amp;tag=${id}"`
+    );
+  });
+
+  it("shows it again silent through the plain options when the toast fails, and tells the caller to play its sound once", () => {
+    const { made, told } = setup();
+
+    made[0]?.events.onFailed();
+
+    expect(made[1]?.options).toStrictEqual({
+      title: "Ada",
+      body: "Lunch?",
+      silent: true,
+      actions: [{ type: "button", text: "Archive" }],
+    });
+    expect(made[1]?.shown).toBeTruthy();
+    expect(told).toStrictEqual(["sound failed"]);
+  });
+
+  it("is gone once, when the one shown again is, and its events are the caller's", () => {
+    const { made, told } = setup();
+
+    made[0]?.events.onFailed();
+    made[1]?.events.onAction(0);
+    made[1]?.events.onClose();
+
+    expect(told).toStrictEqual(["sound failed", "gone", "action 0"]);
+    expect(made[1]?.closed).toBeTruthy();
+  });
+
+  it("closes the one shown again, not the toast that failed", () => {
+    const { made, told, shown } = setup();
+
+    made[0]?.events.onFailed();
+    shown?.close();
+
+    expect([made[0]?.closed, made[1]?.closed]).toStrictEqual([false, true]);
+    expect(told).toStrictEqual(["sound failed", "gone"]);
+  });
+
+  it("is gone without another try when the one shown again fails too", () => {
+    const { made, told } = setup();
+
+    made[0]?.events.onFailed();
+    made[1]?.events.onFailed();
+
+    expect([made.length, told]).toStrictEqual([2, ["sound failed", "gone"]]);
+  });
+
+  it("is gone with no other try when a toast without a sound fails", () => {
+    const { system, made } = fakeSystem("win32");
+    const told: string[] = [];
+
+    createNotifier(system).show(
+      { title: "Ada", body: "Lunch?", silent: true },
+      {
+        onClick: () => told.push("click"),
+        onGone: () => told.push("gone"),
+        onSoundFailed: () => told.push("sound failed"),
+      }
+    );
+    made[0]?.events.onFailed();
+
+    expect([made.length, told]).toStrictEqual([1, ["gone"]]);
+  });
+
+  it("leaves the sound out elsewhere, showing the plain options", () => {
+    const { made } = setup("darwin");
+
+    expect(made[0]?.options).toStrictEqual({
+      title: "Ada",
+      body: "Lunch?",
+      actions: [{ type: "button", text: "Archive" }],
+    });
+  });
+});

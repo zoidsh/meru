@@ -38,6 +38,7 @@ import {
   createDownloadSignals,
 } from "#platform/downloads.ts";
 import type { SaveDialog } from "#platform/downloads.ts";
+import { electronNotifications } from "#platform/electron-notifications.ts";
 import type { EntitlementServer } from "#platform/entitlement-server.ts";
 import {
   createCapturedFolderPicker,
@@ -287,7 +288,9 @@ export const systemPageMenus = (menus: ContextMenus) =>
  * the desktop.
  */
 export const systemNotifier = () =>
-  MERU_E2E_BUILD ? createCapturedNotifier() : createNotifier();
+  MERU_E2E_BUILD
+    ? createCapturedNotifier()
+    : createNotifier(electronNotifications());
 
 /**
  * The suite's build captures its tray, so a test never puts one in the menu
