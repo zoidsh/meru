@@ -45,6 +45,9 @@ const DRAW = `(pill, dark) => {
 
     for (const [name, value] of [
       ["all", "initial"],
+      // Out of the auto dark main turns on for Gmail's page, which would
+      // paint the light pill dark; its own colours follow Meru's theme.
+      ["color-scheme", "only light"],
       ["display", "block"],
       ["position", "fixed"],
       ["left", "0"],

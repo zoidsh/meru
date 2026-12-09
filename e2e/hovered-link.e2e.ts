@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from "@playwright/test";
 
 import { expect, findPage, test, writeState } from "./lib/app.ts";
 import { findTitlebar } from "./lib/own-window.ts";
+import { paintedGrey } from "./lib/paint.ts";
 import { hoverUntil } from "./lib/pointer.ts";
 import {
   ELSEWHERE_URL,
@@ -117,17 +118,29 @@ const setSetting = (
     [key, value] as const
   );
 
-/** The pill's background as drawn for the link named "Another site". */
-const pillBackground = async (page: Page) => {
+/**
+ * The pill's background for the link named "Another site", as its style
+ * says and as the page paints it, in its padding past the URL's end: the
+ * auto dark of Gmail's dark emails is in paint alone.
+ */
+const pillBackground = async (app: ElectronApplication, page: Page) => {
   const pill = page.getByText(ELSEWHERE_URL, { exact: true });
 
   await page.mouse.move(1, 1);
   await expect(pill).toBeHidden();
   await page.getByRole("link", { name: "Another site" }).hover();
   await expect(pill).toBeVisible();
+  // Past its fade in.
+  await expect(pill).toHaveCSS("opacity", "1");
 
-  return pill.evaluate((box) => getComputedStyle(box).backgroundColor);
+  return {
+    style: await pill.evaluate((box) => getComputedStyle(box).backgroundColor),
+    painted: await paintedGrey(app, page, pill, 0.98),
+  };
 };
+
+/** Within 3 of `grey`, `closeTo`'s digits being half the margin's tenth power. */
+const near = (grey: number) => expect.closeTo(grey, -Math.log10(6));
 
 test("the pill takes Meru's theme while Gmail's page is emulated dark for its dark emails", async ({
   app,
@@ -144,8 +157,14 @@ test("the pill takes Meru's theme while Gmail's page is emulated dark for its da
     .toBe(true);
 
   await setSetting(app, "theme", "light");
-  expect(await pillBackground(gmail)).toBe("rgb(248, 249, 250)");
+  expect(await pillBackground(app, gmail)).toStrictEqual({
+    style: "rgb(248, 249, 250)",
+    painted: near(249),
+  });
 
   await setSetting(app, "theme", "dark");
-  expect(await pillBackground(gmail)).toBe("rgb(48, 49, 52)");
+  expect(await pillBackground(app, gmail)).toStrictEqual({
+    style: "rgb(48, 49, 52)",
+    painted: near(49),
+  });
 });
