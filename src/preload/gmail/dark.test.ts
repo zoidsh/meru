@@ -352,7 +352,7 @@ describe("the parts the live pass found light", () => {
   it.each<[HookName, number]>([
     ["darkPaneEdge", 1],
     ["darkAttachmentTile", 3],
-    ["darkAttachmentText", 4],
+    ["darkAttachmentText", 5],
     ["darkMessagePaint", 2],
   ])(
     "%s takes Gmail's own %i, and none of the same classes in a body or a draft",

@@ -97,6 +97,8 @@ export const DARK_TEXT = {
     size: parts(TILE, [".aYp"]),
     // Its 1 px frame, a border of each and of the second's `::after`.
     frame: parts(TILE, [".aVY", ".aZm"]),
+    // The top border of its name bar, under a thumbnail.
+    bar: parts(TILE, [".aYy"]),
   },
   compose: {
     primary: parts(COMPOSE_WINDOW, [

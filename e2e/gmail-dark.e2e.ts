@@ -91,6 +91,7 @@ const tileColours = (name: Locator) =>
       name: getComputedStyle(element).color,
       size: read(".aYp", "color"),
       frame: read(".aVY", "border-top-color"),
+      barEdge: read(".aYy", "border-top-color"),
     };
   });
 
@@ -135,6 +136,7 @@ const GMAIL_TILE = {
   name: "rgb(119, 119, 119)",
   size: "rgb(170, 170, 170)",
   frame: "rgb(229, 229, 229)",
+  barEdge: "rgb(229, 229, 229)",
 };
 
 /** Each copy of a part written in a body or a draft, as a sender can. */
@@ -216,6 +218,7 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
     name: DARK.text,
     size: DARK.secondary,
     frame: DARK.divider,
+    barEdge: DARK.divider,
   });
   expect(await starFilter(each.star)).toBe("invert(1)");
   expect(await starFilter(each.starred)).toBe("none");

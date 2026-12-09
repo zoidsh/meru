@@ -124,7 +124,7 @@ const darkPane = (mail: string) => `<style>
       .T-KT::before { content: ""; display: inline-block; width: 20px; height: 20px; background-color: ${SPRITE_GREY}; opacity: 0.71; }
       .T-KT.byM::before { background-color: rgb(11, 87, 208); opacity: 1; }
       .aSG { height: 40px; }
-      .aYy { background-color: rgb(245, 245, 245); }
+      .aYy { background-color: rgb(245, 245, 245); border-top: 1px solid rgb(229, 229, 229); }
       .aV3 { color: rgb(119, 119, 119); }
       .aYp { color: rgb(170, 170, 170); }
       .aVY { border-top: 1px solid rgb(229, 229, 229); }

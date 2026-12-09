@@ -115,8 +115,8 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "4a7f4974f68e10d485f678a3c2a8f13edc23703b13deb8e449b0dfceb236c735",
-      18_837,
+      "6b4b9d365cdd0f877b2f78fe076369d3c8905e0b7286d85d735a00c677299d1f",
+      18_987,
     ]);
   });
 
@@ -203,6 +203,10 @@ describe(featureStylesheet, () => {
         ]);
       }
     }
+
+    expect(darkRules("darkAttachmentText", ".hq.gt .aZo .aYy")).toStrictEqual([
+      "border-color: rgba(255, 255, 255, 0.12) !important;",
+    ]);
   });
 
   it("is one rule per anchor of each rule's hook, its guarded match where it targets nothing else", () => {
