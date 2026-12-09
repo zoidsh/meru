@@ -5,6 +5,7 @@ import { gmailTheme } from "#core/gmail-dark.ts";
 import { findHook, guardedSelector, pageHooks } from "#core/gmail-hooks.ts";
 import {
   AUTO_DARK_ROOT,
+  AUTO_DARK_TAB,
   FEATURE_RULES,
   featureStylesheet,
   popOutAutoDarkStylesheet,
@@ -450,5 +451,28 @@ describe(popOutAutoDarkStylesheet, () => {
         .flatMap(({ selector }) => select(root, selector))
         .map((element) => element.className)
     ).toStrictEqual(["ii gt", "Ap", "Ap"]);
+  });
+});
+
+describe("a tab's sheet", () => {
+  const [root, loader] = AUTO_DARK_TAB.split("\n").map((rule) => ({
+    selector: rule.slice(0, rule.lastIndexOf(" { ")),
+    declarations: rule.slice(rule.lastIndexOf(" { ") + 3, -2),
+  }));
+
+  it("keeps Gmail's own page light and paints Gmail's loader as Gmail Dark's page, never an element of its id in mail", () => {
+    const { root: document } = page(
+      `<div id="loading">Loading</div>${gmail('<div id="loading">Mail</div>')}`
+    );
+
+    expect(`${root?.selector} { ${root?.declarations} }`).toBe(AUTO_DARK_ROOT);
+    expect(loader?.declarations).toBe(
+      "background-color: rgb(17, 17, 17) !important; color: rgba(255, 255, 255, 0.87) !important;"
+    );
+    expect(
+      select(document, loader?.selector ?? "").map(
+        (element) => element.textContent
+      )
+    ).toStrictEqual(["Loading"]);
   });
 });

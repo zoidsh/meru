@@ -1,5 +1,5 @@
 import {
-  AUTO_DARK_ROOT,
+  AUTO_DARK_TAB,
   popOutAutoDarkStylesheet,
 } from "#core/gmail-stylesheets.ts";
 import { scrub } from "#core/log.ts";
@@ -135,7 +135,7 @@ export const createDarkEmails = ({
     try {
       key = await debuggers.insertCSS(
         webContentsId,
-        page.window ? popOutAutoDarkStylesheet() : AUTO_DARK_ROOT
+        page.window ? popOutAutoDarkStylesheet() : AUTO_DARK_TAB
       );
     } catch (error) {
       failed("dark-emails-sheet-failed", webContentsId, page, error);

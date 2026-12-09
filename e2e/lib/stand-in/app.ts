@@ -29,6 +29,7 @@ import {
   DRAFT_LABEL,
   GMAIL_MARKUP,
   GMAIL_PARTS,
+  LOADER_MARKUP,
   STAND_IN_TITLE,
   composeMarkup,
   inboxRowMarkup,
@@ -192,6 +193,11 @@ export interface StandIn {
    */
   setInboxType: (expression: string | undefined) => void;
   /**
+   * Serves Gmail's page with Gmail's loader over it for its first second,
+   * white by Gmail's own rule, as Gmail draws it while it loads.
+   */
+  setLoader: (shown: boolean) => void;
+  /**
    * Has the Gmail stand-in's page, from its next load, draw this count
    * beside Inbox; none, as at first, draws none.
    */
@@ -249,6 +255,7 @@ export const startStandIn = async (): Promise<StandIn> => {
   const failing = new Set<string>();
   const feedLabels: string[] = [];
   let inboxType: string | undefined;
+  let loader = false;
   let inboxCount: string | undefined;
   let refreshAct = "20";
   let held: (() => void)[] | undefined;
@@ -419,7 +426,8 @@ export const startStandIn = async (): Promise<StandIn> => {
     ${inboxRowMarkup(inboxCount)}
     ${composeMarkup(POPOUT_PATH)}
     ${GMAIL_MARKUP.replace("REFRESH_CONTROL", refreshMarkup(refreshAct))}
-    ${inboxType === undefined ? "" : `<script>Object.defineProperty(window, "GM_INBOX_TYPE", { get: () => (${inboxType}) });</script>`}`
+    ${inboxType === undefined ? "" : `<script>Object.defineProperty(window, "GM_INBOX_TYPE", { get: () => (${inboxType}) });</script>`}
+    ${loader ? LOADER_MARKUP : ""}`
       );
 
       return {
@@ -572,6 +580,9 @@ export const startStandIn = async (): Promise<StandIn> => {
     },
     setFeedAfterAction: (account, answer) => {
       feedsAfterAction.set(account, answer);
+    },
+    setLoader: (shown) => {
+      loader = shown;
     },
     setInboxType: (expression) => {
       inboxType = expression;

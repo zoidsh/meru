@@ -14,6 +14,17 @@ export const GMAIL_PARTS = {
   list: "Messages",
 } as const;
 
+/** How long the stand-in's loader covers its page. */
+export const LOADER_MS = 1000;
+
+/**
+ * Gmail's loader as its page draws it: a child of the body, over the page,
+ * white by Gmail's own rule, gone once Gmail has drawn its view.
+ */
+export const LOADER_MARKUP = `<style>#loading { background: #fff; color: rgb(32, 33, 36); position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }</style>
+    <div id="loading">Loading Gmail stand-in</div>
+    <script>setTimeout(() => document.getElementById("loading").remove(), ${LOADER_MS});</script>`;
+
 /**
  * Just the anchors Meru's hooks into Gmail look for, in Gmail's own
  * attributes and nothing of its classes or layout.

@@ -7,6 +7,7 @@ import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
 import type { Theme } from "./lib/shots.ts";
 import {
   DARK_PARTS,
+  LOADER_MS,
   POPOUT_PATH,
   POPOUT_TITLE,
   RICH_MAIL,
@@ -561,6 +562,85 @@ test("keeps a body dark across a reload without letting the debugger go, and let
   await expect
     .poll(() => paintedGrey(app, view, body))
     .toBeLessThan(DARK_BELOW);
+});
+
+/** A grey neither Gmail's loader, white or dark, nor its Dark page paints. */
+const MARKER = 100;
+
+test("paints Gmail's loader as Gmail Dark's page from the first capture of a reload", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+
+  await setDarkTheme(app, true);
+  await openSwatchedThread(view);
+  await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(true);
+  // Marks the corner of the page being left, which Chromium may keep on
+  // screen until the reloaded page first paints.
+  await view.evaluate((grey) => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div style="position: fixed; top: 0; left: 0; width: 16px; height: 16px; z-index: 2000; background-color: rgb(${grey}, ${grey}, ${grey})"></div>`
+    );
+  }, MARKER);
+  standIn.setLoader(true);
+
+  // The corner, captured as often as main can from the reload while the
+  // loader shows, by milliseconds since the new document committed.
+  const captures = await app.evaluate(
+    async ({ webContents }, { url, loaderMs }) => {
+      const contents = webContents
+        .getAllWebContents()
+        .find((candidate) => candidate.getURL().startsWith(url));
+
+      if (!contents) {
+        throw new Error("No web contents shows the page");
+      }
+
+      let committed: number | undefined;
+      const seen: { ms: number; grey: number }[] = [];
+
+      contents.once("did-navigate", () => {
+        committed = Date.now();
+      });
+      contents.reload();
+
+      const started = Date.now();
+
+      // The loader goes `loaderMs` after the new document runs its script,
+      // later than this, and the reloaded page behind it is light.
+      while (Date.now() - started < loaderMs) {
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- one capture after the other
+          const image = await contents.capturePage({
+            x: 4,
+            y: 4,
+            width: 1,
+            height: 1,
+          });
+          const [grey] = image.toBitmap();
+
+          if (committed !== undefined && grey !== undefined) {
+            seen.push({ ms: Date.now() - committed, grey });
+          }
+        } catch {
+          // Nothing to capture between documents.
+        }
+      }
+
+      return seen;
+    },
+    { url: standIn.url, loaderMs: LOADER_MS }
+  );
+  const firstOfNew = captures.find(({ grey }) => grey !== MARKER);
+
+  test.info().annotations.push({
+    type: "captures after commit",
+    description: captures.map(({ ms, grey }) => `${ms}:${grey}`).join(" "),
+  });
+  expect(firstOfNew?.grey).toBe(17);
+  expect(captures.filter(({ grey }) => grey === 255)).toStrictEqual([]);
 });
 
 test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the window's own page as Gmail draws it", async ({

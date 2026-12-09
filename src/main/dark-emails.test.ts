@@ -2,7 +2,7 @@ import { delay } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
 import {
-  AUTO_DARK_ROOT,
+  AUTO_DARK_TAB,
   popOutAutoDarkStylesheet,
 } from "#core/gmail-stylesheets.ts";
 import { recordedLog } from "#core/log.fake.ts";
@@ -256,7 +256,7 @@ describe(createDarkEmails, () => {
       { method: AUTO_DARK_COMMAND, params: { enabled: true } },
       { method: EMULATED_MEDIA_COMMAND, params: PREFERS_DARK },
     ]);
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
   });
 
   it("keeps the debugger across a reload and a move within Gmail, inserting the sheet into each new document and sending nothing again", async () => {
@@ -273,7 +273,7 @@ describe(createDarkEmails, () => {
 
     expect(fake.page(1).attaches).toBe(1);
     expect(fake.page(1).commands).toHaveLength(2);
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
   });
 
   it("lets the debugger go as the page heads off Gmail's origin, by a navigation or a redirect, and attaches again back on Gmail", async () => {
@@ -291,7 +291,7 @@ describe(createDarkEmails, () => {
 
     expect(fake.darkened(1)).toBeTruthy();
     expect(fake.page(1).attaches).toBe(2);
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
 
     // One that starts on Gmail and is redirected to sign-in.
     fake.redirect(1, SIGN_IN);
@@ -371,7 +371,7 @@ describe(createDarkEmails, () => {
 
     expect(fake.darkened(1)).toBeTruthy();
     expect(fake.page(1).attaches).toBe(2);
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
   });
 
   it("lets go on an error page, even one at Gmail's address, and attaches at the next document on Gmail", async () => {
@@ -405,7 +405,7 @@ describe(createDarkEmails, () => {
     await settled();
 
     expect(fake.darkened(1)).toBeTruthy();
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
   });
 
   it("lets go when the page says Gmail is light, and attaches again when it says Dark", async () => {
@@ -423,7 +423,7 @@ describe(createDarkEmails, () => {
     await settled();
 
     expect(fake.darkened(1)).toBeTruthy();
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
   });
 
   it("follows the switch off and on, removing the sheet and the override and putting both back", async () => {
@@ -447,7 +447,7 @@ describe(createDarkEmails, () => {
     await settled();
 
     expect(fake.darkened(1)).toBeTruthy();
-    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_ROOT]);
+    expect(fake.sheets(1)).toStrictEqual([AUTO_DARK_TAB]);
   });
 
   it("attaches nothing while the switch reads off, as on the free version", async () => {

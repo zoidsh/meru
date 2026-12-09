@@ -285,6 +285,15 @@ export const gmailStylesheets = (): Record<GmailFeature, string> =>
 export const AUTO_DARK_ROOT = ":root { color-scheme: only light !important; }";
 
 /**
+ * The same for a tab, whose Gmail is Dark: its loader, a child of the body
+ * that Gmail's own rule paints white until the page is drawn, takes Gmail
+ * Dark's page and text, so a reload does not flash white. Main inserts it as
+ * each document commits, before the layer can.
+ */
+export const AUTO_DARK_TAB = `${AUTO_DARK_ROOT}
+body > #loading { background-color: rgb(17, 17, 17) !important; color: ${DARK.text} !important; }`;
+
+/**
  * The same for a window Gmail's tab opens on Gmail's origin, a pop-out or
  * Meru's own compose window, where no layer runs: a body's and the editor's
  * cards opted in by main's sheet itself, on the card's shade.
