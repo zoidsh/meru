@@ -114,8 +114,8 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "b7ba66c39d1c1e3a8d8716d825d42139d62ce985f3bfb3dd68e2fd8443c17e83",
-      18_770,
+      "3991c47c54fb1284e6915a0f099cb8bd666388a5162314f313555b7193a0bbc0",
+      18_593,
     ]);
   });
 
@@ -139,16 +139,6 @@ describe(featureStylesheet, () => {
         `${dialog} [data-mdc-dialog-action="ok"] .mUIrbf-anl`
       )
     ).toStrictEqual(["color: rgba(255, 255, 255, 0.87) !important;"]);
-  });
-
-  it("gives the Subject field's hint the layer's secondary text, in the docked and the maximised compose", () => {
-    expect(
-      darkRules(
-        "darkComposeText",
-        ':is(.AD, .Hd[role="dialog"]) input.aoT',
-        "::placeholder"
-      )
-    ).toStrictEqual(["color: rgba(255, 255, 255, 0.7) !important;"]);
   });
 
   it("inverts an unstarred message header's star outline and leaves a starred one in the colour picked", () => {

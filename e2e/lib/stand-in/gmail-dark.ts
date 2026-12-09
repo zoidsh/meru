@@ -118,7 +118,6 @@ const darkPane = (mail: string) => `<style>
       .aQy, .aSG { display: block; background-color: rgb(255, 255, 255); }
       .aQy { color: inherit; text-decoration: none; }
       .l.m { background-color: rgb(240, 244, 249); }
-      input.aoT::placeholder { color: rgb(117, 117, 117); }
       button.mUIrbf-I { border: 0; background: none; color: rgb(11, 87, 208); padding: 8px 16px; }
       button.eV8l8d:disabled, button.mUIrbf-I:disabled { background-color: rgb(241, 243, 244); color: rgba(60, 64, 67, 0.38); }
       button.eV8l8d:enabled { background-color: rgb(11, 87, 208); color: rgb(255, 255, 255); }
