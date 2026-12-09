@@ -258,6 +258,15 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
     }),
     paint("darkDialogText", DARK_TEXT.dialog.primary, TEXT),
     paint("darkDialogText", DARK_TEXT.dialog.link, LINK),
+    // Each more specific than the link's, which they take over.
+    paint("darkDialogText", DARK_TEXT.dialog.confirm, TEXT),
+    paint("darkDialogText", DARK_TEXT.dialog.disabled, {
+      "background-color": DARK.hover,
+      color: DARK.disabled,
+    }),
+    paint("darkDialogText", DARK_TEXT.dialog.disabledLabel, {
+      color: DARK.disabled,
+    }),
   ],
   // Room for an icon before every row's first sender, so names line up
   // whether or not main has an icon for the domain; main's own stylesheet

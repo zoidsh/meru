@@ -114,9 +114,31 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "20051849b086efa971853ef8a07e1f31d9b30bf116d44aa859be0e6ec9f4dd5f",
-      18_428,
+      "ef294ded5e45870d894fe9085feabb2a7f7c68651bd808ae0ef25824d1ebe490",
+      19_092,
     ]);
+  });
+
+  it("draws a dialog's disabled button as Gmail Dark's, and its confirming button's label in the layer's text rather than the link colour, each over the link rule", () => {
+    const dialog = '[role="alertdialog"]';
+
+    expect(
+      darkRules("darkDialogText", `${dialog} button.mUIrbf-I:disabled`)
+    ).toStrictEqual([
+      "background-color: rgba(255, 255, 255, 0.08) !important; color: rgba(255, 255, 255, 0.38) !important;",
+    ]);
+    expect(
+      darkRules(
+        "darkDialogText",
+        `${dialog} button.mUIrbf-I:disabled .mUIrbf-anl`
+      )
+    ).toStrictEqual(["color: rgba(255, 255, 255, 0.38) !important;"]);
+    expect(
+      darkRules(
+        "darkDialogText",
+        `${dialog} [data-mdc-dialog-action="ok"] .mUIrbf-anl`
+      )
+    ).toStrictEqual(["color: rgba(255, 255, 255, 0.87) !important;"]);
   });
 
   it("gives the Subject field's hint the layer's secondary text, in the docked and the maximised compose", () => {

@@ -23,7 +23,8 @@ const POPUPS = `<div role="menu" class="J-M">
     <div class="OG">Density</div><div class="Q5"><div>Inbox type</div></div>
     <button class="Tj">See all</button><button class="OD">Customise</button>
   </div>
-  <div role="alertdialog"><h2 class="uW2Fw-bHp">New label</h2><label>Name</label><input><span class="mUIrbf-anl">Create</span></div>`;
+  <div role="alertdialog"><h2 class="uW2Fw-bHp">New label</h2><label>Name</label><input><span class="mUIrbf-anl">Create</span>
+    <div class="uW2Fw-bHg"><button class="mUIrbf-I" data-mdc-dialog-action="cancel"><span class="mUIrbf-anl">Cancel</span></button><button class="mUIrbf-I" data-mdc-dialog-action="ok" disabled><span class="mUIrbf-anl">Create</span></button></div></div>`;
 
 /**
  * Gmail's surfaces cut to the classes and roles the dark theme takes: a

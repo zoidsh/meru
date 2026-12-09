@@ -8,6 +8,7 @@ import {
   DARK_PARTS,
   REPLY_BAR_SHADOW,
   maximiseCompose,
+  openLabelDialog,
   openDarkThread,
   setGmailDark,
 } from "./lib/stand-in.ts";
@@ -274,6 +275,57 @@ test("darkens the maximised compose, which Gmail moves out of its dock, as the d
   });
 });
 
+/** A button's own background and its label's colour. */
+const buttonColours = (button: Locator) =>
+  button.evaluate((element) => ({
+    background: getComputedStyle(element).backgroundColor,
+    label: element.firstElementChild
+      ? getComputedStyle(element.firstElementChild).color
+      : "",
+  }));
+
+test("draws the label dialog's disabled Create as Gmail Dark's, its label then in the layer's text on Gmail's blue once a name is typed, and Cancel as a link", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const dialog = view.getByRole("alertdialog", {
+    name: DARK_PARTS.labelDialog,
+  });
+  const create = dialog.getByRole("button", { name: DARK_PARTS.create });
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect.poll(() => paneBackground(view)).toBe(CLEAR);
+  await openLabelDialog(view);
+
+  expect(await style(dialog, "background-color")).toBe(DARK.surface);
+  await expect(create).toBeDisabled();
+  expect(await buttonColours(create)).toStrictEqual({
+    background: DARK.hover,
+    label: DARK.disabled,
+  });
+  expect(
+    await buttonColours(dialog.getByRole("button", { name: DARK_PARTS.cancel }))
+  ).toStrictEqual({ background: CLEAR, label: "rgb(168, 199, 250)" });
+
+  await dialog.getByRole("textbox").fill("x");
+  await expect(create).toBeEnabled();
+  expect(await buttonColours(create)).toStrictEqual({
+    background: "rgb(11, 87, 208)",
+    label: DARK.text,
+  });
+
+  await setDarkTheme(app, false);
+  await dialog.getByRole("textbox").fill("");
+  await expect
+    .poll(() => buttonColours(create))
+    .toStrictEqual({
+      background: "rgb(241, 243, 244)",
+      label: "rgba(60, 64, 67, 0.38)",
+    });
+});
+
 test("leaves Gmail's page as Gmail draws it while Gmail is not Dark, and darkens it from the next move once Gmail is", async ({
   app,
   standIn,
@@ -379,6 +431,19 @@ test("switches the dark theme off and on while the page stays loaded, changing n
   for (const header of headers) {
     // oxlint-disable-next-line no-await-in-loop -- one copy after the other
     expect(await style(header, "background-color")).toBe("rgb(240, 244, 249)");
+  }
+
+  const buttons = await view
+    .getByRole("button", { name: DARK_PARTS.mimicButton })
+    .all();
+
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) {
+    // oxlint-disable-next-line no-await-in-loop -- one copy after the other
+    expect(await buttonColours(button)).toStrictEqual({
+      background: "rgb(241, 243, 244)",
+      label: "rgba(60, 64, 67, 0.38)",
+    });
   }
 
   const stars = await view

@@ -126,7 +126,14 @@ export const DARK_TEXT = {
   },
   dialog: {
     primary: parts(DIALOG, [".uW2Fw-bHp", "label", "input"]),
+    // A text button's label, such as Cancel.
     link: parts(DIALOG, [".mUIrbf-anl"]),
+    // The confirming button's label, which Gmail fills blue once enabled,
+    // where the link colour reads too faint.
+    confirm: parts(DIALOG, ['[data-mdc-dialog-action="ok"] .mUIrbf-anl']),
+    // A disabled button, which Gmail draws as a light pill, and its label.
+    disabled: parts(DIALOG, ["button.mUIrbf-I:disabled"]),
+    disabledLabel: parts(DIALOG, ["button.mUIrbf-I:disabled .mUIrbf-anl"]),
   },
 } as const;
 

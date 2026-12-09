@@ -30,6 +30,10 @@ export const DARK_PARTS = {
   mimicStar: "Star written in mail",
   subjectField: "Subject",
   mimicComposeHeader: "Compose header written in mail",
+  labelDialog: "New label",
+  cancel: "Cancel",
+  create: "Create",
+  mimicButton: "Button written in mail",
   quickSettings: "Quick settings",
   themeTile: "Theme",
 } as const;
@@ -82,7 +86,7 @@ const GMAIL_DARK_PAGE = "rgb(17, 17, 17)";
  */
 const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div><div class="Hd" role="dialog"><div class="l m" role="group" aria-label="${DARK_PARTS.mimicComposeHeader}"></div></div><div class="zd" role="checkbox" aria-checked="false" aria-label="${DARK_PARTS.mimicStar}"><span class="T-KT"></span></div>${attachmentTile(DARK_PARTS.mimicAttachment)}</div>
           <div role="menu"><div class="J-N J-N-JT"><div class="J-N-Jz">Item<div class="J-N-JX"></div></div></div><div class="J-Kh"></div></div>
-          <div role="alertdialog"><h3 class="uW2Fw-bHp">Title</h3><label>Label<input></label><span class="mUIrbf-anl">Link</span></div>
+          <div role="alertdialog"><h3 class="uW2Fw-bHp">Title</h3><label>Label<input></label><span class="mUIrbf-anl">Link</span><button class="mUIrbf-I" data-mdc-dialog-action="ok" disabled><span class="mUIrbf-anl">${DARK_PARTS.mimicButton}</span></button></div>
           <div class="ii gt"><div class="a3s"><p>Nested</p></div></div>
           <table bgcolor="#ffeecc"><tr><td>Cell</td></tr></table>`;
 
@@ -115,6 +119,9 @@ const darkPane = (mail: string) => `<style>
       .aQy { color: inherit; text-decoration: none; }
       .l.m { background-color: rgb(240, 244, 249); }
       input.aoT::placeholder { color: rgb(117, 117, 117); }
+      button.mUIrbf-I { border: 0; background: none; color: rgb(11, 87, 208); padding: 8px 16px; }
+      button.eV8l8d:disabled, button.mUIrbf-I:disabled { background-color: rgb(241, 243, 244); color: rgba(60, 64, 67, 0.38); }
+      button.eV8l8d:enabled { background-color: rgb(11, 87, 208); color: rgb(255, 255, 255); }
       .T-KT::before { content: ""; display: inline-block; width: 20px; height: 20px; background-color: ${SPRITE_GREY}; opacity: 0.71; }
       .T-KT.byM::before { background-color: rgb(11, 87, 208); opacity: 1; }
       .aSG { height: 40px; }
@@ -218,6 +225,36 @@ export const maximiseCompose = (view: Page, maximised: boolean) =>
     dialog.classList.toggle("Hd", full);
     (full ? document.body : dock).append(dialog);
   }, maximised);
+
+/**
+ * Opens Gmail's dialog for a new label, as its navigation's plus does: a
+ * name, Cancel and Create, which stays disabled until a name is typed.
+ */
+export const openLabelDialog = (view: Page) =>
+  view.evaluate(
+    (names) => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div class="uW2Fw-bHo" role="alertdialog" aria-modal="true" aria-label="${names.dialog}"><h2 class="uW2Fw-bHp">${names.dialog}</h2>
+        <input type="text" aria-label="Label name">
+        <div class="uW2Fw-bHg"><button class="mUIrbf-I Rb6pkf" data-mdc-dialog-action="cancel"><span class="mUIrbf-anl">${names.cancel}</span></button><button class="mUIrbf-I eV8l8d" data-mdc-dialog-action="ok" disabled><span class="mUIrbf-anl">${names.create}</span></button></div></div>`
+      );
+
+      const dialog = document.querySelector('[role="alertdialog"].uW2Fw-bHo');
+      const create = dialog?.querySelector<HTMLButtonElement>(".eV8l8d");
+
+      dialog?.querySelector("input")?.addEventListener("input", (event) => {
+        if (create) {
+          create.disabled = (event.target as HTMLInputElement).value === "";
+        }
+      });
+    },
+    {
+      dialog: DARK_PARTS.labelDialog,
+      cancel: DARK_PARTS.cancel,
+      create: DARK_PARTS.create,
+    }
+  );
 
 /** Turns Gmail's theme Dark or back, then moves within the page, as Gmail would. */
 export const setGmailDark = (view: Page, dark: boolean) =>
