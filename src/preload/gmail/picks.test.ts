@@ -8,7 +8,7 @@ const setUp = () => {
   const { document, window } = parseHTML(
     `<html><body>
       <div role="menu"><div role="menuitemradio" id="tile">Dark</div></div>
-      <div role="dialog"><input type="radio" id="radio"><div id="theme">Theme</div></div>
+      <div role="dialog" id="picker"><input type="radio" id="radio"><div id="theme">Theme</div><button id="done">Done</button></div>
       <div role="dialog"><input id="to"><div contenteditable="true"><p id="typed">Hi</p></div></div>
       <p id="page">Gmail</p>
     </body></html>`
@@ -46,8 +46,11 @@ const setUp = () => {
         draw();
       }
     },
-    keyUp: (id: string, key: string) => {
-      at(id).dispatchEvent(new Key("keyup", key));
+    key: (id: string, key: string, type = "keydown") => {
+      at(id).dispatchEvent(new Key(type, key));
+    },
+    remove: (id: string) => {
+      at(id).remove();
     },
     press: (id: string) => {
       at(id).dispatchEvent(new window.Event("pointerup", { bubbles: true }));
@@ -79,15 +82,27 @@ describe(followPicks, () => {
   ])(
     "reads %s at the next frame, then every 100 ms until 1,500 ms",
     (_name, id, key) => {
-      const { reads, drawFrame, keyUp } = setUp();
+      const { reads, drawFrame, key: down } = setUp();
 
-      keyUp(id, key);
+      down(id, key);
       drawFrame();
       vi.advanceTimersByTime(5000);
 
       expect(reads).toStrictEqual(["0 full", ...EVERY_100_MS]);
     }
   );
+
+  it("reads Enter on a button whose press closes its dialog before the key comes up", () => {
+    const { reads, drawFrame, key, remove } = setUp();
+
+    key("done", "Enter");
+    remove("picker");
+    key("page", "Enter", "keyup");
+    drawFrame();
+    vi.advanceTimersByTime(5000);
+
+    expect(reads).toStrictEqual(["0 full", ...EVERY_100_MS]);
+  });
 
   it("reads a press the same", () => {
     const { reads, drawFrame, press } = setUp();
@@ -104,10 +119,11 @@ describe(followPicks, () => {
     ["typing a space in compose's To field", "to", " "],
     ["Enter outside a menu or dialog", "page", "Enter"],
     ["another key on quick settings' tile", "tile", "ArrowDown"],
-  ])("reads nothing for %s", (_name, id, key) => {
-    const { reads, drawFrame, keyUp } = setUp();
+  ])("reads nothing for %s", (_name, id, typed) => {
+    const { reads, drawFrame, key } = setUp();
 
-    keyUp(id, key);
+    key(id, typed);
+    key(id, typed, "keyup");
     drawFrame();
     vi.advanceTimersByTime(5000);
 
@@ -115,11 +131,11 @@ describe(followPicks, () => {
   });
 
   it("starts over at the next pick, reading one frame for presses within it", () => {
-    const { reads, drawFrame, press, keyUp } = setUp();
+    const { reads, drawFrame, press, key } = setUp();
 
     press("page");
     vi.advanceTimersByTime(250);
-    keyUp("tile", "Enter");
+    key("tile", "Enter");
     drawFrame();
     vi.advanceTimersByTime(5000);
 

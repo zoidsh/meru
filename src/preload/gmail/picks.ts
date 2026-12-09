@@ -50,8 +50,10 @@ export const followPicks = (
   const options = { capture: true, passive: true };
 
   root.addEventListener("pointerup", picked, options);
+  // On its keydown, since a native button acts on Enter then: a press that
+  // closes its dialog leaves the keyup outside it.
   root.addEventListener(
-    "keyup",
+    "keydown",
     (event) => {
       const target = event.target as Partial<Element> | null;
 
