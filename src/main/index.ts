@@ -96,6 +96,7 @@ import { wireShellContract } from "./wiring/shell-contract.ts";
 import { wireShellDocuments } from "./wiring/shell-documents.ts";
 import { wireShellRecovery } from "./wiring/shell-recovery.ts";
 import { APP_SCHEME, resolveShell } from "./wiring/shell-source.ts";
+import { wireSoundFiles } from "./wiring/sound-files.ts";
 import { wireSoundHold } from "./wiring/sound-hold.ts";
 import { wireStores } from "./wiring/stores.ts";
 import {
@@ -508,6 +509,13 @@ const start = async () => {
     setting: settings.get,
     now: () => new Date(),
     output: sound,
+    files: wireSoundFiles({
+      userDataPath: lifecycle.userDataPath,
+      background,
+      settings,
+      profiles,
+      log,
+    }),
     hold: wireSoundHold({ lifecycle, log }),
     log,
   });

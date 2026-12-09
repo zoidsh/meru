@@ -17,9 +17,18 @@ const noop = () => {};
 
 const setup = (
   changed: Partial<Settings> = {},
-  { unsent = false }: { unsent?: boolean } = {}
+  {
+    unsent = false,
+    files,
+  }: {
+    unsent?: boolean;
+    /** The files ready, by sound and volume as `nod 0.4`. */
+    files?: Map<string, string>;
+  } = {}
 ) => {
   const silent: (boolean | undefined)[] = [];
+  const shownSounds: (string | undefined)[] = [];
+  const soundFailures: (() => void)[] = [];
   const played: SoundRequest[] = [];
   const settles: (SoundSettle | undefined)[] = [];
   const playedAsked: (boolean | undefined)[] = [];
@@ -38,14 +47,22 @@ const setup = (
   };
   const hold = createSoundHold({ power, now: () => clock.getTime(), log });
   const notifier: Notifier = {
-    show: (content) => {
+    show: (content, { onSoundFailed }) => {
       silent.push(content.silent);
+      shownSounds.push(content.sound);
+
+      if (onSoundFailed) {
+        soundFailures.push(onSoundFailed);
+      }
 
       return { close: noop };
     },
   };
   const sounding = createSoundingNotifier({
     notifier,
+    files: files && {
+      ready: (sound, volume) => files.get(`${sound} ${volume}`),
+    },
     setting: (key, profileId) =>
       readSetting(settings, key, "darwin", profileId),
     now: () => clock,
@@ -98,7 +115,14 @@ const setup = (
         { role: "newEmail", profileId: "p1", asked: true }
       ),
     silent,
+    /** The file each shown notification carries for the system to play. */
+    shownSounds,
+    /** The system fails the notification numbered `index` of those with a file. */
+    failSound: (index: number) => {
+      soundFailures[index]?.();
+    },
     played: () => played.map(({ sound }) => sound),
+    requests: played,
     /** The `settle` the sound numbered `index` was played with. */
     settle: (index: number, heard: boolean) => {
       settles[index]?.(heard);
@@ -397,5 +421,150 @@ describe(createSoundingNotifier, () => {
     quietPage();
 
     expect(logs).toStrictEqual(["sound-hold source=suspend"]);
+  });
+});
+
+describe("a sound the system plays from its file", () => {
+  const WELCOME =
+    "C:\\Users\\ada\\AppData\\Roaming\\Meru\\notification-sounds\\welcome-100-1a2b3c4d.wav";
+  const ready = () => new Map([["welcome 1", WELCOME]]);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("goes with the notification, shown with the system's sound, and nothing goes to the shell", () => {
+    const { mail, shownSounds, silent, played } = setup({}, { files: ready() });
+
+    mail();
+
+    expect([shownSounds, silent, played()]).toStrictEqual([
+      [WELCOME],
+      [false],
+      [],
+    ]);
+  });
+
+  it("plays in the shell as before while its file is not ready", () => {
+    const { mail, download, shownSounds, silent, played, pass } = setup(
+      {},
+      { files: new Map() }
+    );
+
+    mail();
+    pass(SOUND_QUIET_PERIOD);
+    download();
+
+    expect([shownSounds, silent, played()]).toStrictEqual([
+      [undefined, undefined],
+      [true, true],
+      ["welcome", "nod"],
+    ]);
+  });
+
+  it("is the file at the volume setting", () => {
+    const files = new Map([["welcome 0.4", WELCOME]]);
+    const { mail, shownSounds } = setup(
+      { notificationSoundVolume: 0.4 },
+      { files }
+    );
+
+    mail();
+
+    expect(shownSounds).toStrictEqual([WELCOME]);
+  });
+
+  it("starts the quiet period at the show, so the rest of a burst carries no sound of either kind", () => {
+    const { mail, download, shownSounds, silent, played, pass } = setup(
+      {},
+      { files: ready() }
+    );
+
+    mail();
+    mail();
+    pass(SOUND_QUIET_PERIOD - 1);
+    download();
+    pass(1);
+    mail();
+
+    expect([shownSounds, silent, played()]).toStrictEqual([
+      [WELCOME, undefined, undefined, WELCOME],
+      [false, true, true, false],
+      [],
+    ]);
+  });
+
+  it("carries none while the hold is on, nor for old mail", () => {
+    const { mail, shownSounds, silent, played, sleep, touch, pass, now } =
+      setup({}, { files: ready() });
+
+    sleep();
+    mail(now());
+    pass(WAKE_HOLD);
+    touch();
+    mail(now() - OLD_MAIL - 1);
+
+    expect([shownSounds, silent, played()]).toStrictEqual([
+      [undefined, undefined],
+      [true, true],
+      [],
+    ]);
+  });
+
+  it("is never used for a sound the person asked for, which the shell plays whatever the system's state", () => {
+    const { askedMail, shownSounds, played } = setup({}, { files: ready() });
+
+    askedMail();
+
+    expect([shownSounds, played()]).toStrictEqual([[undefined], ["welcome"]]);
+  });
+
+  it("is never used for the system's own sound or none", () => {
+    const system = setup({ notificationSound: "system" }, { files: ready() });
+    const none = setup({ notificationSound: "none" }, { files: ready() });
+
+    system.mail();
+    none.mail();
+
+    expect([
+      system.shownSounds,
+      system.silent,
+      none.shownSounds,
+      none.silent,
+    ]).toStrictEqual([[undefined], [false], [undefined], [true]]);
+  });
+
+  it("plays in the shell once the system fails the notification, logged without the file", () => {
+    const { mail, failSound, logs, requests } = setup(
+      { notificationSoundVolume: 0.4 },
+      { files: new Map([["welcome 0.4", WELCOME]]) }
+    );
+
+    mail();
+    failSound(0);
+
+    expect([logs, requests]).toStrictEqual([
+      ["toast-xml-failed sound=welcome"],
+      [{ sound: "welcome", volume: 0.4 }],
+    ]);
+  });
+
+  it("gives back its quiet period when the shell's sound after a failure goes unheard", () => {
+    const { mail, failSound, settle, shownSounds, pass } = setup(
+      {},
+      { files: ready() }
+    );
+
+    mail();
+    failSound(0);
+    settle(0, false);
+    pass(1000);
+    mail();
+
+    expect(shownSounds).toStrictEqual([WELCOME, WELCOME]);
   });
 });

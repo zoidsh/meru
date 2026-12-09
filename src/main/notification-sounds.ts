@@ -1,3 +1,4 @@
+import type { SoundRequest } from "#contract/shell-sound.ts";
 import type { Log } from "#core/log.ts";
 import type { SettingKey, SettingValue } from "#core/settings.ts";
 import { decideSound, sounds } from "#core/sounds.ts";
@@ -9,6 +10,7 @@ import type {
   ShownNotification,
 } from "#platform/notifications.ts";
 
+import type { SoundFiles } from "./sound-files.ts";
 import type { SoundHold } from "./sound-hold.ts";
 import type { SoundOutput } from "./sounds.ts";
 
@@ -39,7 +41,7 @@ export interface SoundOptions {
 
 export interface SoundingNotifier {
   show: (
-    content: Omit<NotificationContent, "silent">,
+    content: Omit<NotificationContent, "silent" | "sound">,
     events: NotificationEvents,
     options: SoundOptions
   ) => ShownNotification | undefined;
@@ -53,12 +55,16 @@ export interface SoundingNotifier {
  * While `hold` holds sounds, and for mail that came before the last hold ended
  * or longer than `OLD_MAIL` ago, it is shown silent and sends nothing, leaving
  * the quiet period as it was; a sound the person asked for is never held.
+ * A sound whose file `files` has ready goes with the notification for the
+ * system to play, nothing sent to the shell unless the system fails to show
+ * it; one asked for always plays in the shell.
  */
 export const createSoundingNotifier = ({
   notifier,
   setting,
   now,
   output,
+  files,
   hold,
   log,
 }: {
@@ -70,6 +76,8 @@ export const createSoundingNotifier = ({
   ) => SettingValue<Key>;
   now: () => Date;
   output: SoundOutput;
+  /** Where the system plays Meru's sound itself; none plays it in the shell. */
+  files?: SoundFiles | undefined;
   hold: Pick<SoundHold, "heldSince" | "endedAt">;
   log: Log;
 }): SoundingNotifier => {
@@ -104,6 +112,46 @@ export const createSoundingNotifier = ({
     }
   };
 
+  const showHeld = (
+    content: Omit<NotificationContent, "silent" | "sound">,
+    events: NotificationEvents,
+    held: NonNullable<ReturnType<typeof holdReason>>
+  ) => {
+    const notification = notifier.show({ ...content, silent: true }, events);
+
+    if (notification) {
+      logHeld(held);
+    }
+
+    return notification;
+  };
+
+  /**
+   * Unheard, a sound gives back its quiet period, but never a later sound's;
+   * starting late, it takes it again unless a later sound holds one.
+   */
+  const settleFor =
+    (time: number, before: number | undefined) => (heard: boolean) => {
+      if (!heard && lastSoundAt === time) {
+        lastSoundAt = before;
+      } else if (heard && (lastSoundAt === undefined || lastSoundAt < time)) {
+        lastSoundAt = time;
+      }
+    };
+
+  /**
+   * The file the system plays the sound from, holding it back under its own
+   * Do Not Disturb, once the file is ready; never for one asked for, which
+   * plays whatever the system's state.
+   */
+  const systemFile = (
+    request: SoundRequest | undefined,
+    asked: boolean | undefined
+  ) =>
+    request && !asked && !output.quiet
+      ? files?.ready(request.sound, request.volume)
+      : undefined;
+
   return {
     show: (content, events, { role, profileId, asked, silent, issued }) => {
       if (silent) {
@@ -122,23 +170,33 @@ export const createSoundingNotifier = ({
           : holdReason(time, issued);
 
       if (held) {
-        const notification = notifier.show(
-          { ...content, silent: true },
-          events
-        );
-
-        if (notification) {
-          logHeld(held);
-        }
-
-        return notification;
+        return showHeld(content, events, held);
       }
 
       const sound = decideSound(choice, time, asked ? undefined : lastSoundAt);
-      const notification = notifier.show(
-        { ...content, silent: output.quiet || sound.silent },
-        events
-      );
+      const startsQuietPeriod = sounds(sound) && !asked;
+      const settle = settleFor(time, lastSoundAt);
+      const request = sound.play && {
+        sound: sound.play,
+        volume: setting("notificationSoundVolume"),
+      };
+      const file = systemFile(request, asked);
+      const notification =
+        request && file
+          ? notifier.show(
+              { ...content, silent: false, sound: file },
+              {
+                ...events,
+                onSoundFailed: () => {
+                  log("toast-xml-failed", { sound: request.sound });
+                  output.play(request, settle);
+                },
+              }
+            )
+          : notifier.show(
+              { ...content, silent: output.quiet || sound.silent },
+              events
+            );
 
       // None shown makes no sound.
       if (!notification) {
@@ -149,32 +207,12 @@ export const createSoundingNotifier = ({
         loggedOldMail = false;
       }
 
-      const startsQuietPeriod = sounds(sound) && !asked;
-      const before = lastSoundAt;
-
       if (startsQuietPeriod) {
         lastSoundAt = time;
       }
 
-      // Unheard, it gives back its quiet period, but never a later sound's;
-      // starting late, it takes it again unless a later sound holds one.
-      const settle = (heard: boolean) => {
-        if (!heard && lastSoundAt === time) {
-          lastSoundAt = before;
-        } else if (heard && (lastSoundAt === undefined || lastSoundAt < time)) {
-          lastSoundAt = time;
-        }
-      };
-
-      if (sound.play) {
-        output.play(
-          {
-            sound: sound.play,
-            volume: setting("notificationSoundVolume"),
-          },
-          startsQuietPeriod ? settle : undefined,
-          asked
-        );
+      if (request && !file) {
+        output.play(request, startsQuietPeriod ? settle : undefined, asked);
       }
 
       return notification;
