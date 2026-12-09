@@ -17,6 +17,7 @@ import {
   writeSettings,
   writeState,
 } from "./lib/app.ts";
+import { pointTo } from "./lib/pointer.ts";
 import { gmailOf, openProfiles, openSettings } from "./lib/settings.ts";
 import {
   THEMES,
@@ -71,31 +72,6 @@ const grid = (overlay: Page) =>
 
 const rowOf = (overlay: Page, subject: string) =>
   grid(overlay).getByRole("row", { name: new RegExp(subject, "u") });
-
-/**
- * Moves the pointer onto the row until it is selected. The list takes a
- * move that tells no movement for one of Chromium's made-up ones, and a
- * page busy enough to queue the moves sent to it hears them merged: the
- * page's first so merged tells none, as one move straight onto a row can.
- * A person's pointer reaches a row in many moves, which the next one
- * selects; so here a move within the row follows until it does.
- */
-const pointTo = async (overlay: Page, row: Locator) => {
-  await expect(async () => {
-    const box = await row.boundingBox();
-
-    if (!box) {
-      throw new Error("no such row");
-    }
-
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-
-    await overlay.mouse.move(x - 1, y);
-    await overlay.mouse.move(x, y);
-    await expect(row).toBeFocused({ timeout: 1000 });
-  }).toPass();
-};
 
 /** The polite live region above the list, which says what a row waits for. */
 const inboxStatus = (overlay: Page) =>
