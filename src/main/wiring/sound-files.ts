@@ -24,6 +24,29 @@ const SOUND_SETTINGS = [
 ] as const;
 
 /**
+ * Each of Meru's sounds a notification may play now, at the volume: the
+ * app's and each profile's new mail sound and the other notifications', as
+ * the run reads them, so a sound Meru Pro gates reads as its free one.
+ */
+export const wantedSounds = (
+  settings: Pick<SettingsStore, "get">,
+  profiles: { get: () => { profiles: readonly { id: string }[] } }
+): WantedSound[] => {
+  const volume = settings.get("notificationSoundVolume");
+  const choices = [
+    settings.get("notificationSound"),
+    ...profiles
+      .get()
+      .profiles.map(({ id }) => settings.get("notificationSound", id)),
+    settings.get("otherNotificationSound"),
+  ];
+
+  return choices
+    .filter((choice) => isNotificationSound(choice))
+    .map((sound) => ({ sound, volume }));
+};
+
+/**
  * The files Windows plays with a toast, so its Do Not Disturb silences
  * Meru's sound: kept for each sound and volume the settings name, at launch
  * and after each change, and the unused removed at launch. None under the
@@ -62,20 +85,7 @@ export const wireSoundFiles = ({
     log,
   });
 
-  const wanted = (): WantedSound[] => {
-    const volume = settings.get("notificationSoundVolume");
-    const choices = [
-      settings.get("notificationSound"),
-      ...profiles
-        .get()
-        .profiles.map(({ id }) => settings.get("notificationSound", id)),
-      settings.get("otherNotificationSound"),
-    ];
-
-    return choices
-      .filter((choice) => isNotificationSound(choice))
-      .map((sound) => ({ sound, volume }));
-  };
+  const wanted = () => wantedSounds(settings, profiles);
 
   void keeper.keep(wanted());
   void keeper.removeUnused();
