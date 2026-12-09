@@ -59,6 +59,8 @@ const NEEDS_THE_FOCUS = [
   "**/update-card.e2e.ts",
   // Its New tab test opens the launcher, which the blur closes.
   "**/settings-scope-apps.e2e.ts",
+  // Its license test opens New tab once licensed, which the blur closes.
+  "**/gate-apps.e2e.ts",
   // Its profile question is a card that takes the focus, which its keys
   // test follows.
   "**/email-links.e2e.ts",
