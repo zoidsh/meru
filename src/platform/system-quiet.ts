@@ -1,8 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import { TimeoutError, withTimeout } from "es-toolkit";
-
 const execFileAsync = promisify(execFile);
 
 /** The longest a read may take before the sound plays as if nothing held it. */
@@ -10,7 +8,10 @@ export const QUIET_READ_MS = 500;
 
 /** Runs a program by its name, never through a shell, and gives its output. */
 export interface CommandRunner {
-  /** Rejects when it cannot start, exits other than 0, or runs past `timeout`. */
+  /**
+   * Rejects as `execFile` does: with `code` `ENOENT` when the program is
+   * missing, and with `killed` once it ran past `timeout` and was stopped.
+   */
   run: (
     file: string,
     args: readonly string[],
@@ -80,11 +81,14 @@ const READS: Record<
   },
 };
 
-/** The desktop `XDG_CURRENT_DESKTOP` names, a colon-separated list such as `ubuntu:GNOME`. */
+/**
+ * The desktop `XDG_CURRENT_DESKTOP` names, a colon-separated list such as
+ * `ubuntu:GNOME`, which some sessions write in lower case.
+ */
 export const quietDesktop = (
   currentDesktop: string | undefined
 ): QuietDesktop | undefined => {
-  const names = currentDesktop?.split(":") ?? [];
+  const names = currentDesktop?.toUpperCase().split(":") ?? [];
 
   if (names.includes("GNOME")) {
     return "gnome";
@@ -98,15 +102,10 @@ export const quietDesktop = (
 };
 
 const failureOf = (error: unknown): QuietFailure => {
-  if (error instanceof TimeoutError) {
-    return "timeout";
-  }
-
   if (error instanceof Error && "code" in error && error.code === "ENOENT") {
     return "missing";
   }
 
-  // execFile's own limit kills the program and says so.
   if (error instanceof Error && "killed" in error && error.killed === true) {
     return "timeout";
   }
@@ -141,10 +140,7 @@ export const createSystemQuiet = ({
     desktop,
     read: async () => {
       try {
-        const stdout = await withTimeout(
-          () => runner.run(file, args, QUIET_READ_MS),
-          QUIET_READ_MS
-        );
+        const stdout = await runner.run(file, args, QUIET_READ_MS);
         const output = stdout.trim();
 
         if (output === on || output === off) {

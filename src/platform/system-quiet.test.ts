@@ -1,5 +1,4 @@
-import { delay } from "es-toolkit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { QUIET_READ_MS, createSystemQuiet } from "./system-quiet.ts";
 import type { CommandRunner } from "./system-quiet.ts";
@@ -37,10 +36,6 @@ const readOn = async (currentDesktop: string, output: string) => {
 };
 
 describe(createSystemQuiet, () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("reads GNOME's banners switch, off meaning Do Not Disturb, also on Ubuntu's GNOME", async () => {
     expect([
       await readOn("GNOME", "false\n"),
@@ -114,6 +109,18 @@ describe(createSystemQuiet, () => {
     ]);
   });
 
+  it("knows a desktop named in lower or mixed case", () => {
+    const { runner } = fakeRunner(() => Promise.resolve("false"));
+
+    expect(
+      ["gnome", "ubuntu:gnome", "kde", "Xfce"].map(
+        (currentDesktop) =>
+          createSystemQuiet({ platform: "linux", currentDesktop, runner })
+            ?.desktop
+      )
+    ).toStrictEqual(["gnome", "gnome", "kde", "xfce"]);
+  });
+
   it("reads nothing on another desktop, with none named, or on another system", () => {
     const { runner } = fakeRunner(() => Promise.resolve("false"));
 
@@ -138,7 +145,7 @@ describe(createSystemQuiet, () => {
     ]).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
-  it("reads as not quiet, with why, when the tool is missing, fails or answers what it does not know", async () => {
+  it("reads as not quiet, with why, when the tool is missing, fails, is stopped at its limit or answers what it does not know", async () => {
     expect([
       await readWith(() =>
         Promise.reject(
@@ -164,37 +171,6 @@ describe(createSystemQuiet, () => {
       { quiet: false, failure: "failed" },
       { quiet: false, failure: "timeout" },
       { quiet: false, failure: "unexpected" },
-    ]);
-  });
-
-  it("reads as not quiet once the read takes longer than its limit, whatever the tool does", async () => {
-    vi.useFakeTimers();
-
-    const quiet = createSystemQuiet({
-      platform: "linux",
-      currentDesktop: "GNOME",
-      runner: fakeRunner(async () => {
-        await delay(10_000);
-
-        return "false";
-      }).runner,
-    });
-    let reading: unknown;
-
-    void quiet?.read().then((read) => {
-      reading = read;
-
-      return read;
-    });
-    await vi.advanceTimersByTimeAsync(QUIET_READ_MS - 1);
-
-    const before = reading;
-
-    await vi.advanceTimersByTimeAsync(1);
-
-    expect([before, reading]).toStrictEqual([
-      undefined,
-      { quiet: false, failure: "timeout" },
     ]);
   });
 });
