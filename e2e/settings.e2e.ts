@@ -925,7 +925,12 @@ test("choosing one of Meru's sounds, Play sound and a volume commit each play th
     await readStoredSetting(userDataDir, "notificationSoundVolume"),
   ]).toStrictEqual([{ sound: "duet", volume: 0.55 }, 0.55]);
 
-  // Held, an arrow key commits each step; only the last step is heard.
+  // Held, an arrow key commits each step; only the last step is heard. A
+  // held key repeats far quicker than the preview waits, which a busy machine
+  // can take between three presses, so the page's clock stands still for
+  // them.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -933,6 +938,8 @@ test("choosing one of Meru's sounds, Play sound and a volume commit each play th
   await expect
     .poll(() => readStoredSetting(userDataDir, "notificationSoundVolume"))
     .toBe(0.7);
+  expect(await sounds(app)).toHaveLength(4);
+  await page.clock.runFor(1000);
   await expect.poll(() => sounds(app)).toHaveLength(5);
   await delay(500);
 
