@@ -123,10 +123,23 @@ const toastOptions = (
       body: content.body,
       actions: content.actions,
       timeoutType: content.timeoutType,
-      audio: pathToFileURL(sound, { windows: true }).href,
+      audio: toastSoundUrl(sound),
     }),
   };
 };
+
+/**
+ * The `file:` URL of a Windows path as a toast's `<audio src>` reads it:
+ * Windows plays its default sound for a percent-encoded character outside
+ * ASCII, so those stay raw, while a space, `#`, `%` and `?` stay encoded.
+ * `pathToFileURL` encodes each such character whole, so a run of encoded
+ * bytes from 0x80 up is always whole UTF-8.
+ */
+export const toastSoundUrl = (path: string) =>
+  pathToFileURL(path, { windows: true }).href.replaceAll(
+    /(?:%[89A-F][\dA-F])+/giu,
+    (run) => decodeURIComponent(run)
+  );
 
 /** What the system tells of one notification, each at most once. */
 export interface SystemNotificationEvents {

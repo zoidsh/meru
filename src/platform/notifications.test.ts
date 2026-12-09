@@ -1,7 +1,7 @@
 import type { NotificationConstructorOptions } from "electron";
 import { describe, expect, it } from "vitest";
 
-import { createNotifier } from "./notifications.ts";
+import { createNotifier, toastSoundUrl } from "./notifications.ts";
 import type {
   NotificationSystem,
   SystemNotificationEvents,
@@ -67,6 +67,40 @@ const setup = (platform: NodeJS.Platform = "win32") => {
 
   return { made, told, shown };
 };
+
+describe(toastSoundUrl, () => {
+  it("encodes a space, and leaves characters outside ASCII raw, as Windows resolves them", () => {
+    expect(
+      toastSoundUrl(String.raw`C:\t3\ud\Mérü data\notification-sounds\a.wav`)
+    ).toBe("file:///C:/t3/ud/Mérü%20data/notification-sounds/a.wav");
+    expect(toastSoundUrl(String.raw`C:\Users\田中 太郎\a.wav`)).toBe(
+      "file:///C:/Users/田中%20太郎/a.wav"
+    );
+  });
+
+  it("keeps #, % and ? encoded, so none ends the path or reads as an escape", () => {
+    expect(toastSoundUrl(String.raw`C:\a#b\100%41\c?d\é.wav`)).toBe(
+      "file:///C:/a%23b/100%2541/c%3Fd/é.wav"
+    );
+  });
+
+  it("is escaped again as the toast's attribute", () => {
+    const { system, made } = fakeSystem("win32");
+
+    createNotifier(system).show(
+      {
+        title: "Ada",
+        body: "Lunch?",
+        sound: String.raw`C:\Users\A&"é"\a.wav`,
+      },
+      { onClick: () => {}, onGone: () => {} }
+    );
+
+    expect(made[0]?.options.toastXml).toContain(
+      '<audio src="file:///C:/Users/A&amp;%22é%22/a.wav"/>'
+    );
+  });
+});
 
 describe(createNotifier, () => {
   it("shows one with a sound on Windows as its own toast XML, with the file's URL and an id its buttons name", () => {
