@@ -21,6 +21,8 @@ export const DARK_PARTS = {
   recipients: "Recipients of the reply",
   trimmed: "Show trimmed content",
   backdrop: "Behind the Send bar",
+  replyBar: "Reply and forward",
+  mimicReplyBar: "Reply bar written in mail",
 } as const;
 
 /** Names of the light pills of a reply (`reply`) or the docked compose (`docked`). */
@@ -51,6 +53,9 @@ const pills = (where: "reply" | "docked") => {
         <div class="Bswxkd" role="group" aria-label="${names.undo}"><button aria-label="${names.undoButton}">${ICON}</button><button disabled aria-label="${names.redoButton}">${ICON}</button></div>`;
 };
 
+/** Gmail's light shadow along the top of its sticky Reply and Forward bar. */
+export const REPLY_BAR_SHADOW = "rgb(232, 234, 237) 0px -3px 2px -2px";
+
 /** The colour of Gmail Dark's page, which says Gmail is Dark. */
 const GMAIL_DARK_PAGE = "rgb(17, 17, 17)";
 
@@ -58,7 +63,7 @@ const GMAIL_DARK_PAGE = "rgb(17, 17, 17)";
  * What a sender can write into a body or a draft: Gmail's own classes and
  * roles, a menu, a dialog, a form and a body of Gmail's shape within.
  */
-const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span></div>
+const HOSTILE_MAIL = `<div class="iY"><h2 class="hP">${DARK_PARTS.mimic}</h2><span class="gD" style="color: rgb(200, 0, 0)">Red</span><div class="btDi4d" role="group" aria-label="${DARK_PARTS.mimicReplyBar}"></div></div>
           <div role="menu"><div class="J-N J-N-JT"><div class="J-N-Jz">Item<div class="J-N-JX"></div></div></div><div class="J-Kh"></div></div>
           <div role="alertdialog"><h3 class="uW2Fw-bHp">Title</h3><label>Label<input></label><span class="mUIrbf-anl">Link</span></div>
           <div class="ii gt"><div class="a3s"><p>Nested</p></div></div>
@@ -87,6 +92,7 @@ const darkPane = (mail: string) => `<style>
       img.ajz { display: block; width: 12px; height: 12px; }
       .oL.aDm { color: rgb(68, 71, 70); }
       .aC2 { background-color: rgb(255, 255, 255); height: 24px; }
+      .btDi4d { box-shadow: ${REPLY_BAR_SHADOW}; }
     </style>
     <div class="nH a98 iY" role="region" aria-label="${DARK_PARTS.pane}">
       <h2 class="hP" data-legacy-thread-id="t1">${DARK_PARTS.subject}</h2>
@@ -98,7 +104,7 @@ const darkPane = (mail: string) => `<style>
           ${mail}
         </div></div></div>
       </div></div></div>
-      <span class="ams" role="link" tabindex="0">${DARK_PARTS.reply}</span>
+      <div class="btDi4d" role="group" aria-label="${DARK_PARTS.replyBar}"><span class="ams" role="link" tabindex="0">${DARK_PARTS.reply}</span></div>
       <div data-compose-id="r1"><table><tr><td class="I5">
         <table class="IG"><tr><td role="group" aria-label="${DARK_PARTS.replyHeader}" style="width: 240px; height: 32px"></td><td>
           <div class="J-JN-M-I Un" role="button" aria-label="${DARK_PARTS.replyTypeMenu}"><img class="mL" alt="${DARK_PARTS.replyType}" src="${spriteImage}"></div>

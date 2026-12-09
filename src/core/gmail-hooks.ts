@@ -327,6 +327,14 @@ export const HOOKS: readonly Hook[] = [
     requiredIn: [],
   },
   {
+    // Gmail's light shadow along the sticky reply bar's top edge. A leaf, so
+    // the bar is taken only while it holds no reply's draft.
+    name: "darkPaneEdge",
+    scope: "leaf",
+    anchors: PANE_SURFACE.stickyBar,
+    requiredIn: [],
+  },
+  {
     name: "editorCard",
     scope: "card",
     // The editor's own cell, white in Gmail's compose and inline reply alike.

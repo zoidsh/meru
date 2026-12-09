@@ -39,6 +39,7 @@ export const HOOK_NAMES = [
   "darkComposeText",
   "darkComposePaint",
   "darkMessagePaint",
+  "darkPaneEdge",
   "editorCard",
   "bodyCard",
   "darkMenu",

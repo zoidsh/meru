@@ -40,7 +40,7 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
         <div class="hq gt"><span class="aVW">One attachment</span><span class="mUIrbf-anl">Add to Drive</span></div>
       </div></div>
     </div></div></div>
-    <span class="ams" role="link">Reply</span><svg class="aoH"></svg>
+    <div class="btDi4d"><span class="ams" role="link">Reply</span><svg class="aoH"></svg></div>
     <div class="btDi4d"><div class="nr wR"></div><div class="aC2"></div>
       <div data-compose-id="r1"><table><tr><td class="I5">
         <table class="IG"><tr><td><div class="J-JN-M-I Un"><img class="mL"></div><span class="oL aDm">To</span><span class="Sz SB"></span></td></tr></table>
@@ -312,6 +312,26 @@ const popups: [HookName, string][] = [
   ["darkMenu", "menu"],
   ["darkDialog", "alertdialog"],
 ];
+
+/** What a hook's guarded anchors select in `html`. */
+const taken = (name: HookName, html: string) => {
+  const hook = findHook(name);
+  const { root } = page(html);
+
+  return hook.anchors.flatMap((anchor) =>
+    select(root, guardedSelector(hook, anchor))
+  );
+};
+
+describe("the reply bar's edge", () => {
+  it("takes the bar while it holds Reply and Forward alone, never while it holds a reply's draft, nor a copy in mail", () => {
+    const bars = taken("darkPaneEdge", gmail(MIMIC));
+
+    expect(bars).toHaveLength(1);
+    expect(bars[0]?.querySelector('[role="link"]')?.textContent).toBe("Reply");
+    expect(bars.filter(isMail)).toStrictEqual([]);
+  });
+});
 
 describe("the dark theme's menus and dialogs", () => {
   it.each(popups)("%s takes Gmail's own %s", (name, role) => {

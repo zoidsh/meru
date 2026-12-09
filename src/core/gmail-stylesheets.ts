@@ -204,6 +204,7 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       target: (match) => `${match}::after`,
     },
     paint("darkMessagePaint", undefined, SPRITE),
+    paint("darkPaneEdge", undefined, { "box-shadow": "none" }),
     paint("darkComposeText", DARK_TEXT.compose.divider, DIVIDER),
     paint("darkComposeText", DARK_TEXT.compose.icon, ICON),
     paint("darkComposeText", DARK_TEXT.compose.font, SECONDARY),

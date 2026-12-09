@@ -4,7 +4,12 @@ import type { GmailHealth } from "#contract/gmail.ts";
 import { DARK } from "#core/gmail-dark.ts";
 
 import { expect, findPage, test } from "./lib/app.ts";
-import { DARK_PARTS, openDarkThread, setGmailDark } from "./lib/stand-in.ts";
+import {
+  DARK_PARTS,
+  REPLY_BAR_SHADOW,
+  openDarkThread,
+  setGmailDark,
+} from "./lib/stand-in.ts";
 
 const WHITE = "rgb(255, 255, 255)";
 
@@ -58,7 +63,12 @@ const parts = (view: Page) => ({
   compose: view.getByRole("dialog", { name: DARK_PARTS.compose }),
   editor: view.getByRole("textbox", { name: DARK_PARTS.editor }),
   body: view.getByText(DARK_PARTS.body),
+  replyBar: view.getByRole("group", { name: DARK_PARTS.replyBar }),
 });
+
+/** Each copy of a part written in a body or a draft, as a sender can. */
+const mimicked = (view: Page, name: string) =>
+  view.getByRole("group", { name }).all();
 
 /** Whether the stand-in's pane shows the dark theme or Gmail's own white. */
 const paneBackground = (view: Page) =>
@@ -126,10 +136,13 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
   expect(await holderStyle(each.editor, "background-color", 1)).toBe(DARK.card);
   expect(await holderStyle(each.body, "background-color", 2)).toBe(DARK.card);
   expect(await style(each.body, "color")).toBe(DARK.cardText);
+  expect(await style(each.replyBar, "box-shadow")).toBe("none");
+  expect(await style(each.replyBar, "background-color")).toBe(DARK.surface);
   await expect
     .poll(() => lastHooks(app), { timeout: 15_000 })
     .toMatchObject({
       darkPane: "matched",
+      darkPaneEdge: "matched",
       darkPaneText: "matched",
       darkSubject: "matched",
       darkSender: "matched",
@@ -159,6 +172,7 @@ test("leaves Gmail's page as Gmail draws it while Gmail is not Dark, and darkens
     .toMatchObject({ darkPane: "matched", bodyCard: "matched" });
   expect(await paneBackground(view)).toBe(WHITE);
   expect(await style(each.subject, "color")).toBe("rgb(31, 31, 31)");
+  expect(await style(each.replyBar, "box-shadow")).toBe(REPLY_BAR_SHADOW);
   expect(await holderStyle(each.body, "background-color", 2)).toBe(CLEAR);
 
   await setGmailDark(view, true);
@@ -220,6 +234,14 @@ test("switches the dark theme off and on while the page stays loaded, changing n
   expect(
     await style(view.getByRole("heading", { name: DARK_PARTS.mimic }), "color")
   ).toBe("rgb(31, 31, 31)");
+
+  const mimics = await mimicked(view, DARK_PARTS.mimicReplyBar);
+
+  expect(mimics).toHaveLength(2);
+  for (const bar of mimics) {
+    // oxlint-disable-next-line no-await-in-loop -- one copy after the other
+    expect(await style(bar, "box-shadow")).toBe(REPLY_BAR_SHADOW);
+  }
   expect(
     await view.evaluate(() => Reflect.get(window, "keptAcrossSwitches"))
   ).toBe(true);

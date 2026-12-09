@@ -124,6 +124,7 @@ describe(checkHealth, () => {
         darkComposeText: "absent",
         darkComposePaint: "absent",
         darkMessagePaint: "absent",
+        darkPaneEdge: "absent",
         editorCard: "absent",
         bodyCard: "absent",
         darkMenu: "absent",

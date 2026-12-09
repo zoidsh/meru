@@ -103,9 +103,22 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "0bd649b6e17c3a342343c8b0097af054a30eaa87dfce195cabbd0bdc5b598c8c",
-      15_052,
+      "5adba11e1ee30b67b4e5719defb8bd24d3b3f1e2262eadb00fd99487a2f0f78b",
+      15_245,
     ]);
+  });
+
+  it("clears the light shadow along the sticky reply bar's top, through the leaf's guard", () => {
+    const hook = findHook("darkPaneEdge");
+
+    expect(hook.scope).toBe("leaf");
+    expect(
+      featureStylesheet("extendDarkTheme")
+        .split("\n")
+        .filter((rule) => rule.startsWith(".iY .btDi4d:"))
+    ).toContain(
+      `${guardedSelector(hook, ".iY .btDi4d")} { box-shadow: none !important; }`
+    );
   });
 
   it("is one rule per anchor of each rule's hook, its guarded match where it targets nothing else", () => {
