@@ -119,28 +119,28 @@ const setSetting = (
   );
 
 /**
- * The pill's background for the link named "Another site", as its style
- * says and as the page paints it, in its padding past the URL's end: the
- * auto dark of Gmail's dark emails is in paint alone.
+ * Hovers the link named "Another site" afresh, and expects its pill's
+ * background as its style says and, in its padding past the URL's end, as
+ * the page paints it once drawn: the auto dark of Gmail's dark emails is in
+ * paint alone.
  */
-const pillBackground = async (app: ElectronApplication, page: Page) => {
+const expectPill = async (
+  app: ElectronApplication,
+  page: Page,
+  style: string,
+  grey: number
+) => {
   const pill = page.getByText(ELSEWHERE_URL, { exact: true });
 
   await page.mouse.move(1, 1);
   await expect(pill).toBeHidden();
   await page.getByRole("link", { name: "Another site" }).hover();
-  await expect(pill).toBeVisible();
-  // Past its fade in.
-  await expect(pill).toHaveCSS("opacity", "1");
-
-  return {
-    style: await pill.evaluate((box) => getComputedStyle(box).backgroundColor),
-    painted: await paintedGrey(app, page, pill, 0.98),
-  };
+  await expect(pill).toHaveCSS("background-color", style);
+  // Within 3 of it, `closeTo`'s digits being half the margin's tenth power.
+  await expect
+    .poll(() => paintedGrey(app, page, pill, 0.98))
+    .toEqual(expect.closeTo(grey, -Math.log10(6)));
 };
-
-/** Within 3 of `grey`, `closeTo`'s digits being half the margin's tenth power. */
-const near = (grey: number) => expect.closeTo(grey, -Math.log10(6));
 
 test("the pill takes Meru's theme while Gmail's page is emulated dark for its dark emails", async ({
   app,
@@ -157,14 +157,8 @@ test("the pill takes Meru's theme while Gmail's page is emulated dark for its da
     .toBe(true);
 
   await setSetting(app, "theme", "light");
-  expect(await pillBackground(app, gmail)).toStrictEqual({
-    style: "rgb(248, 249, 250)",
-    painted: near(249),
-  });
+  await expectPill(app, gmail, "rgb(248, 249, 250)", 249);
 
   await setSetting(app, "theme", "dark");
-  expect(await pillBackground(app, gmail)).toStrictEqual({
-    style: "rgb(48, 49, 52)",
-    painted: near(49),
-  });
+  await expectPill(app, gmail, "rgb(48, 49, 52)", 49);
 });
