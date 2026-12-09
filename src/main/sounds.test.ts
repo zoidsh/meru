@@ -1,8 +1,10 @@
+import { delay as wait } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SHELL_CHANNELS } from "#contract/shell-channels.ts";
 import { recordInto } from "#core/log.fake.ts";
 import type { IpcSender } from "#platform/ipc.ts";
+import type { QuietReading, SystemQuiet } from "#platform/system-quiet.ts";
 
 import { SOUND_REPLY_MS, createSoundOutput } from "./sounds.ts";
 
@@ -13,7 +15,28 @@ const SHELL: IpcSender = {
   origin: SHELL_ORIGIN,
 };
 
-const setup = ({ background = false, delivered = true } = {}) => {
+/** A desktop whose Do Not Disturb reads as `reading` says, after `delay` ms. */
+const fakeSystemQuiet = (
+  reading: { current: QuietReading },
+  delay = 0
+): SystemQuiet => ({
+  desktop: "gnome",
+  read: async () => {
+    await wait(delay);
+
+    return reading.current;
+  },
+});
+
+const setup = ({
+  background = false,
+  delivered = true,
+  systemQuiet,
+}: {
+  background?: boolean;
+  delivered?: boolean;
+  systemQuiet?: SystemQuiet;
+} = {}) => {
   const sent: unknown[][] = [];
   const logs: string[] = [];
   const settled: boolean[] = [];
@@ -35,6 +58,7 @@ const setup = ({ background = false, delivered = true } = {}) => {
     shellId: 7,
     shellOrigin: SHELL_ORIGIN,
     background,
+    systemQuiet,
     log: recordInto(logs),
   });
 
@@ -248,6 +272,80 @@ describe(createSoundOutput, () => {
       ["sound-held sound=duet reason=background"],
       [],
       [],
+    ]);
+  });
+
+  it("holds each sound while the desktop's Do Not Disturb is on, unheard, logged once until a sound is sent", async () => {
+    const reading: { current: QuietReading } = { current: { quiet: true } };
+    const { sent, logs, settled, play } = setup({
+      systemQuiet: fakeSystemQuiet(reading),
+    });
+
+    play();
+    play("duet");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const whileQuiet = [sent.length, [...settled], [...logs]];
+
+    reading.current = { quiet: false };
+    play();
+    await vi.advanceTimersByTimeAsync(0);
+    reading.current = { quiet: true };
+    play("duet");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect([whileQuiet, sent.length, settled, logs]).toStrictEqual([
+      [0, [false, false], ["sound-held sound=welcome reason=system-quiet"]],
+      1,
+      [false, false, false],
+      [
+        "sound-held sound=welcome reason=system-quiet",
+        "sound-held sound=duet reason=system-quiet",
+      ],
+    ]);
+  });
+
+  it("stamps a sound sent after the read with when the read ended, so the shell never counts the read's time against it", async () => {
+    const { sent, play } = setup({
+      systemQuiet: fakeSystemQuiet({ current: { quiet: false } }, 400),
+    });
+
+    vi.setSystemTime(1000);
+    play();
+    await vi.advanceTimersByTimeAsync(399);
+
+    const during = sent.length;
+
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect([during, sent]).toStrictEqual([
+      0,
+      [
+        [
+          7,
+          SHELL_CHANNELS.sound,
+          { id: 0, sound: "welcome", volume: 0.5, sentAt: 1400 },
+          { mainFrameOrigin: SHELL_ORIGIN },
+        ],
+      ],
+    ]);
+  });
+
+  it("sends the sound when the desktop cannot be read, and logs that once in a run", async () => {
+    const { sent, logs, play } = setup({
+      systemQuiet: fakeSystemQuiet({
+        current: { quiet: false, failure: "missing" },
+      }),
+    });
+
+    play();
+    await vi.advanceTimersByTimeAsync(0);
+    play();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect([sent.length, logs]).toStrictEqual([
+      2,
+      ["system-quiet-unread desktop=gnome reason=missing"],
     ]);
   });
 

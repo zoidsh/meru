@@ -25,6 +25,7 @@ import { setApplicationMenu } from "#platform/menu.ts";
 import { createAppProtocol } from "#platform/protocol.ts";
 import { createSpellChecker } from "#platform/spellcheck.ts";
 import { createSystemInfo } from "#platform/system-info.ts";
+import { createSystemQuiet } from "#platform/system-quiet.ts";
 import { createTextFile } from "#platform/text-file.ts";
 import { createTheme } from "#platform/theme.ts";
 import { nodeUserDataFiles } from "#platform/user-data-files.ts";
@@ -499,6 +500,7 @@ const start = async () => {
     shellId: shell.window.webContentsId,
     shellOrigin,
     background,
+    systemQuiet: createSystemQuiet(),
     log,
   });
   const notifier = createSoundingNotifier({

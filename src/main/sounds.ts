@@ -5,6 +5,7 @@ import type { Log } from "#core/log.ts";
 import { SOUND_QUIET_PERIOD } from "#core/sounds.ts";
 import type { NotificationSound } from "#core/sounds.ts";
 import type { Ipc, IpcSender } from "#platform/ipc.ts";
+import type { SystemQuiet } from "#platform/system-quiet.ts";
 
 /**
  * How long the shell has to say a sound started. `play()` of a bundled file
@@ -36,20 +37,24 @@ interface Pending {
 /**
  * Plays a sound in the shell's page while its main frame is on the shell's
  * origin, and nothing when it is gone or elsewhere, and learns from the
- * shell's reply whether it started. Under the background flag, for a desktop
- * other sessions share, it only logs and keeps every notification silent.
+ * shell's reply whether it started. While `systemQuiet` reads the desktop's
+ * Do Not Disturb as on, it holds the sound as unheard, so the first after it
+ * ends can sound. Under the background flag, for a desktop other sessions
+ * share, it only logs and keeps every notification silent.
  */
 export const createSoundOutput = ({
   ipc,
   shellId,
   shellOrigin,
   background,
+  systemQuiet,
   log,
 }: {
   ipc: Pick<Ipc, "send" | "on">;
   shellId: number;
   shellOrigin: string;
   background: boolean;
+  systemQuiet?: SystemQuiet | undefined;
   log: Log;
 }): SoundOutput => {
   if (background) {
@@ -63,6 +68,9 @@ export const createSoundOutput = ({
 
   const pending = new Map<number, Pending>();
   let nextId = 0;
+  /** Whether a sound was held for the desktop's quiet since one was last sent. */
+  let loggedQuiet = false;
+  let loggedReadFailure = false;
 
   const unheard = (
     sound: NotificationSound,
@@ -109,41 +117,79 @@ export const createSoundOutput = ({
     }
   });
 
+  const send = (request: SoundRequest, settle: SoundSettle | undefined) => {
+    const id = nextId;
+
+    nextId += 1;
+    loggedQuiet = false;
+
+    const sent = ipc.send(
+      shellId,
+      SHELL_CHANNELS.sound,
+      { id, ...request, sentAt: Date.now() },
+      { mainFrameOrigin: shellOrigin }
+    );
+
+    if (!sent) {
+      unheard(request.sound, "unsent", settle);
+
+      return;
+    }
+
+    const entry: Pending = {
+      sound: request.sound,
+      settle,
+      late: false,
+      timer: setTimeout(() => {
+        unheard(request.sound, "unanswered", settle);
+        entry.late = true;
+        // A start after the quiet period has nothing left to restore.
+        entry.timer = setTimeout(() => {
+          pending.delete(id);
+        }, SOUND_QUIET_PERIOD - SOUND_REPLY_MS);
+      }, SOUND_REPLY_MS),
+    };
+
+    pending.set(id, entry);
+  };
+
+  const sendUnlessQuiet = async (
+    quiet: SystemQuiet,
+    request: SoundRequest,
+    settle: SoundSettle | undefined
+  ) => {
+    const reading = await quiet.read();
+
+    if (reading.failure && !loggedReadFailure) {
+      loggedReadFailure = true;
+      log("system-quiet-unread", {
+        desktop: quiet.desktop,
+        reason: reading.failure,
+      });
+    }
+
+    if (!reading.quiet) {
+      send(request, settle);
+
+      return;
+    }
+
+    if (!loggedQuiet) {
+      loggedQuiet = true;
+      log("sound-held", { sound: request.sound, reason: "system-quiet" });
+    }
+
+    settle?.(false);
+  };
+
   return {
     quiet: false,
     play: (request, settle) => {
-      const id = nextId;
-
-      nextId += 1;
-
-      const sent = ipc.send(
-        shellId,
-        SHELL_CHANNELS.sound,
-        { id, ...request, sentAt: Date.now() },
-        { mainFrameOrigin: shellOrigin }
-      );
-
-      if (!sent) {
-        unheard(request.sound, "unsent", settle);
-
-        return;
+      if (systemQuiet) {
+        void sendUnlessQuiet(systemQuiet, request, settle);
+      } else {
+        send(request, settle);
       }
-
-      const entry: Pending = {
-        sound: request.sound,
-        settle,
-        late: false,
-        timer: setTimeout(() => {
-          unheard(request.sound, "unanswered", settle);
-          entry.late = true;
-          // A start after the quiet period has nothing left to restore.
-          entry.timer = setTimeout(() => {
-            pending.delete(id);
-          }, SOUND_QUIET_PERIOD - SOUND_REPLY_MS);
-        }, SOUND_REPLY_MS),
-      };
-
-      pending.set(id, entry);
     },
   };
 };
