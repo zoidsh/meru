@@ -3,6 +3,7 @@ import { delay } from "es-toolkit";
 
 import { SHELL_URL, expect, findPage, test } from "./lib/app.ts";
 import { paintedGrey } from "./lib/paint.ts";
+import { hoverUntil } from "./lib/pointer.ts";
 import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
 import type { Theme } from "./lib/shots.ts";
 import {
@@ -758,10 +759,11 @@ test.describe("pictures", () => {
       await view.evaluate(() => {
         scrollTo(0, 0);
       });
-      await view.getByRole("link", { name: "Another site" }).hover();
-      await expect(
+      await hoverUntil(
+        view,
+        view.getByRole("link", { name: "Another site" }),
         view.getByText(ELSEWHERE_URL, { exact: true })
-      ).toBeVisible();
+      );
       await delay(300);
       await shoot("hovered-link");
       await view.mouse.move(1, 1);

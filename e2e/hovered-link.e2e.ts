@@ -121,8 +121,9 @@ const setSetting = (
 /**
  * Hovers the link named "Another site" afresh, and expects its pill's
  * background as its style says and, in its padding past the URL's end, as
- * the page paints it once drawn: the auto dark of Gmail's dark emails is in
- * paint alone.
+ * the page paints it once faded in: the auto dark of Gmail's dark emails is
+ * in paint alone. `grey` is the middle of the colour's channels, since the
+ * bitmap's order may give any of them.
  */
 const expectPill = async (
   app: ElectronApplication,
@@ -134,7 +135,11 @@ const expectPill = async (
 
   await page.mouse.move(1, 1);
   await expect(pill).toBeHidden();
-  await page.getByRole("link", { name: "Another site" }).hover();
+  await hoverUntil(
+    page,
+    page.getByRole("link", { name: "Another site" }),
+    pill
+  );
   await expect(pill).toHaveCSS("background-color", style);
   // Within 3 of it, `closeTo`'s digits being half the margin's tenth power.
   await expect
@@ -160,5 +165,5 @@ test("the pill takes Meru's theme while Gmail's page is emulated dark for its da
   await expectPill(app, gmail, "rgb(248, 249, 250)", 249);
 
   await setSetting(app, "theme", "dark");
-  await expectPill(app, gmail, "rgb(48, 49, 52)", 49);
+  await expectPill(app, gmail, "rgb(48, 49, 52)", 50);
 });
