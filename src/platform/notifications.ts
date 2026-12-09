@@ -34,10 +34,12 @@ export interface NotificationEvents {
   /** Once, as it is clicked, closed or fails, after which nothing comes of it. */
   onGone: () => void;
   /**
-   * The one with a `sound` failed and was shown again silent, without it, so
-   * its sound is the caller's to play.
+   * The one with a `sound` failed and was shown again silent, without it:
+   * told `true` once that one shows, so its sound is the caller's to play,
+   * or `false` when it fails too, as it does while the person has switched
+   * the app's notifications off, so no sound is due.
    */
-  onSoundFailed?: () => void;
+  onSoundFailed?: (shown: boolean) => void;
 }
 
 export interface ShownNotification {
@@ -143,6 +145,7 @@ export const toastSoundUrl = (path: string) =>
 
 /** What the system tells of one notification, each at most once. */
 export interface SystemNotificationEvents {
+  onShow: () => void;
   onClick: () => void;
   onAction: (index: number) => void;
   onClose: () => void;
@@ -179,10 +182,22 @@ export const createNotifier = (system: NotificationSystem): Notifier => {
 
       const present = (
         options: NotificationConstructorOptions,
-        onFailed?: () => void
+        {
+          replaceOnFailure,
+          onShown,
+          onFailed,
+        }: {
+          /** Another takes its place when it fails, so it is not gone. */
+          replaceOnFailure?: boolean;
+          onShown?: () => void;
+          onFailed?: () => void;
+        } = {}
       ) => {
         let replaced = false;
         const notification = system.create(options, {
+          onShow: () => {
+            onShown?.();
+          },
           onClick: () => {
             holder.release(notification);
             onClick();
@@ -196,7 +211,7 @@ export const createNotifier = (system: NotificationSystem): Notifier => {
             holder.release(notification);
           },
           onFailed: () => {
-            replaced = onFailed !== undefined;
+            replaced = replaceOnFailure === true;
             holder.release(notification);
             onFailed?.();
           },
@@ -213,9 +228,17 @@ export const createNotifier = (system: NotificationSystem): Notifier => {
 
       if (system.platform === "win32" && content.sound) {
         // A toast that failed was never shown, so its sound never played.
-        present(toastOptions(content, content.sound), () => {
-          present(plainOptions(system.platform, { ...content, silent: true }));
-          onSoundFailed?.();
+        present(toastOptions(content, content.sound), {
+          replaceOnFailure: true,
+          onFailed: () => {
+            present(
+              plainOptions(system.platform, { ...content, silent: true }),
+              {
+                onShown: () => onSoundFailed?.(true),
+                onFailed: () => onSoundFailed?.(false),
+              }
+            );
+          },
         });
       } else {
         present(plainOptions(system.platform, content));

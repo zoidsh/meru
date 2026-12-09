@@ -187,9 +187,18 @@ export const createSoundingNotifier = ({
               { ...content, silent: false, sound: file },
               {
                 ...events,
-                onSoundFailed: () => {
+                onSoundFailed: (shown) => {
                   log("toast-xml-failed", { sound: request.sound });
-                  output.play(request, settle);
+
+                  if (shown) {
+                    output.play(request, settle);
+                  } else {
+                    log("sound-unheard", {
+                      sound: request.sound,
+                      reason: "failed",
+                    });
+                    settle(false);
+                  }
                 },
               }
             )

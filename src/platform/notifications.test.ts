@@ -61,7 +61,8 @@ const setup = (platform: NodeJS.Platform = "win32") => {
       onClick: () => told.push("click"),
       onAction: (index) => told.push(`action ${index}`),
       onGone: () => told.push("gone"),
-      onSoundFailed: () => told.push("sound failed"),
+      onSoundFailed: (replacementShown) =>
+        told.push(`sound failed, shown again: ${replacementShown}`),
     }
   );
 
@@ -122,7 +123,7 @@ describe(createNotifier, () => {
     );
   });
 
-  it("shows it again silent through the plain options when the toast fails, and tells the caller to play its sound once", () => {
+  it("shows it again silent through the plain options when the toast fails, and tells the caller its sound is due only once that one shows", () => {
     const { made, told } = setup();
 
     made[0]?.events.onFailed();
@@ -134,17 +135,34 @@ describe(createNotifier, () => {
       actions: [{ type: "button", text: "Archive" }],
     });
     expect(made[1]?.shown).toBeTruthy();
-    expect(told).toStrictEqual(["sound failed"]);
+    expect(told).toStrictEqual([]);
+
+    made[1]?.events.onShow();
+
+    expect(told).toStrictEqual(["sound failed, shown again: true"]);
+  });
+
+  it("tells the caller nothing for the toast's own show", () => {
+    const { made, told } = setup();
+
+    made[0]?.events.onShow();
+
+    expect(told).toStrictEqual([]);
   });
 
   it("is gone once, when the one shown again is, and its events are the caller's", () => {
     const { made, told } = setup();
 
     made[0]?.events.onFailed();
+    made[1]?.events.onShow();
     made[1]?.events.onAction(0);
     made[1]?.events.onClose();
 
-    expect(told).toStrictEqual(["sound failed", "gone", "action 0"]);
+    expect(told).toStrictEqual([
+      "sound failed, shown again: true",
+      "gone",
+      "action 0",
+    ]);
     expect(made[1]?.closed).toBeTruthy();
   });
 
@@ -155,16 +173,19 @@ describe(createNotifier, () => {
     shown?.close();
 
     expect([made[0]?.closed, made[1]?.closed]).toStrictEqual([false, true]);
-    expect(told).toStrictEqual(["sound failed", "gone"]);
+    expect(told).toStrictEqual(["gone"]);
   });
 
-  it("is gone without another try when the one shown again fails too", () => {
+  it("is gone, with no sound due and no other try, when the one shown again fails too", () => {
     const { made, told } = setup();
 
     made[0]?.events.onFailed();
     made[1]?.events.onFailed();
 
-    expect([made.length, told]).toStrictEqual([2, ["sound failed", "gone"]]);
+    expect([made.length, told]).toStrictEqual([
+      2,
+      ["gone", "sound failed, shown again: false"],
+    ]);
   });
 
   it("is gone with no other try when a toast without a sound fails", () => {

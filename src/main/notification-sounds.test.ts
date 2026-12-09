@@ -28,7 +28,7 @@ const setup = (
 ) => {
   const silent: (boolean | undefined)[] = [];
   const shownSounds: (string | undefined)[] = [];
-  const soundFailures: (() => void)[] = [];
+  const soundFailures: ((shown: boolean) => void)[] = [];
   const played: SoundRequest[] = [];
   const settles: (SoundSettle | undefined)[] = [];
   const playedAsked: (boolean | undefined)[] = [];
@@ -117,9 +117,12 @@ const setup = (
     silent,
     /** The file each shown notification carries for the system to play. */
     shownSounds,
-    /** The system fails the notification numbered `index` of those with a file. */
-    failSound: (index: number) => {
-      soundFailures[index]?.();
+    /**
+     * The system fails the notification numbered `index` of those with a
+     * file, and shows the silent one in its place or fails that too.
+     */
+    failSound: (index: number, shown: boolean) => {
+      soundFailures[index]?.(shown);
     },
     played: () => played.map(({ sound }) => sound),
     requests: played,
@@ -538,18 +541,39 @@ describe("a sound the system plays from its file", () => {
     ]).toStrictEqual([[undefined], [false], [undefined], [true]]);
   });
 
-  it("plays in the shell once the system fails the notification, logged without the file", () => {
+  it("plays in the shell once the system fails the notification and shows it again silent, logged without the file", () => {
     const { mail, failSound, logs, requests } = setup(
       { notificationSoundVolume: 0.4 },
       { files: new Map([["welcome 0.4", WELCOME]]) }
     );
 
     mail();
-    failSound(0);
+    failSound(0, true);
 
     expect([logs, requests]).toStrictEqual([
       ["toast-xml-failed sound=welcome"],
       [{ sound: "welcome", volume: 0.4 }],
+    ]);
+  });
+
+  it("plays nothing when the one shown again fails too, as with the app's notifications switched off, and frees the quiet period", () => {
+    const { mail, failSound, logs, requests, shownSounds, pass } = setup(
+      {},
+      { files: ready() }
+    );
+
+    mail();
+    failSound(0, false);
+    pass(1000);
+    mail();
+
+    expect([logs, requests, shownSounds]).toStrictEqual([
+      [
+        "toast-xml-failed sound=welcome",
+        "sound-unheard sound=welcome reason=failed",
+      ],
+      [],
+      [WELCOME, WELCOME],
     ]);
   });
 
@@ -560,7 +584,7 @@ describe("a sound the system plays from its file", () => {
     );
 
     mail();
-    failSound(0);
+    failSound(0, true);
     settle(0, false);
     pass(1000);
     mail();
