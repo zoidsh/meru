@@ -290,7 +290,7 @@ const debuggerAttached = (app: ElectronApplication, url: string) =>
 /** `DARK.card`, `rgb(230, 230, 230)`, as Chromium's auto dark paints it. */
 const CARD_PAINTED = 46;
 
-test("a shown message's frame is clear, so under the dark layer it reads the body's card's shade, and under Gmail's light theme Gmail's white, as the card of a body beside it does", async ({
+test("a shown message's frame is clear in its body's card, so under the dark layer it reads the card's shade, and under Gmail's light theme Gmail's white, as the card of a body beside it does", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -329,6 +329,37 @@ test("a shown message's frame is clear, so under the dark layer it reads the bod
   await setGmailDark(gmail, false);
   await expect.poll(() => debuggerAttached(app, standIn.url)).toBe(false);
   await expect.poll(greys).toStrictEqual([255, 255]);
+});
+
+test("a shown message's frame stays white under its black text while Gmail is Dark and the dark layer is off", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeSettings(userDataDir, {
+    loadClippedMessages: true,
+    extendDarkTheme: false,
+  });
+
+  const app = await launchApp();
+  const gmail = await findPage(app, standIn.url);
+
+  await gmail.evaluate(() => {
+    document.body.style.backgroundColor = "rgb(17, 17, 17)";
+  });
+  await openClippedThread(gmail, [CLIPPED_MESSAGES.served]);
+  await expect.poll(() => frames(gmail)).toStrictEqual([shownFrame(standIn)]);
+
+  const frame = gmail.getByTitle("Entire message");
+
+  expect(await paintedGrey(app, gmail, frame, 0.9)).toBe(255);
+  expect(
+    await frame.evaluate((element) => {
+      const body = (element as HTMLIFrameElement).contentDocument?.body;
+
+      return body ? getComputedStyle(body).color : "";
+    })
+  ).toBe("rgb(0, 0, 0)");
 });
 
 test.describe("pictures", () => {

@@ -85,11 +85,10 @@ export const clippedLoader = (
     made += 1;
     frame.name = `${CLIPPED_FRAME_NAME}${made}`;
     frame.setAttribute("sandbox", CLIPPED_FRAME_SANDBOX);
-    // Clear, with the print view's own white cleared too, so the body's card
-    // shows through: under auto dark a white of the frame's would land on
-    // mail's own dark rather than the card's shade.
+    // White, as the print view's own page, which is cleared, so the dark
+    // layer can clear the frame too inside a body's card.
     frame.style.cssText =
-      "display:block;width:100%;height:0;border:0;background:transparent";
+      "display:block;width:100%;height:0;border:0;background:#fff";
     frame.addEventListener("load", () => {
       clearTimeout(timer);
 

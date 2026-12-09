@@ -228,6 +228,14 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
     }),
     paint("editorCard", undefined, CARD),
     paint("bodyCard", undefined, BODY_CARD),
+    // A clipped body's frame, white of its own, shows the card it is in:
+    // under auto dark its white would land on mail's own dark, not the
+    // card's shade. Outside a card it stays white under its black text.
+    {
+      hook: "bodyCard",
+      target: (match) => `${match} > iframe[name^="${CLIPPED_FRAME_NAME}"]`,
+      declarations: "background-color: transparent !important;",
+    },
     paint("darkMenu", undefined, {
       "background-color": DARK.surface,
       ...TEXT,

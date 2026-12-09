@@ -24,7 +24,8 @@ export const PRINT_VIEW_MESSAGE = ".maincontent>.message";
 /**
  * Hides all of Gmail's print view but the message's body: the account's
  * header and the subject above it, and the sender's and recipients' rows.
- * Its canvas is cleared, so what holds the frame shows behind the message.
+ * Its canvas is cleared, so the frame's own background shows behind the
+ * message.
  * Written tight, since the Gmail preload carries it.
  */
 export const PRINT_VIEW_CSS = `.bodycontainer>:not(.maincontent),.maincontent>:not(.message),${PRINT_VIEW_MESSAGE}>tbody>tr:not(:last-child){display:none!important}body{margin:0!important}html,body{background:transparent!important}`;

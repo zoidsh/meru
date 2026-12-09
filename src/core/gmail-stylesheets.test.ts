@@ -1,6 +1,7 @@
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
 
+import { CLIPPED_FRAME_NAME } from "./clipped-messages.ts";
 import { HOOK_GUARD, findHook, guardedSelector } from "./gmail-hooks.ts";
 import {
   FEATURE_RULES,
@@ -114,8 +115,8 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "3991c47c54fb1284e6915a0f099cb8bd666388a5162314f313555b7193a0bbc0",
-      18_593,
+      "4a7f4974f68e10d485f678a3c2a8f13edc23703b13deb8e449b0dfceb236c735",
+      18_837,
     ]);
   });
 
@@ -139,6 +140,16 @@ describe(featureStylesheet, () => {
         `${dialog} [data-mdc-dialog-action="ok"] .mUIrbf-anl`
       )
     ).toStrictEqual(["color: rgba(255, 255, 255, 0.87) !important;"]);
+  });
+
+  it("clears a clipped message's frame inside its body's card alone, so the card shows through it and a frame outside one stays white", () => {
+    expect(
+      darkRules(
+        "bodyCard",
+        findHook("bodyCard").anchors[0] ?? "",
+        ` > iframe[name^="${CLIPPED_FRAME_NAME}"]`
+      )
+    ).toStrictEqual(["background-color: transparent !important;"]);
   });
 
   it("inverts an unstarred message header's star outline and leaves a starred one in the colour picked", () => {
