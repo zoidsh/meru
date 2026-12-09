@@ -19,10 +19,11 @@ export const LOADER_MS = 1000;
 
 /**
  * Gmail's loader as its page draws it: a child of the body, over the page,
- * white by Gmail's own rule, gone once Gmail has drawn its view.
+ * white by Gmail's own rule, with its hint in black and the hint's link,
+ * gone once Gmail has drawn its view.
  */
-export const LOADER_MARKUP = `<style>#loading { background: #fff; color: rgb(32, 33, 36); position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }</style>
-    <div id="loading">Loading Gmail stand-in</div>
+export const LOADER_MARKUP = `<style>#loading { background: #fff; color: rgb(32, 33, 36); position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; } .msgb { color: #000; } .msgb a { color: #1155cc; }</style>
+    <div id="loading">Loading Gmail stand-in<div class="msgb" id="stb-msg">Having trouble loading the stand-in? <a href="#">Load the basic stand-in</a></div></div>
     <script>setTimeout(() => document.getElementById("loading").remove(), ${LOADER_MS});</script>`;
 
 /**

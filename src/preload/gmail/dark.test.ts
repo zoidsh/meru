@@ -510,10 +510,12 @@ describe(popOutAutoDarkStylesheet, () => {
 });
 
 describe("a tab's sheet", () => {
-  const [root, loader] = AUTO_DARK_TAB.split("\n").map((rule) => ({
-    selector: rule.slice(0, rule.lastIndexOf(" { ")),
-    declarations: rule.slice(rule.lastIndexOf(" { ") + 3, -2),
-  }));
+  const [root, loader, hint, hintLink] = AUTO_DARK_TAB.split("\n").map(
+    (rule) => ({
+      selector: rule.slice(0, rule.lastIndexOf(" { ")),
+      declarations: rule.slice(rule.lastIndexOf(" { ") + 3, -2),
+    })
+  );
 
   it("keeps Gmail's own page light and paints Gmail's loader as Gmail Dark's page, never an element of its id in mail", () => {
     const { root: document } = page(
@@ -529,5 +531,26 @@ describe("a tab's sheet", () => {
         (element) => element.textContent
       )
     ).toStrictEqual(["Loading"]);
+  });
+
+  it("gives the loader's hint Gmail Dark's text and its link Gmail Dark's link, and nothing of the same names in mail", () => {
+    const { root: document } = page(
+      `<div id="loading"><div class="msgb" id="stb-msg">Hint <a href="#">Link</a></div></div>${gmail(
+        '<div id="loading"><div class="msgb">Mail <a href="#">Mail link</a></div></div>'
+      )}`
+    );
+
+    expect([hint?.declarations, hintLink?.declarations]).toStrictEqual([
+      "color: rgba(255, 255, 255, 0.87) !important;",
+      "color: #a8c7fa !important;",
+    ]);
+    expect(
+      select(document, hint?.selector ?? "").map((element) => element.id)
+    ).toStrictEqual(["stb-msg", ""]);
+    expect(
+      select(document, hintLink?.selector ?? "").map(
+        (element) => element.textContent
+      )
+    ).toStrictEqual(["Link"]);
   });
 });

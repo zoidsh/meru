@@ -318,11 +318,14 @@ export const AUTO_DARK_ROOT = ":root { color-scheme: only light !important; }";
 /**
  * The same for a tab, whose Gmail is Dark: its loader, a child of the body
  * that Gmail's own rule paints white until the page is drawn, takes Gmail
- * Dark's page and text, so a reload does not flash white. Main inserts it as
- * each document commits, before the layer can.
+ * Dark's page and text, so a reload does not flash white; its hint, which
+ * Gmail's rule paints black, and the hint's link take the same text and link.
+ * Main inserts it as each document commits, before the layer can.
  */
 export const AUTO_DARK_TAB = `${AUTO_DARK_ROOT}
-body > #loading { background-color: rgb(17, 17, 17) !important; color: ${DARK.text} !important; }`;
+body > #loading { background-color: rgb(17, 17, 17) !important; color: ${DARK.text} !important; }
+body > #loading * { color: ${DARK.text} !important; }
+body > #loading a { color: ${DARK.link} !important; }`;
 
 /**
  * The same for a window Gmail's tab opens on Gmail's origin, a pop-out or

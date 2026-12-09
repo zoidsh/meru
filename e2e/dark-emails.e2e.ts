@@ -1,6 +1,8 @@
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
+import { contrastRatio } from "#core/tonal-tint.ts";
+
 import { SHELL_URL, expect, findPage, test } from "./lib/app.ts";
 import { paintedGrey } from "./lib/paint.ts";
 import { hoverUntil } from "./lib/pointer.ts";
@@ -571,6 +573,21 @@ test("keeps a body dark across a reload without letting the debugger go, and let
 /** A grey neither Gmail's loader, white or dark, nor its Dark page paints. */
 const MARKER = 100;
 
+/** A computed `rgb()` or `rgba()` colour as it shows over an opaque one, as `#rrggbb`. */
+const shownOver = (colour: string, background: string) => {
+  const [red = 0, green = 0, blue = 0, alpha = 1] =
+    colour.match(/[\d.]+/gu)?.map(Number) ?? [];
+  const under = background.match(/[\d.]+/gu)?.map(Number) ?? [];
+
+  return `#${[red, green, blue]
+    .map((channel, index) =>
+      Math.round(channel * alpha + (under[index] ?? 0) * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")}`;
+};
+
 test("paints Gmail's loader as Gmail Dark's page from the first capture of a reload", async ({
   app,
   standIn,
@@ -592,7 +609,7 @@ test("paints Gmail's loader as Gmail Dark's page from the first capture of a rel
 
   // The corner, captured as often as main can from the reload while the
   // loader shows, by milliseconds since the new document committed.
-  const captures = await app.evaluate(
+  const { captures, loader } = await app.evaluate(
     async ({ webContents }, { url, loaderMs }) => {
       const contents = webContents
         .getAllWebContents()
@@ -603,10 +620,25 @@ test("paints Gmail's loader as Gmail Dark's page from the first capture of a rel
       }
 
       let committed: number | undefined;
+      let hint:
+        | Promise<Record<"background" | "text" | "link", string>>
+        | undefined;
       const seen: { ms: number; grey: number }[] = [];
 
       contents.once("did-navigate", () => {
         committed = Date.now();
+        // The loader's hint and link as the reload's first frame draws them.
+        contents.once("dom-ready", () => {
+          hint =
+            contents.executeJavaScript(`new Promise((resolve) => requestAnimationFrame(() => {
+            const hint = document.getElementById("stb-msg");
+            resolve({
+              background: getComputedStyle(document.getElementById("loading")).backgroundColor,
+              text: getComputedStyle(hint).color,
+              link: getComputedStyle(hint.getElementsByTagName("a")[0]).color,
+            });
+          }))`);
+        });
       });
       contents.reload();
 
@@ -633,7 +665,7 @@ test("paints Gmail's loader as Gmail Dark's page from the first capture of a rel
         }
       }
 
-      return seen;
+      return { captures: seen, loader: await hint };
     },
     { url: standIn.url, loaderMs: LOADER_MS }
   );
@@ -645,6 +677,16 @@ test("paints Gmail's loader as Gmail Dark's page from the first capture of a rel
   });
   expect(firstOfNew?.grey).toBe(17);
   expect(captures.filter(({ grey }) => grey === 255)).toStrictEqual([]);
+  expect(loader?.background).toBe("rgb(17, 17, 17)");
+
+  const background = loader?.background ?? "";
+
+  expect(
+    contrastRatio(shownOver(loader?.text ?? "", background), "#111111")
+  ).toBeGreaterThanOrEqual(4.5);
+  expect(
+    contrastRatio(shownOver(loader?.link ?? "", background), "#111111")
+  ).toBeGreaterThanOrEqual(4.5);
 });
 
 test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the window's own page as Gmail draws it", async ({
