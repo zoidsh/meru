@@ -1,6 +1,10 @@
+import { pathToFileURL } from "node:url";
+
 import { Notification } from "electron";
+import type { NotificationConstructorOptions } from "electron";
 
 import { escapeNotificationMarkup } from "#core/notifications.ts";
+import { toastXml } from "#core/toast-xml.ts";
 
 /** Plain text, which the system shows as text. */
 export interface NotificationContent {
@@ -12,6 +16,11 @@ export interface NotificationContent {
   actions?: readonly string[];
   /** Shown with no sound of the system's. */
   silent?: boolean;
+  /**
+   * The path of a WAV the system plays with it in place of its own sound, on
+   * Windows alone, which plays none while Do Not Disturb is on.
+   */
+  sound?: string;
   /**
    * Kept until it is dismissed, where the system lets an app choose: Windows
    * and Linux. macOS leaves it to the person's alert style.
@@ -25,6 +34,11 @@ export interface NotificationEvents {
   onAction?: (index: number) => void;
   /** Once, as it is clicked, closed or fails, after which nothing comes of it. */
   onGone: () => void;
+  /**
+   * The one with a `sound` failed and was shown again silent, without it, so
+   * its sound is the caller's to play.
+   */
+  onSoundFailed?: () => void;
 }
 
 export interface ShownNotification {
@@ -78,51 +92,104 @@ const createHolder = <Held>(closeHeld: (held: Held) => void) => {
   };
 };
 
+const plainOptions = ({
+  actions,
+  sound: _sound,
+  ...shown
+}: NotificationContent): NotificationConstructorOptions => ({
+  ...shown,
+  // Only Linux's servers read a body as markup.
+  ...(process.platform === "linux"
+    ? { body: escapeNotificationMarkup(shown.body) }
+    : {}),
+  ...(actions
+    ? { actions: actions.map((text) => ({ type: "button", text })) }
+    : {}),
+});
+
+/**
+ * Electron puts a sound on a toast only through `toastXml`, which replaces
+ * every other option, so the toast is built as Electron would build it.
+ */
+const toastOptions = (
+  content: NotificationContent,
+  sound: string
+): NotificationConstructorOptions => {
+  const id = crypto.randomUUID();
+
+  return {
+    id,
+    toastXml: toastXml({
+      id,
+      title: content.title,
+      body: content.body,
+      actions: content.actions,
+      timeoutType: content.timeoutType,
+      audio: pathToFileURL(sound).href,
+    }),
+  };
+};
+
 export const createNotifier = (): Notifier => {
   const holder = createHolder<Notification>((notification) => {
     notification.close();
   });
 
   return {
-    show: (content, { onClick, onAction, onGone }) => {
+    show: (content, { onClick, onAction, onGone, onSoundFailed }) => {
       if (!Notification.isSupported()) {
         return;
       }
 
-      const { actions, ...shown } = content;
-      const notification = new Notification({
-        ...shown,
-        // Only Linux's servers read a body as markup.
-        ...(process.platform === "linux"
-          ? { body: escapeNotificationMarkup(content.body) }
-          : {}),
-        ...(actions
-          ? { actions: actions.map((text) => ({ type: "button", text })) }
-          : {}),
-      });
+      let current: Notification;
 
-      notification.once("click", () => {
-        holder.release(notification);
-        onClick();
-      });
-      notification.once("action", ({ actionIndex }) => {
-        holder.release(notification);
-        notification.close();
-        onAction?.(actionIndex);
-      });
-      notification.once("close", () => {
-        holder.release(notification);
-      });
-      notification.once("failed", () => {
-        holder.release(notification);
-      });
-      holder.hold(notification, onGone);
-      notification.show();
+      const present = (
+        options: NotificationConstructorOptions,
+        onFailed?: () => void
+      ) => {
+        const notification = new Notification(options);
+        let replaced = false;
+
+        current = notification;
+        notification.once("click", () => {
+          holder.release(notification);
+          onClick();
+        });
+        notification.once("action", ({ actionIndex }) => {
+          holder.release(notification);
+          notification.close();
+          onAction?.(actionIndex);
+        });
+        notification.once("close", () => {
+          holder.release(notification);
+        });
+        notification.once("failed", () => {
+          replaced = onFailed !== undefined;
+          holder.release(notification);
+          onFailed?.();
+        });
+        holder.hold(notification, () => {
+          if (!replaced) {
+            onGone();
+          }
+        });
+        notification.show();
+      };
+
+      if (process.platform === "win32" && content.sound) {
+        // A toast that failed was never shown, so its sound never played.
+        present(toastOptions(content, content.sound), () => {
+          present(plainOptions({ ...content, silent: true }));
+          onSoundFailed?.();
+        });
+      } else {
+        present(plainOptions(content));
+      }
 
       return {
         close: () => {
-          holder.release(notification);
-          notification.close();
+          holder.release(current);
+          current.close();
         },
       };
     },
