@@ -75,7 +75,8 @@ export const wireSoundFiles = ({
     files: nodeBinaryFiles,
     source: (sound) =>
       nodeBinaryFiles.read(
-        path.join(import.meta.dirname, "sounds", `${sound}.wav`)
+        // The shell's own copy, which the build puts beside its page.
+        path.join(import.meta.dirname, "shell", "sounds", `${sound}.wav`)
       ),
     naming: windowsSoundFileNaming,
     grant: grantAppPackagesRead(

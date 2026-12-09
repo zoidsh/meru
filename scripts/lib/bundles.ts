@@ -79,14 +79,17 @@ export const copyTrayImages = async (target: BuildTarget) => {
   );
 };
 
+/** Where the shell's page finds Meru's sounds, by their own names. */
+const SOUNDS_FOLDER = path.join("shell", "sounds");
+
 /**
- * Meru's sounds under their own names into `sounds` beside main's bundle,
- * which main reads to write the files a system plays itself, since Vite
- * hashes the names of the shell's copies.
+ * Meru's sounds, one copy under their own names in the shell's output, which
+ * the shell plays from beside its page and main reads to write the files a
+ * system plays itself. After the shell's build, which empties its folder.
  */
 export const copySounds = async (target: BuildTarget) => {
-  const from = path.join(repositoryRoot, "src", "shell", "sounds");
-  const directory = path.join(outDir(target), "sounds");
+  const from = path.join(repositoryRoot, "src", SOUNDS_FOLDER);
+  const directory = path.join(outDir(target), SOUNDS_FOLDER);
 
   const names = await readdir(from);
 

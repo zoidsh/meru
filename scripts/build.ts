@@ -37,19 +37,22 @@ await cleanOutDir(target);
 
 await Promise.all([
   ...appBundles(target).map((options) => bundle(options)),
-  ...RENDERERS.map((renderer) =>
-    buildRenderer({
+  ...RENDERERS.map(async (renderer) => {
+    await buildRenderer({
       configFile: rendererViteConfig,
       root: rendererRoot(renderer),
       mode: "production",
       logLevel: "warn",
       define: { MERU_E2E_BUILD: JSON.stringify(target === "e2e") },
       build: { outDir: path.join(out, renderer), emptyOutDir: true },
-    })
-  ),
+    });
+
+    if (renderer === "shell") {
+      await copySounds(target);
+    }
+  }),
   writeAppManifest(target),
   copyTrayImages(target),
-  copySounds(target),
 ]);
 
 const entries = await readdir(out, { recursive: true, withFileTypes: true });
