@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { CommandRunner } from "./command-runner.ts";
 import { QUIET_READ_MS, createSystemQuiet } from "./system-quiet.ts";
-import type { CommandRunner } from "./system-quiet.ts";
 
 /** A runner that answers every program with `answer`, and records what it ran. */
 const fakeRunner = (answer: () => Promise<string>) => {

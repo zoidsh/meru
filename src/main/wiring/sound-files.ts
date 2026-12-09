@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Log } from "#core/log.ts";
 import { isNotificationSound } from "#core/sounds.ts";
 import { nodeBinaryFiles } from "#platform/binary-files.ts";
-import { createCommandRunner } from "#platform/system-quiet.ts";
+import { createCommandRunner } from "#platform/command-runner.ts";
 
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";

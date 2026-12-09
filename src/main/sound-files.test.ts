@@ -10,7 +10,7 @@ import type { NotificationSound } from "#core/sounds.ts";
 import { scaleWav } from "#core/wav-gain.ts";
 import { nodeBinaryFiles } from "#platform/binary-files.ts";
 import type { BinaryFiles } from "#platform/binary-files.ts";
-import type { CommandRunner } from "#platform/system-quiet.ts";
+import type { CommandRunner } from "#platform/command-runner.ts";
 
 import {
   GRANT_MS,

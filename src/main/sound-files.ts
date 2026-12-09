@@ -5,7 +5,7 @@ import { NOTIFICATION_SOUNDS, isNotificationSound } from "#core/sounds.ts";
 import type { NotificationSound } from "#core/sounds.ts";
 import { scaleWav, volumePercent } from "#core/wav-gain.ts";
 import type { BinaryFiles } from "#platform/binary-files.ts";
-import type { CommandRunner } from "#platform/system-quiet.ts";
+import type { CommandRunner } from "#platform/command-runner.ts";
 
 export interface WantedSound {
   sound: NotificationSound;
