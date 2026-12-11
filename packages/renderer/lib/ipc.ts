@@ -1,3 +1,4 @@
+import { isSoundRequestStale } from "@meru/shared/notification-sound";
 import { ipc } from "@meru/shared/renderer/ipc";
 import { navigate } from "wouter/use-hash-location";
 import { playNotificationSound } from "./notifications";
@@ -56,6 +57,10 @@ ipc.renderer.on("taskbar.setOverlayIcon", (_event, unreadCount) => {
   ipc.main.send("taskbar.setOverlayIcon", canvas.toDataURL());
 });
 
-ipc.renderer.on("notifications.playSound", (_event, { sound, volume }) => {
+ipc.renderer.on("notifications.playSound", (_event, { sound, volume, sentAt }) => {
+  if (isSoundRequestStale(sentAt, Date.now())) {
+    return;
+  }
+
   playNotificationSound({ sound, volume });
 });

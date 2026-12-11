@@ -24,6 +24,7 @@ import { relaunchApp } from "@/lib/relaunch";
 import { licenseKey } from "@/license-key";
 import { main } from "@/main";
 import { appMenu } from "@/menu";
+import { initNotificationSoundHold } from "@/notifications";
 import {
   findMailtoUrlArg,
   findMeruUrlArg,
@@ -179,6 +180,8 @@ async function init() {
   setupExtensionsWorkerSession();
 
   accounts.init();
+
+  initNotificationSoundHold();
 
   await initLinuxWindowControls();
 
