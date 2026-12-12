@@ -91,6 +91,7 @@ export function createDefaultConfig({
     "tray.selectAccountWithUnread": false,
     "gmail.hideGmailLogo": true,
     "gmail.hideInboxFooter": true,
+    "gmail.autoRefreshInbox": true,
     "gmail.hideOutOfOfficeBanner": false,
     "gmail.hidePromoBanner": true,
     "gmail.hideUpgradeButton": true,

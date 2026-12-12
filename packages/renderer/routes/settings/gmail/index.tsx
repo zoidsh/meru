@@ -240,6 +240,11 @@ export function GmailSettings() {
               restartRequired
             />
             <ConfigSwitchField
+              label={t`Refresh inbox automatically`}
+              description={t`Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications and unread counts are not affected.`}
+              configKey="gmail.autoRefreshInbox"
+            />
+            <ConfigSwitchField
               label={t`Show sender icons`}
               description={t`Show sender icons next to the senders in your inbox.`}
               configKey="gmail.showSenderIcons"
