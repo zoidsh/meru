@@ -241,7 +241,7 @@ export function GmailSettings() {
             />
             <ConfigSwitchField
               label={t`Refresh inbox automatically`}
-              description={t`Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications and unread counts are not affected.`}
+              description={t`Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications are not affected.`}
               configKey="gmail.autoRefreshInbox"
             />
             <ConfigSwitchField

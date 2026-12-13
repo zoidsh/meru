@@ -2600,8 +2600,8 @@ msgid "Redo"
 msgstr "Rehacer"
 
 #: packages/renderer/routes/settings/gmail/index.tsx
-msgid "Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications and unread counts are not affected."
-msgstr "Actualizar la lista de mensajes de Gmail cuando Meru detecte correo nuevo y después de que el ordenador se reactive o se vuelva a conectar. Si esta opción está desactivada, la lista solo se actualiza cuando Gmail se sincroniza por sí solo, lo que puede tardar unos minutos. Las notificaciones y los recuentos de no leídos no se ven afectados."
+msgid "Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications are not affected."
+msgstr "Actualizar la lista de mensajes de Gmail cuando Meru detecte correo nuevo y después de que el ordenador se reactive o se vuelva a conectar. Si esta opción está desactivada, la lista solo se actualiza cuando Gmail se sincroniza por sí solo, lo que puede tardar unos minutos. Las notificaciones no se ven afectadas."
 
 #: packages/renderer/routes/settings/gmail/index.tsx
 msgid "Refresh inbox automatically"

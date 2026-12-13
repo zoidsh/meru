@@ -2600,8 +2600,8 @@ msgid "Redo"
 msgstr "Opnieuw"
 
 #: packages/renderer/routes/settings/gmail/index.tsx
-msgid "Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications and unread counts are not affected."
-msgstr "Vernieuw de berichtenlijst van Gmail wanneer Meru nieuwe e-mail vindt, en nadat de computer uit de slaapstand komt of opnieuw verbinding maakt. Als dit uit staat, wordt de lijst alleen geüpdatet wanneer Gmail zelf synchroniseert, wat een paar minuten kan duren. Dit heeft geen invloed op meldingen en het aantal ongelezen e-mails."
+msgid "Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications are not affected."
+msgstr "Vernieuw de berichtenlijst van Gmail wanneer Meru nieuwe e-mail vindt, en nadat de computer uit de slaapstand komt of opnieuw verbinding maakt. Als dit uit staat, wordt de lijst alleen geüpdatet wanneer Gmail zelf synchroniseert, wat een paar minuten kan duren. Dit heeft geen invloed op meldingen."
 
 #: packages/renderer/routes/settings/gmail/index.tsx
 msgid "Refresh inbox automatically"
