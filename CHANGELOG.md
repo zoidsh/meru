@@ -4,6 +4,10 @@ This file is the draft of the next release, written one line at a time as work l
 
 ## [Unreleased]
 
+### Added
+
+- **Refresh inbox automatically** in `Settings… → Gmail` can be turned off, to stop Meru refreshing Gmail's message list when it finds new mail or after the computer wakes or reconnects
+
 ### Fixed
 
 - Waking the computer no longer plays the sounds of every notification that came while it slept at once; mail found during sleep and in the first moments after it now shows silently

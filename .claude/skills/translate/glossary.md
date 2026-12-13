@@ -840,6 +840,21 @@ The name of the button on an account's row in Settings that opens the menu of wh
 - sv: kontoåtgärder (Chrome 44/44 for _åtgärd_)
 - ja: アカウントの操作 (Chrome 39/44 for 操作)
 
+## Refresh
+
+Meru refreshing Gmail's message list so new mail shows: _Refresh inbox automatically_. Chrome's word for _Refresh_ as a whole message.
+
+- de: aktualisieren (Chrome 3/3)
+- fr: actualiser (Chrome 3/3)
+- it: aggiornare (Chrome 3/3)
+- es: actualizar (Chrome 3/3)
+- es-419: actualizar (Chrome 3/3)
+- pt-BR: atualizar (Chrome 3/3)
+- nl: vernieuwen (Chrome 3/3)
+- pl: odświeżać (Chrome 3/3 for _odśwież_)
+- sv: uppdatera (Chrome 3/3)
+- ja: 更新 (Chrome 3/3)
+
 ## Gmail's words
 
 What Gmail itself shows for the things a Meru string can name, by step 2 of the source order. Folder names keep Gmail's capitalization. Sources, all Gmail Help with `hl=<tag>`: **shortcuts** is "Keyboard shortcuts for Gmail" (support.google.com/mail/answer/6594), **undo send** is "Undo sending" (answer/2819488), **spam** is "Mark or unmark Spam" (answer/1366858), **trash** is "Delete or recover deleted Gmail messages" (answer/7401), **categories** is "Add or remove inbox categories & tabs" (answer/3055016) and **importance** is "Importance markers in Gmail" (answer/186543).

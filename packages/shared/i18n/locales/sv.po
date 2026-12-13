@@ -2599,6 +2599,14 @@ msgctxt "Windows"
 msgid "Redo"
 msgstr "Gör om"
 
+#: packages/renderer/routes/settings/gmail/index.tsx
+msgid "Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications are not affected."
+msgstr "Uppdatera Gmails meddelandelista när Meru hittar ny e-post och efter att datorn har vaknat ur viloläge eller anslutit till internet igen. När inställningen är avstängd uppdateras listan bara när Gmail synkroniserar av sig själv, vilket kan ta några minuter. Aviseringar påverkas inte."
+
+#: packages/renderer/routes/settings/gmail/index.tsx
+msgid "Refresh inbox automatically"
+msgstr "Uppdatera inkorgen automatiskt"
+
 #: packages/renderer/routes/settings/updates.tsx
 msgid "Release channel"
 msgstr "Uppdateringskanal"
