@@ -136,6 +136,7 @@ export type Config = {
   "tray.selectAccountWithUnread": boolean;
   "gmail.hideGmailLogo": boolean;
   "gmail.hideInboxFooter": boolean;
+  "gmail.autoRefreshInbox": boolean;
   "gmail.hideOutOfOfficeBanner": boolean;
   "gmail.hidePromoBanner": boolean;
   "gmail.hideUpgradeButton": boolean;

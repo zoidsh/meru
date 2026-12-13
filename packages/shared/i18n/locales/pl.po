@@ -2599,6 +2599,14 @@ msgctxt "Windows"
 msgid "Redo"
 msgstr "Wykonaj ponownie"
 
+#: packages/renderer/routes/settings/gmail/index.tsx
+msgid "Refresh Gmail's message list when Meru finds new mail, and after the computer wakes or reconnects. When off, the list updates only when Gmail syncs by itself, which can take a few minutes. Notifications are not affected."
+msgstr "Odświeżaj listę wiadomości w Gmailu, gdy Meru wykryje nowe e-maile, a także po wybudzeniu komputera lub ponownym połączeniu z siecią. Gdy ta opcja jest wyłączona, lista aktualizuje się dopiero wtedy, gdy Gmail sam się zsynchronizuje, co może potrwać kilka minut. Nie ma to wpływu na powiadomienia."
+
+#: packages/renderer/routes/settings/gmail/index.tsx
+msgid "Refresh inbox automatically"
+msgstr "Automatycznie odświeżaj skrzynkę odbiorczą"
+
 #: packages/renderer/routes/settings/updates.tsx
 msgid "Release channel"
 msgstr "Kanał aktualizacji"
