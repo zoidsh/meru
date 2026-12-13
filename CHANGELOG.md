@@ -4,6 +4,10 @@ This file is the draft of the next release, written one line at a time as work l
 
 ## [Unreleased]
 
+### Added
+
+- **Refresh inbox automatically** in `Settings… → Gmail` can be turned off, to stop Meru refreshing Gmail's message list when it finds new mail or after the computer wakes or reconnects
+
 ### Fixed
 
 - On KDE Plasma under Wayland, switching away from the main window with Alt+Tab no longer brings it straight back to the front

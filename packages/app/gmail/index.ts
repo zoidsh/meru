@@ -1150,6 +1150,7 @@ export class Gmail {
    */
   refreshInboxView() {
     if (
+      !config.get("gmail.autoRefreshInbox") ||
       !this._view ||
       this._view.webContents.isDestroyed() ||
       !this._view.webContents.getURL().startsWith(gmailUrl)
