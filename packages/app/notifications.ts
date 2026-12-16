@@ -1,8 +1,7 @@
-import { Notification, type NotificationConstructorOptions, powerMonitor } from "electron";
+import { Notification, type NotificationConstructorOptions } from "electron";
 import { config } from "./config";
 import { ipc } from "./ipc";
 import { checkWithinNotificationTimes, shouldPlayNewEmailSound } from "./lib/notifications";
-import { createSoundHold, SOUND_HOLD_TICK } from "./lib/sound-hold";
 import { licenseKey } from "./license-key";
 import { main } from "./main";
 
@@ -51,18 +50,6 @@ export function areWorkspaceAppNotificationsAllowed() {
   return licenseKey.isValid && config.get("notifications.allowFromWorkspaceApps");
 }
 
-const soundHold = createSoundHold({
-  now: Date.now,
-  idleSeconds: () => powerMonitor.getSystemIdleTime(),
-});
-
-export function initNotificationSoundHold() {
-  powerMonitor.on("suspend", soundHold.start);
-  powerMonitor.on("resume", soundHold.start);
-
-  setInterval(soundHold.tick, SOUND_HOLD_TICK);
-}
-
 // One inbox check can post several notifications at once, and each starting its
 // own copy of the sound plays them over each other.
 let lastNewEmailNotificationAt: number | undefined;
@@ -70,12 +57,10 @@ let lastNewEmailNotificationAt: number | undefined;
 export function createNewEmailNotification({
   click,
   action,
-  requested = false,
   ...options
 }: NotificationConstructorOptions & {
   click?: () => void;
   action?: (index: number) => void;
-  requested?: boolean;
 }) {
   if (!Notification.isSupported()) {
     return;
@@ -85,7 +70,6 @@ export function createNewEmailNotification({
   const sound = config.get("notifications.sound");
   const playSound =
     config.get("notifications.playSound") &&
-    (requested || !soundHold.isHeld()) &&
     shouldPlayNewEmailSound(now, lastNewEmailNotificationAt);
 
   lastNewEmailNotificationAt = now;
