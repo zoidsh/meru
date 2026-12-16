@@ -269,8 +269,10 @@ class Accounts {
     // KWin's window switcher hands keyboard focus back to the window it leaves
     // for a moment, which fires the window's `focus` while it is no longer
     // active: the request then pulls the window back in front of the one
-    // switched to. The window's own focus listener calls this again once it is
-    // really brought forward, so the view still gets the keys then.
+    // switched to. Linux is guarded whole, X11 included, because a focused view
+    // has nothing to do in an inactive window on any of its window managers.
+    // The window's own focus listener calls this again once it is really
+    // brought forward, so the view still gets the keys then.
     if (
       (platform.isMacOS || platform.isLinux || main.shouldStayBehindUntilFocused) &&
       !main.window.isFocused()

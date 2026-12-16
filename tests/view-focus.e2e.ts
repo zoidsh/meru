@@ -27,7 +27,7 @@ const meru = useApp(
 // launch the app before deciding not to use it.
 test.skip(
   process.platform === "win32",
-  "Windows does not activate a window when one of its views is focused",
+  "the guard is off on Windows, where Alt+Tab never brought the window back",
 );
 
 // The show and restore listeners refresh only a view that exists.
