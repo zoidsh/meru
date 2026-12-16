@@ -265,9 +265,16 @@ class Accounts {
 
     // On macOS `webContents.focus()` also orders its window front, even while
     // another app is active, and the window emits `show` whenever it is
-    // uncovered. The window's own focus listener calls this again once it is
-    // brought forward, so the view still gets the keys then.
-    if ((platform.isMacOS || main.shouldStayBehindUntilFocused) && !main.window.isFocused()) {
+    // uncovered. On Wayland it asks the compositor to activate the window, and
+    // KWin's window switcher hands keyboard focus back to the window it leaves
+    // for a moment, which fires the window's `focus` while it is no longer
+    // active: the request then pulls the window back in front of the one
+    // switched to. The window's own focus listener calls this again once it is
+    // really brought forward, so the view still gets the keys then.
+    if (
+      (platform.isMacOS || platform.isLinux || main.shouldStayBehindUntilFocused) &&
+      !main.window.isFocused()
+    ) {
       return;
     }
 

@@ -2,8 +2,11 @@
  * The window emits `show` whenever it is uncovered or its Space comes back,
  * while another app is in front, and `restore` when it is un-minimised. On
  * macOS, focusing the account view from either would order the window above
- * the app in front, so the view takes focus only while the window is focused,
- * and the window's own `focus` brings it the keys once it is.
+ * the app in front. On Wayland it asks the compositor to activate the window,
+ * and KWin's window switcher fires the window's `focus` while the window is
+ * already inactive, so Alt+Tab would pull it straight back. The view takes
+ * focus only while the window is focused, and the window's own `focus` brings
+ * it the keys once it is.
  */
 import { expect, test } from "@playwright/test";
 import { seedAccount } from "./lib/accounts";
@@ -15,7 +18,7 @@ const meru = useApp(
   { accounts: [seedAccount({ id: ACCOUNT_ID, label: "Personal" })] },
   // Emptied, because a runner that sets it, as every Claude Code session does,
   // holds the view's focus back on every platform until the window is focused,
-  // which would pass this without the macOS guard.
+  // which would pass this without the guard.
   { env: { MERU_BACKGROUND: "" } },
 );
 
@@ -23,8 +26,8 @@ const meru = useApp(
 // above registers its `beforeEach` first, so skipping from inside one would
 // launch the app before deciding not to use it.
 test.skip(
-  process.platform !== "darwin",
-  "only macOS orders a window to the front when one of its views is focused",
+  process.platform === "win32",
+  "Windows does not activate a window when one of its views is focused",
 );
 
 // The show and restore listeners refresh only a view that exists.
@@ -90,6 +93,10 @@ test("the window showing or restoring while unfocused leaves the account view un
 
 test("the window showing while focused focuses the account view", async () => {
   expect(await countFocusCalls(true, ["show"])).toBeGreaterThanOrEqual(1);
+});
+
+test("the window emitting focus while unfocused leaves the account view unfocused", async () => {
+  expect(await countFocusCalls(false, ["focus"])).toBe(0);
 });
 
 test("the window gaining focus focuses the account view", async () => {
