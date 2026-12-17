@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { APPS, appForUrl, findApp, restoreUrl, standInApps } from "./apps.ts";
+import {
+  APP_IDS,
+  APPS,
+  appForUrl,
+  findApp,
+  restoreUrl,
+  standInApps,
+} from "./apps.ts";
 
 const claimed = (url: string) => appForUrl(APPS, url)?.id;
 
@@ -19,12 +26,41 @@ describe(appForUrl, () => {
     ["https://docs.google.com/presentation/d/1", "slides"],
     ["https://docs.google.com/u/1/spreadsheets/d/1", "sheets"],
     ["https://docs.google.com/a/example.com/presentation/d/1", "slides"],
+    // Forms and Vids take their paths of it from Docs.
+    ["https://docs.google.com/forms/d/1", "forms"],
+    ["https://docs.google.com/u/1/forms/d/e/1/viewform", "forms"],
+    ["https://docs.google.com/videos/d/1/edit", "vids"],
+    ["https://docs.google.com/a/example.com/videos/", "vids"],
     // As in v3, anything else on the host stays Docs.
-    ["https://docs.google.com/forms/d/1", "docs"],
     ["https://docs.google.com/", "docs"],
+    ["https://docs.google.com/drawings/d/1/edit", "docs"],
+    ["https://docs.google.com/u/1/forms-like/d/1", "docs"],
   ])("claims %s for %s", (url, app) => {
     expect(claimed(url)).toBe(app);
   });
+
+  it.each([
+    ["appsScript", "script"],
+    ["classroom", "classroom"],
+    ["contacts", "contacts"],
+    ["forms", "forms"],
+    ["groups", "groups"],
+    ["keep", "keep"],
+    ["photos", "photos"],
+    ["sites", "sites"],
+    ["tasks", "tasks"],
+    ["vids", "vids"],
+  ])(
+    "claims %s's home, its usercontent origin and an account's page",
+    (app, sub) => {
+      expect([
+        findApp(APPS, app)?.home,
+        claimed(`https://${sub}.google.com`),
+        claimed(`https://${sub}.usercontent.google.com/download?id=1`),
+        claimed(`https://${sub}.google.com/u/1/`),
+      ]).toStrictEqual([`https://${sub}.google.com`, app, app, app]);
+    }
+  );
 
   it("claims nothing for a look-alike host, a claimed host elsewhere in the URL, or credentials", () => {
     for (const url of [
@@ -46,6 +82,18 @@ describe(appForUrl, () => {
 
   it("claims the plain http origin only where a stand-in names it", () => {
     expect(claimed("http://calendar.google.com/")).toBeUndefined();
+  });
+});
+
+describe("the registry", () => {
+  it("lists Gmail, then every other app A to Z by name, its ids in the same order", () => {
+    const [gmail, ...rest] = APPS.map((app) => app.name);
+
+    expect([gmail, rest, APPS.map((app) => app.id)]).toStrictEqual([
+      "Gmail",
+      rest.toSorted((a, b) => a.localeCompare(b, "en")),
+      [...APP_IDS],
+    ]);
   });
 });
 

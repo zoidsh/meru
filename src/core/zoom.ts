@@ -58,12 +58,22 @@ export const nextZoom = (factor: number, change: ZoomChange): number => {
  */
 export const ZOOM_KEYS: Readonly<Record<AppId, AppId>> = {
   gmail: "gmail",
+  appsScript: "appsScript",
   calendar: "calendar",
-  drive: "drive",
+  classroom: "classroom",
+  contacts: "contacts",
   docs: "docs",
-  sheets: "docs",
-  slides: "docs",
+  drive: "drive",
+  forms: "forms",
+  groups: "groups",
+  keep: "keep",
   meet: "meet",
+  photos: "photos",
+  sheets: "docs",
+  sites: "sites",
+  slides: "docs",
+  tasks: "tasks",
+  vids: "vids",
 };
 
 const zoomKey = (appId: string) =>

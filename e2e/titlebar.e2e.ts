@@ -383,7 +383,7 @@ test("at its smallest, with the sidebar hidden and two profiles, every titlebar 
   await expect.poll(() => clearOfArrows("Home")).toBe(true);
 });
 
-/** The Google apps a list can show, in the order Settings offers them. */
+/** Six of the Google apps a list can show. */
 const SIX_APPS = [
   ["calendar", "Calendar"],
   ["drive", "Drive"],

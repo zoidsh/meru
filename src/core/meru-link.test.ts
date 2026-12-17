@@ -236,6 +236,17 @@ describe("the pages each app lets a link from outside open", () => {
   const D = "https://drive.google.com";
   const G = "https://docs.google.com";
   const M = "https://meet.google.com";
+  const script = "https://script.google.com";
+  const classroom = "https://classroom.google.com";
+  const contacts = "https://contacts.google.com";
+  const forms = "https://forms.google.com";
+  const groups = "https://groups.google.com";
+  const keep = "https://keep.google.com";
+  const photos = "https://photos.google.com";
+  const sites = "https://sites.google.com";
+  const tasks = "https://tasks.google.com";
+  const vids = "https://vids.google.com";
+  const CLASS = "NzIwNDM1MTk4MjYz";
 
   it.each([
     // Calendar: its home, its views with dates, an event shared or edited.
@@ -280,7 +291,62 @@ describe("the pages each app lets a link from outside open", () => {
       `${D}/file/d/${FOLDER}/view?resourcekey=${KEY}`,
     ],
     [`${D}/file/d/${FOLDER}/preview`, `${D}/file/d/${FOLDER}/preview`],
-    // Docs, at a tab and a heading; Forms, which Docs shows.
+    // Apps Script: its home, its projects and one.
+    [`${script}/`, `${script}/`],
+    [`${script}/home`, `${script}/home`],
+    [`${script}/d/${DOC}/edit?usp=drive_link`, `${script}/d/${DOC}/edit`],
+    // Classroom: its classes, a class and its work, without a join code.
+    [`${classroom}/`, `${classroom}/`],
+    [`${classroom}/h`, `${classroom}/h`],
+    [`${classroom}/u/1/h`, `${classroom}/u/1/h`],
+    [`${classroom}/c/${CLASS}?cjc=abc123x`, `${classroom}/c/${CLASS}`],
+    [`${classroom}/u/0/c/${CLASS}`, `${classroom}/u/0/c/${CLASS}`],
+    [
+      `${classroom}/u/2/c/${CLASS}/a/${CLASS}/details`,
+      `${classroom}/u/2/c/${CLASS}/a/${CLASS}/details`,
+    ],
+    // Contacts: its home and a person.
+    [`${contacts}/`, `${contacts}/`],
+    [`${contacts}/person/c1234567890`, `${contacts}/person/c1234567890`],
+    // Forms: its home and a form, prefilled answers dropped.
+    [`${forms}/`, `${forms}/`],
+    [
+      `${G}/forms/d/e/${DOC}/viewform?usp=pp_url&entry.1=x`,
+      `${G}/forms/d/e/${DOC}/viewform`,
+    ],
+    [`${G}/forms/d/${DOC}/edit`, `${G}/forms/d/${DOC}/edit`],
+    [`${G}/forms/u/1/`, `${G}/forms/u/1/`],
+    // Groups: a group and a conversation, a Workspace one under its domain.
+    [`${groups}/`, `${groups}/`],
+    [`${groups}/g/team-news`, `${groups}/g/team-news`],
+    [`${groups}/g/team-news/c/AbC_12-x`, `${groups}/g/team-news/c/AbC_12-x`],
+    [
+      `${groups}/a/example.com/g/team/c/AbC_12-x`,
+      `${groups}/a/example.com/g/team/c/AbC_12-x`,
+    ],
+    // Keep: its home at a note or a list.
+    [`${keep}/#NOTE/1aBc-2dEf`, `${keep}/#NOTE/1aBc-2dEf`],
+    [`${keep}/u/1/#LIST/1aBc-2dEf`, `${keep}/u/1/#LIST/1aBc-2dEf`],
+    [`${keep}/#search/text=x`, `${keep}/`],
+    // Photos: a photo, an album, and a shared album with its key.
+    [`${photos}/`, `${photos}/`],
+    [`${photos}/photo/AF1QipN_x-1`, `${photos}/photo/AF1QipN_x-1`],
+    [`${photos}/album/AF1QipN_x-1`, `${photos}/album/AF1QipN_x-1`],
+    [
+      `${photos}/share/AF1QipN_x-1?key=YmFzZTY0_a-b&pli=1`,
+      `${photos}/share/AF1QipN_x-1?key=YmFzZTY0_a-b`,
+    ],
+    // Sites: its home.
+    [`${sites}/`, `${sites}/`],
+    [`${sites}/u/1/`, `${sites}/u/1/`],
+    // Tasks: its home and its page.
+    [`${tasks}/`, `${tasks}/`],
+    [`${tasks}/tasks/`, `${tasks}/tasks/`],
+    // Vids: its home and a video.
+    [`${vids}/`, `${vids}/`],
+    [`${G}/videos/u/0/`, `${G}/videos/u/0/`],
+    [`${G}/videos/d/${DOC}/edit?usp=sharing`, `${G}/videos/d/${DOC}/edit`],
+    // Docs, at a tab and a heading.
     [`${G}/`, `${G}/`],
     [`${G}/document/u/0/`, `${G}/document/u/0/`],
     [`${G}/document/d/${DOC}/edit?usp=sharing`, `${G}/document/d/${DOC}/edit`],
@@ -293,11 +359,6 @@ describe("the pages each app lets a link from outside open", () => {
       `${G}/document/d/${DOC}/preview#bookmark=x`,
       `${G}/document/d/${DOC}/preview`,
     ],
-    [
-      `${G}/forms/d/e/${DOC}/viewform?usp=pp_url&entry.1=x`,
-      `${G}/forms/d/e/${DOC}/viewform`,
-    ],
-    [`${G}/forms/d/${DOC}/edit`, `${G}/forms/d/${DOC}/edit`],
     // Sheets, at a sheet and a range; Slides, at a slide.
     ["https://sheets.google.com/", "https://sheets.google.com/"],
     [
@@ -348,6 +409,24 @@ describe("the pages each app lets a link from outside open", () => {
     `${G}/document/u/0/create?usp=docs_home`,
     `${G}/forms/d/e/${DOC}/formResponse?entry.1=x`,
     `${M}/new`,
+    // Apps Script's web app runs as the account; Sites' new site.
+    `${script}/macros/s/x/exec`,
+    `${script}/u/0/home`,
+    `${sites}/new`,
+    `${sites}/view/someone/home`,
+    `${sites}/s/${DOC}/edit`,
+    // What joins a class or a group, edits contacts, or is not the page.
+    `${classroom}/c/${CLASS}/edit`,
+    `${groups}/g/team-news/join`,
+    `${groups}/forum/#!forum/team-news`,
+    `${contacts}/new`,
+    `${contacts}/trash`,
+    `${photos}/lr/photo/AF1QipN_x-1`,
+    `${tasks}/embed/list/x`,
+    `${keep}/note/1aBc`,
+    `${forms}/forms/d/e/${DOC}/viewform`,
+    `${G}/videos/d/${DOC}/export`,
+    `${G}/videos/d/${DOC}/copy`,
     // A nickname, which can create a meeting no one has opened yet.
     `${M}/lookup/team-standup`,
     `${C}/calendar/render?action=TEMPLATE&text=Lunch`,
@@ -399,9 +478,6 @@ describe("the pages each app lets a link from outside open", () => {
     "https://meet.google.com:8443/abc-defg-hij",
     "https://ana@meet.google.com/abc-defg-hij",
     "https://chat.google.com/",
-    "https://keep.google.com/",
-    "https://contacts.google.com/",
-    "https://photos.google.com/",
     "https://forms.gle/abc",
   ])("refuses %s, which no app claims", (url) => {
     expect(read(url)).toStrictEqual({

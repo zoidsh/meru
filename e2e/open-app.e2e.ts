@@ -81,13 +81,24 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   await expect(
     overlay.getByRole("listbox", { name: "Google apps and bookmarks" })
   ).toBeVisible();
+  // Every app but Gmail, which is open already, A to Z by name.
   await expect(options(overlay)).toHaveText([
+    "Apps Script",
     "Calendar",
-    "Drive",
+    "Classroom",
+    "Contacts",
     "Docs",
-    "Sheets",
-    "Slides",
+    "Drive",
+    "Forms",
+    "Groups",
+    "Keep",
     "Meet",
+    "Photos",
+    "Sheets",
+    "Sites",
+    "Slides",
+    "Tasks",
+    "Vids",
   ]);
 
   await field.fill("zz");
@@ -95,7 +106,20 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   await expect(options(overlay)).toHaveCount(0);
 
   await field.fill("S");
-  await expect(options(overlay)).toHaveText(["Docs", "Sheets", "Slides"]);
+  await expect(options(overlay)).toHaveText([
+    "Apps Script",
+    "Classroom",
+    "Contacts",
+    "Docs",
+    "Forms",
+    "Groups",
+    "Photos",
+    "Sheets",
+    "Sites",
+    "Slides",
+    "Tasks",
+    "Vids",
+  ]);
 
   await field.fill("cal");
   await expect(options(overlay)).toHaveText(["Calendar"]);
@@ -119,13 +143,24 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   await pressOpenApp(app, standIn.calendarUrl);
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("");
+  // Every app but Gmail, which is open already, A to Z by name.
   await expect(options(overlay)).toHaveText([
+    "Apps Script",
     "Calendar",
-    "Drive",
+    "Classroom",
+    "Contacts",
     "Docs",
-    "Sheets",
-    "Slides",
+    "Drive",
+    "Forms",
+    "Groups",
+    "Keep",
     "Meet",
+    "Photos",
+    "Sheets",
+    "Sites",
+    "Slides",
+    "Tasks",
+    "Vids",
   ]);
   // A person's second press lands in the overlay's document, which only the
   // menu's accelerator hears.
@@ -137,10 +172,13 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   // highlighted a row, as on Windows and Linux.
   await field.press("Home");
   await expect(
-    overlay.getByRole("option", { name: "Calendar", selected: true })
+    overlay.getByRole("option", { name: "Apps Script", selected: true })
   ).toBeVisible();
-  await field.press("ArrowDown");
-  await field.press("ArrowDown");
+  // Down to Forms, the app after Drive, and back up.
+  for (let step = 0; step < 6; step += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one key at a time
+    await field.press("ArrowDown");
+  }
   await field.press("ArrowUp");
   await expect(
     overlay.getByRole("option", { name: "Drive", selected: true })
@@ -352,14 +390,25 @@ test("Gmail, unpinned, closes like any tab, leaving No Google apps open, focus i
   await nothingOpen(secondShell)
     .getByRole("button", { name: "New tab" })
     .click();
+  // All seventeen, Gmail first, then the rest A to Z by name.
   await expect(options(secondOverlay)).toHaveText([
     "Gmail",
+    "Apps Script",
     "Calendar",
-    "Drive",
+    "Classroom",
+    "Contacts",
     "Docs",
-    "Sheets",
-    "Slides",
+    "Drive",
+    "Forms",
+    "Groups",
+    "Keep",
     "Meet",
+    "Photos",
+    "Sheets",
+    "Sites",
+    "Slides",
+    "Tasks",
+    "Vids",
   ]);
   await secondOverlay.getByRole("option", { name: "Gmail" }).click();
 

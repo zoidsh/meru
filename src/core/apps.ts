@@ -66,14 +66,25 @@ export interface LinkPath {
   hash?: (hash: string) => boolean;
 }
 
+/** v3's ids, in `APPS` order: Gmail, then the rest A to Z by name. */
 export const APP_IDS = [
   "gmail",
+  "appsScript",
   "calendar",
-  "drive",
+  "classroom",
+  "contacts",
   "docs",
-  "sheets",
-  "slides",
+  "drive",
+  "forms",
+  "groups",
+  "keep",
   "meet",
+  "photos",
+  "sheets",
+  "sites",
+  "slides",
+  "tasks",
+  "vids",
 ] as const;
 
 export type AppId = (typeof APP_IDS)[number];
@@ -111,6 +122,8 @@ const hashOf = (pattern: string) => {
 // The signed-in account a page is for, where an app's paths name one.
 const ACCOUNT = String.raw`(?:u/\d+/)?`;
 const FILE_ID = String.raw`[\w-]{10,200}`;
+// An id whose length is not known.
+const ID = String.raw`[\w-]{1,200}`;
 const ROOT: LinkPath = { path: wholePath("/") };
 
 // Drive asks for a file's or folder's key, from a link shared since
@@ -162,7 +175,7 @@ const DRIVE_LINKS: readonly LinkPath[] = [
   },
 ];
 
-/** An editor's home and a file of it, as Docs, Sheets and Slides share them. */
+/** An editor's home and a file of it, as the editors on `docs.google.com` share them. */
 const editorLinks = (
   kind: string,
   file: Pick<LinkPath, "query" | "hash">
@@ -176,8 +189,7 @@ const editorLinks = (
   },
 ];
 
-// Forms has no app of its own, so its pages open in Docs, which claims the
-// rest of docs.google.com; `/formResponse`, which submits, is none of them.
+// Not `/formResponse`, which submits.
 const FORMS_LINKS: readonly LinkPath[] = [
   { path: wholePath(String.raw`/forms/(?:u/\d+/?)?`) },
   {
@@ -187,6 +199,60 @@ const FORMS_LINKS: readonly LinkPath[] = [
   },
   { path: wholePath(String.raw`/forms/${ACCOUNT}d/e/${FILE_ID}/viewform`) },
 ];
+
+// Not `/macros/…`, which runs a web app as the account.
+const APPS_SCRIPT_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath("/home") },
+  { path: wholePath(String.raw`/d/${FILE_ID}/edit`) },
+];
+
+// Not a class's join code, `cjc`, which joins the class.
+const CLASSROOM_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath(String.raw`/${ACCOUNT}h`) },
+  { path: wholePath(String.raw`/${ACCOUNT}c/${ID}`) },
+  { path: wholePath(String.raw`/${ACCOUNT}c/${ID}/a/${ID}/details`) },
+];
+
+const CONTACTS_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath(String.raw`/person/${ID}`) },
+];
+
+// A Workspace group is under its domain; not `/join`, which joins it.
+const GROUPS_LINKS: readonly LinkPath[] = [
+  ROOT,
+  {
+    path: wholePath(
+      String.raw`/(?:a/[\w-]{1,63}(?:\.[\w-]{1,63}){1,10}/)?g/${ID}(?:/c/${ID})?`
+    ),
+  },
+];
+
+const KEEP_LINKS: readonly LinkPath[] = [
+  {
+    path: wholePath(String.raw`/${ACCOUNT}`),
+    hash: hashOf(String.raw`#(?:NOTE|LIST)/${ID}`),
+  },
+];
+
+const PHOTOS_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath(String.raw`/(?:photo|album)/${ID}`) },
+  {
+    path: wholePath(String.raw`/share/${ID}`),
+    query: { key: /^[\w-]{1,200}$/u },
+  },
+];
+
+// Not `/new`, which may make a site, nor a published site, `/view/…` or
+// `/s/…`, which is anyone's page.
+const SITES_LINKS: readonly LinkPath[] = [
+  { path: wholePath(String.raw`/${ACCOUNT}`) },
+];
+
+const TASKS_LINKS: readonly LinkPath[] = [ROOT, { path: wholePath("/tasks/") }];
 
 // Not `/lookup/<nickname>`: in Workspace for Education, opening a nickname
 // no meeting has yet can create one.
@@ -233,7 +299,11 @@ export const opensInMeru = (
   app.id === "gmail" ||
   (openAppsInMeru && !appsInDefaultBrowser.includes(app.id));
 
-/** Docs, Sheets and Slides share `docs.google.com`, told apart by path. */
+/**
+ * Gmail, then the rest A to Z by name, the order every list of apps shows.
+ * Docs, Forms, Sheets, Slides and Vids share `docs.google.com`, told apart
+ * by path.
+ */
 export const APPS: readonly App[] = [
   {
     ...entry(
@@ -253,6 +323,11 @@ export const APPS: readonly App[] = [
     // Its own web notifications would double the ones main makes from the feed.
     permissions: [],
   },
+  entry(
+    "appsScript",
+    "Apps Script",
+    googleSubdomain("script", { links: APPS_SCRIPT_LINKS })
+  ),
   {
     ...entry(
       "calendar",
@@ -262,9 +337,18 @@ export const APPS: readonly App[] = [
     permissions: ["notifications"],
     pageMuted: true,
   },
-  entry("drive", "Drive", googleSubdomain("drive", { links: DRIVE_LINKS })),
+  entry(
+    "classroom",
+    "Classroom",
+    googleSubdomain("classroom", { links: CLASSROOM_LINKS })
+  ),
+  entry(
+    "contacts",
+    "Contacts",
+    googleSubdomain("contacts", { links: CONTACTS_LINKS })
+  ),
   entry("docs", "Docs", [
-    ...googleSubdomain("docs", { links: [ROOT, ...FORMS_LINKS] }),
+    ...googleSubdomain("docs", { links: [ROOT] }),
     ...googleSubdomain("docs", {
       paths: ["document"],
       links: editorLinks("document", {
@@ -273,6 +357,25 @@ export const APPS: readonly App[] = [
       }),
     }),
   ]),
+  entry("drive", "Drive", googleSubdomain("drive", { links: DRIVE_LINKS })),
+  entry("forms", "Forms", [
+    ...googleSubdomain("forms", { links: [ROOT] }),
+    ...googleSubdomain("docs", { paths: ["forms"], links: FORMS_LINKS }),
+  ]),
+  entry("groups", "Groups", googleSubdomain("groups", { links: GROUPS_LINKS })),
+  entry("keep", "Keep", googleSubdomain("keep", { links: KEEP_LINKS })),
+  {
+    ...entry("meet", "Meet", googleSubdomain("meet", { links: MEET_LINKS })),
+    // Unprompted, as v3: macOS asks for the camera and microphone itself.
+    // A screen is shared only through the display-media handler's picker.
+    permissions: [
+      "notifications",
+      "media",
+      "speaker-selection",
+      "display-capture",
+    ],
+  },
+  entry("photos", "Photos", googleSubdomain("photos", { links: PHOTOS_LINKS })),
   entry("sheets", "Sheets", [
     ...googleSubdomain("sheets", { links: [ROOT] }),
     ...googleSubdomain("docs", {
@@ -285,6 +388,7 @@ export const APPS: readonly App[] = [
       }),
     }),
   ]),
+  entry("sites", "Sites", googleSubdomain("sites", { links: SITES_LINKS })),
   entry("slides", "Slides", [
     ...googleSubdomain("slides", { links: [ROOT] }),
     ...googleSubdomain("docs", {
@@ -294,17 +398,14 @@ export const APPS: readonly App[] = [
       }),
     }),
   ]),
-  {
-    ...entry("meet", "Meet", googleSubdomain("meet", { links: MEET_LINKS })),
-    // Unprompted, as v3: macOS asks for the camera and microphone itself.
-    // A screen is shared only through the display-media handler's picker.
-    permissions: [
-      "notifications",
-      "media",
-      "speaker-selection",
-      "display-capture",
-    ],
-  },
+  entry("tasks", "Tasks", googleSubdomain("tasks", { links: TASKS_LINKS })),
+  entry("vids", "Vids", [
+    ...googleSubdomain("vids", { links: [ROOT] }),
+    ...googleSubdomain("docs", {
+      paths: ["videos"],
+      links: editorLinks("videos", {}),
+    }),
+  ]),
 ];
 
 export const isAppId = (value: string): value is AppId =>

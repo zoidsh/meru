@@ -38,6 +38,28 @@ const seed = (userDataDir: string, standIn: StandIn) =>
     selectedProfileId: "home",
   });
 
+/** The apps a list can show, in the order the card offers them. */
+const OFFERED = [
+  ["appsScript", "Apps Script"],
+  ["calendar", "Calendar"],
+  ["classroom", "Classroom"],
+  ["contacts", "Contacts"],
+  ["docs", "Docs"],
+  ["drive", "Drive"],
+  ["forms", "Forms"],
+  ["groups", "Groups"],
+  ["keep", "Keep"],
+  ["meet", "Meet"],
+  ["photos", "Photos"],
+  ["sheets", "Sheets"],
+  ["sites", "Sites"],
+  ["slides", "Slides"],
+  ["tasks", "Tasks"],
+  ["vids", "Vids"],
+] as const;
+
+const OFFERED_NAMES = OFFERED.map(([, name]) => name);
+
 const openProfile = async (app: ElectronApplication, name: string) => {
   const page = await openSettings(app);
 
@@ -90,17 +112,14 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect(
     card(page).getByRole("heading", { name: "Add a Google app" })
   ).toBeVisible();
-  await expect(card(page).getByRole("button", { name: /^Add /u })).toHaveText([
-    "Docs",
-    "Sheets",
-    "Slides",
-    "Meet",
-  ]);
+  await expect(card(page).getByRole("button", { name: /^Add /u })).toHaveText(
+    OFFERED_NAMES.filter((name) => name !== "Drive" && name !== "Calendar")
+  );
 
   await button(page, "Add Docs").click();
 
   await expect(rows(page)).toHaveText(["Drive", "Calendar", "Docs"]);
-  await expect(button(page, "Add Sheets")).toBeFocused();
+  await expect(button(page, "Add Forms")).toBeFocused();
   await expect
     .poll(() => stored(userDataDir))
     .toStrictEqual([
@@ -144,40 +163,24 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect(
     card(page).getByText("You haven't added any Google apps yet.")
   ).toBeVisible();
-  await expect(button(page, "Add Calendar")).toBeFocused();
+  await expect(button(page, "Add Apps Script")).toBeFocused();
 
-  for (const name of ["Calendar", "Drive", "Docs", "Sheets", "Slides"]) {
+  for (const name of OFFERED_NAMES.slice(0, -1)) {
     // oxlint-disable-next-line no-await-in-loop -- one add after another
     await button(page, `Add ${name}`).click();
   }
 
-  await button(page, "Add Meet").click();
+  await button(page, "Add Vids").click();
 
-  await expect(button(page, "Remove Meet")).toBeFocused();
-  await expect(rows(page)).toHaveText([
-    "Calendar",
-    "Drive",
-    "Docs",
-    "Sheets",
-    "Slides",
-    "Meet",
-  ]);
+  await expect(button(page, "Remove Vids")).toBeFocused();
+  await expect(rows(page)).toHaveText(OFFERED_NAMES);
   await expect(
     card(page).getByRole("heading", { name: "Add a Google app" })
   ).toHaveCount(0);
   await expect
     .poll(() => stored(userDataDir))
     .toStrictEqual([
-      [
-        "gmail",
-        "chat",
-        "calendar",
-        "drive",
-        "docs",
-        "sheets",
-        "slides",
-        "meet",
-      ],
+      ["gmail", "chat", ...OFFERED.map(([appId]) => appId)],
       undefined,
     ]);
 

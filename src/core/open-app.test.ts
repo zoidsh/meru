@@ -16,12 +16,22 @@ const ids = (apps: readonly { id: string }[]) => apps.map((app) => app.id);
 describe(openableApps, () => {
   it("lists every app in the registry's order but a single-instance one the profile has", () => {
     expect(ids(openableApps(APPS, newProfile("a", "Default")))).toStrictEqual([
+      "appsScript",
       "calendar",
-      "drive",
+      "classroom",
+      "contacts",
       "docs",
-      "sheets",
-      "slides",
+      "drive",
+      "forms",
+      "groups",
+      "keep",
       "meet",
+      "photos",
+      "sheets",
+      "sites",
+      "slides",
+      "tasks",
+      "vids",
     ]);
   });
 
@@ -32,12 +42,22 @@ describe(openableApps, () => {
 
     expect(ids(openableApps(APPS, profile))).toStrictEqual([
       "gmail",
+      "appsScript",
       "calendar",
-      "drive",
+      "classroom",
+      "contacts",
       "docs",
-      "sheets",
-      "slides",
+      "drive",
+      "forms",
+      "groups",
+      "keep",
       "meet",
+      "photos",
+      "sheets",
+      "sites",
+      "slides",
+      "tasks",
+      "vids",
     ]);
   });
 
@@ -96,7 +116,20 @@ describe(filterApps, () => {
       )
     ).toStrictEqual([
       ids(APPS),
-      ["docs", "sheets", "slides"],
+      [
+        "appsScript",
+        "classroom",
+        "contacts",
+        "docs",
+        "forms",
+        "groups",
+        "photos",
+        "sheets",
+        "sites",
+        "slides",
+        "tasks",
+        "vids",
+      ],
       ["docs"],
       ["sheets"],
       [],

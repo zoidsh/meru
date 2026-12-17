@@ -54,12 +54,22 @@ const written = (state: State | undefined) =>
 describe(titlebarApps, () => {
   it("offers every Google app but Gmail, in the launcher's order", () => {
     expect(TITLEBAR_APP_IDS).toStrictEqual([
+      "appsScript",
       "calendar",
-      "drive",
+      "classroom",
+      "contacts",
       "docs",
-      "sheets",
-      "slides",
+      "drive",
+      "forms",
+      "groups",
+      "keep",
       "meet",
+      "photos",
+      "sheets",
+      "sites",
+      "slides",
+      "tasks",
+      "vids",
     ]);
   });
 

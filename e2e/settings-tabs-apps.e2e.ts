@@ -41,7 +41,24 @@ const SLEEP_AFTER = "Sleep after";
 const SLEEP_WHEN_IDLE = "Sleep When Idle";
 
 /** The apps the dialog offers, in the launcher's order: every one but Gmail. */
-const OFFERED = ["Calendar", "Drive", "Docs", "Sheets", "Slides", "Meet"];
+const OFFERED = [
+  "Apps Script",
+  "Calendar",
+  "Classroom",
+  "Contacts",
+  "Docs",
+  "Drive",
+  "Forms",
+  "Groups",
+  "Keep",
+  "Meet",
+  "Photos",
+  "Sheets",
+  "Sites",
+  "Slides",
+  "Tasks",
+  "Vids",
+];
 
 const readStored = async (userDataDir: string) => {
   try {

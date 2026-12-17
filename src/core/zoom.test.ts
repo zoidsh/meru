@@ -233,12 +233,22 @@ describe("the zoom keys", () => {
       Object.fromEntries(APPS.map(({ id }) => [id, ZOOM_KEYS[id]]))
     ).toStrictEqual({
       gmail: "gmail",
+      appsScript: "appsScript",
       calendar: "calendar",
-      drive: "drive",
+      classroom: "classroom",
+      contacts: "contacts",
       docs: "docs",
-      sheets: "docs",
-      slides: "docs",
+      drive: "drive",
+      forms: "forms",
+      groups: "groups",
+      keep: "keep",
       meet: "meet",
+      photos: "photos",
+      sheets: "docs",
+      sites: "sites",
+      slides: "docs",
+      tasks: "tasks",
+      vids: "vids",
     });
   });
 

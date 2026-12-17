@@ -340,7 +340,25 @@ const launcher = (overlay: Page, name = "New tab") => {
   };
 };
 
-const APP_NAMES = ["Calendar", "Drive", "Docs", "Sheets", "Slides", "Meet"];
+/** The apps New tab lists beside an open Gmail, in their order. */
+const APP_NAMES = [
+  "Apps Script",
+  "Calendar",
+  "Classroom",
+  "Contacts",
+  "Docs",
+  "Drive",
+  "Forms",
+  "Groups",
+  "Keep",
+  "Meet",
+  "Photos",
+  "Sheets",
+  "Sites",
+  "Slides",
+  "Tasks",
+  "Vids",
+];
 
 test("New tab lists the apps, then the profile's bookmarks; typing filters both, a bookmark by its title or its app's name, a group with no match gone with its heading, and No results with none; one keyboard list runs across both", async ({
   launchApp,
@@ -371,7 +389,7 @@ test("New tab lists the apps, then the profile's bookmarks; typing filters both,
   // Home first, since the pointer resting over the card may have
   // highlighted a row; then down past the last app to the first bookmark.
   await field.press("Home");
-  await expect(selected).toHaveText("Calendar");
+  await expect(selected).toHaveText("Apps Script");
   for (const _name of APP_NAMES) {
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
     await field.press("ArrowDown");
@@ -380,7 +398,7 @@ test("New tab lists the apps, then the profile's bookmarks; typing filters both,
   await expect(selected).toHaveText(/^Week/u);
   await expect(card.getByText("Bookmarks", { exact: true })).toBeInViewport();
   await field.press("ArrowUp");
-  await expect(selected).toHaveText("Meet");
+  await expect(selected).toHaveText("Vids");
 
   await field.fill("drive");
   await expect(apps.getByRole("option")).toHaveText(["Drive"]);
@@ -677,7 +695,7 @@ test("New tab with no bookmarks says so in its Bookmarks group, a line that is n
 
   // The last stop down the list is the last app.
   await field.press("End");
-  await expect(selected).toHaveText("Meet");
+  await expect(selected).toHaveText("Vids");
 
   await expect(card.getByRole("separator")).toHaveCount(1);
 
