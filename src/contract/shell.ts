@@ -157,6 +157,14 @@ export const SHELL_CALLS = {
     response: z.undefined(),
   },
   /**
+   * A drag that aimed over the page area ended without `dropTab`: let go
+   * elsewhere, or canceled.
+   */
+  endTabDrag: {
+    request: z.object({}),
+    response: z.undefined(),
+  },
+  /**
    * Moves the gap between the selected profile's panes of `before` and
    * `after`, the first tabs on each side of it, `by` pixels from where it
    * stood when the gesture began; each move places the pages, and the last,

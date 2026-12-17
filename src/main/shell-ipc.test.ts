@@ -253,6 +253,11 @@ const setup = () => {
 
       return Promise.resolve();
     },
+    endTabDrag: (request) => {
+      calls.push(["endTabDrag", request]);
+
+      return Promise.resolve();
+    },
     retryTab: (request) => {
       calls.push(["retryTab", request]);
 

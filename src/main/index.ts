@@ -1026,6 +1026,11 @@ const start = async () => {
     log,
   });
 
+  // A shell reloaded or gone mid-drag never ends the drag it began.
+  shell.window.onPageGone(() => {
+    updateCard.hold(false);
+  });
+
   const profileQuestion = createProfileQuestion({
     overlays,
     onWindowHide: shell.window.onHide,

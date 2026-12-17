@@ -70,7 +70,7 @@ export interface ShellHandlersDeps {
   pageSize: () => Size;
   overlays: Pick<Overlays, "open" | "close" | "current">;
   find: Pick<Find, "type" | "step" | "close">;
-  updateCard: Pick<UpdateCardModule, "run">;
+  updateCard: Pick<UpdateCardModule, "run" | "hold">;
   /** Selecting a tab through them wakes it if it sleeps. */
   tabs: {
     retry: (key: TabKey) => void;
@@ -465,7 +465,11 @@ export const createShellHandlers = ({
         });
       }
     },
+    // From a drag's first aim to its end, so the drop overlay closing between
+    // two zones lets no update card in.
     aimTab: ({ profileId, tabId, point }) => {
+      updateCard.hold(true);
+
       const state = profiles.get();
       const size = pageSize();
       const drop =
@@ -496,19 +500,28 @@ export const createShellHandlers = ({
 
       const size = pageSize();
 
-      if (!inViewReach(size, inset(), { x, y })) {
-        log("tab-drop-refused", {
-          tab: scrub.tab({ profileId, tabId }),
-          reason: "outside-pages",
-        });
-      } else if (profileId === profiles.get().selectedProfileId) {
-        await profiles.dropInView({ profileId, tabId }, size, { x, y });
-      } else {
-        log("tab-drop-refused", {
-          tab: scrub.tab({ profileId, tabId }),
-          reason: "profile-not-selected",
-        });
+      try {
+        if (!inViewReach(size, inset(), { x, y })) {
+          log("tab-drop-refused", {
+            tab: scrub.tab({ profileId, tabId }),
+            reason: "outside-pages",
+          });
+        } else if (profileId === profiles.get().selectedProfileId) {
+          await profiles.dropInView({ profileId, tabId }, size, { x, y });
+        } else {
+          log("tab-drop-refused", {
+            tab: scrub.tab({ profileId, tabId }),
+            reason: "profile-not-selected",
+          });
+        }
+      } finally {
+        updateCard.hold(false);
       }
+    },
+    endTabDrag: () => {
+      updateCard.hold(false);
+
+      return Promise.resolve();
     },
     splitOntoTab: async ({ profileId, tabId, target }) => {
       const state = profiles.get();

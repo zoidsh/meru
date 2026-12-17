@@ -6,6 +6,7 @@ import { inside, sidebarDrop } from "#core/tab-drop.ts";
 import type { Box, DropTile, SidebarDrop } from "#core/tab-drop.ts";
 
 import { followPointer } from "./follow-pointer.ts";
+import { shellCalls } from "./sync.ts";
 
 /** How far the pointer moves, across and down together, before a press drags. */
 const THRESHOLD = 6;
@@ -34,6 +35,8 @@ interface Drag {
   view: Point | undefined;
   /** Whether main shows what a drop over the pages would do. */
   aimed: boolean;
+  /** Whether main holds the update card back for this drag, which it does from its first aim. */
+  held: boolean;
   frame: number | undefined;
   /** The frame that next tells main where over the pages the drag is. */
   aimFrame: number | undefined;
@@ -215,6 +218,7 @@ export const useTabDrag = ({
 
       if (current.view) {
         current.aimed = true;
+        current.held = true;
         onAim(current.tabId, current.view);
       } else if (current.aimed) {
         current.aimed = false;
@@ -233,6 +237,14 @@ export const useTabDrag = ({
     if (current.aimed) {
       current.aimed = false;
       onAim(current.tabId, undefined);
+    }
+  };
+
+  /** Lets main show the update card again, once for a drag that aimed. */
+  const end = (current: Drag) => {
+    if (current.held) {
+      current.held = false;
+      shellCalls().endTabDrag({});
     }
   };
 
@@ -287,6 +299,7 @@ export const useTabDrag = ({
       current.drop = undefined;
       current.view = undefined;
       unaim(current);
+      end(current);
 
       if (current.frame !== undefined) {
         cancelAnimationFrame(current.frame);
@@ -323,11 +336,14 @@ export const useTabDrag = ({
       onDrop(current.tabId, current.drop);
     }
 
-    // A drop over the pages stops main showing it as it lands.
+    // A drop over the pages stops main showing it as it lands, and ends
+    // the drag there.
     if (landed && view) {
+      current.held = false;
       onDrop(current.tabId, { kind: "view", ...view });
     } else {
       unaim(current);
+      end(current);
     }
   };
 
@@ -343,6 +359,10 @@ export const useTabDrag = ({
   useEffect(
     () => () => {
       drag.current?.stop();
+
+      if (drag.current?.held) {
+        shellCalls().endTabDrag({});
+      }
     },
     []
   );
@@ -421,6 +441,7 @@ export const useTabDrag = ({
       drop: undefined,
       view: undefined,
       aimed: false,
+      held: false,
       frame: undefined,
       aimFrame: undefined,
       stop: () => {

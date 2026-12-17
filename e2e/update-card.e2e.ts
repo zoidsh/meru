@@ -2,6 +2,7 @@
 // feed and never relaunches the app; the default browser is stubbed before
 // anything would open in it.
 import type { ElectronApplication, Page } from "@playwright/test";
+import { delay } from "es-toolkit";
 
 import { UPDATE_CARD_VIEW } from "#core/overlay.ts";
 
@@ -14,6 +15,7 @@ import {
   readOpenedExternally,
   stubSystemBrowser,
   readState,
+  sizeWindow,
   test,
   writeState,
 } from "./lib/app.ts";
@@ -179,6 +181,126 @@ test("shows a ready version at the page's bottom right without taking the keys; 
   await overlay.getByRole("button", { name: "Later" }).focus();
   await overlay.keyboard.press("Escape");
   await expect(overlay.getByRole("status")).toHaveCount(0);
+});
+
+/**
+ * From now on, what the overlay's document shows each time it changes, one
+ * entry for each run of the same: `drop`, `update` or `none`.
+ */
+const watchOverlay = (overlay: Page) =>
+  overlay.evaluate((text) => {
+    const seen: string[] = [];
+    const note = () => {
+      let kind = "none";
+
+      if (document.querySelector("[data-drop-zone]")) {
+        kind = "drop";
+      } else if (document.body.textContent?.includes(text)) {
+        kind = "update";
+      }
+
+      if (seen.at(-1) !== kind) {
+        seen.push(kind);
+      }
+    };
+
+    note();
+    new MutationObserver(note).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    Reflect.set(globalThis, "meruTestOverlaySeen", seen);
+  }, READY);
+
+const overlaySeen = (overlay: Page) =>
+  overlay.evaluate(
+    () => Reflect.get(globalThis, "meruTestOverlaySeen") as string[]
+  );
+
+test("a tab drags under the card, which gives way to the drop overlay and stays away between drop zones until the drop", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          { id: "c", app: "calendar", url: standIn.calendarUrl, title: "" },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: "" },
+        ],
+        selectedTabId: "c",
+        splits: [
+          {
+            root: {
+              direction: "row",
+              children: [
+                { size: 0.5, pane: "c" },
+                { size: 0.5, pane: "d" },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const { app, shell, overlay } = await launch(launchApp);
+
+  await findPage(app, standIn.calendarUrl);
+  await findPage(app, standIn.driveUrl);
+  await sizeWindow(app, 1000, 700);
+  await ready(app);
+  await expect(overlay.getByRole("status")).toHaveText(READY);
+
+  const centre = (selector: string, across: number) =>
+    shell.evaluate(
+      ([each, share]) => {
+        const box =
+          document.querySelector(each)?.getBoundingClientRect() ??
+          new DOMRect();
+
+        return { x: box.x + box.width * share, y: box.y + box.height / 2 };
+      },
+      [selector, across] as const
+    );
+  const tab = await centre('[data-tab-id="d"]', 0.5);
+  // Calendar's left half splits it; over Drive's own page `d` lands nothing.
+  const onCalendar = await centre('[data-pane="c"]', 0.1);
+  const onItself = await centre('[data-pane="d"]', 0.5);
+
+  await watchOverlay(overlay);
+  await shell.mouse.move(tab.x, tab.y);
+  await shell.mouse.down();
+  await shell.mouse.move(onCalendar.x, onCalendar.y, { steps: 8 });
+  await expect.poll(() => overlaySeen(overlay)).toContain("drop");
+  await shell.mouse.move(onItself.x, onItself.y, { steps: 4 });
+  await expect.poll(() => overlaySeen(overlay)).toContain("none");
+  // Long enough for a card coming back between the zones to show.
+  await delay(300);
+  await shell.mouse.move(onCalendar.x, onCalendar.y, { steps: 4 });
+  await expect
+    .poll(() => overlaySeen(overlay))
+    .toStrictEqual(["update", "drop", "none", "drop"]);
+  await shell.mouse.up();
+
+  await expect
+    .poll(async () => {
+      const { profiles } = await readState<{
+        profiles: {
+          splits?: { root: { children: { pane: string }[] } }[];
+        }[];
+      }>(userDataDir);
+
+      return profiles[0]?.splits?.[0]?.root.children.map(({ pane }) => pane);
+    })
+    .toStrictEqual(["d", "c"]);
+  await expect(overlay.getByRole("status")).toHaveText(READY);
 });
 
 /** Ten Calendar tabs after Gmail, none of them loaded. */

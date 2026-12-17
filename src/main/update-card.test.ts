@@ -249,6 +249,41 @@ describe(createUpdateCard, () => {
     expect(app.focused).toStrictEqual(["front"]);
   });
 
+  it("opens nothing while held, closing nothing it did not open, and comes back once let go", async () => {
+    const app = setup();
+    const drop = {
+      kind: "drop" as const,
+      zone: { x: 0, y: 0, width: 5, height: 5 },
+      along: "pane" as const,
+      fits: true,
+    };
+
+    await app.ready("4.2.0");
+    app.card.hold(true);
+    app.overlays.open(drop);
+
+    expect(app.overlays.current()).toStrictEqual(drop);
+
+    app.overlays.close();
+    await app.ready("4.2.1");
+
+    expect(app.overlays.current()).toBeUndefined();
+
+    app.overlays.open(drop);
+    app.card.follow();
+
+    expect(app.overlays.current()).toStrictEqual(drop);
+
+    app.overlays.close();
+    app.card.hold(false);
+
+    expect(app.overlays.current()).toStrictEqual({
+      kind: "update",
+      card: "ready",
+      version: "4.2.1",
+    });
+  });
+
   it("never shows on a build that cannot update itself", async () => {
     const app = setup({ canUpdate: false });
 

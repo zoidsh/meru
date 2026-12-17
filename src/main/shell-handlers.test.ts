@@ -43,6 +43,7 @@ const setup = ({
   const ran: string[] = [];
   const focused: unknown[] = [];
   const logged: string[] = [];
+  const holds: unknown[] = [];
   const log = recordInto(logged, { profiles: () => state.profiles });
   const overlayFake: ShellHandlersDeps["overlays"] = {
     open: (next) => {
@@ -128,6 +129,9 @@ const setup = ({
     updateCard: {
       run: (action) => {
         calls.push(["updateCard", action]);
+      },
+      hold: (held) => {
+        holds.push(held ? "held" : "let go");
       },
     },
     revealOwnWindow: (key) => {
@@ -315,6 +319,7 @@ const setup = ({
 
   return {
     handlers,
+    holds,
     logged,
     overlays,
     calls,
@@ -498,6 +503,40 @@ describe(createShellHandlers, () => {
         'tab-drop-refused tab="a removed profile a closed tab" reason=profile-not-selected',
         'tab-drop-refused tab="profile 1 tab 2 calendar" reason=outside-pages',
       ],
+    ]);
+  });
+
+  it("holds the update card back from a drag's first aim until it drops or ends", async () => {
+    const shell = setup({
+      state: {
+        ...two,
+        profiles: [
+          {
+            ...newProfile("a", "Default"),
+            tabs: [
+              gmailTab(),
+              { id: "t1", app: "calendar", url: "https://c.test/", title: "" },
+            ],
+          },
+        ],
+      },
+    });
+    const key = { profileId: "a", tabId: "t1" };
+
+    await shell.handlers.aimTab({ ...key, point: { x: 900, y: 300 } });
+    await shell.handlers.aimTab({ ...key, point: null });
+    shell.holds.push("between");
+    await shell.handlers.dropTab({ ...key, x: 900, y: 300 });
+    await shell.handlers.aimTab({ ...key, point: { x: 900, y: 300 } });
+    await shell.handlers.endTabDrag({});
+
+    expect(shell.holds).toStrictEqual([
+      "held",
+      "held",
+      "between",
+      "let go",
+      "held",
+      "let go",
     ]);
   });
 

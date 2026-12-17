@@ -15,6 +15,8 @@ import type { Updates } from "./updates.ts";
  * The main window's update card: shown while nothing else holds the
  * overlay's view, giving way to anything that opens and coming back once the
  * view is free, until Later or Close puts its version aside for the run.
+ * While held it opens nothing, so the drop overlay closing between two drop
+ * zones of a tab drag lets no card flash up.
  */
 export const createUpdateCard = ({
   updates,
@@ -29,8 +31,13 @@ export const createUpdateCard = ({
   log: Log;
 }) => {
   const dismissed = new Set<string>();
+  let held = false;
 
   const follow = () => {
+    if (held) {
+      return;
+    }
+
     const card = updateCard(updates.read(), dismissed);
     const open = overlays.current();
 
@@ -51,6 +58,11 @@ export const createUpdateCard = ({
 
   return {
     follow,
+    /** Holds the card back, or lets it come back at once if the view is free. */
+    hold: (next: boolean) => {
+      held = next;
+      follow();
+    },
     /** One of the open card's buttons, or Escape in it, which is Later or Close. */
     run: (action: UpdateCardAction) => {
       const open = overlays.current();

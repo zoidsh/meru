@@ -13,6 +13,7 @@ export const SHELL_CALL_NAMES = [
   "splitOntoTab",
   "aimTab",
   "dropTab",
+  "endTabDrag",
   "resizePanes",
   "evenOutPanes",
   "maximizePane",
