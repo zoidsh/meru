@@ -260,6 +260,55 @@ const saveFailure = async (
   }
 };
 
+/**
+ * On Windows, what the machine was doing when the test failed, from
+ * `machine-snapshot.ps1`: CI's runner has stretches in which no fresh app
+ * draws, and nothing else kept says whether the machine was starved. A
+ * PowerShell that does not finish in a few seconds is killed, keeping what
+ * it printed, so a starved machine cannot hold the teardown.
+ */
+const saveMachine = async (testInfo: TestInfo) => {
+  if (process.platform !== "win32") {
+    return;
+  }
+
+  let snapshot: string;
+
+  try {
+    const { stdout, stderr } = await run(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        path.join(import.meta.dirname, "machine-snapshot.ps1"),
+        "-App",
+        path.basename(executablePath, ".exe"),
+      ],
+      { timeout: 8000, windowsHide: true }
+    );
+
+    snapshot = `${stdout}${stderr}`;
+  } catch (error) {
+    const { stdout = "", stderr = "" } = error as {
+      stdout?: string;
+      stderr?: string;
+    };
+
+    snapshot = `${stdout}${stderr}\n${String(error)}`;
+  }
+
+  await keep("machine snapshot", async () => {
+    await writeFile(testInfo.outputPath("machine.txt"), snapshot);
+    await testInfo.attach("machine", {
+      path: testInfo.outputPath("machine.txt"),
+      contentType: "text/plain",
+    });
+  });
+};
+
 /** The first of the app's pages whose URL starts with `prefix`, once loaded. */
 export const findPage = async (app: ElectronApplication, prefix: string) => {
   const find = () =>
@@ -878,6 +927,8 @@ export const test = base.extend<AppFixtures, WorkerFixtures>({
       });
     } finally {
       if (testInfo.status !== testInfo.expectedStatus) {
+        await saveMachine(testInfo);
+
         for (const [index, { app, log }] of apps.entries()) {
           // oxlint-disable-next-line no-await-in-loop -- one app's pictures at a time
           await saveFailure(app, testInfo, `app-${index + 1}`, log);
