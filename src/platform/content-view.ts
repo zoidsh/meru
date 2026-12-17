@@ -299,32 +299,47 @@ const followZoom = (
   });
 };
 
-const routeWindowOpens = (
-  webContents: WebContents,
-  options: Pick<
-    ContentViewOptions,
-    | "onWindowOpen"
-    | "onChildNavigation"
-    | "background"
-    | "onWebContents"
-    | "childPreload"
-    | "childZoomFactor"
-    | "onWindowNavigated"
-    | "onWindowKey"
-    | "onWheelZoom"
-  >,
+type WindowOpenOptions = Pick<
+  ContentViewOptions,
+  | "onWindowOpen"
+  | "onChildNavigation"
+  | "background"
+  | "onWebContents"
+  | "childPreload"
+  | "childZoomFactor"
+  | "onWindowNavigated"
+  | "onWindowKey"
+  | "onWheelZoom"
+>;
+
+/** Gives a window the page opened what every window of the view's has. */
+const adoptChild = (
+  child: BrowserWindow,
+  url: string,
+  options: WindowOpenOptions,
   children: Set<BrowserWindow>
 ) => {
-  const {
-    onWindowOpen,
-    onChildNavigation,
-    background,
-    onWebContents,
-    childPreload,
-    childZoomFactor,
-    onWindowKey,
-    onWheelZoom,
-  } = options;
+  children.add(child);
+  child.once("closed", () => children.delete(child));
+  trackDestroyed(child.webContents, "child-window", options.onWebContents, url);
+  followZoom(child.webContents, options);
+  // The application menu's keys reach main from it only on macOS, so
+  // every platform hears here those `onWindowKey` takes, and handled ones
+  // go no further; the rest go on to the page and, on macOS, the menu.
+  hearKeys(child.webContents, options.onWindowKey);
+  zoomGestures(child.webContents, options.onWheelZoom);
+  // Windows and Linux would give it the app's menu, whose commands act on
+  // the main window.
+  child.removeMenu();
+  routeWindowOpens(child.webContents, options, children);
+};
+
+const routeWindowOpens = (
+  webContents: WebContents,
+  options: WindowOpenOptions,
+  children: Set<BrowserWindow>
+) => {
+  const { onWindowOpen, onChildNavigation, background, childPreload } = options;
 
   webContents.setWindowOpenHandler(({ url, disposition, features }) => {
     const answer = onWindowOpen(url, { disposition, features });
@@ -346,31 +361,18 @@ const routeWindowOpens = (
         // Merged over what the child inherits, which keeps the sandbox.
         webPreferences: {
           ...(preload !== undefined && { preload }),
-          ...isolatedZoom(childZoomFactor(url)),
+          ...isolatedZoom(options.childZoomFactor(url)),
         },
       },
     };
   });
   webContents.on("did-create-window", (child, { url }) => {
-    children.add(child);
-    child.once("closed", () => children.delete(child));
-    trackDestroyed(child.webContents, "child-window", onWebContents, url);
+    adoptChild(child, url, options, children);
     guardNavigation(child, onChildNavigation);
-    followZoom(child.webContents, options);
-    // The application menu's keys reach main from it only on macOS, so
-    // every platform hears here those `onWindowKey` takes, and handled ones
-    // go no further; the rest go on to the page and, on macOS, the menu.
-    hearKeys(child.webContents, onWindowKey);
-    zoomGestures(child.webContents, onWheelZoom);
-    // Windows and Linux would give it the app's menu, whose commands act on
-    // the main window.
-    child.removeMenu();
 
     if (background) {
       showInactiveOnceReady(child);
     }
-
-    routeWindowOpens(child.webContents, options, children);
   });
 };
 
