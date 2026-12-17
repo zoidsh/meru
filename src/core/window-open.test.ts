@@ -106,6 +106,12 @@ describe(routeWindowOpen, () => {
     ).toMatchObject({ kind: "tab", app: { id: "drive" } });
   });
 
+  it("opens a My Account page from Gmail in the profile's session, as a tab, though no list offers the app", () => {
+    expect(
+      routeWindowOpen("https://myaccount.google.com/security", fromGmail)
+    ).toMatchObject({ kind: "tab", app: { id: "myaccount", listed: false } });
+  });
+
   it("hands any other web link to the system browser, as it is", () => {
     for (const url of [
       "https://example.com/",
@@ -113,7 +119,7 @@ describe(routeWindowOpen, () => {
       "http://accounts.google.com/",
       "https://accounts.google.com.example.com/",
       "https://calendar.google.com.example.com/",
-      "https://myaccount.google.com/",
+      "https://search.google.com/",
     ]) {
       expect(routeWindowOpen(url, fromGmail)).toStrictEqual({
         kind: "system-browser",

@@ -42,6 +42,9 @@ const SLEEP_WHEN_IDLE = "Sleep When Idle";
 
 /** The apps the dialog offers, in the launcher's order: every one but Gmail. */
 const OFFERED = [
+  "Admin",
+  "Ads",
+  "Analytics",
   "Apps Script",
   "Calendar",
   "Classroom",
@@ -49,10 +52,13 @@ const OFFERED = [
   "Docs",
   "Drive",
   "Forms",
+  "Gemini",
+  "Gemini Notebook",
   "Groups",
   "Keep",
   "Meet",
   "Photos",
+  "Search Console",
   "Sheets",
   "Sites",
   "Slides",

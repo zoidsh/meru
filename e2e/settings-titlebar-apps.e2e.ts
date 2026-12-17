@@ -40,6 +40,9 @@ const seed = (userDataDir: string, standIn: StandIn) =>
 
 /** The apps a list can show, in the order the card offers them. */
 const OFFERED = [
+  ["admin", "Admin"],
+  ["ads", "Ads"],
+  ["analytics", "Analytics"],
   ["appsScript", "Apps Script"],
   ["calendar", "Calendar"],
   ["classroom", "Classroom"],
@@ -47,10 +50,13 @@ const OFFERED = [
   ["docs", "Docs"],
   ["drive", "Drive"],
   ["forms", "Forms"],
+  ["gemini", "Gemini"],
+  ["notebook", "Gemini Notebook"],
   ["groups", "Groups"],
   ["keep", "Keep"],
   ["meet", "Meet"],
   ["photos", "Photos"],
+  ["searchConsole", "Search Console"],
   ["sheets", "Sheets"],
   ["sites", "Sites"],
   ["slides", "Slides"],
@@ -163,7 +169,7 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect(
     card(page).getByText("You haven't added any Google apps yet.")
   ).toBeVisible();
-  await expect(button(page, "Add Apps Script")).toBeFocused();
+  await expect(button(page, "Add Admin")).toBeFocused();
 
   for (const name of OFFERED_NAMES.slice(0, -1)) {
     // oxlint-disable-next-line no-await-in-loop -- one add after another

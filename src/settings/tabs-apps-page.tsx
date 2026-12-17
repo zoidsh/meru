@@ -4,7 +4,10 @@ import { noop } from "es-toolkit";
 
 import { TABS_APPS_OVERRIDABLE_KEYS } from "#contract/settings.ts";
 import { APPS } from "#core/apps.ts";
+import type { App } from "#core/apps.ts";
 import { OPEN_APPS_IN, SLEEP_AFTER, SLEEP_IDLE_TABS } from "#core/settings.ts";
+import { TITLEBAR_APP_IDS } from "#core/titlebar-apps.ts";
+import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import {
   Select,
   SelectContent,
@@ -24,8 +27,13 @@ import { SettingGroup, SettingGroups } from "./setting-group.tsx";
 import { Rows, SettingRow } from "./setting-row.tsx";
 import { settingsCalls, useSettingsState } from "./sync.ts";
 
-/** Every Google app but Gmail, which always opens in Meru, in the launcher's order. */
-const OFFERED = APPS.filter((app) => app.id !== "gmail");
+/**
+ * The apps the Google app buttons offer, in the launcher's order: every
+ * listed one but Gmail, which always opens in Meru.
+ */
+const OFFERED = APPS.filter((app): app is App & { id: TitlebarAppId } =>
+  (TITLEBAR_APP_IDS as readonly string[]).includes(app.id)
+);
 
 /**
  * Whether a link or New tab opens a Google app in Meru, as a tab or in a

@@ -3,6 +3,7 @@ import { noop } from "es-toolkit";
 import { useId, useRef } from "react";
 
 import type { App } from "#core/apps.ts";
+import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
 import { Button } from "#ui/button.tsx";
 import { Checkbox } from "#ui/checkbox.tsx";
@@ -22,12 +23,14 @@ import { Table, TableBody, TableCell, TableRow } from "#ui/table.tsx";
 
 import { settingsCalls } from "./sync.ts";
 
+type OfferedApp = Pick<App, "name"> & { id: TitlebarAppId };
+
 const AppRow = ({
   app,
   checked,
   profileId,
 }: {
-  app: App;
+  app: OfferedApp;
   checked: boolean;
   profileId: string | null;
 }) => {
@@ -71,7 +74,7 @@ export const AppsInBrowserDialog = ({
   describedBy,
 }: {
   /** In the launcher's order. */
-  apps: readonly App[];
+  apps: readonly OfferedApp[];
   chosen: readonly string[];
   /** The profile whose list it changes, `null` for the app's. */
   profileId: string | null;

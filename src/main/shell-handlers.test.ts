@@ -963,27 +963,31 @@ describe("the overlay slice", () => {
     ]);
   });
 
-  it("lists what New tab's profile can open, by id and name, and its bookmarks", () => {
+  it("lists what New tab's profile can open, by id and name, My Account left out, and its bookmarks", () => {
     expect(overlaySlice({ kind: "open-app", profileId: "a" })).toStrictEqual({
       kind: "open-app",
       profileId: "a",
-      apps: APPS.filter(({ id }) => id !== "gmail").map(({ id, name }) => ({
-        id,
-        name,
-      })),
+      apps: APPS.filter(({ id, listed }) => listed && id !== "gmail").map(
+        ({ id, name }) => ({
+          id,
+          name,
+        })
+      ),
       bookmarks: [],
       split: null,
     });
   });
 
-  it("lists, for Open in split, every app but Gmail where its tab is the one the pane goes beside", () => {
+  it("lists, for Open in split, every listed app but Gmail where its tab is the one the pane goes beside", () => {
     expect(
       overlaySlice({ kind: "open-app", profileId: "b", split: "row" })
     ).toMatchObject({
-      apps: APPS.filter(({ id }) => id !== "gmail").map(({ id, name }) => ({
-        id,
-        name,
-      })),
+      apps: APPS.filter(({ id, listed }) => listed && id !== "gmail").map(
+        ({ id, name }) => ({
+          id,
+          name,
+        })
+      ),
       split: "row",
     });
   });

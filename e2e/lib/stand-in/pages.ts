@@ -34,6 +34,8 @@ export const FIND_MOVES = `<button type="button" id="open-thread">Open thread</b
 
 export const DRIVE_TITLE = "Drive stand-in";
 
+export const MY_ACCOUNT_TITLE = "My Account stand-in";
+
 export const POPUP_TITLE = "Stand-in pop-up";
 
 export const POPUP_PATH = "/popup";

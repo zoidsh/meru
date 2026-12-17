@@ -342,6 +342,9 @@ const launcher = (overlay: Page, name = "New tab") => {
 
 /** The apps New tab lists beside an open Gmail, in their order. */
 const APP_NAMES = [
+  "Admin",
+  "Ads",
+  "Analytics",
   "Apps Script",
   "Calendar",
   "Classroom",
@@ -349,10 +352,13 @@ const APP_NAMES = [
   "Docs",
   "Drive",
   "Forms",
+  "Gemini",
+  "Gemini Notebook",
   "Groups",
   "Keep",
   "Meet",
   "Photos",
+  "Search Console",
   "Sheets",
   "Sites",
   "Slides",
@@ -389,7 +395,7 @@ test("New tab lists the apps, then the profile's bookmarks; typing filters both,
   // Home first, since the pointer resting over the card may have
   // highlighted a row; then down past the last app to the first bookmark.
   await field.press("Home");
-  await expect(selected).toHaveText("Apps Script");
+  await expect(selected).toHaveText("Admin");
   for (const _name of APP_NAMES) {
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
     await field.press("ArrowDown");

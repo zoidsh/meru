@@ -96,6 +96,7 @@ export interface Origins {
   gmail: string;
   calendar: string;
   drive: string;
+  myAccount: string;
   signIn: string;
   /** Google's marketing sites, which a signed-out session is redirected to. */
   landing: string;

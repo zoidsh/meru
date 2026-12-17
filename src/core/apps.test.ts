@@ -35,11 +35,26 @@ describe(appForUrl, () => {
     ["https://docs.google.com/", "docs"],
     ["https://docs.google.com/drawings/d/1/edit", "docs"],
     ["https://docs.google.com/u/1/forms-like/d/1", "docs"],
+    // Search Console has its path of search.google.com, at any account.
+    ["https://search.google.com/search-console", "searchConsole"],
+    ["https://search.google.com/u/1/search-console", "searchConsole"],
+    ["https://search.google.com/search-console/performance", "searchConsole"],
+    ["https://search.usercontent.google.com/search-console/x", "searchConsole"],
+    // Gemini Notebook keeps its legacy host.
+    ["https://notebook.google.com/notebook/1", "notebook"],
+    ["https://notebooklm.google.com/notebook/1", "notebook"],
+    ["https://notebooklm.usercontent.google.com/x", "notebook"],
   ])("claims %s for %s", (url, app) => {
     expect(claimed(url)).toBe(app);
   });
 
   it.each([
+    ["admin", "admin"],
+    ["ads", "ads"],
+    ["analytics", "analytics"],
+    ["gemini", "gemini"],
+    ["myaccount", "myaccount"],
+    ["notebook", "notebook"],
     ["appsScript", "script"],
     ["classroom", "classroom"],
     ["contacts", "contacts"],
@@ -73,6 +88,11 @@ describe(appForUrl, () => {
       "https://www.google.com/calendar",
       "https://google.com/",
       "https://research.google.com/",
+      // search.google.com outside Search Console's path is no app's.
+      "https://search.google.com/",
+      "https://search.google.com/test/rich-results",
+      "https://search.google.com/u/1/",
+      "https://notebooklm.google/",
       "ftp://calendar.google.com/",
       "not a url",
     ]) {
@@ -94,6 +114,14 @@ describe("the registry", () => {
       rest.toSorted((a, b) => a.localeCompare(b, "en")),
       [...APP_IDS],
     ]);
+  });
+});
+
+describe("listed", () => {
+  it("is false for My Account alone, which only a link opens", () => {
+    expect(
+      APPS.filter((app) => !app.listed).map((app) => app.id)
+    ).toStrictEqual(["myaccount"]);
   });
 });
 

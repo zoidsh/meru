@@ -16,6 +16,7 @@ import {
   createRepeatOpenGuard,
   keyRequest,
   moveTitlebarApp,
+  readTitlebarApps,
   removeTitlebarApp,
   titlebarApps,
   titlebarAppsControl,
@@ -52,8 +53,11 @@ const written = (state: State | undefined) =>
   );
 
 describe(titlebarApps, () => {
-  it("offers every Google app but Gmail, in the launcher's order", () => {
+  it("offers every listed Google app but Gmail, in the launcher's order", () => {
     expect(TITLEBAR_APP_IDS).toStrictEqual([
+      "admin",
+      "ads",
+      "analytics",
       "appsScript",
       "calendar",
       "classroom",
@@ -61,10 +65,13 @@ describe(titlebarApps, () => {
       "docs",
       "drive",
       "forms",
+      "gemini",
+      "notebook",
       "groups",
       "keep",
       "meet",
       "photos",
+      "searchConsole",
       "sheets",
       "sites",
       "slides",
@@ -93,6 +100,24 @@ describe(titlebarApps, () => {
       titlebarApps(state, PROFILE),
       titlebarApps(state, OTHER),
     ]).toStrictEqual([["drive", "calendar"], ["meet"]]);
+  });
+
+  it("reads a stored My Account, which no list offers, as absent, and writes it back as found", () => {
+    const state = stateWith(["myaccount", "drive"]);
+
+    expect([
+      readTitlebarApps(["myaccount", "drive"]),
+      titlebarApps(state, PROFILE),
+      written(state),
+      written(addTitlebarApp(state, PROFILE, "docs"))?.[0],
+      addTitlebarApp(state, PROFILE, "myaccount"),
+    ]).toStrictEqual([
+      ["drive"],
+      ["drive"],
+      [["myaccount", "drive"], ["meet"]],
+      ["myaccount", "drive", "docs"],
+      undefined,
+    ]);
   });
 
   it("reads a value that is no list as none, and writes it back as found", () => {

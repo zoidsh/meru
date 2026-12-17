@@ -1,13 +1,18 @@
-import { APP_IDS } from "./apps.ts";
+import { APP_IDS, APPS, findApp } from "./apps.ts";
+import type { AppId, UnlistedAppId } from "./apps.ts";
 import type { Platform } from "./platform.ts";
 import type { TitlebarAppsDisplay, TitlebarAppsPlacement } from "./settings.ts";
 import type { SidebarState } from "./sidebar.ts";
 import type { State } from "./state.ts";
 import type { OpenHow } from "./tabs.ts";
 
-/** The Google apps a profile's list may show, in `APPS` order: every one but Gmail. */
+/**
+ * The Google apps a profile's list may show, in `APPS` order: every listed
+ * one but Gmail.
+ */
 export const TITLEBAR_APP_IDS = APP_IDS.filter(
-  (id): id is Exclude<(typeof APP_IDS)[number], "gmail"> => id !== "gmail"
+  (id): id is Exclude<AppId, "gmail" | UnlistedAppId> =>
+    id !== "gmail" && findApp(APPS, id)?.listed === true
 );
 
 export type TitlebarAppId = (typeof TITLEBAR_APP_IDS)[number];
@@ -17,7 +22,8 @@ const isTitlebarAppId = (entry: unknown): entry is TitlebarAppId =>
 
 /**
  * The indexes of a stored list's shown entries: each app's first, Gmail,
- * ids this build does not know, non-strings and repeats left out.
+ * unlisted apps, ids this build does not know, non-strings and repeats left
+ * out.
  */
 const shownIndexes = (entries: readonly unknown[]) => {
   const seen = new Set<unknown>();

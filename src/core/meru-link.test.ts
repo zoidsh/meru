@@ -247,6 +247,14 @@ describe("the pages each app lets a link from outside open", () => {
   const tasks = "https://tasks.google.com";
   const vids = "https://vids.google.com";
   const CLASS = "NzIwNDM1MTk4MjYz";
+  const admin = "https://admin.google.com";
+  const ads = "https://ads.google.com";
+  const analytics = "https://analytics.google.com";
+  const gemini = "https://gemini.google.com";
+  const notebook = "https://notebook.google.com";
+  const notebooklm = "https://notebooklm.google.com";
+  const search = "https://search.google.com";
+  const NOTEBOOK = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
 
   it.each([
     // Calendar: its home, its views with dates, an event shared or edited.
@@ -291,6 +299,35 @@ describe("the pages each app lets a link from outside open", () => {
       `${D}/file/d/${FOLDER}/view?resourcekey=${KEY}`,
     ],
     [`${D}/file/d/${FOLDER}/preview`, `${D}/file/d/${FOLDER}/preview`],
+    // Admin and Ads: their homes alone.
+    [`${admin}/`, `${admin}/`],
+    [`${ads}/?authuser=1`, `${ads}/`],
+    // Analytics: its home and its app, a report's hash dropped.
+    [`${analytics}/`, `${analytics}/`],
+    [
+      `${analytics}/analytics/web/#/p123456789/reports/intelligenthome`,
+      `${analytics}/analytics/web/`,
+    ],
+    // Gemini: its home and a chat, a prompt dropped.
+    [`${gemini}/`, `${gemini}/`],
+    [`${gemini}/app?q=hello`, `${gemini}/app`],
+    [`${gemini}/app/3f2a1b0c9d8e7f60`, `${gemini}/app/3f2a1b0c9d8e7f60`],
+    // Gemini Notebook: its home and a notebook, on either of its hosts.
+    [`${notebook}/`, `${notebook}/`],
+    [
+      `${notebook}/notebook/${NOTEBOOK}?authuser=0`,
+      `${notebook}/notebook/${NOTEBOOK}`,
+    ],
+    [
+      `${notebooklm}/notebook/${NOTEBOOK}`,
+      `${notebooklm}/notebook/${NOTEBOOK}`,
+    ],
+    // Search Console: its home and a report, the property dropped.
+    [`${search}/search-console`, `${search}/search-console`],
+    [
+      `${search}/search-console/performance?resource_id=sc-domain%3Aexample.com`,
+      `${search}/search-console/performance`,
+    ],
     // Apps Script: its home, its projects and one.
     [`${script}/`, `${script}/`],
     [`${script}/home`, `${script}/home`],
@@ -427,6 +464,22 @@ describe("the pages each app lets a link from outside open", () => {
     `${forms}/forms/d/e/${DOC}/viewform`,
     `${G}/videos/d/${DOC}/export`,
     `${G}/videos/d/${DOC}/copy`,
+    // Every page of My Account, which changes the account; Admin's and
+    // Ads' pages; a report and a shared Gemini chat until seen; Search
+    // Console under an account; a notebook id not of its shape.
+    "https://myaccount.google.com/",
+    "https://myaccount.google.com/security",
+    "https://myaccount.google.com/signinoptions/password",
+    `${admin}/ac/users`,
+    `${ads}/aw/overview?ocid=1`,
+    `${ads}/um/signin`,
+    `${analytics}/analytics/web/provision`,
+    `${gemini}/share/3f2a1b0c9d8e`,
+    `${gemini}/app/not-hex`,
+    `${search}/u/1/search-console`,
+    `${search}/search-console/Performance`,
+    `${notebook}/notebook/x`,
+    `${notebooklm}/notebook/${NOTEBOOK}/extra`,
     // A nickname, which can create a meeting no one has opened yet.
     `${M}/lookup/team-standup`,
     `${C}/calendar/render?action=TEMPLATE&text=Lunch`,
@@ -466,11 +519,10 @@ describe("the pages each app lets a link from outside open", () => {
   });
 
   it.each([
-    // Hosts no app claims: Google's account pages and redirector, a
+    // Hosts no app claims: Google's sign-in and redirector, a
     // look-alike, a trailing dot, another port, credentials, and apps Meru
     // does not show.
     "https://accounts.google.com/Logout",
-    "https://myaccount.google.com/",
     "https://www.google.com/url?q=https://example.com/",
     "https://www.google.com/calendar/event?eid=x",
     "https://calendar.google.com.evil.example/calendar/r",
@@ -479,6 +531,9 @@ describe("the pages each app lets a link from outside open", () => {
     "https://ana@meet.google.com/abc-defg-hij",
     "https://chat.google.com/",
     "https://forms.gle/abc",
+    // Search Console's host outside its path.
+    "https://search.google.com/",
+    "https://search.google.com/test/rich-results",
   ])("refuses %s, which no app claims", (url) => {
     expect(read(url)).toStrictEqual({
       kind: "refused",

@@ -17,7 +17,9 @@ import {
   CALENDAR_EVENT_PATH,
   CALENDAR_TITLE,
   GRABBY_PATH,
+  MY_ACCOUNT_TITLE,
   NEXT_WEEK_PATH,
+  STAND_IN_TITLE,
 } from "./lib/stand-in.ts";
 
 const isMacOS = process.platform === "darwin";
@@ -63,6 +65,43 @@ const readTabs = async (userDataDir: string) => {
   return profiles[0]?.tabs.map((tab) => tab.app);
 };
 
+test("a link from Gmail to My Account opens it as a tab in the profile's own session, though New tab never lists it", async ({
+  app,
+  shell,
+  standIn,
+  userDataDir,
+}) => {
+  const gmail = await findPage(app, standIn.url);
+
+  await gmail.getByRole("link", { name: "Open My Account" }).click();
+
+  await expect(
+    shell.getByRole("tablist", { name: "Tabs" }).getByRole("tab")
+  ).toHaveText([STAND_IN_TITLE, MY_ACCOUNT_TITLE]);
+  await expect
+    .poll(() => readTabs(userDataDir))
+    .toStrictEqual(["gmail", "myaccount"]);
+
+  const partitions = await readViews(app).then(({ views }) =>
+    views.map(({ url, partition }) => ({ url, partition }))
+  );
+  const [gmailView] = partitions;
+
+  expect(partitions).toStrictEqual([
+    { url: standIn.url, partition: gmailView?.partition },
+    { url: standIn.myAccountUrl, partition: gmailView?.partition },
+  ]);
+
+  const overlay = await findOverlayDocument(app);
+
+  await pressOpenApp(app, standIn.myAccountUrl);
+  await expect(overlay.getByRole("dialog", { name: "New tab" })).toBeVisible();
+  await expect(options(overlay)).toHaveCount(22);
+  await expect(overlay.getByRole("option", { name: "My Account" })).toHaveCount(
+    0
+  );
+});
+
 test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profile's Gmail; typing filters, the arrows and Enter open one as a tab with its page focused, and a second press closes it", async ({
   app,
   shell,
@@ -83,6 +122,9 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   ).toBeVisible();
   // Every app but Gmail, which is open already, A to Z by name.
   await expect(options(overlay)).toHaveText([
+    "Admin",
+    "Ads",
+    "Analytics",
     "Apps Script",
     "Calendar",
     "Classroom",
@@ -90,10 +132,13 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Docs",
     "Drive",
     "Forms",
+    "Gemini",
+    "Gemini Notebook",
     "Groups",
     "Keep",
     "Meet",
     "Photos",
+    "Search Console",
     "Sheets",
     "Sites",
     "Slides",
@@ -107,6 +152,8 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
 
   await field.fill("S");
   await expect(options(overlay)).toHaveText([
+    "Ads",
+    "Analytics",
     "Apps Script",
     "Classroom",
     "Contacts",
@@ -114,6 +161,7 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Forms",
     "Groups",
     "Photos",
+    "Search Console",
     "Sheets",
     "Sites",
     "Slides",
@@ -145,6 +193,9 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   await expect(field).toHaveValue("");
   // Every app but Gmail, which is open already, A to Z by name.
   await expect(options(overlay)).toHaveText([
+    "Admin",
+    "Ads",
+    "Analytics",
     "Apps Script",
     "Calendar",
     "Classroom",
@@ -152,10 +203,13 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Docs",
     "Drive",
     "Forms",
+    "Gemini",
+    "Gemini Notebook",
     "Groups",
     "Keep",
     "Meet",
     "Photos",
+    "Search Console",
     "Sheets",
     "Sites",
     "Slides",
@@ -172,10 +226,10 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
   // highlighted a row, as on Windows and Linux.
   await field.press("Home");
   await expect(
-    overlay.getByRole("option", { name: "Apps Script", selected: true })
+    overlay.getByRole("option", { name: "Admin", selected: true })
   ).toBeVisible();
   // Down to Forms, the app after Drive, and back up.
-  for (let step = 0; step < 6; step += 1) {
+  for (let step = 0; step < 9; step += 1) {
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
     await field.press("ArrowDown");
   }
@@ -390,9 +444,13 @@ test("Gmail, unpinned, closes like any tab, leaving No Google apps open, focus i
   await nothingOpen(secondShell)
     .getByRole("button", { name: "New tab" })
     .click();
-  // All seventeen, Gmail first, then the rest A to Z by name.
+  // All twenty-three listed, Gmail first, then the rest A to Z by name: not
+  // My Account, which only a link opens.
   await expect(options(secondOverlay)).toHaveText([
     "Gmail",
+    "Admin",
+    "Ads",
+    "Analytics",
     "Apps Script",
     "Calendar",
     "Classroom",
@@ -400,10 +458,13 @@ test("Gmail, unpinned, closes like any tab, leaving No Google apps open, focus i
     "Docs",
     "Drive",
     "Forms",
+    "Gemini",
+    "Gemini Notebook",
     "Groups",
     "Keep",
     "Meet",
     "Photos",
+    "Search Console",
     "Sheets",
     "Sites",
     "Slides",

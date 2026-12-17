@@ -4,26 +4,30 @@ import { knownTabs } from "./state.ts";
 import type { Profile } from "./state.ts";
 
 /**
- * What New tab lists for a profile, in the registry's order: every app but
- * a single-instance one the profile has a tab of already.
+ * What New tab lists for a profile, in the registry's order: every listed
+ * app but a single-instance one the profile has a tab of already.
  */
-export const openableApps = <Listed extends Pick<App, "id" | "singleInstance">>(
+export const openableApps = <
+  Listed extends Pick<App, "id" | "singleInstance" | "listed">,
+>(
   apps: readonly Listed[],
   profile: Pick<Profile, "tabs">
 ): Listed[] => {
   const open = new Set(knownTabs(profile).map((tab) => tab.app));
 
-  return apps.filter((app) => !(app.singleInstance && open.has(app.id)));
+  return apps.filter(
+    (app) => app.listed && !(app.singleInstance && open.has(app.id))
+  );
 };
 
 /**
- * What Open in split lists: every app, a single-instance one included,
+ * What Open in split lists: every listed app, a single-instance one included,
  * whose tab is then used, moved from another split if in one, unless that
  * tab already has a pane in the shown split or is the selected one, which
  * the new pane goes beside.
  */
 export const splittableApps = <
-  Listed extends Pick<App, "id" | "singleInstance">,
+  Listed extends Pick<App, "id" | "singleInstance" | "listed">,
 >(
   apps: readonly Listed[],
   profile: Pick<Profile, "tabs" | "splits" | "selectedTabId">
@@ -38,7 +42,9 @@ export const splittableApps = <
       .map((tab) => tab.app)
   );
 
-  return apps.filter((app) => !(app.singleInstance && inPanes.has(app.id)));
+  return apps.filter(
+    (app) => app.listed && !(app.singleInstance && inPanes.has(app.id))
+  );
 };
 
 const holds = (text: string, typed: string) =>

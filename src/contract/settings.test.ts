@@ -7,7 +7,23 @@ const accepts =
   (value: unknown) =>
     schema.safeParse(value).success;
 
+const setInBrowser = (app: string) =>
+  accepts(SETTINGS_CALLS.setAppInDefaultBrowser.request)({
+    profileId: null,
+    app,
+    on: true,
+  });
+
 describe("the settings contract", () => {
+  it("sends to the default browser only an app the dialog offers, never Gmail or My Account", () => {
+    expect([
+      setInBrowser("drive"),
+      setInBrowser("gemini"),
+      setInBrowser("gmail"),
+      setInBrowser("myaccount"),
+    ]).toStrictEqual([true, true, false, false]);
+  });
+
   it("takes a new app value of one of the page's settings, checked by that setting's schema", () => {
     const update = accepts(SETTINGS_CALLS.update.request);
 

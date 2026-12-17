@@ -1662,20 +1662,6 @@ describe("the Settings window's Tabs & Google Apps page", () => {
     app.dispose();
   });
 
-  it("refuses Gmail, which always opens in Meru", async () => {
-    const app = setup(stateOf("Work"));
-
-    await expect(
-      app.handlers.setAppInDefaultBrowser({
-        profileId: null,
-        app: "gmail",
-        on: true,
-      })
-    ).rejects.toThrow("Gmail");
-    expect(app.saved).toStrictEqual([]);
-    app.dispose();
-  });
-
   it("writes neither on the free version, and sends their free values with the stored ones kept", async () => {
     const app = setup(
       stateOf("Work"),

@@ -42,6 +42,7 @@ import {
   DOCS_FILE_PATH,
   DOCS_TITLE,
   DRIVE_TITLE,
+  MY_ACCOUNT_TITLE,
   FIND_LINE,
   FIND_MOVES,
   FRAME_PATH,
@@ -133,6 +134,8 @@ export interface StandIn {
   url: string;
   calendarUrl: string;
   driveUrl: string;
+  /** What the app loads in place of My Account, which no list offers. */
+  myAccountUrl: string;
   /** What the app loads in place of Meet, whose Present now shares a screen. */
   meetUrl: string;
   /** The Gmail stand-in's page linking to files to download. */
@@ -242,6 +245,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     gmail: "",
     calendar: "",
     drive: "",
+    myAccount: "",
     signIn: "",
     landing: "",
   };
@@ -422,6 +426,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     ${gmailWindowLinks(links.signIn)}
     <a href="${links.calendar}" target="_blank">Open Calendar</a>
     <a href="${links.drive}" target="_blank">Open Drive</a>
+    <a href="${links.myAccount}" target="_blank">Open My Account</a>
     <textarea aria-label="${DRAFT_LABEL}"></textarea>
     ${inboxRowMarkup(inboxCount)}
     ${composeMarkup(POPOUT_PATH)}
@@ -482,6 +487,10 @@ export const startStandIn = async (): Promise<StandIn> => {
     current,
     downloadFiles.answer
   );
+  const myAccount = await listen(
+    () => ({ "/": page(MY_ACCOUNT_TITLE, "") }),
+    current
+  );
   const docs = await listen(
     () => ({ [DOCS_FILE_PATH]: page(DOCS_TITLE, "") }),
     current
@@ -532,6 +541,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     gmail: gmail.url(),
     calendar: calendar.url(),
     drive: drive.url(),
+    myAccount: myAccount.url(),
     signIn: signInServer.url(),
     landing: landing.url(),
   };
@@ -540,6 +550,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     gmail: gmail.url(),
     calendar: calendar.url(),
     drive: drive.url(),
+    myaccount: myAccount.url(),
     meet: meet.url(),
     signIn: signInServer.url(),
     landing: landing.url(),
@@ -549,6 +560,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     url: gmail.url(),
     calendarUrl: calendar.url(),
     driveUrl: drive.url(),
+    myAccountUrl: myAccount.url(),
     meetUrl: meet.url(),
     downloadsUrl: `${gmail.url()}${DOWNLOADS_PATH.slice(1)}`,
     blockerUrl: `${gmail.url()}${BLOCKER_PATH.slice(1)}`,
@@ -637,6 +649,7 @@ export const startStandIn = async (): Promise<StandIn> => {
         gmail.stop(),
         calendar.stop(),
         drive.stop(),
+        myAccount.stop(),
         meet.stop(),
         docs.stop(),
         signInServer.stop(),

@@ -529,12 +529,12 @@ export const SETTINGS_CALLS = {
    * Opens the app in the default browser too, or no longer, applied to the
    * list as stored when main gets to it: the app's for `null`, else a listed
    * profile's own, which starts from the app's list when it has none yet.
-   * Refused for Gmail.
+   * Only an app the dialog offers: never Gmail or an unlisted app.
    */
   setAppInDefaultBrowser: {
     request: z.object({
       profileId: z.nullable(profileId),
-      app: z.enum(APP_IDS),
+      app: titlebarAppId,
       on: z.boolean(),
     }),
     response: z.undefined(),

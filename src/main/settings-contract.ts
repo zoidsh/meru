@@ -567,10 +567,6 @@ export const settingsHandlers = ({
     // Applied to the list as stored, so two quick toggles both hold and an
     // id this build does not know stays.
     setAppInDefaultBrowser: async ({ profileId, app, on }) => {
-      if (app === "gmail") {
-        throw new Error("Gmail always opens in Meru");
-      }
-
       const toggled = (apps: readonly string[]) => {
         const others = apps.filter((each) => each !== app);
 

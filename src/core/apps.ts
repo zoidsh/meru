@@ -29,6 +29,11 @@ export interface App {
    * choice, volume, Do Not Disturb and quiet hours, which the page's ignores.
    */
   pageMuted: boolean;
+  /**
+   * Whether New tab, the Google app buttons and the Always open in your
+   * default browser dialog offer it; an unlisted app opens only from a link.
+   */
+  listed: boolean;
 }
 
 /**
@@ -69,6 +74,9 @@ export interface LinkPath {
 /** v3's ids, in `APPS` order: Gmail, then the rest A to Z by name. */
 export const APP_IDS = [
   "gmail",
+  "admin",
+  "ads",
+  "analytics",
   "appsScript",
   "calendar",
   "classroom",
@@ -76,16 +84,23 @@ export const APP_IDS = [
   "docs",
   "drive",
   "forms",
+  "gemini",
+  "notebook",
   "groups",
   "keep",
   "meet",
+  "myaccount",
   "photos",
+  "searchConsole",
   "sheets",
   "sites",
   "slides",
   "tasks",
   "vids",
 ] as const;
+
+/** The apps whose `listed` is false. */
+export type UnlistedAppId = "myaccount";
 
 export type AppId = (typeof APP_IDS)[number];
 
@@ -254,6 +269,38 @@ const SITES_LINKS: readonly LinkPath[] = [
 
 const TASKS_LINKS: readonly LinkPath[] = [ROOT, { path: wholePath("/tasks/") }];
 
+const ROOT_ONLY: readonly LinkPath[] = [ROOT];
+
+// Not a report's hash, `#/p<id>/…`, until its shape is known.
+const ANALYTICS_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath("/analytics/web/") },
+];
+
+// Not `/share/<id>`, anyone's conversation, until it is seen; `q`, which
+// asks Gemini, is dropped.
+const GEMINI_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath("/app") },
+  { path: wholePath(String.raw`/app/[\da-f]{1,64}`) },
+];
+
+const NOTEBOOK_LINKS: readonly LinkPath[] = [
+  ROOT,
+  {
+    path: wholePath(
+      String.raw`/notebook/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}`
+    ),
+  },
+];
+
+// Not under `/u/<n>/` until seen; `resource_id`, the property, is dropped
+// until its shape is known.
+const SEARCH_CONSOLE_LINKS: readonly LinkPath[] = [
+  { path: wholePath("/search-console") },
+  { path: wholePath("/search-console/[a-z-]{1,100}") },
+];
+
 // Not `/lookup/<nickname>`: in Workspace for Education, opening a nickname
 // no meeting has yet can create one.
 const MEET_LINKS: readonly LinkPath[] = [
@@ -270,6 +317,7 @@ const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({
   restoresUrl: true,
   permissions: [],
   pageMuted: false,
+  listed: true,
 });
 
 /**
@@ -323,6 +371,13 @@ export const APPS: readonly App[] = [
     // Its own web notifications would double the ones main makes from the feed.
     permissions: [],
   },
+  entry("admin", "Admin", googleSubdomain("admin", { links: ROOT_ONLY })),
+  entry("ads", "Ads", googleSubdomain("ads", { links: ROOT_ONLY })),
+  entry(
+    "analytics",
+    "Analytics",
+    googleSubdomain("analytics", { links: ANALYTICS_LINKS })
+  ),
   entry(
     "appsScript",
     "Apps Script",
@@ -362,6 +417,13 @@ export const APPS: readonly App[] = [
     ...googleSubdomain("forms", { links: [ROOT] }),
     ...googleSubdomain("docs", { paths: ["forms"], links: FORMS_LINKS }),
   ]),
+  entry("gemini", "Gemini", googleSubdomain("gemini", { links: GEMINI_LINKS })),
+  // Its legacy host, which redirects to the current one, is claimed too, so
+  // a link written before the move still opens the app.
+  entry("notebook", "Gemini Notebook", [
+    ...googleSubdomain("notebook", { links: NOTEBOOK_LINKS }),
+    ...googleSubdomain("notebooklm", { links: NOTEBOOK_LINKS }),
+  ]),
   entry("groups", "Groups", googleSubdomain("groups", { links: GROUPS_LINKS })),
   entry("keep", "Keep", googleSubdomain("keep", { links: KEEP_LINKS })),
   {
@@ -375,7 +437,26 @@ export const APPS: readonly App[] = [
       "display-capture",
     ],
   },
+  {
+    // Opened from links alone, as v3: a page from Gmail's account menu, in
+    // the profile's own session rather than the default browser's. No link
+    // from outside opens it, since its pages change the account.
+    ...entry("myaccount", "My Account", googleSubdomain("myaccount")),
+    listed: false,
+  },
   entry("photos", "Photos", googleSubdomain("photos", { links: PHOTOS_LINKS })),
+  {
+    // Only its part of the host, which serves Google Search's other tools.
+    ...entry(
+      "searchConsole",
+      "Search Console",
+      googleSubdomain("search", {
+        paths: ["search-console"],
+        links: SEARCH_CONSOLE_LINKS,
+      })
+    ),
+    home: "https://search.google.com/search-console",
+  },
   entry("sheets", "Sheets", [
     ...googleSubdomain("sheets", { links: [ROOT] }),
     ...googleSubdomain("docs", {

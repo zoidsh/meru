@@ -14,8 +14,11 @@ import { gmailTab, newProfile } from "./state.ts";
 const ids = (apps: readonly { id: string }[]) => apps.map((app) => app.id);
 
 describe(openableApps, () => {
-  it("lists every app in the registry's order but a single-instance one the profile has", () => {
+  it("lists every listed app in the registry's order but a single-instance one the profile has", () => {
     expect(ids(openableApps(APPS, newProfile("a", "Default")))).toStrictEqual([
+      "admin",
+      "ads",
+      "analytics",
       "appsScript",
       "calendar",
       "classroom",
@@ -23,10 +26,13 @@ describe(openableApps, () => {
       "docs",
       "drive",
       "forms",
+      "gemini",
+      "notebook",
       "groups",
       "keep",
       "meet",
       "photos",
+      "searchConsole",
       "sheets",
       "sites",
       "slides",
@@ -42,6 +48,9 @@ describe(openableApps, () => {
 
     expect(ids(openableApps(APPS, profile))).toStrictEqual([
       "gmail",
+      "admin",
+      "ads",
+      "analytics",
       "appsScript",
       "calendar",
       "classroom",
@@ -49,10 +58,13 @@ describe(openableApps, () => {
       "docs",
       "drive",
       "forms",
+      "gemini",
+      "notebook",
       "groups",
       "keep",
       "meet",
       "photos",
+      "searchConsole",
       "sheets",
       "sites",
       "slides",
@@ -63,8 +75,9 @@ describe(openableApps, () => {
 
   it("goes by the rule, not by the app", () => {
     const apps = [
-      { id: "gmail", singleInstance: false },
-      { id: "calendar", singleInstance: true },
+      { id: "gmail", singleInstance: false, listed: true },
+      { id: "calendar", singleInstance: true, listed: true },
+      { id: "drive", singleInstance: false, listed: false },
     ] as const;
     const profile = {
       tabs: [gmailTab(), { id: "c1", app: "calendar", url: "", title: "" }],
@@ -95,9 +108,10 @@ describe(splittableApps, () => {
     splits: [half("gmail", "c1"), half("d1", "m1")],
   };
   const apps = [
-    { id: "gmail", singleInstance: true },
-    { id: "calendar", singleInstance: true },
-    { id: "drive", singleInstance: true },
+    { id: "gmail", singleInstance: true, listed: true },
+    { id: "calendar", singleInstance: true, listed: true },
+    { id: "drive", singleInstance: true, listed: true },
+    { id: "keep", singleInstance: false, listed: false },
   ] as const;
 
   it("lists a single-instance app whose tab is in another split, to move it here, but not one in the shown split", () => {
@@ -117,6 +131,8 @@ describe(filterApps, () => {
     ).toStrictEqual([
       ids(APPS),
       [
+        "ads",
+        "analytics",
         "appsScript",
         "classroom",
         "contacts",
@@ -124,6 +140,7 @@ describe(filterApps, () => {
         "forms",
         "groups",
         "photos",
+        "searchConsole",
         "sheets",
         "sites",
         "slides",
