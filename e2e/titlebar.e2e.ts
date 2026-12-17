@@ -605,6 +605,7 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
         "Saved searches",
         "Downloads",
         "Do Not Disturb",
+        ...(process.platform === "darwin" ? [] : ["Menu"]),
       ]) {
         // oxlint-disable-next-line no-await-in-loop -- one button at a time
         const box = await bar

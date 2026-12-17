@@ -140,7 +140,10 @@ test("the main window has one title bar: off macOS the window controls sit over 
   const bar = shell.getByRole("banner", { name: "Title bar" });
   const edges = async () => {
     const [first, last] = await Promise.all(
-      ["Sidebar", "Do Not Disturb"].map((name) =>
+      [
+        "Sidebar",
+        process.platform === "darwin" ? "Do Not Disturb" : "Menu",
+      ].map((name) =>
         bar.getByRole("button", { name, exact: true }).boundingBox()
       )
     );

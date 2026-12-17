@@ -811,8 +811,8 @@ const titlebarEnds = (platform: Platform) =>
  * The row across the top: the sidebar toggle and the page's navigation, the
  * profiles, a gap that drags the window, then New tab while the sidebar is
  * hidden, the Google app buttons, the unified inbox, Saved searches while
- * Gmail is in front, Downloads and Do Not Disturb. The whole of it drags the
- * window but for its controls. With `profilesFrom`, the content area's left
+ * Gmail is in front, Downloads, Do Not Disturb and, off macOS, Menu. The
+ * whole of it drags the window but for its controls. With `profilesFrom`, the content area's left
  * edge while the sidebar is wide, the profiles start there, the left group
  * widening to reach it; where the group is wider, they follow it a button
  * gap after.
