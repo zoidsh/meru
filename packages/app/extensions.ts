@@ -42,7 +42,6 @@ import type { ExtensionWindowOutcome } from "@/lib/extension-window";
 import { loadUrl } from "@/lib/load-url";
 import { log } from "@/lib/log";
 import { serializeErrorDetails } from "@/lib/log-details";
-import { isPermissionSuspended } from "@/lib/suspended";
 import {
   createBrowserWindow,
   getBackgroundColor,
@@ -652,17 +651,15 @@ function registerWorkerSessionPermissionHandlers() {
 
   workerSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     callback(
-      !isPermissionSuspended(permission) &&
-        (!extensions.isLoadedExtensionUrl(workerSession, details.requestingUrl) ||
-          EXTENSION_PAGE_PERMISSIONS.has(permission)),
+      !extensions.isLoadedExtensionUrl(workerSession, details.requestingUrl) ||
+        EXTENSION_PAGE_PERMISSIONS.has(permission),
     );
   });
 
   workerSession.setPermissionCheckHandler(
     (_webContents, permission, requestingOrigin) =>
-      !isPermissionSuspended(permission) &&
-      (!extensions.isLoadedExtensionUrl(workerSession, requestingOrigin) ||
-        EXTENSION_PAGE_PERMISSIONS.has(permission)),
+      !extensions.isLoadedExtensionUrl(workerSession, requestingOrigin) ||
+      EXTENSION_PAGE_PERMISSIONS.has(permission),
   );
 }
 

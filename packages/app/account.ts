@@ -19,7 +19,6 @@ import { config } from "./config";
 import { EXTENSION_PAGE_PERMISSIONS, extensions } from "./extensions";
 import { Gmail } from "./gmail";
 import { log } from "./lib/log";
-import { isPermissionSuspended } from "./lib/suspended";
 import { createBrowserWindow, getPreloadPath, loadRenderer } from "./lib/window";
 import { main } from "./main";
 import { areWorkspaceAppNotificationsAllowed } from "./notifications";
@@ -155,12 +154,6 @@ export class Account {
 
   private registerSessionPermissionsRequestsHandler() {
     this.session.setPermissionRequestHandler((_webContents, permission, callback, details) => {
-      if (isPermissionSuspended(permission)) {
-        callback(false);
-
-        return;
-      }
-
       // Extensions are loaded deliberately, but their pages still only get what
       // a curated extension has business asking for — copying a password, a
       // notification. Anything else, the microphone and camera above all, meets
@@ -196,10 +189,6 @@ export class Account {
 
   private registerSessionPermissionsCheckHandler() {
     this.session.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
-      if (isPermissionSuspended(permission)) {
-        return false;
-      }
-
       // The same carve-out the request handler makes, because the two answers
       // have to agree: answered here from the workspace-app setting, an
       // extension page would be told its `requestPermission()` was granted
