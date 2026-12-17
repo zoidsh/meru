@@ -13,7 +13,13 @@ import {
   XIcon,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from "react";
+import type {
+  ComponentProps,
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  ReactNode,
+} from "react";
 
 import type { ShellState } from "#contract/shell.ts";
 import { APPS, findApp, isAppId } from "#core/apps.ts";
@@ -375,8 +381,24 @@ const GmailMark = ({
   );
 
 /**
- * The window mark of a tab in its own window: after the title in a row, at
- * the bottom right of a tile.
+ * A tile's round mark, hanging over one of its bottom corners, ringed in the
+ * sidebar's color so it stands apart from the tile under it.
+ */
+const TileBadge = ({ className, ...props }: ComponentProps<"span">) => (
+  <span
+    aria-hidden
+    className={cn(
+      "pointer-events-none absolute -bottom-1 flex size-4 items-center justify-center rounded-full bg-secondary text-secondary-foreground ring-1 ring-shell [&_svg]:size-2.5!",
+      className
+    )}
+    {...props}
+  />
+);
+
+/**
+ * The window mark of a tab in its own window: after the title in a row; on a
+ * tile a round badge over its bottom right corner, as the links mark takes
+ * the bottom left.
  */
 const OwnWindowMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
   if (!shown) {
@@ -384,13 +406,9 @@ const OwnWindowMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
   }
 
   return tile ? (
-    <span
-      aria-hidden
-      data-own-window-mark
-      className="pointer-events-none absolute -right-[3px] -bottom-[3px] flex rounded-[3px] bg-shell text-muted-foreground [&_svg]:size-3!"
-    >
+    <TileBadge data-own-window-mark className="-right-1">
       <AppWindowIcon />
-    </span>
+    </TileBadge>
   ) : (
     <AppWindowIcon
       aria-hidden
@@ -412,13 +430,9 @@ const LinksMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
   }
 
   return tile ? (
-    <span
-      aria-hidden
-      data-links-mark
-      className="pointer-events-none absolute -bottom-1 -left-1 flex size-4 items-center justify-center rounded-full bg-secondary text-secondary-foreground ring-1 ring-shell [&_svg]:size-2.5!"
-    >
+    <TileBadge data-links-mark className="-left-1">
       <MergeIcon />
-    </span>
+    </TileBadge>
   ) : (
     <MergeIcon
       aria-hidden
