@@ -28,7 +28,7 @@ import type { StandIn } from "./lib/stand-in.ts";
 interface SavedState {
   profiles: {
     id: string;
-    tabs: { id: string; app: string; url: string }[];
+    tabs: { id: string; app: string; url: string; title?: string }[];
     selectedTabId: string;
   }[];
 }
@@ -96,7 +96,27 @@ test("a link opens a tab of its app in the same session, selected; a link to Gma
       { url: standIn.calendarUrl, partition, visible: true },
     ]);
 
-  await openFrom(await findPage(app, standIn.calendarUrl), "Open Gmail");
+  // A Google app's page names it "Google <app>"; the tab names it as the
+  // rest of Meru does, while state.json keeps the page's own title.
+  const calendar = await findPage(app, standIn.calendarUrl);
+
+  await calendar.evaluate(() => {
+    document.title = "Google Calendar - Stand-in";
+  });
+  await expect(tab(shell, "Calendar - Stand-in")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const { tabs: saved } = await readProfile(userDataDir);
+
+      return saved[1]?.title;
+    })
+    .toBe("Google Calendar - Stand-in");
+  await calendar.evaluate((title) => {
+    document.title = title;
+  }, CALENDAR_TITLE);
+  await expect(tab(shell, CALENDAR_TITLE)).toBeVisible();
+
+  await openFrom(calendar, "Open Gmail");
 
   await expect(tabs(shell)).toHaveCount(2);
   await expect(tab(shell, STAND_IN_TITLE)).toHaveAttribute(

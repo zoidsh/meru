@@ -1,4 +1,3 @@
-import { findApp } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
 import { findRectangle } from "#core/find.ts";
 import { scrub } from "#core/log.ts";
@@ -6,6 +5,7 @@ import type { Log } from "#core/log.ts";
 import { ownWindowPageBounds } from "#core/own-window.ts";
 import { inOwnWindow, ownWindowBounds } from "#core/state.ts";
 import type { State } from "#core/state.ts";
+import { shownTabTitle } from "#core/tab-title.ts";
 import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Rectangle } from "#core/window-bounds.ts";
@@ -91,7 +91,7 @@ export const createOwnWindows = ({
   const titleOf = (key: TabKey) => {
     const tab = findTab(state(), key);
 
-    return tab?.title || (tab && findApp(apps, tab.app)?.name) || "";
+    return tab ? shownTabTitle(tab, apps) : "";
   };
 
   /** Places the window's documents as its size has it now. */

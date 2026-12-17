@@ -35,6 +35,7 @@ import {
 } from "#core/drawn-tabs.ts";
 import type { SidebarItem } from "#core/drawn-tabs.ts";
 import { NARROW_TILE, sidebarWidth } from "#core/sidebar.ts";
+import { shownTabTitle } from "#core/tab-title.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
 import { Button, buttonVariants } from "#ui/button.tsx";
 import { ScrollArea } from "#ui/scroll-area.tsx";
@@ -60,7 +61,7 @@ type ShellTab = ShellState["tabs"]["tabs"][number];
 export const appName = (app: string) => findApp(APPS, app)?.name ?? app;
 
 export const tabTitle = (tab: Pick<ShellTab, "title" | "app">) =>
-  tab.title || appName(tab.app);
+  shownTabTitle(tab, APPS);
 
 // The Scroll Area's bar is styled from here, as `src/ui` stays as the CLI
 // wrote it: an 8px thumb, shown while the pointer is over a list that
