@@ -7,4 +7,4 @@ This file is the draft of the next release, written one line at a time as work l
 ### Fixed
 
 - On KDE Plasma under Wayland, switching away from the main window with Alt+Tab no longer brings it straight back to the front
-- Waking the computer no longer plays the sounds of every notification that came while it slept at once, loud and distorted
+- Notification sounds no longer play while the computer sleeps, so waking it no longer plays them all at once
