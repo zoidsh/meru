@@ -304,9 +304,15 @@ test("the strip scrolls to keep the selected tab in view, and its arrow keys go 
 
   const app = await launchApp();
   const shell = await findPage(app, "meru-app:");
-  const last = tab(shell, "Week 30");
+  // By its selection, not its name: the selected tab loads, and takes the
+  // page's title once it has.
+  const last = shell
+    .getByRole("tablist", { name: "Tabs" })
+    .getByRole("tab", { selected: true });
 
-  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(last).toHaveAccessibleName(
+    new RegExp(`^(?:Week 30|${CALENDAR_TITLE})$`, "u")
+  );
   await expect(last).toBeInViewport();
   await expect(tab(shell, "Week 1")).not.toBeInViewport();
   await expect(shell.getByRole("tablist", { name: "Tabs" })).toHaveAttribute(
