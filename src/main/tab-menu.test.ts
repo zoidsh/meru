@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { APPS } from "#core/apps.ts";
 import type { MenuPoint } from "#core/context-menu.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
-import type { SleepIdleTabs } from "#core/settings.ts";
+import type { OpenAppsIn, SleepIdleTabs } from "#core/settings.ts";
 import { createInitialSettings } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
@@ -78,6 +78,7 @@ const setup = ({
   pages = {} as Partial<Record<string, string>>,
   sleepIdleTabs = "unpinned" as SleepIdleTabs,
   showWindows = true,
+  openAppsIn = "tabs" as OpenAppsIn,
 } = {}) => {
   const done: unknown[] = [];
   const popups: Popup[] = [];
@@ -131,6 +132,7 @@ const setup = ({
     isLoaded: (each) => each.tabId !== "x",
     sleepIdleTabs: () => sleepIdleTabs,
     showWindows: () => showWindows,
+    openAppsIn: (profileId) => (profileId === "p" ? openAppsIn : "tabs"),
     pageUrl: (each) => pages[each.tabId],
     reload: (each) => recorded("reload")(key(each)),
     sleep: (each) => {
@@ -140,6 +142,7 @@ const setup = ({
     openSplit: (direction) => {
       done.push(["openSplit", direction]);
     },
+    openHome: (profileId, app) => recorded("openHome")(profileId, app.id),
     openTab: (profileId, app, url, after) =>
       recorded("openTab")(profileId, app.id, url, after),
     clipboard: {
@@ -202,6 +205,8 @@ describe(createTabMenu, () => {
       popups.map(({ window, at: point }) => [window, point])
     ).toStrictEqual([["main", { x: 20, y: 80 }]]);
     expect(labels(popups[0])).toStrictEqual([
+      "New Calendar Tab",
+      "—",
       "Sleep",
       "—",
       "Reload F5",
@@ -226,6 +231,31 @@ describe(createTabMenu, () => {
     ]);
   });
 
+  it("opens the tab's app's home in its profile from New <app> Tab, for a sleeping tab and one in its own window too, named New <app> Window while the profile opens apps in new windows", async () => {
+    const { choose, menu, popups } = setup();
+    const windows = setup({ openAppsIn: "windows" });
+
+    windows.menu.open(at("c"));
+
+    expect([
+      await choose("c", "New Calendar Tab"),
+      await choose("x", "New Drive Tab"),
+      await choose("w", "New Docs Tab"),
+      labels(windows.popups[0])?.[0],
+      await windows.click("New Calendar Window"),
+    ]).toStrictEqual([
+      [["openHome", "p", "calendar"]],
+      [["openHome", "p", "drive"]],
+      [["openHome", "p", "docs"]],
+      "New Calendar Window",
+      [["openHome", "p", "calendar"]],
+    ]);
+
+    menu.open(at("gmail"));
+
+    expect(labels(popups.at(-1))?.[0]).toBe("Sleep");
+  });
+
   it("names Gmail's items Unpin and Open at Launch, checked, with no bookmark item", () => {
     const { menu, popups } = setup();
 
@@ -246,7 +276,7 @@ describe(createTabMenu, () => {
 
     menu.open(at("c"));
 
-    expect(labels(popups.at(-1))?.slice(0, 3)).toStrictEqual([
+    expect(labels(popups.at(-1))?.slice(2, 5)).toStrictEqual([
       "Sleep",
       "Sleep When Idle [ ]",
       "—",
@@ -268,7 +298,7 @@ describe(createTabMenu, () => {
     });
     menu.open(at("c"));
 
-    expect(labels(popups.at(-1))?.[1]).toBe("Sleep When Idle [x]");
+    expect(labels(popups.at(-1))?.[3]).toBe("Sleep When Idle [x]");
     await expect(choose("c", "Sleep When Idle")).resolves.toStrictEqual([
       ["sleepWhenIdle", "p/c", false],
     ]);

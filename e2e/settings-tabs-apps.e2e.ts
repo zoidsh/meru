@@ -292,7 +292,9 @@ test("Tabs you choose brings Sleep When Idle to a tab's menu after Sleep, whose 
 
   const chosen = await calendarMenu(app);
 
-  expect(chosen.slice(0, 3)).toStrictEqual([
+  expect(chosen.slice(0, 5)).toStrictEqual([
+    "New Calendar Tab",
+    "—",
     "Wake",
     `${SLEEP_WHEN_IDLE} [ ]`,
     "—",

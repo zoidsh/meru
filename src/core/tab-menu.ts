@@ -6,16 +6,25 @@ import type { MenuEntry, MenuItemEntry, MenuPoint } from "./context-menu.ts";
 import { drawnTabs, listedTabs } from "./drawn-tabs.ts";
 import { isWebUrl } from "./google-redirect.ts";
 import { canMarkSleepWhenIdle, marksSleepWhenIdle } from "./idle-sleep.ts";
-import type { SleepIdleTabs } from "./settings.ts";
+import { openableApps } from "./open-app.ts";
+import type { OpenAppsIn, SleepIdleTabs } from "./settings.ts";
 import { isInSplit, isMaximized, splitPanes } from "./split.ts";
 import { canOpenLinks, inOwnWindow, isPinned, opensLinks } from "./state.ts";
 import type { Profile, State, Tab } from "./state.ts";
-import { canCloseTab, canMoveToOwnWindow, closeTab, findTab } from "./tabs.ts";
+import {
+  canCloseTab,
+  canMoveToOwnWindow,
+  closeTab,
+  findTab,
+  startsInOwnWindow,
+} from "./tabs.ts";
 import type { TabKey } from "./tabs.ts";
 import type { Size } from "./window-bounds.ts";
 
 /** Every item a tab's context menu can hold, in the design's order. */
 export const TAB_MENU_ITEMS = [
+  "newAppTab",
+  "newAppWindow",
   "sleep",
   "wake",
   "sleepWhenIdle",
@@ -118,8 +127,30 @@ const bookmarkItems = (bookmarked: boolean | undefined): Item[] =>
       ];
 
 /**
+ * New <app> Tab, or New <app> Window where the profile opens Google apps in
+ * new windows, for a tab whose app New tab lists for its profile: a listed
+ * app that may have another tab.
+ */
+const newAppItems = (
+  profile: Profile,
+  app: App | undefined,
+  openAppsIn: OpenAppsIn
+): Item[] =>
+  app && openableApps([app], profile).length > 0
+    ? [
+        item(
+          startsInOwnWindow({ app, split: false, openAppsIn })
+            ? "newAppWindow"
+            : "newAppTab",
+          true
+        ),
+      ]
+    : [];
+
+/**
  * The tab's context menu, in the design's groups; nothing for a tab that is
- * not shown. A tab with a page offers Sleep, one without, asleep, Wake;
+ * not shown. New <app> Tab comes first, as `newAppItems` has it, for a
+ * sleeping tab and one in its own window too. A tab with a page offers Sleep, one without, asleep, Wake;
  * while `sleepIdleTabs` is "chosen", Sleep When Idle follows, a checkbox,
  * for any tab but Gmail's. Reload wakes one asleep. Duplicate needs an app that can have more than
  * one tab; a pinned tab has Unpin, Open at Launch and no Close tab. Open
@@ -140,7 +171,8 @@ export const tabMenu = (
   apps: readonly App[],
   page: TabPage,
   sleepIdleTabs: SleepIdleTabs,
-  showWindows: boolean
+  showWindows: boolean,
+  openAppsIn: OpenAppsIn
 ): MenuEntry<TabMenuItemId>[] | undefined => {
   const profile = profileOf(state, key.profileId);
   const tab = findTab(state, key);
@@ -157,6 +189,7 @@ export const tabMenu = (
   const maximizes = paned && splitPanes(asSelected) !== undefined;
 
   return menuOfGroups<TabMenuItemId>([
+    newAppItems(profile, app, openAppsIn),
     own
       ? []
       : [

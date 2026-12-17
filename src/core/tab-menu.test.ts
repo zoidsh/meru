@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { APPS } from "./apps.ts";
 import type { MenuEntry } from "./context-menu.ts";
-import type { SleepIdleTabs } from "./settings.ts";
+import type { OpenAppsIn, SleepIdleTabs } from "./settings.ts";
 import { gmailTab, isTab, newProfile } from "./state.ts";
 import type { State, Tab } from "./state.ts";
 import {
@@ -54,7 +54,8 @@ const offered = (
   tabId: string,
   page?: TabPage,
   sleepIdleTabs: SleepIdleTabs = "unpinned",
-  showWindows = true
+  showWindows = true,
+  openAppsIn: OpenAppsIn = "tabs"
 ) =>
   shown(
     tabMenu(
@@ -63,7 +64,8 @@ const offered = (
       APPS,
       page ?? { loaded: true, bookmarked: false },
       sleepIdleTabs,
-      showWindows
+      showWindows,
+      openAppsIn
     )
   );
 
@@ -79,6 +81,49 @@ const ids = (next: { state: State } | undefined) => {
 };
 
 describe(tabMenu, () => {
+  it("leads with New <app> Tab, or New <app> Window under New window, for an app New tab lists, never Gmail, an unlisted app or another single-instance one", () => {
+    const current = state([
+      tab("c", "calendar"),
+      tab("a", "myaccount"),
+      tab("k", "keep"),
+    ]);
+    const lead = (
+      tabId: string,
+      openAppsIn: OpenAppsIn = "tabs",
+      apps = APPS
+    ) =>
+      shown(
+        tabMenu(
+          current,
+          { profileId: "p", tabId },
+          apps,
+          { loaded: true, bookmarked: false },
+          "unpinned",
+          true,
+          openAppsIn
+        )
+      )?.slice(0, 2);
+    const keepAlone = APPS.map((app) =>
+      app.id === "keep" ? { ...app, singleInstance: true } : app
+    );
+
+    expect({
+      calendar: lead("c"),
+      inWindows: lead("c", "windows"),
+      gmail: lead("gmail"),
+      gmailInWindows: lead("gmail", "windows"),
+      unlisted: lead("a"),
+      singleInstance: lead("k", "tabs", keepAlone),
+    }).toStrictEqual({
+      calendar: ["newAppTab", "|"],
+      inWindows: ["newAppWindow", "|"],
+      gmail: ["sleep", "|"],
+      gmailInWindows: ["sleep", "|"],
+      unlisted: ["sleep", "|"],
+      singleInstance: ["sleep", "|"],
+    });
+  });
+
   it("offers Gmail, pinned, Unpin and Open at Launch, no Duplicate, no Bookmark, no Close tab and nothing to close beside it", () => {
     expect(
       offered(state([]), "gmail", { loaded: true, bookmarked: undefined })
@@ -112,6 +157,8 @@ describe(tabMenu, () => {
         bookmarked: undefined,
       })
     ).toStrictEqual([
+      "newAppTab",
+      "|",
       "wake",
       "|",
       "reload",
@@ -174,17 +221,15 @@ describe(tabMenu, () => {
       { ...tab("m", "drive", true), sleepWhenIdle: true },
       { ...tab("w", "docs"), ownWindow: true },
     ]);
+    // After New <app> Tab's group, which any tab but Gmail's leads with.
     const first = (
       tabId: string,
       sleepIdleTabs: SleepIdleTabs,
       loaded = true
     ) =>
-      offered(
-        current,
-        tabId,
-        { loaded, bookmarked: false },
-        sleepIdleTabs
-      )?.slice(0, 3);
+      offered(current, tabId, { loaded, bookmarked: false }, sleepIdleTabs)
+        ?.slice(tabId === "gmail" ? 0 : 2)
+        .slice(0, 3);
 
     expect({
       unpinned: first("c", "unpinned"),
@@ -228,7 +273,8 @@ describe(tabMenu, () => {
           APPS,
           { loaded: true, bookmarked: false },
           "chosen",
-          true
+          true,
+          "tabs"
         ) ?? []
       ).flatMap((entry) =>
         entry.kind === "item" ? [[entry.id, entry.command ?? null]] : []
@@ -236,6 +282,7 @@ describe(tabMenu, () => {
     );
 
     expect(commands).toStrictEqual({
+      newAppTab: null,
       sleep: null,
       sleepWhenIdle: null,
       reload: "tab.reload",
@@ -260,6 +307,8 @@ describe(tabMenu, () => {
     const current = state([{ ...tab("c", "calendar"), ownWindow: true }]);
 
     expect(offered(current, "c")).toStrictEqual([
+      "newAppTab",
+      "|",
       "reload",
       "duplicate",
       "copyUrl",

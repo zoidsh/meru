@@ -154,6 +154,8 @@ test("a right-click on a tab pops up its native menu at the pointer in the main 
   ).toBeLessThanOrEqual(2);
   expect(await isMainWindow(app, calendar.windowId)).toBe(true);
   expect(calendar.items).toStrictEqual([
+    "New Calendar Tab",
+    "—",
     "Sleep",
     "—",
     `Reload ${ACCELERATORS.reload}`,
@@ -185,8 +187,8 @@ test("a right-click on a tab pops up its native menu at the pointer in the main 
     tab(shell, STAND_IN_TITLE).click({ button: "right" })
   );
 
-  expect([drive.items.slice(0, 2), drive.items.slice(6, 8)]).toStrictEqual([
-    ["Wake", "—"],
+  expect([drive.items.slice(0, 4), drive.items.slice(8, 10)]).toStrictEqual([
+    ["New Drive Tab", "—", "Wake", "—"],
     ["—", "Pin"],
   ]);
   expect(gmail.items.slice(6, 10)).toStrictEqual([
@@ -223,7 +225,7 @@ test("Shift+F10 and the Menu key on a focused tab pop its menu up beside it, and
 
   const keyed = await openContextMenu(app, () => drive.press("ContextMenu"));
 
-  expect(keyed.items[0]).toBe("Wake");
+  expect(keyed.items[2]).toBe("Wake");
   await expect(drive).toBeFocused();
   await expectKeyMadeMenuDropped(app, drive);
 });
@@ -266,7 +268,7 @@ test("Reload, Copy URL and Open in default browser act on the menu's tab and sel
   );
 });
 
-test("Duplicate opens the tab's page again right after it, selected", async ({
+test("Duplicate opens the tab's page again right after it, selected, and New Drive Tab, from a sleeping tab, opens Drive's home as a new tab at the end, selected", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -288,6 +290,23 @@ test("Duplicate opens the tab's page again right after it, selected", async ({
       return copy?.url;
     })
     .toBe(standIn.calendarUrl);
+
+  await choose(app, shell, DRIVE_TITLE, "New Drive Tab");
+  await expect(tabs(shell)).toHaveText([
+    STAND_IN_TITLE,
+    CALENDAR_TITLE,
+    CALENDAR_TITLE,
+    DRIVE_TITLE,
+    DRIVE_TITLE,
+  ]);
+  await expect(tabs(shell).nth(4)).toHaveAttribute("aria-selected", "true");
+  await expect
+    .poll(async () => {
+      const opened = await storedTab(userDataDir, 4);
+
+      return opened?.url;
+    })
+    .toBe(standIn.driveUrl);
 });
 
 test("Pin, Open at Launch and Unpin, then Close tab, Close other tabs and Close tabs below, which leave pinned tabs", async ({

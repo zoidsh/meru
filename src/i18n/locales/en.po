@@ -2246,6 +2246,16 @@ msgstr "Name"
 msgid "Name of {shown}"
 msgstr "Name of {shown}"
 
+#. Item of a tab's context menu that opens another tab of the tab's Google app at its home page; {app} is the name of a Google app, such as Calendar or Docs, which is not translated
+#: src/main/tab-menu.ts
+msgid "New {app} Tab"
+msgstr "New {app} Tab"
+
+#. Item of a tab's context menu, in place of New <app> Tab while Google apps open in new windows, that opens another tab of the tab's Google app at its home page in a window of its own; {app} is the name of a Google app, such as Calendar or Docs, which is not translated
+#: src/main/tab-menu.ts
+msgid "New {app} Window"
+msgstr "New {app} Window"
+
 #. Label of the menu in Settings choosing the sound a new mail notification makes
 #: src/settings/notifications-page.tsx
 msgid "New email sound"

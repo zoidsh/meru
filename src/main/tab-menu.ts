@@ -8,7 +8,7 @@ import { marksSleepWhenIdle } from "#core/idle-sleep.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { PaneDirection } from "#core/pane-tree.ts";
-import type { SleepIdleTabs } from "#core/settings.ts";
+import type { OpenAppsIn, SleepIdleTabs } from "#core/settings.ts";
 import { opensLinks } from "#core/state.ts";
 import type { State, Tab } from "#core/state.ts";
 import {
@@ -66,6 +66,8 @@ export interface TabMenuDeps {
   sleepIdleTabs: () => SleepIdleTabs;
   /** Whether Show windows in the sidebar is on now. */
   showWindows: () => boolean;
+  /** Where the profile opens a new tab of a Google app now. */
+  openAppsIn: (profileId: string) => OpenAppsIn;
   /**
    * The URL the tab's page shows now, where it has a live one: the saved
    * URL is written at most once a second, so it can lag behind.
@@ -76,6 +78,8 @@ export interface TabMenuDeps {
   sleep: (key: TabKey) => void;
   /** Wakes the tab and selects it. */
   wake: (key: TabKey) => Promise<unknown>;
+  /** Opens the app's home for the profile as New tab's pick of it does. */
+  openHome: (profileId: string, app: App) => Promise<unknown>;
   /** Opens `url` as a new tab of `app`, selected, after the tab `after` names. */
   openTab: (
     profileId: string,
@@ -89,10 +93,22 @@ export interface TabMenuDeps {
 }
 
 /**
- * Each item's label, in the person's language as it is when called; Open
- * <app> Links Here's names the tab's app.
+ * Each item's label, in the person's language as it is when called; New
+ * <app> Tab's and Open <app> Links Here's name the tab's app.
  */
 const LABELS: Record<TabMenuItemId, (app: string) => string> = {
+  newAppTab: (app) =>
+    t({
+      message: `New ${app} Tab`,
+      comment:
+        "Item of a tab's context menu that opens another tab of the tab's Google app at its home page; {app} is the name of a Google app, such as Calendar or Docs, which is not translated",
+    }),
+  newAppWindow: (app) =>
+    t({
+      message: `New ${app} Window`,
+      comment:
+        "Item of a tab's context menu, in place of New <app> Tab while Google apps open in new windows, that opens another tab of the tab's Google app at its home page in a window of its own; {app} is the name of a Google app, such as Calendar or Docs, which is not translated",
+    }),
   sleep: () =>
     t({
       message: "Sleep",
@@ -178,10 +194,12 @@ export const createTabMenu = ({
   isLoaded,
   sleepIdleTabs,
   showWindows,
+  openAppsIn,
   pageUrl,
   reload,
   sleep,
   wake,
+  openHome,
   openTab,
   openSplit,
   clipboard,
@@ -248,6 +266,34 @@ export const createTabMenu = ({
     }
   };
 
+  /**
+   * Opens another tab of the tab's app, at its home or, for Duplicate, at
+   * `url`, or gives nothing for any other item.
+   */
+  const openAnother = (
+    item: TabMenuItemId,
+    key: TabKey,
+    tab: Tab,
+    url: string
+  ) => {
+    const app = findApp(apps, tab.app);
+
+    switch (item) {
+      case "newAppTab":
+      case "newAppWindow": {
+        return app ? openHome(key.profileId, app) : Promise.resolve();
+      }
+      case "duplicate": {
+        return app
+          ? openTab(key.profileId, app, url, duplicatePlace(tab))
+          : Promise.resolve();
+      }
+      default: {
+        return null;
+      }
+    }
+  };
+
   const act = async (item: TabMenuItemId, key: TabKey) => {
     const tab = findTab(state(), key);
 
@@ -255,9 +301,13 @@ export const createTabMenu = ({
       return;
     }
 
-    // A placing or a checkbox, started without awaiting, as `placeTab` says.
-    const started = placeTab(item, key) ?? tick(item, key, tab);
     const url = pageUrl(key) ?? tab.url;
+    // A placing, a checkbox or another tab, started without awaiting, as
+    // `placeTab` says.
+    const started =
+      placeTab(item, key) ??
+      tick(item, key, tab) ??
+      openAnother(item, key, tab, url);
 
     if (started) {
       await started;
@@ -276,15 +326,6 @@ export const createTabMenu = ({
       }
       case "reload": {
         await reload(key);
-        break;
-      }
-      case "duplicate": {
-        const app = findApp(apps, tab.app);
-
-        if (app) {
-          await openTab(key.profileId, app, url, duplicatePlace(tab));
-        }
-
         break;
       }
       case "copyUrl": {
@@ -330,7 +371,8 @@ export const createTabMenu = ({
         bookmarked: bookmarks.bookmarked(key),
       },
       sleepIdleTabs(),
-      showWindows()
+      showWindows(),
+      openAppsIn(key.profileId)
     );
 
   /** Runs the item if the menu `current` gives now still offers it, enabled. */

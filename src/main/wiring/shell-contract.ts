@@ -32,6 +32,7 @@ import type { Profiles } from "../profiles.ts";
 import type { SavedSearchesOverlay } from "../saved-searches-overlay.ts";
 import type { ScreenPicker } from "../screen-picker.ts";
 import type { SentCompose } from "../sent-compose.ts";
+import { openAppsInOf } from "../settings.ts";
 import type { SettingsStore } from "../settings.ts";
 import {
   createShellHandlers,
@@ -197,10 +198,13 @@ export const wireShellContract = ({
     isLoaded: (key) => views.status(key).kind !== "unloaded",
     sleepIdleTabs: () => settings.get("sleepIdleTabs"),
     showWindows: () => settings.get("showWindowsInSidebar"),
+    openAppsIn: openAppsInOf(settings),
     pageUrl: livePageUrl,
     reload: views.reload,
     sleep: views.sleep,
     wake: views.select,
+    openHome: (profileId, app) =>
+      openApp.openHome(profileId, app, "foreground"),
     openTab: views.open,
     openSplit: openApp.openSplit,
     clipboard,
