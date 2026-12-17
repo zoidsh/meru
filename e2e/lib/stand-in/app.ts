@@ -55,6 +55,8 @@ import {
   GRABBY_FIELD,
   GRABBY_PATH,
   GRABBY_TITLE,
+  MEET_CALL,
+  MEET_CALL_PATH,
   MEET_NEXT_PATH,
   MEET_PRESENT,
   MEET_TITLE,
@@ -499,6 +501,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     () => ({
       "/": page(MEET_TITLE, MEET_PRESENT),
       [MEET_NEXT_PATH]: page(MEET_TITLE, ""),
+      [MEET_CALL_PATH]: page(MEET_TITLE, MEET_CALL),
     }),
     current
   );

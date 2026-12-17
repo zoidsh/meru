@@ -29,6 +29,11 @@ import {
   createCapturedDefaultBrowser,
   createDefaultBrowser,
 } from "#platform/default-browser.ts";
+import {
+  createCapturedDisplayAwake,
+  createDisplayAwake,
+  createWithheldDisplayAwake,
+} from "#platform/display-awake.ts";
 import { createCapturedDock, createDock } from "#platform/dock.ts";
 import {
   createCapturedDownloadFiles,
@@ -44,6 +49,11 @@ import {
   createCapturedFolderPicker,
   createFolderPicker,
 } from "#platform/folder-picker.ts";
+import {
+  createCapturedGlobalShortcuts,
+  createGlobalShortcuts,
+  createWithheldGlobalShortcuts,
+} from "#platform/global-shortcuts.ts";
 import {
   createCapturedLinkPrompt,
   createLinkPrompt,
@@ -476,4 +486,28 @@ export const screenSources = (platform: Platform, background: boolean) => {
   }
 
   return background ? withheldScreenSources() : createScreenSources(platform);
+};
+
+/**
+ * The system's global keys; the suite's build captures them for its test to
+ * press, and a run under the background flag takes none from the desktop
+ * other sessions share.
+ */
+export const globalShortcuts = (background: boolean, log: Log) => {
+  if (MERU_E2E_BUILD) {
+    return createCapturedGlobalShortcuts();
+  }
+
+  return background
+    ? createWithheldGlobalShortcuts(log)
+    : createGlobalShortcuts();
+};
+
+/** The display kept awake; captured by the suite's build, withheld under the background flag. */
+export const displayAwake = (background: boolean, log: Log) => {
+  if (MERU_E2E_BUILD) {
+    return createCapturedDisplayAwake();
+  }
+
+  return background ? createWithheldDisplayAwake(log) : createDisplayAwake();
 };

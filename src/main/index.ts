@@ -85,6 +85,7 @@ import { wireKeepAlive } from "./wiring/keep-alive.ts";
 import { wireLauncher } from "./wiring/launcher.ts";
 import { wireLinks } from "./wiring/links.ts";
 import { wireMailFeed } from "./wiring/mail-feed.ts";
+import { wireMeetCall } from "./wiring/meet-call.ts";
 import { wireMenu } from "./wiring/menu.ts";
 import { wireMeruLinks } from "./wiring/meru-links.ts";
 import { wireNotifications } from "./wiring/notifications.ts";
@@ -877,6 +878,7 @@ const start = async () => {
     keepAliveTiming,
   });
   wireIdleSleep({ lifecycle, settings, profiles, views, power });
+  wireMeetCall({ lifecycle, apps, profiles, views, focus, background, log });
   sidebar.onChange(views.relayout);
   sidebar.onChange(overlays.relayout);
   // The trial footer, coming or going, moves the pages as the sidebar does.

@@ -141,6 +141,23 @@ export const gmailWindowLinks = (
 
 export const MEET_TITLE = "Meet stand-in";
 
+/** A meeting's page, at a meeting code as Meet's are. */
+export const MEET_CALL_PATH = "/abc-defg-hij";
+
+/**
+ * Meet's microphone and camera buttons, in that order, as its call page has
+ * them: each flips its `data-is-muted` as it is clicked.
+ */
+export const MEET_CALL = `<button type="button" data-is-muted="false" aria-label="Microphone">Microphone</button>
+    <button type="button" data-is-muted="false" aria-label="Camera">Camera</button>
+    <script>
+      for (const button of document.querySelectorAll("button[data-is-muted]")) {
+        button.addEventListener("click", () => {
+          button.dataset.isMuted = String(button.dataset.isMuted !== "true");
+        });
+      }
+    </script>`;
+
 /** A page on Meet's origin that Present now leaves, as Meet's own links do. */
 export const MEET_NEXT_PATH = "/next";
 

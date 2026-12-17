@@ -1573,6 +1573,9 @@ export const createTabViews = ({
 
       return tab && { url: tab.view.url(), title: tab.title };
     },
+    /** Runs a constant of main's in the tab's page; nothing for a tab with no view. */
+    evaluate: (key: TabKey, expression: string) =>
+      live(tabKey(key))?.view.evaluate(expression),
     /** Each tab's status; one with no view, asleep or never loaded, is unloaded. */
     status: (key: TabKey): TabStatus =>
       live(tabKey(key))?.status ?? { kind: "unloaded" },

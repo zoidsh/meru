@@ -158,6 +158,14 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may list stand-in screens and windows to share",
     },
     {
+      marker: "meruTestGlobalShortcuts",
+      why: "only the end-to-end build may capture global keys in place of taking them from the system",
+    },
+    {
+      marker: "meruTestDisplayAwake",
+      why: "only the end-to-end build may capture the display kept awake in place of asking the system",
+    },
+    {
       marker: "meruTestReleases",
       why: "only the end-to-end build may stand in for GitHub's list of releases, which a test answers",
     },
