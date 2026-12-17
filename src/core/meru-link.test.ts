@@ -254,6 +254,7 @@ describe("the pages each app lets a link from outside open", () => {
   const notebooklm = "https://notebooklm.google.com";
   const search = "https://search.google.com";
   const chat = "https://chat.google.com";
+  const voice = "https://voice.google.com";
   // A conversation's id, 11 characters as Chat writes it.
   const ROOM = "AAAA-b_1cDe";
   const NOTEBOOK = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
@@ -336,6 +337,12 @@ describe("the pages each app lets a link from outside open", () => {
     [`${chat}/app/chat/${ROOM}?cls=10`, `${chat}/app/chat/${ROOM}`],
     [`${chat}/u/1/app`, `${chat}/u/1/app`],
     [`${chat}/u/0/app/home#x`, `${chat}/u/0/app/home`],
+    // Voice: its home and its three lists, never the number `a` would call.
+    [`${voice}/`, `${voice}/`],
+    [`${voice}/u/0/calls`, `${voice}/u/0/calls`],
+    [`${voice}/u/0/calls?a=nc,+15550100`, `${voice}/u/0/calls`],
+    [`${voice}/u/1/messages`, `${voice}/u/1/messages`],
+    [`${voice}/u/0/voicemail#x`, `${voice}/u/0/voicemail`],
     // Apps Script: its home, its projects and one.
     [`${script}/`, `${script}/`],
     [`${script}/home`, `${script}/home`],
@@ -500,6 +507,12 @@ describe("the pages each app lets a link from outside open", () => {
     `${chat}/app/chat/${ROOM}x`,
     `${chat}/app/chat/short`,
     "https://chat.usercontent.google.com/",
+    // Voice's lists without an account, and anything else of it.
+    `${voice}/calls`,
+    `${voice}/u/0/`,
+    `${voice}/u/0/settings`,
+    `${voice}/u/x/calls`,
+    "https://voice.usercontent.google.com/",
     // A nickname, which can create a meeting no one has opened yet.
     `${M}/lookup/team-standup`,
     `${C}/calendar/render?action=TEMPLATE&text=Lunch`,

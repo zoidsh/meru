@@ -65,6 +65,7 @@ const OFFERED = [
   "Slides",
   "Tasks",
   "Vids",
+  "Voice",
 ];
 
 const readStored = async (userDataDir: string) => {

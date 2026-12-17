@@ -98,6 +98,7 @@ export const APP_IDS = [
   "slides",
   "tasks",
   "vids",
+  "voice",
 ] as const;
 
 /** The apps whose `listed` is false. */
@@ -280,6 +281,12 @@ const SITES_LINKS: readonly LinkPath[] = [
 const TASKS_LINKS: readonly LinkPath[] = [ROOT, { path: wholePath("/tasks/") }];
 
 const ROOT_ONLY: readonly LinkPath[] = [ROOT];
+
+// Not `a`, which places a call to the number it carries.
+const VOICE_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath(String.raw`/u/\d+/(?:calls|messages|voicemail)`) },
+];
 
 // Not a report's hash, `#/p<id>/…`, until its shape is known.
 const ANALYTICS_LINKS: readonly LinkPath[] = [
@@ -502,6 +509,15 @@ export const APPS: readonly App[] = [
       links: editorLinks("videos", {}),
     }),
   ]),
+  {
+    ...entry(
+      "voice",
+      "Voice",
+      googleSubdomain("voice", { links: VOICE_LINKS })
+    ),
+    // Unprompted, as v3. Its page is never muted, since calls ring in it.
+    permissions: ["notifications", "media", "speaker-selection"],
+  },
 ];
 
 export const isAppId = (value: string): value is AppId =>

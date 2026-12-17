@@ -79,6 +79,7 @@ describe(titlebarApps, () => {
       "slides",
       "tasks",
       "vids",
+      "voice",
     ]);
   });
 

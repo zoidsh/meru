@@ -96,7 +96,7 @@ test("a link from Gmail to My Account opens it as a tab in the profile's own ses
 
   await pressOpenApp(app, standIn.myAccountUrl);
   await expect(overlay.getByRole("dialog", { name: "New tab" })).toBeVisible();
-  await expect(options(overlay)).toHaveCount(23);
+  await expect(options(overlay)).toHaveCount(24);
   await expect(overlay.getByRole("option", { name: "My Account" })).toHaveCount(
     0
   );
@@ -145,6 +145,7 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Slides",
     "Tasks",
     "Vids",
+    "Voice",
   ]);
 
   await field.fill("zz");
@@ -217,6 +218,7 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Slides",
     "Tasks",
     "Vids",
+    "Voice",
   ]);
   // A person's second press lands in the overlay's document, which only the
   // menu's accelerator hears.
@@ -473,6 +475,7 @@ test("Gmail, unpinned, closes like any tab, leaving No Google apps open, focus i
     "Slides",
     "Tasks",
     "Vids",
+    "Voice",
   ]);
   await secondOverlay.getByRole("option", { name: "Gmail" }).click();
 

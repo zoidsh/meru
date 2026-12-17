@@ -63,6 +63,7 @@ const OFFERED = [
   ["slides", "Slides"],
   ["tasks", "Tasks"],
   ["vids", "Vids"],
+  ["voice", "Voice"],
 ] as const;
 
 const OFFERED_NAMES = OFFERED.map(([, name]) => name);
@@ -177,9 +178,9 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
     await button(page, `Add ${name}`).click();
   }
 
-  await button(page, "Add Vids").click();
+  await button(page, "Add Voice").click();
 
-  await expect(button(page, "Remove Vids")).toBeFocused();
+  await expect(button(page, "Remove Voice")).toBeFocused();
   await expect(rows(page)).toHaveText(OFFERED_NAMES);
   await expect(
     card(page).getByRole("heading", { name: "Add a Google app" })

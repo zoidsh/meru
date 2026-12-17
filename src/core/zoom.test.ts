@@ -257,6 +257,7 @@ describe("the zoom keys", () => {
       slides: "docs",
       tasks: "tasks",
       vids: "vids",
+      voice: "voice",
     });
   });
 

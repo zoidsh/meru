@@ -65,6 +65,7 @@ describe(appForUrl, () => {
     ["sites", "sites"],
     ["tasks", "tasks"],
     ["vids", "vids"],
+    ["voice", "voice"],
   ])(
     "claims %s's home, its usercontent origin and an account's page",
     (app, sub) => {

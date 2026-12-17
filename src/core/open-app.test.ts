@@ -39,6 +39,7 @@ describe(openableApps, () => {
       "slides",
       "tasks",
       "vids",
+      "voice",
     ]);
   });
 
@@ -72,6 +73,7 @@ describe(openableApps, () => {
       "slides",
       "tasks",
       "vids",
+      "voice",
     ]);
   });
 

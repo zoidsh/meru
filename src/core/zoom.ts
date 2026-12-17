@@ -82,6 +82,7 @@ export const ZOOM_KEYS: Readonly<Record<AppId, AppId>> = {
   slides: "docs",
   tasks: "tasks",
   vids: "vids",
+  voice: "voice",
 };
 
 const zoomKey = (appId: string) =>

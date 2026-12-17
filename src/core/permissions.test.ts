@@ -118,6 +118,21 @@ describe(allowsPermission, () => {
     ).toBeFalsy();
   });
 
+  it("gives Voice audio, video and the choice of speaker for its calls, but not screen capture, and nothing to a third-party frame in it", () => {
+    const voice = "https://voice.google.com/u/0/calls";
+
+    expect([
+      allows("media", voice, ["audio"]),
+      allows("media", voice, ["audio", "video"]),
+      allows("speaker-selection", voice),
+      allows("notifications", voice),
+      allows("display-capture", voice),
+      allows("media", voice, ["unknown"]),
+      allows("media", YOUTUBE, ["audio"], voice),
+      allows("speaker-selection", YOUTUBE, undefined, voice),
+    ]).toStrictEqual([true, true, true, true, false, false, false, false]);
+  });
+
   it("gives Meet audio and video, and nothing else riding on media", () => {
     expect(
       allows("media", "https://meet.google.com", ["audio", "video"])
@@ -136,6 +151,7 @@ const NOTIFYING_PAGES = [
   "https://calendar.google.com",
   "https://chat.google.com",
   "https://meet.google.com",
+  "https://voice.google.com",
 ];
 
 describe(sessionPermissions, () => {
@@ -143,8 +159,8 @@ describe(sessionPermissions, () => {
     app.permissions.includes("notifications")
   ).map((app) => app.id);
 
-  it("is given notifications by Calendar, Chat and Meet alone", () => {
-    expect(NOTIFYING).toStrictEqual(["calendar", "chat", "meet"]);
+  it("is given notifications by Calendar, Chat, Meet and Voice alone", () => {
+    expect(NOTIFYING).toStrictEqual(["calendar", "chat", "meet", "voice"]);
   });
 
   it("refuses every request for notifications, switch on or off, so Chromium never shows its own", () => {
@@ -163,7 +179,7 @@ describe(sessionPermissions, () => {
 
     expect(
       NOTIFYING_PAGES.map((page) => answer(notificationsFor(page), false))
-    ).toStrictEqual([true, true, true]);
+    ).toStrictEqual([true, true, true, true]);
     expect(
       answer(notificationsFor("https://mail.google.com"), false)
     ).toBeFalsy();
@@ -172,7 +188,7 @@ describe(sessionPermissions, () => {
 
     expect(
       NOTIFYING_PAGES.map((page) => answer(notificationsFor(page), false))
-    ).toStrictEqual([false, false, false]);
+    ).toStrictEqual([false, false, false, false]);
   });
 
   it("judges a frame by its own origin, as v3 gave every origin: Meet's call frame in Chat and Chat's frame in Gmail read notifications granted, a third party's in Chat does not, and none is granted a request", () => {
