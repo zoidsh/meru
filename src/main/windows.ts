@@ -1,5 +1,6 @@
 import { debounce } from "es-toolkit";
 
+import type { WindowControlsColors } from "#core/shell-grey.ts";
 import { resolveWindowBounds } from "#core/window-bounds.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 import type { BaseWindowOptions, PlainWindow } from "#platform/base-window.ts";
@@ -15,12 +16,31 @@ export interface OpeningOptions {
   title: string;
   isMacOS: boolean;
   backgroundColor: string;
+  /**
+   * The window controls overlay's colours, for a window whose page draws the
+   * whole title bar off macOS too; without them it keeps the system's.
+   */
+  overlay?: WindowControlsColors | undefined;
 }
+
+const titleBar = (
+  isMacOS: boolean,
+  overlay: WindowControlsColors | undefined
+): Pick<BaseWindowOptions, "titleBarStyle" | "overlay"> => {
+  if (isMacOS) {
+    return { titleBarStyle: "hiddenInset" };
+  }
+
+  return overlay
+    ? { titleBarStyle: "hidden", overlay }
+    : { titleBarStyle: "default" };
+};
 
 /**
  * Where a window opens and how: where it last was while that is on a screen,
  * else the default size on the primary one; on macOS with its title bar
- * hidden under the page-drawn one.
+ * hidden under the page-drawn one, and elsewhere too when given the overlay's
+ * colours, the window controls drawn over the page.
  */
 export const openingOptions = ({
   displays,
@@ -30,6 +50,7 @@ export const openingOptions = ({
   title,
   isMacOS,
   backgroundColor,
+  overlay,
 }: OpeningOptions): BaseWindowOptions => ({
   title,
   bounds: resolveWindowBounds({
@@ -39,8 +60,8 @@ export const openingOptions = ({
     minimumSize,
   }),
   minimumSize,
-  titleBarStyle: isMacOS ? "hiddenInset" : "default",
   backgroundColor,
+  ...titleBar(isMacOS, overlay),
 });
 
 /**

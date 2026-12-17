@@ -1,6 +1,9 @@
+import { isEqual } from "es-toolkit";
+
 import type { LaunchWindow } from "#core/launch-window.ts";
 import { isShellDocument } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
+import type { WindowControlsColors } from "#core/shell-grey.ts";
 import { closeHides } from "#core/tray.ts";
 import type { Displays } from "#platform/displays.ts";
 import type { AppWindow, WindowFactory } from "#platform/window.ts";
@@ -13,12 +16,17 @@ export interface ShellWindowDeps {
   title: string;
   url: string;
   preloadPath: string;
-  isMacOS: boolean;
+  platform: Platform;
   background: boolean;
   /** As `launchWindow` decides; hidden, it shows once something reveals it. */
   atLaunch: LaunchWindow;
-  /** The frame's colour as the theme, the tint and the selected profile have it now. */
-  backgroundColor: () => string;
+  /**
+   * The frame's colour and its text's as the theme, the tint and the selected
+   * profile have them now.
+   */
+  frameColors: () => WindowControlsColors;
+  /** Told of each colour the window controls are painted, for the suite. */
+  onControlsPainted?: ((colors: WindowControlsColors) => void) | undefined;
 }
 
 const DEFAULT_SIZE = { width: 1280, height: 800 };
@@ -36,6 +44,8 @@ const MINIMUM_SIZE = { width: 576, height: 375 };
  * `did-finish-load` where that comes first, since on Wayland `ready-to-show`
  * sometimes never fires. The window is the frame's colour, which shows
  * through the shell's page until it draws, and `recolor` paints it again.
+ * Off macOS the page draws the whole title bar, with the window controls
+ * over it in the frame's colours, which `recolor` paints too.
  */
 export const createShellWindow = ({
   windows,
@@ -43,11 +53,14 @@ export const createShellWindow = ({
   title,
   url,
   preloadPath,
-  isMacOS,
+  platform,
   background,
   atLaunch,
-  backgroundColor,
+  frameColors,
+  onControlsPainted,
 }: ShellWindowDeps) => {
+  const isMacOS = platform === "darwin";
+  const first = frameColors();
   const window = windows.create({
     // Where the main window was is not kept: it opens at its default size.
     ...openingOptions({
@@ -57,22 +70,37 @@ export const createShellWindow = ({
       minimumSize: MINIMUM_SIZE,
       title,
       isMacOS,
-      backgroundColor: backgroundColor(),
+      backgroundColor: first.color,
+      overlay: first,
     }),
     preloadPath,
     contentUrl: url,
     isShellDocument,
   });
 
-  let painted = backgroundColor();
+  let painted = first;
+
+  if (!isMacOS) {
+    onControlsPainted?.(first);
+  }
 
   const recolor = () => {
-    const color = backgroundColor();
+    const colors = frameColors();
 
-    if (color !== painted && !window.isDestroyed()) {
-      painted = color;
-      window.setBackgroundColor(color);
+    if (window.isDestroyed() || isEqual(colors, painted)) {
+      return;
     }
+
+    if (colors.color !== painted.color) {
+      window.setBackgroundColor(colors.color);
+    }
+
+    if (!isMacOS) {
+      window.setWindowControlsColors(colors);
+      onControlsPainted?.(colors);
+    }
+
+    painted = colors;
   };
 
   let isShown = false;

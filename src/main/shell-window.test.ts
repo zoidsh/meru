@@ -96,6 +96,9 @@ const createFakeWindow = () => {
     setBackgroundColor: (color) => {
       calls.push(`setBackgroundColor ${color}`);
     },
+    setWindowControlsColors: ({ color, symbolColor }) => {
+      calls.push(`setWindowControlsColors ${color} ${symbolColor}`);
+    },
     getContentAreaSize: () => ({ width: 1280, height: 800 }),
     onContentAreaResize: () => false,
     addContentView: () => ({
@@ -167,12 +170,13 @@ const createFakeWindow = () => {
 
 const open = ({
   background = false,
-  isMacOS = true,
+  platform = "darwin" as Platform,
   atLaunch = "shown" as LaunchWindow,
 } = {}) => {
   const fake = createFakeWindow();
   const created: WindowOptions[] = [];
-  let color = "#ebebeb";
+  const painted: string[] = [];
+  let colors = { color: "#ebebeb", symbolColor: "#0a0a0a" };
 
   const { recolor } = createShellWindow({
     windows: {
@@ -190,17 +194,21 @@ const open = ({
     title: "Meru",
     url: "meru-app://shell/index.html",
     preloadPath: "/app/preload-shell.cjs",
-    isMacOS,
+    platform,
     background,
     atLaunch,
-    backgroundColor: () => color,
+    frameColors: () => colors,
+    onControlsPainted: ({ color }) => {
+      painted.push(color);
+    },
   });
 
   return {
     ...fake,
     options: created[0],
-    paint: (next: string) => {
-      color = next;
+    painted,
+    paint: (color: string, symbolColor = colors.symbolColor) => {
+      colors = { color, symbolColor };
       recolor();
     },
   };
@@ -294,9 +302,46 @@ describe(createShellWindow, () => {
     expect(tokens).toStrictEqual([SHELL_GREY.light, SHELL_GREY.dark]);
   });
 
-  it("insets the titlebar on macOS only", () => {
-    expect(open({ isMacOS: true }).options?.titleBarStyle).toBe("hiddenInset");
-    expect(open({ isMacOS: false }).options?.titleBarStyle).toBe("default");
+  it("insets the titlebar on macOS, with no overlay", () => {
+    const shell = open({ platform: "darwin" });
+
+    shell.paint("#d7e3ff", "#101c33");
+
+    expect([
+      shell.options?.titleBarStyle,
+      shell.options?.overlay,
+      shell.calls,
+      shell.painted,
+    ]).toStrictEqual([
+      "hiddenInset",
+      undefined,
+      ["setBackgroundColor #d7e3ff"],
+      [],
+    ]);
+  });
+
+  it("off macOS, hides the title bar under the window controls in the frame's colours, and paints them again with each change", () => {
+    const shell = open({ platform: "win32" });
+
+    shell.paint("#ebebeb");
+    shell.paint("#d7e3ff", "#101c33");
+    shell.paint("#d7e3ff", "#000000");
+
+    expect([
+      shell.options?.titleBarStyle,
+      shell.options?.overlay,
+      shell.calls,
+      shell.painted,
+    ]).toStrictEqual([
+      "hidden",
+      { color: "#ebebeb", symbolColor: "#0a0a0a" },
+      [
+        "setBackgroundColor #d7e3ff",
+        "setWindowControlsColors #d7e3ff #101c33",
+        "setWindowControlsColors #d7e3ff #000000",
+      ],
+      ["#ebebeb", "#d7e3ff", "#d7e3ff"],
+    ]);
   });
 
   it("lets the page open the overlay's blank document and nothing else", () => {

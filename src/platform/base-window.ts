@@ -2,6 +2,7 @@ import type { BaseWindow, BaseWindowConstructorOptions } from "electron";
 
 import type { MenuPoint } from "#core/context-menu.ts";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
+import type { WindowControlsColors } from "#core/shell-grey.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 
 import type { ContextMenuItem, ContextMenus } from "./context-menu.ts";
@@ -13,8 +14,13 @@ export interface BaseWindowOptions {
   title: string;
   bounds: Rectangle;
   minimumSize: Size;
-  /** `hiddenInset` keeps the macOS traffic lights over a page-drawn titlebar. */
-  titleBarStyle: "default" | "hiddenInset";
+  /**
+   * `hiddenInset` keeps the macOS traffic lights over a page-drawn titlebar,
+   * `hidden` the window controls overlay of Windows and Linux, in `overlay`'s
+   * colours; `default` is the system's own title bar.
+   */
+  titleBarStyle: "default" | "hiddenInset" | "hidden";
+  overlay?: WindowControlsColors;
   /** Shown where nothing has painted, as `#rrggbb`. */
   backgroundColor: string;
 }
@@ -47,9 +53,13 @@ export const baseWindowOptions = (
   ...(options.titleBarStyle === "hiddenInset" && {
     trafficLightPosition: TRAFFIC_LIGHTS,
   }),
+  ...(options.titleBarStyle === "hidden" && {
+    titleBarOverlay: { ...options.overlay, height: TITLEBAR_HEIGHT },
+  }),
   backgroundColor: options.backgroundColor,
   // Windows and Linux show the application menu's bar only while Alt is held
-  // or after it is pressed, so the content keeps its height.
+  // or after it is pressed, so the content keeps its height; under the
+  // overlay never, while its accelerators still work.
   autoHideMenuBar: true,
 });
 

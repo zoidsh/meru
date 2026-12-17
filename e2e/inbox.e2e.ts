@@ -570,8 +570,7 @@ const openSmallest = async (
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
   });
-  // The window's own width: Windows draws a frame inside it, so the page's
-  // is less there.
+  // The window's own width, which with no system frame is the page's too.
   await expect
     .poll(() =>
       app.evaluate(

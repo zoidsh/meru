@@ -107,6 +107,7 @@ import {
   systemClipboard,
   systemNotifier,
   testBuildSetup,
+  windowControlsRecorder,
 } from "./wiring/test-build.ts";
 import { wireTray } from "./wiring/tray.ts";
 import { wireUnreadCount } from "./wiring/unread-count.ts";
@@ -326,9 +327,10 @@ const start = async () => {
     title: lifecycle.name,
     url: shellUrl.href,
     preloadPath: path.join(import.meta.dirname, "preload-shell.cjs"),
-    isMacOS,
+    platform,
     background,
-    backgroundColor: frameColors.mainWindow,
+    frameColors: frameColors.mainWindow,
+    onControlsPainted: windowControlsRecorder(),
   });
 
   frameColors.onChange(shell.recolor);

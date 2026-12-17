@@ -97,16 +97,33 @@ describe(wireFrameColors, () => {
     const { frame, change } = wire();
 
     expect([
-      frame.mainWindow(),
+      frame.mainWindow().color,
       frame.ownWindow({ profileId: "work", tabId: "t" }),
     ]).toStrictEqual([shell("blue"), shell("amber")]);
 
     change({ dark: true, selected: "work" });
 
     expect([
-      frame.mainWindow(),
+      frame.mainWindow().color,
       frame.ownWindow({ profileId: "home", tabId: "t" }),
     ]).toStrictEqual([shell("amber", true), shell("blue", true)]);
+  });
+
+  it("gives the main window's controls the text colour of the frame they sit on", () => {
+    const { frame, change } = wire();
+
+    change({ dark: true, selected: "work" });
+
+    expect(frame.mainWindow().symbolColor).toBe(
+      tonalTokens(paletteColor("amber"), "dark").foreground
+    );
+
+    change({ tint: false });
+
+    expect(frame.mainWindow()).toStrictEqual({
+      color: SHELL_GREY.dark,
+      symbolColor: "#fafafa",
+    });
   });
 
   it("gives every window the grey with the tint off", () => {
@@ -115,7 +132,7 @@ describe(wireFrameColors, () => {
     change({ tint: false });
 
     expect([
-      frame.mainWindow(),
+      frame.mainWindow().color,
       frame.ownWindow({ profileId: "work", tabId: "t" }),
     ]).toStrictEqual([SHELL_GREY.light, SHELL_GREY.light]);
   });
@@ -123,12 +140,15 @@ describe(wireFrameColors, () => {
   it("keeps the main window grey while the trial-ended screen waits, and tells once the person has chosen", async () => {
     const { frame, told, choose } = wire({ waits: true });
 
-    expect(frame.mainWindow()).toBe(SHELL_GREY.light);
+    expect(frame.mainWindow().color).toBe(SHELL_GREY.light);
 
     choose();
     await Promise.resolve();
     await Promise.resolve();
 
-    expect([frame.mainWindow(), told()]).toStrictEqual([shell("blue"), 1]);
+    expect([frame.mainWindow().color, told()]).toStrictEqual([
+      shell("blue"),
+      1,
+    ]);
   });
 });

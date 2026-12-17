@@ -1,7 +1,8 @@
 import type { BaseWindow } from "electron";
 import { describe, expect, it } from "vitest";
 
-import { plainWindow } from "./base-window.ts";
+import { baseWindowOptions, plainWindow } from "./base-window.ts";
+import type { BaseWindowOptions } from "./base-window.ts";
 import type { ContextMenus } from "./context-menu.ts";
 
 /**
@@ -61,5 +62,61 @@ describe(plainWindow, () => {
     native.emit("hide");
 
     expect(told()).toBe(0);
+  });
+});
+
+const OPTIONS: BaseWindowOptions = {
+  title: "Meru",
+  bounds: { x: 10, y: 20, width: 1280, height: 800 },
+  minimumSize: { width: 576, height: 375 },
+  titleBarStyle: "hiddenInset",
+  backgroundColor: "#ebebeb",
+};
+
+describe(baseWindowOptions, () => {
+  it("on macOS, insets the traffic lights level with the titlebar's buttons", () => {
+    expect(baseWindowOptions(OPTIONS)).toStrictEqual({
+      title: "Meru",
+      x: 10,
+      y: 20,
+      width: 1280,
+      height: 800,
+      minWidth: 576,
+      minHeight: 375,
+      show: false,
+      titleBarStyle: "hiddenInset",
+      trafficLightPosition: { x: 12, y: 13 },
+      backgroundColor: "#ebebeb",
+      autoHideMenuBar: true,
+    });
+  });
+
+  it("with the overlay, draws the window controls over the titlebar's height in its colours", () => {
+    const options = baseWindowOptions({
+      ...OPTIONS,
+      titleBarStyle: "hidden",
+      overlay: { color: "#d7e3ff", symbolColor: "#101c33" },
+    });
+
+    expect([
+      options.titleBarStyle,
+      options.titleBarOverlay,
+      options.trafficLightPosition,
+      options.autoHideMenuBar,
+    ]).toStrictEqual([
+      "hidden",
+      { color: "#d7e3ff", symbolColor: "#101c33", height: 40 },
+      undefined,
+      true,
+    ]);
+  });
+
+  it("with the system's frame, sets no overlay", () => {
+    const options = baseWindowOptions({ ...OPTIONS, titleBarStyle: "default" });
+
+    expect([options.titleBarStyle, options.titleBarOverlay]).toStrictEqual([
+      "default",
+      undefined,
+    ]);
   });
 });

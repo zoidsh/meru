@@ -20,6 +20,7 @@ import { flushSync } from "react-dom";
 import type { ShellCalls, ShellState } from "#contract/shell.ts";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import { endsTomorrow } from "#core/notification-gate.ts";
+import type { Platform } from "#core/platform.ts";
 import { selectProfileCommandId } from "#core/profile-shortcuts.ts";
 import { appButtonsFit } from "#core/titlebar-apps.ts";
 import { titlebarButtonsShown } from "#core/titlebar-buttons.ts";
@@ -787,6 +788,24 @@ const useAppButtonsFit = (
 };
 
 /**
+ * Where the titlebar's content starts and ends. Off macOS the window
+ * controls overlay sits over the titlebar, at whichever side and of
+ * whichever buttons the desktop asks for, and Chromium gives its free area
+ * as `titlebar-area-*`, falling back to the whole width where none shows.
+ */
+const titlebarEnds = (platform: Platform) =>
+  platform === "darwin"
+    ? {
+        "--titlebar-start": `${titlebarStart(platform)}px`,
+        "--titlebar-end": "0.5rem",
+      }
+    : {
+        "--titlebar-start": `calc(env(titlebar-area-x, 0px) + ${titlebarStart(platform)}px)`,
+        "--titlebar-end":
+          "calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 0.5rem)",
+      };
+
+/**
  * The row across the top: the sidebar toggle and the page's navigation, the
  * profiles, a gap that drags the window, then New tab while the sidebar is
  * hidden, the Google app buttons, the unified inbox, Saved searches while
@@ -815,7 +834,8 @@ export const Titlebar = ({
   const buttonsFit = useAppButtonsFit(header, left, right);
 
   return (
-    // The traffic lights take the left end on macOS.
+    // The traffic lights take the left end on macOS, the window controls
+    // either end elsewhere.
     <header
       ref={setHeader}
       aria-label={t({
@@ -827,10 +847,10 @@ export const Titlebar = ({
       style={
         {
           height: TITLEBAR_HEIGHT,
-          "--titlebar-start": `${titlebarStart(shellPlatform())}px`,
+          ...titlebarEnds(shellPlatform()),
         } as CSSProperties
       }
-      className="flex shrink-0 items-center bg-shell pr-2 pl-(--titlebar-start) [app-region:drag]"
+      className="flex shrink-0 items-center bg-shell pr-(--titlebar-end) pl-(--titlebar-start) [app-region:drag]"
     >
       {/* Wide, the navigation's buttons on macOS end 4px short of the
           page, so the profiles come one button gap after them there. */}

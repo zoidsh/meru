@@ -11,6 +11,7 @@ import type { KeepAliveTiming } from "#core/keep-alive.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
 import { SENDER_ICON_SERVICE } from "#core/sender-icons.ts";
+import type { WindowControlsColors } from "#core/shell-grey.ts";
 import { LANDING_ORIGINS } from "#core/sign-in-redirect.ts";
 import { SIGN_IN_ORIGINS } from "#core/window-open.ts";
 import { capturedRelaunch } from "#platform/app.ts";
@@ -235,6 +236,17 @@ export const exposePollAllToSuite = (pollAll: () => void) => {
     Reflect.set(globalThis, "meruTestPollAll", pollAll);
   }
 };
+
+/**
+ * The suite reads the main window's controls' last colours from
+ * `meruTestWindowControls`, since Electron gives no way to read them back.
+ */
+export const windowControlsRecorder = () =>
+  MERU_E2E_BUILD
+    ? (colors: WindowControlsColors) => {
+        Reflect.set(globalThis, "meruTestWindowControls", colors);
+      }
+    : undefined;
 
 /** The suite switches settings while the app runs, as a settings page will. */
 export const exposeSettingsToSuite = (settings: SettingsStore) => {

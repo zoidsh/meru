@@ -1,7 +1,7 @@
 import { noop } from "es-toolkit";
 
 import { profileColor } from "#core/profile-color.ts";
-import { windowBackground } from "#core/shell-grey.ts";
+import { windowBackground, windowControlsColors } from "#core/shell-grey.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Theme } from "#platform/theme.ts";
 
@@ -33,8 +33,9 @@ export const wireFrameColors = ({
       : undefined;
 
   return {
+    /** Its colour, and its window controls' over it off macOS. */
     mainWindow: () =>
-      windowBackground(
+      windowControlsColors(
         theme.isDark(),
         trialChoice.waiting()
           ? undefined

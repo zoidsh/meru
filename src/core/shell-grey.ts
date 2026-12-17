@@ -22,3 +22,27 @@ export const windowBackground = (isDark: boolean, tint?: string) => {
 
   return tonalTokens(tint, isDark ? "dark" : "light").shell;
 };
+
+/** shadcn's `--foreground`, light and dark, which the untinted frame keeps. */
+export const SHELL_FOREGROUND = {
+  light: "#0a0a0a",
+  dark: "#fafafa",
+} as const;
+
+/** The window controls' colours: the frame's, and its text's for the glyphs. */
+export interface WindowControlsColors {
+  color: string;
+  symbolColor: string;
+}
+
+/** The overlay's colours over the frame `windowBackground` gives. */
+export const windowControlsColors = (
+  isDark: boolean,
+  tint?: string
+): WindowControlsColors => ({
+  color: windowBackground(isDark, tint),
+  symbolColor:
+    tint === undefined
+      ? SHELL_FOREGROUND[isDark ? "dark" : "light"]
+      : tonalTokens(tint, isDark ? "dark" : "light").foreground,
+});

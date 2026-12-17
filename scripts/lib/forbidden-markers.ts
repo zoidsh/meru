@@ -54,6 +54,10 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may expose the entitlement to the suite",
     },
     {
+      marker: "meruTestWindowControls",
+      why: "only the end-to-end build may expose the window controls' colours to the suite",
+    },
+    {
       marker: "MERU_TEST_BACKGROUND",
       why: "only the end-to-end build may be kept from ever activating",
     },
