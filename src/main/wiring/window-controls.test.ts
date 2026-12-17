@@ -30,7 +30,7 @@ describe(startWindowControls, () => {
       state: { shown: true, automatic: false },
     });
     expect(lines).toStrictEqual([
-      "window-controls choice=show automatic=false shown=true",
+      "window-controls choice=show automatic=false shown=true desktops=sway tilingSocket=true",
     ]);
   });
 
@@ -51,5 +51,26 @@ describe(startWindowControls, () => {
       state: null,
     });
     expect(reads).toBe(0);
+  });
+
+  it("names the window manager in its line, a space and all", async () => {
+    const { log, lines } = recordedLog();
+    const started = startWindowControls({
+      platform: "linux",
+      log,
+      read: () =>
+        Promise.resolve({
+          windowManager: "GNOME Shell",
+          desktops: [],
+          tilingSocket: false,
+          buttonLayout: "appmenu:close",
+        }),
+    });
+
+    await started.decide(settingsOf("auto"));
+
+    expect(lines).toStrictEqual([
+      "window-controls choice=auto automatic=true shown=true windowManager=GNOME-Shell desktops=none tilingSocket=false",
+    ]);
   });
 });

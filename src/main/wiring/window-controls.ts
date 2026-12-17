@@ -1,4 +1,5 @@
 import type { SettingsState } from "#contract/settings.ts";
+import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
 import {
@@ -43,11 +44,24 @@ export const startWindowControls = ({
         return { shown: true, state: null };
       }
 
-      const automatic = automaticWindowControls(await signals);
+      const desktop = await signals;
+      const { windowManager, desktops, tilingSocket } = desktop;
+      const automatic = automaticWindowControls(desktop);
       const choice = settings.get("linuxWindowControls");
       const shown = windowControlsShown(choice, automatic);
 
-      log("window-controls", { choice, automatic, shown });
+      log("window-controls", {
+        choice,
+        automatic,
+        shown,
+        // A name such as "GNOME Shell" would otherwise fail the token check.
+        windowManager:
+          windowManager === undefined
+            ? undefined
+            : scrub.token(windowManager.replaceAll(" ", "-")),
+        desktops: scrub.tokens(desktops),
+        tilingSocket,
+      });
 
       return { shown, state: { shown, automatic } };
     },
