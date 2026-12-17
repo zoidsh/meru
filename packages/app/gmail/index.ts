@@ -36,6 +36,7 @@ import { ipc } from "@/ipc";
 import { copyText } from "@/lib/clipboard";
 import { loadUrl } from "@/lib/load-url";
 import { log } from "@/lib/log";
+import { isSuspended } from "@/lib/suspended";
 import {
   createChildWebContentsView,
   logLoadFailures,
@@ -820,6 +821,10 @@ export class Gmail {
     // malformed entry or a notification, is not held against the feed.
     let isFeedRead = false;
 
+    if (isSuspended()) {
+      return "notReady";
+    }
+
     try {
       if (!this.view.webContents.getURL().startsWith(gmailUrl)) {
         if (!this.inboxFeedBaseline) {
@@ -1208,6 +1213,12 @@ export class Gmail {
     }
 
     await this.fetchInboxFeed();
+  }
+
+  // The next read then only sets the baseline, as the first after launch does,
+  // so the mail in it is never notified.
+  forgetInboxFeedBaseline() {
+    this.inboxFeedBaseline = null;
   }
 
   /**

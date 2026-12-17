@@ -14,6 +14,7 @@ import { Account } from "./account";
 import { config } from "./config";
 import { extensions } from "./extensions";
 import { ipc } from "./ipc";
+import { isSuspended, resume, suspend } from "./lib/suspended";
 import { resolveViewFocusTarget } from "./lib/view-focus";
 import { licenseKey } from "./license-key";
 import { main } from "./main";
@@ -93,7 +94,19 @@ class Accounts {
       }
     }, HIBERNATION_SWEEP_INTERVAL);
 
+    // macOS runs the app for seconds at a time in dark wakes, with the
+    // network up and the audio off, so mail found then would notify at once at
+    // the real wake. `resume` is expected only at the real wake, which is
+    // treated like a launch: mail that came before it is never notified.
+    powerMonitor.on("suspend", suspend);
+
     powerMonitor.on("resume", () => {
+      resume();
+
+      for (const account of accounts.instances.values()) {
+        account.gmail.forgetInboxFeedBaseline();
+      }
+
       accounts.resyncInboxes();
     });
 
@@ -112,7 +125,7 @@ class Accounts {
 
       wasOnline = isOnline;
 
-      if (cameBack) {
+      if (cameBack && !isSuspended()) {
         accounts.resyncInboxes();
       }
     }, NETWORK_RECOVERY_SWEEP_INTERVAL);
