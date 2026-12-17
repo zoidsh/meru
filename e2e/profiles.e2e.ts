@@ -4,6 +4,7 @@ import { isEqual } from "es-toolkit";
 import { contentViewBounds } from "#core/layout.ts";
 import type { Platform } from "#core/platform.ts";
 import { PROFILE_NAME_MAX_LENGTH } from "#core/state.ts";
+import { mainWindowMinimumSize } from "#core/titlebar.ts";
 
 import {
   expect,
@@ -364,9 +365,16 @@ test("at a narrow width with many profiles, the row scrolls with an arrow over e
   const shell = await findPage(app, "meru-app:");
 
   await findPage(app, standIn.url);
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.setContentSize(720, 480);
-  });
+  // 720 wide on macOS, and as much wider elsewhere as the window controls
+  // and the menu button take there, so the profile row is as wide on each.
+  await app.evaluate(
+    ({ BrowserWindow }, width) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(width, 480);
+    },
+    720 +
+      mainWindowMinimumSize(process.platform as Platform).width -
+      mainWindowMinimumSize("darwin").width
+  );
   await expect(profileTabs(shell)).toHaveCount(10);
 
   const ninth = profileButton(shell, "Profile 9");
