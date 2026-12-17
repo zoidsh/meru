@@ -130,6 +130,7 @@ const createFakeWindow = () => {
     webContentsId: 1,
     host: { hostId: 1 },
     showContextMenu: () => false,
+    toggleApplicationMenu: () => false,
     confirm: () => Promise.resolve(false),
     pickFolder: () => Promise.resolve(undefined),
     pickSaveFile: () => Promise.resolve(undefined),

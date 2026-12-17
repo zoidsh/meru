@@ -292,6 +292,9 @@ const setup = ({
         menus.push(items.filter(isItem));
         menuPoints.push(at);
       },
+      toggleApplicationMenu: (at) => {
+        calls.push(["toggleApplicationMenu", at]);
+      },
     },
     trialFooter: () => false,
     sidebar: {
@@ -578,6 +581,7 @@ const CLOSED_INBOX = {
 
 const CHROME = {
   language: "en",
+  applicationMenu: { requests: 0 },
   pro: {
     trialChoice: false,
     firstProfile: null,
@@ -1256,6 +1260,20 @@ describe("the sidebar's empty-space menu", () => {
       [[["Reopen Closed Tab", false]]],
       [{ x: 40, y: 600 }],
       ["sidebar-menu-refused x=40 y=5000"],
+    ]);
+  });
+});
+
+describe("the menu button", () => {
+  it("toggles the application menu at the point asked for, refusing one outside the content area", async () => {
+    const shell = setup();
+
+    await shell.handlers.toggleApplicationMenu({ x: 960, y: 36 });
+    await shell.handlers.toggleApplicationMenu({ x: 1200, y: 36 });
+
+    expect([shell.calls, shell.logged]).toStrictEqual([
+      [["toggleApplicationMenu", { x: 960, y: 36 }]],
+      ["application-menu-refused x=1200 y=36"],
     ]);
   });
 });

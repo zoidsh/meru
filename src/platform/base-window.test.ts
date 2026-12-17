@@ -31,7 +31,10 @@ class StandInWindow {
   }
 }
 
-const menus: ContextMenus = { popup: () => {} };
+const menus: ContextMenus = {
+  popup: () => {},
+  toggleApplicationMenu: () => {},
+};
 
 const open = () => {
   const native = new StandInWindow();

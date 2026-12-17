@@ -9,6 +9,7 @@ import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import { titlebarApps } from "#core/titlebar-apps.ts";
 import type { createClipboard } from "#platform/clipboard.ts";
+import { watchMenuKeys } from "#platform/menu-key.ts";
 import type { createSystemBrowser } from "#platform/system-browser.ts";
 
 import type { createApplicationMenu } from "../application-menu.ts";
@@ -22,6 +23,7 @@ import type { Inbox } from "../inbox.ts";
 import type { KeymapService } from "../keymap.ts";
 import type { Language } from "../language.ts";
 import type { MailPoller } from "../mail.ts";
+import { createMenuKeys } from "../menu-keys.ts";
 import type { OpenApp } from "../open-app.ts";
 import type { Overlays } from "../overlay.ts";
 import type { OwnWindows } from "../own-windows.ts";
@@ -211,6 +213,11 @@ export const wireShellContract = ({
     systemBrowser,
     log,
   });
+  const menuKeys = createMenuKeys({
+    platform,
+    mainWindow: shell.window.host,
+    watch: watchMenuKeys,
+  });
   const profileMenu = createProfileMenu({
     state: profiles.get,
     window: shell.window,
@@ -320,6 +327,7 @@ export const wireShellContract = ({
               placement: settings.get("titlebarAppsPlacement"),
             },
             ...shortcuts(keymap.commands()),
+            applicationMenu: { requests: menuKeys.requests() },
             navigation: views.navigation(),
             downloads: downloads.shellSlice(),
             screenPicker: screenPicker.mainCard() ?? null,
@@ -374,6 +382,7 @@ export const wireShellContract = ({
         screenPicker.onChange(listener);
         sidebar.onChange(listener);
         keymap.onChange(listener);
+        menuKeys.onChange(listener);
         for (const key of [
           "profileTint",
           "titlebarNewTab",

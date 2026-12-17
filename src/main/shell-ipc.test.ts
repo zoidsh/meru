@@ -82,6 +82,7 @@ const setup = () => {
   const changeListeners: (() => void)[] = [];
   let state: ShellState = {
     language: "en",
+    applicationMenu: { requests: 0 },
     pro: {
       trialChoice: false,
       firstProfile: null,
@@ -405,6 +406,11 @@ const setup = () => {
     },
     openSidebarMenu: (request) => {
       calls.push(["openSidebarMenu", request]);
+
+      return Promise.resolve();
+    },
+    toggleApplicationMenu: (request) => {
+      calls.push(["toggleApplicationMenu", request]);
 
       return Promise.resolve();
     },

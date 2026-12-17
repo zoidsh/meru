@@ -35,6 +35,11 @@ export interface ContextMenus {
     at?: MenuPoint,
     frame?: WebFrameMain
   ) => void;
+  /**
+   * Pops the application menu up in `window` at `at` in its content area,
+   * all its menus as submenus, or closes it if that popup is open.
+   */
+  toggleApplicationMenu: (window: BaseWindow, at: MenuPoint) => void;
 }
 
 const template = (item: ContextMenuItem): MenuItemConstructorOptions => {
@@ -58,15 +63,42 @@ const template = (item: ContextMenuItem): MenuItemConstructorOptions => {
 };
 
 /** Native menus, as the system draws them. */
-export const createContextMenus = (): ContextMenus => ({
-  popup: (window, items, at, frame) => {
-    Menu.buildFromTemplate(items.map(template)).popup({
-      window,
-      ...(at && { x: at.x, y: at.y }),
-      ...(frame && { frame }),
-    });
-  },
-});
+export const createContextMenus = (): ContextMenus => {
+  let open: Menu | undefined;
+
+  return {
+    popup: (window, items, at, frame) => {
+      Menu.buildFromTemplate(items.map(template)).popup({
+        window,
+        ...(at && { x: at.x, y: at.y }),
+        ...(frame && { frame }),
+      });
+    },
+    toggleApplicationMenu: (window, at) => {
+      if (open) {
+        open.closePopup(window);
+
+        return;
+      }
+
+      const menu = Menu.getApplicationMenu();
+
+      if (!menu) {
+        return;
+      }
+
+      open = menu;
+      menu.popup({
+        window,
+        x: at.x,
+        y: at.y,
+        callback: () => {
+          open = undefined;
+        },
+      });
+    },
+  };
+};
 
 /** A menu the end-to-end build popped up, as a test reads and chooses from it. */
 interface CapturedContextMenu {
@@ -121,6 +153,23 @@ export const createCapturedContextMenus = (): ContextMenus => {
           }
 
           item.click?.();
+        },
+      });
+    },
+    // Recorded as a menu of its top-level menus, so a test sees which
+    // menu it was; none is ever open, so each press records one.
+    toggleApplicationMenu: (window, at) => {
+      captured.push({
+        windowId: window.id,
+        at,
+        items: (Menu.getApplicationMenu()?.items ?? []).map((item) => ({
+          label: item.label,
+          enabled: item.enabled,
+          checked: null,
+          accelerator: null,
+        })),
+        choose: (label) => {
+          throw new Error(`The application menu's ${label} is a submenu`);
         },
       });
     },

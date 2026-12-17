@@ -414,6 +414,14 @@ export const SHELL_CALLS = {
     request: z.object({ x: coordinate, y: coordinate }),
     response: z.undefined(),
   },
+  /**
+   * Pops up the application menu at a point of the content area, which
+   * main refuses outside it, or closes it if it is open; Windows and Linux.
+   */
+  toggleApplicationMenu: {
+    request: z.object({ x: coordinate, y: coordinate }),
+    response: z.undefined(),
+  },
   ...pick(ENTITLEMENT_CALLS, SHELL_ENTITLEMENT_CALL_NAMES),
 } as const satisfies Record<
   ShellCallName,
@@ -627,6 +635,11 @@ export const SHELL_STATE = {
       loading: z.boolean(),
     })
   ),
+  /**
+   * How many times F10 or a tap of Alt has asked for the application menu,
+   * which the shell's menu button opens under itself as each one arrives.
+   */
+  applicationMenu: z.object({ requests: z.int().check(z.nonnegative()) }),
   /** Whether Do Not Disturb holds, and until when: `null` for until turned off. */
   doNotDisturb: z.object({
     on: z.boolean(),

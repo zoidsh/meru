@@ -115,7 +115,10 @@ export interface ShellHandlersDeps {
   profileMenu: Pick<ProfileMenu, "open">;
   /** Selects the profile's Gmail as the tray's profile item does. */
   openGmail: (profileId: string) => Promise<unknown>;
-  window: Pick<AppWindow, "showContextMenu" | "getContentAreaSize">;
+  window: Pick<
+    AppWindow,
+    "showContextMenu" | "toggleApplicationMenu" | "getContentAreaSize"
+  >;
   sidebar: Pick<Sidebar, "current" | "toggleWidth">;
   /** Whether the trial footer shows below the page. */
   trialFooter: () => boolean;
@@ -332,6 +335,7 @@ export const shellState = (
     | "titlebarApps"
     | "shortcuts"
     | "ariaShortcuts"
+    | "applicationMenu"
     | "navigation"
     | "windows"
     | "downloads"
@@ -765,6 +769,15 @@ export const createShellHandlers = ({
     },
     openProfileMenu: (request) => {
       profileMenu.open(request);
+
+      return Promise.resolve();
+    },
+    toggleApplicationMenu: (point) => {
+      if (menuPointInside(point, window.getContentAreaSize())) {
+        window.toggleApplicationMenu(point);
+      } else {
+        log("application-menu-refused", { x: point.x, y: point.y });
+      }
 
       return Promise.resolve();
     },

@@ -86,6 +86,7 @@ const setup = ({ background = true, holdSaves = false } = {}) => {
           hide: () => fake.calls.push("hide"),
           isFocused: () => false,
           showContextMenu: () => fake.calls.push("menu"),
+          toggleApplicationMenu: () => fake.calls.push("applicationMenu"),
           isVisible: () => true,
           isMinimized: () => fake.minimized,
           minimize: () => fake.calls.push("minimize"),

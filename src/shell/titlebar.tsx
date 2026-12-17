@@ -32,6 +32,7 @@ import { isKeyMadeMenu, isMenuKey, wholePoint } from "./context-menu.ts";
 import { DownloadsButton } from "./downloads.tsx";
 import { InboxButton } from "./inbox.tsx";
 import { keepInViewBy } from "./keep-in-view.ts";
+import { MenuButton } from "./menu-button.tsx";
 import { OpenAppTitlebarButton } from "./open-app.tsx";
 import { shellPlatform } from "./platform.ts";
 import { SavedSearchesButton } from "./saved-searches.tsx";
@@ -710,6 +711,7 @@ const TitlebarButtons = ({
       {shown.savedSearches && <SavedSearchesButton />}
       {shown.downloads && <DownloadsButton downloads={downloads} />}
       {shown.doNotDisturb && <DoNotDisturbButton />}
+      <MenuButton />
     </div>
   );
 };

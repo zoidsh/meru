@@ -391,6 +391,7 @@ describe("an end no date holds", () => {
           },
           {
             language: "en",
+            applicationMenu: { requests: 0 },
             pro: {
               trialChoice: false,
               firstProfile: null,

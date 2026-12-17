@@ -26,6 +26,7 @@ const connect = () => {
     "ariaShortcuts",
     "navigation",
     "doNotDisturb",
+    "applicationMenu",
     "overlay",
     "inbox",
     "downloads",

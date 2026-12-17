@@ -102,6 +102,8 @@ export interface PlainWindow {
   isDestroyed: () => boolean;
   /** A native menu at `at` in its content area, or at the pointer. */
   showContextMenu: (items: readonly ContextMenuItem[], at?: MenuPoint) => void;
+  /** The application menu at `at` in its content area, or closed if open there. */
+  toggleApplicationMenu: (at: MenuPoint) => void;
 }
 
 export const plainWindow = (
@@ -184,6 +186,9 @@ export const plainWindow = (
     isDestroyed: () => window.isDestroyed(),
     showContextMenu: (items, at) => {
       menus.popup(window, items, at);
+    },
+    toggleApplicationMenu: (at) => {
+      menus.toggleApplicationMenu(window, at);
     },
   };
 };
