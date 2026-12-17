@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication } from "@playwright/test";
 
 import type { Platform } from "#core/platform.ts";
 import { paletteColor } from "#core/profile-color.ts";
@@ -15,45 +15,10 @@ import {
   writeState,
 } from "./lib/app.ts";
 import { pressInPage } from "./lib/keys.ts";
+import { readOverlay } from "./lib/window-controls.ts";
 
 const platform = process.platform as Platform;
 const hasOverlay = platform !== "darwin";
-
-/**
- * Whether the window controls overlay shows and where it leaves the
- * titlebar free, as Chromium gives it to the window's own page, read after
- * a whole frame has passed at the window's width.
- */
-const readOverlay = (shell: Page) =>
-  shell.evaluate(
-    () =>
-      // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
-      new Promise<{ visible: boolean; left: number; right: number }>(
-        (resolve) => {
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              // TypeScript's DOM types have no window controls overlay yet.
-              const overlay = Reflect.get(
-                navigator,
-                "windowControlsOverlay"
-              ) as
-                | { visible: boolean; getTitlebarAreaRect: () => DOMRect }
-                | undefined;
-              // Without the overlay the rectangle is all zeros.
-              const area = overlay?.visible
-                ? overlay.getTitlebarAreaRect()
-                : new DOMRect(0, 0, window.innerWidth, 0);
-
-              resolve({
-                visible: overlay?.visible ?? false,
-                left: area.x,
-                right: area.x + area.width,
-              });
-            })
-          );
-        }
-      )
-  );
 
 const readWindow = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow, nativeTheme }, shellUrl) => {

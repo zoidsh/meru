@@ -455,7 +455,8 @@ export interface ContextMenu {
   items: string[];
 }
 
-const contextMenuCount = (app: ElectronApplication) =>
+/** How many menus the app has popped up so far. */
+export const contextMenuCount = (app: ElectronApplication) =>
   app.evaluate(
     () => (Reflect.get(globalThis, "meruTestContextMenus") as unknown[]).length
   );
