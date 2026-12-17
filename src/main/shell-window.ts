@@ -53,7 +53,6 @@ export const createShellWindow = ({
   frameColors,
   onControlsPainted,
 }: ShellWindowDeps) => {
-  const isMacOS = platform === "darwin";
   const first = frameColors();
   const window = windows.create({
     // Where the main window was is not kept: it opens at its default size.
@@ -63,7 +62,7 @@ export const createShellWindow = ({
       defaultSize: DEFAULT_SIZE,
       minimumSize: mainWindowMinimumSize(platform),
       title,
-      isMacOS,
+      isMacOS: platform === "darwin",
       backgroundColor: first.color,
       overlay: first,
     }),
@@ -74,9 +73,7 @@ export const createShellWindow = ({
 
   let painted = first;
 
-  if (!isMacOS) {
-    onControlsPainted?.(first);
-  }
+  onControlsPainted?.(first);
 
   const recolor = () => {
     const colors = frameColors();
@@ -89,10 +86,9 @@ export const createShellWindow = ({
       window.setBackgroundColor(colors.color);
     }
 
-    if (!isMacOS) {
-      window.setWindowControlsColors(colors);
-      onControlsPainted?.(colors);
-    }
+    // A window opened with no overlay, as on macOS, ignores it.
+    window.setWindowControlsColors(colors);
+    onControlsPainted?.(colors);
 
     painted = colors;
   };

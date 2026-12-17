@@ -187,7 +187,7 @@ const fittingChroma = (
 };
 
 /** An OKLCH tone as `#rrggbb`, its chroma reduced until sRGB holds it. */
-const hexOf = (lightness: number, chroma: number, hue: number) => {
+export const hexOf = (lightness: number, chroma: number, hue: number) => {
   const held = inGamut(linearAt(lightness, chroma, hue))
     ? chroma
     : fittingChroma(lightness, hue, chroma, 22);

@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { LaunchWindow } from "#core/launch-window.ts";
 import { OVERLAY_FRAME_NAME } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
-import { SHELL_GREY } from "#core/shell-grey.ts";
+import { SHELL_FOREGROUND, SHELL_GREY } from "#core/shell-grey.ts";
+import { hexOf } from "#core/tonal-tint.ts";
 import type {
   AppWindow,
   WindowLoadEvent,
@@ -296,9 +297,34 @@ describe(createShellWindow, () => {
     shell.paint("#d7e3ff");
     shell.paint("#222a3c");
 
-    expect(shell.calls).toStrictEqual([
+    expect(
+      shell.calls.filter((call) => call.startsWith("setBackgroundColor"))
+    ).toStrictEqual([
       "setBackgroundColor #d7e3ff",
       "setBackgroundColor #222a3c",
+    ]);
+  });
+
+  it("gives the window controls' glyphs the foreground the shell draws, light and dark", async () => {
+    const css = await readFile(
+      path.join(import.meta.dirname, "..", "ui", "styles.css"),
+      "utf-8"
+    );
+    const tokens = [
+      ...css.matchAll(
+        /\s--foreground: oklch\((?<lightness>[\d.]+) (?<chroma>[\d.]+) (?<hue>[\d.]+)\);/gu
+      ),
+    ].map(({ groups }) =>
+      hexOf(
+        Number(groups?.lightness),
+        Number(groups?.chroma),
+        Number(groups?.hue)
+      )
+    );
+
+    expect(tokens).toStrictEqual([
+      SHELL_FOREGROUND.light,
+      SHELL_FOREGROUND.dark,
     ]);
   });
 
@@ -317,19 +343,10 @@ describe(createShellWindow, () => {
   it("insets the titlebar on macOS, with no overlay", () => {
     const shell = open({ platform: "darwin" });
 
-    shell.paint("#d7e3ff", "#101c33");
-
     expect([
       shell.options?.titleBarStyle,
       shell.options?.overlay,
-      shell.calls,
-      shell.painted,
-    ]).toStrictEqual([
-      "hiddenInset",
-      undefined,
-      ["setBackgroundColor #d7e3ff"],
-      [],
-    ]);
+    ]).toStrictEqual(["hiddenInset", undefined]);
   });
 
   it("off macOS, hides the title bar under the window controls in the frame's colours, and paints them again with each change", () => {
