@@ -26,7 +26,7 @@ interface SavedState {
   selectedProfileId: string;
 }
 
-test("shows the stand-in in the content rectangle below the titlebar and 8px from the left edge with the sidebar hidden, and follows a resize", async ({
+test("shows the stand-in in the content rectangle below the titlebar and 8px from the left edge with the sidebar hidden, follows a resize, and gives the page video Picture-in-Picture but no Document Picture-in-Picture", async ({
   app,
   shell,
   standIn,
@@ -71,6 +71,19 @@ test("shows the stand-in in the content rectangle below the titlebar and 8px fro
   await expect
     .poll(() => view.evaluate(() => [window.innerWidth, window.innerHeight]))
     .toStrictEqual([884, 560]);
+
+  // A page that is not a secure context lacks the API whatever the switch.
+  expect(
+    await view.evaluate(() => ({
+      secure: window.isSecureContext,
+      documentPictureInPicture: "documentPictureInPicture" in window,
+      video: "pictureInPictureEnabled" in document,
+    }))
+  ).toStrictEqual({
+    secure: true,
+    documentPictureInPicture: false,
+    video: true,
+  });
 });
 
 test("a second launch keeps the profile and its session's cookie", async ({

@@ -211,6 +211,13 @@ const start = async () => {
     lifecycle.appendSwitch("gtk-version", "3");
   }
 
+  // Electron gives a Document Picture-in-Picture window no native host
+  // (electron#39633), so it closes as it opens and Google Chat ends its huddle.
+  lifecycle.appendSwitch(
+    "disable-blink-features",
+    "DocumentPictureInPictureAPI"
+  );
+
   if (process.platform === "win32") {
     lifecycle.setAppUserModelId(MERU_APP_ID);
   }
