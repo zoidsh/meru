@@ -283,8 +283,8 @@ describe(createShellWindow, () => {
       )
     ).toStrictEqual([
       { width: 576, height: 375 },
-      { width: 678, height: 375 },
-      { width: 653, height: 375 },
+      { width: 674, height: 375 },
+      { width: 649, height: 375 },
     ]);
   });
 

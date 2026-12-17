@@ -20,7 +20,7 @@ const OVERLAY_WIDTH: Record<Exclude<Platform, "darwin">, number> = {
 };
 
 /** The menu button Windows and Linux draw last in the titlebar, and its gap. */
-const MENU_BUTTON = 32 + 4;
+const MENU_BUTTON = 28 + 4;
 
 /** The main window's smallest size on macOS. */
 const MACOS_MINIMUM = { width: 576, height: 375 };
