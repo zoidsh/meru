@@ -1,4 +1,5 @@
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
+import { delay } from "es-toolkit";
 
 import type { Platform } from "#core/platform.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
@@ -629,4 +630,153 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
       return state.selectedProfileId;
     })
     .toBe("home");
+});
+
+/** Ten Google apps, more than fit the smallest window on any platform. */
+const TEN_APPS = [
+  ["appsScript", "Apps Script"],
+  ["calendar", "Calendar"],
+  ["classroom", "Classroom"],
+  ["contacts", "Contacts"],
+  ["docs", "Docs"],
+  ["drive", "Drive"],
+  ["forms", "Forms"],
+  ["groups", "Groups"],
+  ["keep", "Keep"],
+  ["meet", "Meet"],
+] as const;
+
+test("Expanded Google app buttons that do not fit the title bar give way to the one Open Google app button, and come back from the first width they fit at, once the profile row is gone and the drag gap is down to its floor; at that edge neither form flickers", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: ["Home", "Work"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      tabs: [
+        { id: `${name}-gmail`, app: "gmail", url: standIn.url, title: "" },
+      ],
+      selectedTabId: `${name}-gmail`,
+      titlebarApps: TEN_APPS.map(([appId]) => appId),
+    })),
+    selectedProfileId: "work",
+  });
+  await writeSettings(userDataDir, { titlebarAppsDisplay: "expanded" });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const bar = titlebar(shell);
+  const row = bar.getByRole("group", { name: "Profiles", includeHidden: true });
+  const newTab = bar.getByRole("button", { name: "New tab", exact: true });
+  const launcher = bar.getByRole("button", {
+    name: "Open Google app",
+    exact: true,
+  });
+  const appButtons = bar.getByRole("button", {
+    name: new RegExp(
+      `^(?:${TEN_APPS.map(([, name]) => name).join("|")})$`,
+      "u"
+    ),
+  });
+
+  await findPage(app, standIn.url);
+
+  /** Which form the title bar settles on at this outer width. */
+  const formAt = async (outerWidth: number) => {
+    await resizeMain(app, outerWidth);
+    await expect
+      .poll(
+        async () => (await launcher.count()) + (await appButtons.count()),
+        `${outerWidth}px`
+      )
+      .toBeGreaterThan(0);
+
+    return (await launcher.count()) === 1 ? "launcher" : "buttons";
+  };
+
+  /** How often the title bar's buttons change over half a second. */
+  const changesOverHalfASecond = async () => {
+    await bar.evaluate((header) => {
+      const changes = { count: 0 };
+      const observer = new MutationObserver((records) => {
+        changes.count += records.length;
+      });
+
+      observer.observe(header, { childList: true, subtree: true });
+      Reflect.set(window, "titlebarChanges", { changes, observer });
+    });
+    await delay(500);
+
+    return bar.evaluate(() => {
+      const { changes, observer } = Reflect.get(window, "titlebarChanges") as {
+        changes: { count: number };
+        observer: MutationObserver;
+      };
+
+      observer.disconnect();
+
+      return changes.count;
+    });
+  };
+
+  /** Whether every button of the title bar ends inside the window. */
+  const allInside = () =>
+    bar.evaluate((header) =>
+      [...header.querySelectorAll("button")]
+        .filter((button) => button.checkVisibility())
+        .every(
+          (button) =>
+            Math.round(button.getBoundingClientRect().right) <=
+            window.innerWidth
+        )
+    );
+
+  expect(await formAt(SMALLEST_WIDTH)).toBe("launcher");
+  await expect(appButtons).toHaveCount(0);
+  expect(await allInside()).toBe(true);
+
+  // The first width, by 16px and then by 1px, that the buttons show at.
+  let coarse = SMALLEST_WIDTH;
+
+  // oxlint-disable-next-line no-await-in-loop -- one width after another
+  while ((await formAt(coarse)) === "launcher") {
+    coarse += 16;
+    expect(coarse, "the buttons never fit").toBeLessThan(1400);
+  }
+
+  let edge = coarse - 15;
+
+  // oxlint-disable-next-line no-await-in-loop -- one width after another
+  while ((await formAt(edge)) === "launcher") {
+    edge += 1;
+  }
+
+  await expect(appButtons).toHaveCount(TEN_APPS.length);
+  await expect(launcher).toHaveCount(0);
+  expect(await allInside()).toBe(true);
+
+  const rowBox = await row.evaluate((element) => {
+    const { right, width } = element.getBoundingClientRect();
+
+    return { right, width };
+  });
+  const newTabLeft = await newTab.evaluate(
+    (element) => element.getBoundingClientRect().left
+  );
+
+  // The profile row has yielded all its width and the drag gap is at its
+  // 8px floor, give or take the pixel the window was widened by.
+  expect(Math.round(rowBox.width)).toBe(0);
+  expect(newTabLeft - rowBox.right).toBeGreaterThanOrEqual(GAP_FLOOR - 0.5);
+  expect(newTabLeft - rowBox.right).toBeLessThan(GAP_FLOOR + 1.5);
+  expect(await changesOverHalfASecond()).toBe(0);
+
+  expect(await formAt(edge - 1)).toBe("launcher");
+  expect(await allInside()).toBe(true);
+  expect(await changesOverHalfASecond()).toBe(0);
+
+  expect(await formAt(edge)).toBe("buttons");
+  expect(await changesOverHalfASecond()).toBe(0);
 });

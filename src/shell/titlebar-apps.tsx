@@ -65,7 +65,7 @@ const useLauncherOpen = () =>
   useShellState("overlay")?.kind === "titlebar-apps";
 
 /** The selected profile's shown apps, and where and in which form they are drawn. */
-const useControl = () => {
+const useControl = (buttonsFit = true) => {
   const apps = useShellState("titlebarApps");
   const sidebar = useShellState("sidebar")?.state ?? "hidden";
 
@@ -78,6 +78,7 @@ const useControl = () => {
         display: apps.display,
         placement: apps.placement,
         sidebar,
+        buttonsFit,
       }),
   };
 };
@@ -141,10 +142,11 @@ export const SidebarTitlebarApps = ({ wide }: { wide: boolean }) => {
 /**
  * The selected profile's Google app buttons where the title bar draws
  * them: one per shown app, or the one button opening the chosen-apps
- * launcher; nothing in any other place.
+ * launcher, which also stands in for the buttons while they do not fit;
+ * nothing in any other place.
  */
-export const TitlebarApps = () => {
-  const { apps, control } = useControl();
+export const TitlebarApps = ({ buttonsFit }: { buttonsFit: boolean }) => {
+  const { apps, control } = useControl(buttonsFit);
 
   if (control?.place !== "titlebar") {
     return null;

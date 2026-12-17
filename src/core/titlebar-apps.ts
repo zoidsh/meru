@@ -173,19 +173,23 @@ const EXPANDED_AT_MOST = 3;
  * Where the control shows and in which form: the app buttons, or the one
  * button opening the chosen-apps launcher. Nothing with no shown apps, and
  * nothing under Placement Sidebar while the sidebar is hidden, whatever hid
- * it. At the sidebar's foot it is always the one button.
+ * it. At the sidebar's foot it is always the one button, and in the title
+ * bar too while the buttons do not fit it.
  */
 export const titlebarAppsControl = ({
   shown,
   display,
   placement,
   sidebar,
+  buttonsFit = true,
 }: {
   /** How many shown apps the selected profile has. */
   shown: number;
   display: TitlebarAppsDisplay;
   placement: TitlebarAppsPlacement;
   sidebar: SidebarState;
+  /** Whether the title bar has room for every app's button; see `appButtonsFit`. */
+  buttonsFit?: boolean;
 }):
   | { place: "titlebar" | "sidebar"; form: "buttons" | "launcher" }
   | undefined => {
@@ -201,10 +205,37 @@ export const titlebarAppsControl = ({
   }
 
   const buttons =
-    display === "expanded" || (display === "auto" && shown <= EXPANDED_AT_MOST);
+    buttonsFit &&
+    (display === "expanded" ||
+      (display === "auto" && shown <= EXPANDED_AT_MOST));
 
   return { place: "titlebar", form: buttons ? "buttons" : "launcher" };
 };
+
+/** A fraction of a pixel that layout's rounding may leave over. */
+const ROUNDING = 0.5;
+
+/**
+ * Whether the title bar has room for one button per shown app, by what the
+ * buttons need rather than what is drawn, so the answer is the same in
+ * either form and nothing flips back and forth at the edge. `spare` is the
+ * title bar's width less everything in it that cannot yield: its padding,
+ * its left group, the drag gap's floor and the right-hand group as drawn,
+ * the profile row yielding all its width first. Drawn as the one button,
+ * the buttons need `shown - 1` more steps, a step being a button and the
+ * group's gap.
+ */
+export const appButtonsFit = ({
+  spare,
+  shown,
+  step,
+  drawn,
+}: {
+  spare: number;
+  shown: number;
+  step: number;
+  drawn: "buttons" | "launcher";
+}) => spare + ROUNDING >= (drawn === "launcher" ? (shown - 1) * step : 0);
 
 interface Modifiers {
   metaKey: boolean;

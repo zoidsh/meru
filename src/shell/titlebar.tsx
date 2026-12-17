@@ -13,13 +13,14 @@ import {
   RotateCwIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
 
 import type { ShellCalls, ShellState } from "#contract/shell.ts";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import { endsTomorrow } from "#core/notification-gate.ts";
 import { selectProfileCommandId } from "#core/profile-shortcuts.ts";
+import { appButtonsFit } from "#core/titlebar-apps.ts";
 import { titlebarButtonsShown } from "#core/titlebar-buttons.ts";
 import { titlebarStart } from "#core/titlebar.ts";
 import { useNowByTheDay } from "#shared/now-by-the-day.ts";
@@ -666,7 +667,15 @@ const ALL_SHOWN = {
  * The titlebar's right-hand buttons, each of which Settings may hide, its
  * command still working.
  */
-const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
+const TitlebarButtons = ({
+  sidebarShown,
+  buttonsFit,
+  groupRef,
+}: {
+  sidebarShown: boolean;
+  buttonsFit: boolean;
+  groupRef: (group: HTMLDivElement | null) => void;
+}) => {
   const profiles = useShellState("profiles");
   const inbox = useShellState("inbox");
   const shortcuts = useShellState("shortcuts");
@@ -686,9 +695,9 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
   );
 
   return (
-    <div className="flex items-center gap-1">
+    <div ref={groupRef} className="flex items-center gap-1">
       {shown.newTab && <OpenAppTitlebarButton />}
-      <TitlebarApps />
+      <TitlebarApps buttonsFit={buttonsFit} />
       {shown.unifiedInbox && (
         <InboxButton
           open={inbox?.open ?? false}
@@ -701,6 +710,73 @@ const TitlebarButtons = ({ sidebarShown }: { sidebarShown: boolean }) => {
       {shown.doNotDisturb && <DoNotDisturbButton />}
     </div>
   );
+};
+
+/** The drag gap's floor, `min-w-2`, below which the app buttons fall back. */
+const DRAG_GAP_FLOOR = 8;
+
+/** A computed length in pixels, `normal` or anything else none. */
+const pixels = (length: string) => Number(length.replace(/px$/u, "")) || 0;
+
+/**
+ * Whether the selected profile's app buttons fit the title bar, measured
+ * as the title bar, its left group or its right-hand group change size and
+ * before each paint, so the buttons are never drawn overflowing first.
+ */
+const useAppButtonsFit = (
+  header: HTMLElement | null,
+  left: HTMLElement | null,
+  right: HTMLElement | null
+) => {
+  const shown = useShellState("titlebarApps")?.apps.length ?? 0;
+  const [fit, setFit] = useState(true);
+
+  useLayoutEffect(() => {
+    if (!header || !left || !right) {
+      return;
+    }
+
+    const measure = () => {
+      const headerStyle = getComputedStyle(header);
+      const contentRight =
+        header.getBoundingClientRect().right - pixels(headerStyle.paddingRight);
+      const leftEnd =
+        left.getBoundingClientRect().right +
+        pixels(getComputedStyle(left).marginRight);
+      const launcher = right.querySelector<HTMLElement>(
+        "[data-opens='titlebar-apps']"
+      );
+      const step =
+        (launcher?.getBoundingClientRect().width ?? 0) +
+        pixels(getComputedStyle(right).columnGap);
+
+      setFit(
+        appButtonsFit({
+          spare:
+            contentRight -
+            leftEnd -
+            DRAG_GAP_FLOOR -
+            right.getBoundingClientRect().width,
+          shown,
+          step,
+          drawn: launcher ? "launcher" : "buttons",
+        })
+      );
+    };
+    const observer = new ResizeObserver(measure);
+
+    measure();
+
+    for (const element of [header, left, right]) {
+      observer.observe(element);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [header, left, right, shown]);
+
+  return fit;
 };
 
 /**
@@ -726,10 +802,15 @@ export const Titlebar = ({
   const profileCount = profiles?.profiles.length ?? 0;
   const sidebarAllowed =
     useShellState("appearance")?.buttons.sidebar ?? ALL_SHOWN.sidebar;
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const [left, setLeft] = useState<HTMLDivElement | null>(null);
+  const [right, setRight] = useState<HTMLDivElement | null>(null);
+  const buttonsFit = useAppButtonsFit(header, left, right);
 
   return (
     // The traffic lights take the left end on macOS.
     <header
+      ref={setHeader}
       aria-label={t({
         message: "Title bar",
         comment:
@@ -747,6 +828,7 @@ export const Titlebar = ({
       {/* Wide, the navigation's buttons on macOS end 4px short of the
           page, so the profiles come one button gap after them there. */}
       <div
+        ref={setLeft}
         style={
           profilesFrom === undefined
             ? undefined
@@ -774,7 +856,11 @@ export const Titlebar = ({
         <div aria-hidden className="h-full w-14 shrink-0" />
       </div>
       <div aria-hidden className="h-full min-w-2 flex-1" />
-      <TitlebarButtons sidebarShown={sidebarShown} />
+      <TitlebarButtons
+        sidebarShown={sidebarShown}
+        buttonsFit={buttonsFit}
+        groupRef={setRight}
+      />
     </header>
   );
 };

@@ -12,6 +12,7 @@ import type { State } from "./state.ts";
 import {
   TITLEBAR_APP_IDS,
   addTitlebarApp,
+  appButtonsFit,
   clickRequest,
   createRepeatOpenGuard,
   keyRequest,
@@ -399,6 +400,56 @@ const presses = (platform: Platform, key: string) =>
       keyRequest(platform, { key, ...keys(held) }) ?? "nothing",
     ])
   );
+
+describe("the app buttons falling back to the one button", () => {
+  it("draws the one button in the title bar, in every Display, while the buttons do not fit, and never moves the control", () => {
+    expect(
+      TITLEBAR_APPS_DISPLAYS.map((display) =>
+        titlebarAppsControl({
+          shown: 2,
+          display,
+          placement: "titlebar",
+          sidebar: "wide",
+          buttonsFit: false,
+        })
+      )
+    ).toStrictEqual([
+      { place: "titlebar", form: "launcher" },
+      { place: "titlebar", form: "launcher" },
+      { place: "titlebar", form: "launcher" },
+    ]);
+  });
+
+  it("asks of the one button drawn the room for the other buttons, and of the buttons drawn none overflowing, so either form gives the same answer at each width", () => {
+    const step = 32;
+    const shown = 7;
+    // The title bar's spare room with the buttons drawn; drawn as the one
+    // button, the group is six steps narrower and the room six steps more.
+    const answers = [-33, -1, -0.4, 0, 12].map((spare) => [
+      appButtonsFit({ spare, shown, step, drawn: "buttons" }),
+      appButtonsFit({
+        spare: spare + (shown - 1) * step,
+        shown,
+        step,
+        drawn: "launcher",
+      }),
+    ]);
+
+    expect(answers).toStrictEqual([
+      [false, false],
+      [false, false],
+      [true, true],
+      [true, true],
+      [true, true],
+    ]);
+  });
+
+  it("fits one app wherever the one button fits", () => {
+    expect(
+      appButtonsFit({ spare: 0, shown: 1, step: 32, drawn: "launcher" })
+    ).toBeTruthy();
+  });
+});
 
 describe(clickRequest, () => {
   it("asks for the background on a middle click whatever keys are held, on every platform", () => {

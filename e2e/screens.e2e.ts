@@ -400,6 +400,57 @@ test("the titlebar with three Google apps Expanded, and with six at the smallest
   await shootEachWay(app, shell, "titlebar-apps-smallest");
 });
 
+test("ten Expanded Google apps at the smallest window, drawn as the one button since they do not fit, and as their buttons once the window is wide enough", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const ten = [
+    "appsScript",
+    "calendar",
+    "classroom",
+    "contacts",
+    "docs",
+    "drive",
+    "forms",
+    "groups",
+    "keep",
+    "meet",
+  ];
+
+  await writeState(userDataDir, {
+    profiles: [
+      { id: "p0", name: "Personal", titlebarApps: ten },
+      { id: "p1", name: "Work", titlebarApps: ten },
+    ],
+    selectedProfileId: "p0",
+  });
+
+  const { app, shell } = await launch(launchApp, userDataDir, {
+    titlebarAppsDisplay: "expanded",
+  });
+  const titlebar = shell.getByRole("banner", { name: "Title bar" });
+
+  await findPage(app, standIn.url);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(1, 1);
+  });
+  await expect(
+    titlebar.getByRole("button", { name: "Open Google app", exact: true })
+  ).toBeVisible();
+  await shell.mouse.move(300, 300);
+  await shootEachWay(app, shell, "titlebar-apps-fallback");
+
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(900, 560);
+  });
+  await expect(
+    titlebar.getByRole("button", { name: "Meet", exact: true })
+  ).toBeVisible();
+  await shell.mouse.move(700, 300);
+  await shootEachWay(app, shell, "titlebar-apps-fallback-fits");
+});
+
 test("the title bar's one Google app button Collapsed, with the chosen-apps launcher open and with no results", async ({
   launchApp,
   userDataDir,
