@@ -44,7 +44,9 @@ export interface SoundingNotifier {
  * the sound is sent, since a burst shows long before the shell could reply.
  * A sound whose file `files` has ready goes with the notification for the
  * system to play, nothing sent to the shell unless the system fails to show
- * it; one asked for always plays in the shell.
+ * it; one asked for always plays in the shell. While the system sleeps it
+ * shows none, of any kind, and asks for no sound: each is dropped, never
+ * shown later.
  */
 export const createSoundingNotifier = ({
   notifier,
@@ -52,6 +54,7 @@ export const createSoundingNotifier = ({
   now,
   output,
   files,
+  asleep,
   log,
 }: {
   notifier: Notifier;
@@ -64,6 +67,8 @@ export const createSoundingNotifier = ({
   output: SoundOutput;
   /** Where the system plays Meru's sound itself; none plays it in the shell. */
   files?: SoundFiles | undefined;
+  /** Whether the system sleeps, between its suspend and its resume. */
+  asleep: () => boolean;
   log: Log;
 }): SoundingNotifier => {
   let lastSoundAt: number | undefined;
@@ -131,6 +136,12 @@ export const createSoundingNotifier = ({
 
   return {
     show: (content, events, { role, profileId, asked, silent }) => {
+      if (asleep()) {
+        log("notification-dropped", { role, reason: "asleep" });
+
+        return;
+      }
+
       if (silent) {
         return notifier.show({ ...content, silent: true }, events);
       }

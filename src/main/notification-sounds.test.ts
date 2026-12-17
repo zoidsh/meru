@@ -38,6 +38,7 @@ const setup = (
   let clock = NOW;
   const logs: string[] = [];
   const log = recordInto(logs);
+  let asleep = false;
   const notifier: Notifier = {
     show: (content, { onSoundFailed }) => {
       silent.push(content.silent);
@@ -71,6 +72,7 @@ const setup = (
         }
       },
     },
+    asleep: () => asleep,
     log,
   });
 
@@ -121,6 +123,12 @@ const setup = (
       clock = new Date(clock.getTime() + milliseconds);
     },
     logs,
+    suspend: () => {
+      asleep = true;
+    },
+    resume: () => {
+      asleep = false;
+    },
   };
 };
 
@@ -259,6 +267,53 @@ describe(createSoundingNotifier, () => {
     mail();
 
     expect(playedAsked).toStrictEqual([true, undefined, undefined]);
+  });
+});
+
+describe("while the system sleeps", () => {
+  it("shows no notification of any role and asks for no sound, the person's own and a page's quiet one included", () => {
+    const { mail, download, askedMail, quietPage, silent, played, suspend } =
+      setup();
+
+    suspend();
+
+    expect([mail(), download(), askedMail(), quietPage()]).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect([silent, played()]).toStrictEqual([[], []]);
+  });
+
+  it("carries no file for the system to play", () => {
+    const { mail, shownSounds, played, suspend } = setup(
+      {},
+      { files: new Map([["welcome 1", "welcome.wav"]]) }
+    );
+
+    suspend();
+    mail();
+
+    expect([shownSounds, played()]).toStrictEqual([[], []]);
+  });
+
+  it("logs each dropped notification's role, and starts no quiet period, so the first after the wake sounds", () => {
+    const { mail, download, played, logs, suspend, resume } = setup();
+
+    suspend();
+    mail();
+    download();
+    resume();
+    mail();
+
+    expect([logs, played()]).toStrictEqual([
+      [
+        "notification-dropped role=newEmail reason=asleep",
+        "notification-dropped role=other reason=asleep",
+      ],
+      ["welcome"],
+    ]);
   });
 });
 

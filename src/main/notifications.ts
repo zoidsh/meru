@@ -40,6 +40,7 @@ import type {
 
 import type { SoundingNotifier } from "./notification-sounds.ts";
 import { profileDisplayName } from "./profile-copy.ts";
+import type { Sleep } from "./sleep.ts";
 
 export interface MailNotificationsDeps {
   /** Shared with every other kind, so their sounds keep one quiet period. */
@@ -70,6 +71,11 @@ export interface MailNotificationsDeps {
   now: () => Date;
   /** The ids the profile's Important feed lists, or `null` if it failed. */
   important: (profileId: string) => Promise<ReadonlySet<string> | null>;
+  /**
+   * While it sleeps a poll's mail is neither notified nor its code copied, and
+   * each wake forgets what every profile has seen.
+   */
+  sleep: Pick<Sleep, "asleep" | "onWake">;
   log: Log;
 }
 
@@ -185,6 +191,7 @@ export const createMailNotifications = ({
   doNotDisturb,
   now,
   important,
+  sleep,
   log,
 }: MailNotificationsDeps) => {
   const seen = new Map<string, Seen>();
@@ -200,6 +207,13 @@ export const createMailNotifications = ({
   /** The label whose feed each profile's last feed came from. */
   const feedLabels = new Map<string, string | undefined>();
   const shown = new Map<string, Set<ShownNotification>>();
+
+  // A wake is taken as a launch: each profile's next feed only records what
+  // it lists, so nothing that came before the wake is told.
+  sleep.onWake(() => {
+    seen.clear();
+    feedLabels.clear();
+  });
   /**
    * Shows it, held by its profile until it is gone or the profile is, with
    * the sound its role gives it: new mail's the profile's, any other the
@@ -432,7 +446,7 @@ export const createMailNotifications = ({
 
       const profile = listed();
 
-      if (!profile) {
+      if (!profile || sleep.asleep()) {
         return;
       }
 

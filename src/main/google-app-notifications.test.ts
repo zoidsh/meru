@@ -114,6 +114,7 @@ const setup = ({
     tabId: "c",
   });
 
+  let asleep = false;
   const notifier: Notifier = {
     show: (content, events) => {
       const notification: Shown = { ...content, events, closed: false };
@@ -149,6 +150,7 @@ const setup = ({
           played.push(request);
         },
       },
+      asleep: () => asleep,
       log: silentLog,
     }),
     setting,
@@ -191,6 +193,9 @@ const setup = ({
     played: () => played.map(({ sound }) => sound),
     clicked,
     logs,
+    suspend: () => {
+      asleep = true;
+    },
   };
 };
 
@@ -202,6 +207,16 @@ const REMINDER = {
 };
 
 describe(serveGoogleAppNotifications, () => {
+  it("shows no app's notification while the system sleeps, and plays nothing", () => {
+    const { send, shown, played, suspend } = setup();
+
+    suspend();
+    send(REMINDER);
+    send({ title: "Ada is asking to join" }, MEET_VIEW);
+
+    expect([shown, played()]).toStrictEqual([[], []]);
+  });
+
   it("shows Calendar's as its own, named by the app, kept until dismissed, with the other notifications' sound, its page being muted", () => {
     const { send, shown, played } = setup();
 

@@ -49,6 +49,7 @@ const setup = () => {
   const logs: string[] = [];
   const labels = new Map<string, string>();
   let online = true;
+  let asleep = false;
   const poller = createMailPoller({
     fetchFeed: (profileId, signal, label) => {
       const { promise, resolve, reject } = Promise.withResolvers<FeedOutcome>();
@@ -62,6 +63,7 @@ const setup = () => {
     },
     inboxLabel: (profileId) => labels.get(profileId),
     isOnline: () => online,
+    asleep: () => asleep,
     log: recordInto(logs, { profiles: () => [{ id: "a", tabs: [] }] }),
   });
   const changes = vi.fn<() => void>();
@@ -92,6 +94,12 @@ const setup = () => {
     },
     goOnline: () => {
       online = true;
+    },
+    suspend: () => {
+      asleep = true;
+    },
+    resume: () => {
+      asleep = false;
     },
   };
 };
@@ -605,6 +613,69 @@ describe(createMailPoller, () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(fetchesOf("a")).toBe(2);
+  });
+
+  it("starts no poll while the system sleeps, by its timer, a retry's, any poke or a profile added, and reads no label", async () => {
+    const { poller, answer, fetches, fetchesOf, suspend } = setup();
+
+    poller.reconcile(["a", "b"], []);
+    await answer("a", feed(1));
+    await answer("b", FAILED);
+    suspend();
+    poller.poke("a");
+    poller.pokeNow("a");
+    poller.pokeForPage("a");
+    poller.pokeAll();
+    poller.reconcile(["a", "b", "c"], []);
+    await vi.advanceTimersByTimeAsync(MAX_BACKOFF * 2);
+
+    const label = await poller.readLabel("a", "^iim");
+
+    expect([fetches.length, fetchesOf("c"), label]).toStrictEqual([
+      2,
+      0,
+      { kind: "failed", reason: "asleep" },
+    ]);
+    expect(poller.mail("a")).toStrictEqual({ status: "ok", unreadCount: 1 });
+  });
+
+  it("polls again once awake, on a poke or its timer", async () => {
+    const { poller, answer, fetchesOf, suspend, resume } = setup();
+
+    poller.reconcile(["a", "b"], []);
+    await answer("a", feed(1));
+    await answer("b", feed(1));
+    suspend();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL * 3);
+    resume();
+    poller.pokeNow("a");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect([fetchesOf("a"), fetchesOf("b")]).toStrictEqual([2, 1]);
+
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL);
+
+    expect(fetchesOf("b")).toBe(2);
+  });
+
+  it("lets a poll in flight at suspend end and tell its outcome, and starts none after it though poked during it", async () => {
+    const { poller, answer, fetchesOf, suspend } = setup();
+    const told: FeedOutcome[] = [];
+
+    poller.onPoll((_profileId, outcome) => {
+      told.push(outcome);
+    });
+    poller.reconcile(["a"], []);
+    suspend();
+    poller.pokeNow("a");
+    await answer("a", feed(3));
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL);
+
+    expect([fetchesOf("a"), told, poller.mail("a")]).toStrictEqual([
+      1,
+      [feed(3)],
+      { status: "ok", unreadCount: 3 },
+    ]);
   });
 
   it("stops a removed profile's polling, aborts its poll and drops its result", async () => {

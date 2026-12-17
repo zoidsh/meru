@@ -15,6 +15,7 @@ import { createInboxTypes } from "../inbox-types.ts";
 import { createMailPoller } from "../mail.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
+import type { Sleep } from "../sleep.ts";
 import { exposePollAllToSuite } from "./test-build.ts";
 
 /**
@@ -27,6 +28,7 @@ export const wireMailFeed = ({
   profiles,
   settings,
   doNotDisturb,
+  sleep,
   log,
 }: {
   apps: readonly App[];
@@ -34,6 +36,7 @@ export const wireMailFeed = ({
   profiles: Profiles;
   settings: SettingsStore;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
+  sleep: Pick<Sleep, "asleep">;
   log: Log;
 }) => {
   const network = createNetwork();
@@ -74,6 +77,7 @@ export const wireMailFeed = ({
       );
     },
     isOnline: network.isOnline,
+    asleep: sleep.asleep,
     log,
   });
   const pollProfiles = (current: State) => {
@@ -90,6 +94,8 @@ export const wireMailFeed = ({
 
   const power = createPower();
 
+  // The sleep's own resume listener, wired first, has already forgotten what
+  // each profile had seen, so this resync is read as a launch's first poll.
   power.onResume(mail.pokeAll);
   exposePollAllToSuite(mail.pokeAll);
   power.onResume(doNotDisturb.resume);

@@ -30,6 +30,8 @@ export interface MailPollerDeps {
   /** The label of the profile's inbox feed as it is now, none for the whole inbox. */
   inboxLabel: (profileId: string) => string | undefined;
   isOnline: () => boolean;
+  /** Whether the system sleeps, when no poll reads anything. */
+  asleep: () => boolean;
   log: Log;
 }
 
@@ -97,7 +99,9 @@ const nextDelay = (polled: Polled) => {
  * then 30 s after each poll ends, backing off from a failure and slowing
  * down while signed out. A poll due while offline is skipped and the next
  * one scheduled as usual; `pokeAll` when the network returns only brings it
- * forward. A profile whose inbox has a label reads that label's feed, and
+ * forward. A poll due while the system sleeps is skipped the same way, so
+ * nothing, not even a poke, reads a feed from its suspend until its resume.
+ * A profile whose inbox has a label reads that label's feed, and
  * the whole inbox's for a poll the label's feed is not found. Only a status
  * and a count are logged, never what a message says or who sent it.
  */
@@ -105,6 +109,7 @@ export const createMailPoller = ({
   fetchFeed,
   inboxLabel,
   isOnline,
+  asleep,
   log,
 }: MailPollerDeps) => {
   const polls = new Map<string, Polled>();
@@ -220,6 +225,12 @@ export const createMailPoller = ({
   const poll = async (profileId: string, polled: Polled) => {
     clearTimeout(polled.timer);
     polled.timer = undefined;
+
+    if (asleep()) {
+      schedule(profileId, polled, nextDelay(polled));
+
+      return;
+    }
 
     if (!isOnline()) {
       // The page area of a profile with no tab shows nothing until a first
@@ -397,6 +408,10 @@ export const createMailPoller = ({
     ): Promise<FeedOutcome> => {
       if (!polls.has(profileId)) {
         return { kind: "failed", reason: "profile not polled" };
+      }
+
+      if (asleep()) {
+        return { kind: "failed", reason: "asleep" };
       }
 
       try {

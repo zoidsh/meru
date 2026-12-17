@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import type { ElectronApplication } from "@playwright/test";
+import { delay } from "es-toolkit";
 
 import {
   expect,
@@ -194,4 +195,55 @@ test("a verification code asks for the other notifications' sound, not new email
     .poll(() => notifications(app))
     .toStrictEqual([{ title: "Example", silent: true }]);
   expect(await sounds(app)).toStrictEqual([{ sound: "glint", volume: 0.4 }]);
+});
+
+/** The system's power event, as `powerMonitor` sends it. */
+const emitPower = (app: ElectronApplication, event: "suspend" | "resume") =>
+  app.evaluate(({ powerMonitor }, name) => {
+    powerMonitor.emit(name);
+  }, event);
+
+/** Past the wait and the throttle of a poke from the page, in the suite's build. */
+const PAST_A_POKE = 1500;
+
+test("checks no mail and notifies nothing while the computer sleeps, takes the wake as a launch, and notifies mail that comes after it once", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, HOME);
+  await writeSettings(userDataDir, {});
+  standIn.setFeed(ANY_SESSION, listing("1"));
+
+  const app = await launchApp();
+  const gmail = await findPage(app, standIn.url);
+
+  await expect.poll(() => readUnreadTotal(app)).toBe(1);
+
+  // Asleep: mail comes and the page pokes, but no feed is read.
+  await emitPower(app, "suspend");
+  standIn.setFeed(ANY_SESSION, listing("2", "1"));
+  await retitle(gmail, "Inbox (2)");
+  await delay(PAST_A_POKE);
+
+  expect(await readUnreadTotal(app)).toBe(1);
+
+  // Awake: the count follows the wake's read, which notifies nothing.
+  await emitPower(app, "resume");
+  await expect.poll(() => readUnreadTotal(app)).toBe(2);
+
+  expect([await notifications(app), await sounds(app)]).toStrictEqual([[], []]);
+
+  // Mail that comes after it is notified, with its sound, once.
+  standIn.setFeed(ANY_SESSION, listing("3", "2", "1"));
+  await retitle(gmail, "Inbox (3)");
+  await expect
+    .poll(() => notifications(app))
+    .toStrictEqual([{ title: "Sender 3", silent: true }]);
+  await delay(PAST_A_POKE);
+
+  expect([await notifications(app), await sounds(app)]).toStrictEqual([
+    [{ title: "Sender 3", silent: true }],
+    [{ sound: "welcome", volume: 1 }],
+  ]);
 });

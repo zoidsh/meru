@@ -182,6 +182,7 @@ const setup = (
     // No profile's inbox has a label here.
     inboxLabel: (profileId) => new Map<string, string>().get(profileId),
     isOnline: () => true,
+    asleep: () => false,
     log: silentLog,
   });
   const asked: string[] = [];

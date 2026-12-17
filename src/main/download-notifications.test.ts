@@ -39,6 +39,7 @@ const setup = ({
   let settings: Settings = { ...createInitialSettings(), ...changed };
   let clock = NOW;
   let listed = 0;
+  let asleep = false;
   const notifier: Notifier = {
     show: (content, events) => {
       shown.push({ ...content, events });
@@ -63,6 +64,7 @@ const setup = ({
           played.push(request);
         },
       },
+      asleep: () => asleep,
       log: silentLog,
     }),
     isMacOS,
@@ -97,6 +99,9 @@ const setup = ({
     pass: (milliseconds: number) => {
       clock = new Date(clock.getTime() + milliseconds);
     },
+    suspend: () => {
+      asleep = true;
+    },
   };
 };
 
@@ -108,6 +113,16 @@ const text = ({ title, body, actions, silent }: NotificationContent) => ({
 });
 
 describe(createDownloadNotifications, () => {
+  it("tells of no download, finished or failed, while the system sleeps, and plays nothing", () => {
+    const { notifications, shown, played, suspend } = setup();
+
+    suspend();
+    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    notifications.ended({ id: "d2", fileName: "photo.jpg", end: "failed" });
+
+    expect([shown, played]).toStrictEqual([[], []]);
+  });
+
   it("tells of a finished download by its name, choosing it or its button showing the file in its folder", () => {
     const { notifications, shown, shownFiles } = setup();
 

@@ -96,6 +96,7 @@ import { wireShellContract } from "./wiring/shell-contract.ts";
 import { wireShellDocuments } from "./wiring/shell-documents.ts";
 import { wireShellRecovery } from "./wiring/shell-recovery.ts";
 import { APP_SCHEME, resolveShell } from "./wiring/shell-source.ts";
+import { wireSleep } from "./wiring/sleep.ts";
 import { wireSoundFiles } from "./wiring/sound-files.ts";
 import { wireStores } from "./wiring/stores.ts";
 import {
@@ -228,6 +229,9 @@ const start = async () => {
   appProtocol.registerPrivilegedScheme(APP_SCHEME);
 
   await lifecycle.whenReady();
+
+  // Ahead of every other resume listener, so a wake is cleared first.
+  const sleep = wireSleep({ log });
 
   shellSource.apply(appProtocol);
 
@@ -515,6 +519,7 @@ const start = async () => {
       profiles,
       log,
     }),
+    asleep: sleep.asleep,
     log,
   });
   const {
@@ -563,6 +568,7 @@ const start = async () => {
     profiles,
     settings,
     doNotDisturb,
+    sleep,
   });
   const unreadCounts = wireUnreadCount({ mail, settings, profiles, senders });
 
@@ -807,6 +813,7 @@ const start = async () => {
     revealGmail,
     clipboard,
     notifier,
+    sleep,
   });
 
   wireGoogleAppNotifications({

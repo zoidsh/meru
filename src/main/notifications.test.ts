@@ -24,10 +24,12 @@ import type {
   NotificationEvents,
   Notifier,
 } from "#platform/notifications.ts";
+import { createFakePower } from "#platform/power.fake.ts";
 
 import { createSoundingNotifier } from "./notification-sounds.ts";
 import { createMailNotifications } from "./notifications.ts";
 import type { MailNotificationsDeps } from "./notifications.ts";
+import { createSleep } from "./sleep.ts";
 
 const INBOX = "https://mail.google.com/mail/u/0";
 
@@ -125,6 +127,8 @@ const setup = ({
       readSetting(settings, key, "darwin", profileId),
       () => !free
     );
+  const system = createFakePower();
+  const sleep = createSleep({ power: system.power, log: silentLog });
   const notifications = createMailNotifications({
     notifier: createSoundingNotifier({
       notifier,
@@ -136,6 +140,7 @@ const setup = ({
           played.push(request);
         },
       },
+      asleep: sleep.asleep,
       log: silentLog,
     }),
     clipboard: {
@@ -169,6 +174,7 @@ const setup = ({
 
       return important();
     },
+    sleep,
     log: recordInto(logs, { profiles: () => [{ id: "a", tabs: [] }] }),
   });
 
@@ -215,6 +221,9 @@ const setup = ({
       current = next;
       notifications.follow(next);
     },
+    /** The system's power events, as `createSleep` hears them. */
+    suspend: system.suspend,
+    resume: system.resume,
   };
 };
 
@@ -1391,5 +1400,124 @@ describe("the test notification", () => {
     app.shown[0]?.events.onClick();
 
     expect([app.shown.length, app.opened]).toStrictEqual([1, []]);
+  });
+});
+
+describe("the system's sleep", () => {
+  it("notifies no new mail and plays nothing while asleep", async () => {
+    const app = setup();
+
+    await arrive(app);
+    app.suspend();
+    await app.notifications.polled("a", feed(entry("2"), entry("1")));
+
+    expect([app.shown, app.played]).toStrictEqual([[], []]);
+  });
+
+  it("neither shows nor copies a code while asleep, nor touches its mail", async () => {
+    const app = setup();
+
+    app.set("verificationCodeCopyMode", "immediately");
+    app.set("verificationCodeAfterCopy", "trash");
+    await arrive(app);
+    app.suspend();
+    await app.notifications.polled("a", feed(codeEntry("2"), entry("1")));
+    await settle();
+
+    expect([app.shown, app.copied, app.acted, app.played]).toStrictEqual([
+      [],
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it("drops a notification that was due as the system went to sleep, after the Important feed's read", async () => {
+    const { promise, resolve } =
+      Promise.withResolvers<ReadonlySet<string> | null>();
+    const app = setup({ important: () => promise });
+
+    app.set("notificationImportantOnly", true);
+    await app.notifications.polled("a", feed(entry("1")));
+
+    const told = app.notifications.polled("a", feed(entry("2"), entry("1")));
+
+    app.suspend();
+    resolve(new Set(["2"]));
+    await told;
+
+    expect([app.shown, app.played]).toStrictEqual([[], []]);
+  });
+
+  it("shows no test notification while asleep", () => {
+    const app = setup();
+
+    app.suspend();
+    app.notifications.showTest("a");
+
+    expect([app.shown, app.played]).toStrictEqual([[], []]);
+  });
+
+  it("takes the first feed after a wake as a launch's, notifying none of it, and a later arrival once", async () => {
+    const app = setup({ state: two });
+
+    await app.notifications.polled("a", feed(entry("1")));
+    await app.notifications.polled("b", feed(entry("5")));
+    app.suspend();
+    await app.notifications.polled("a", feed(entry("2"), entry("1")));
+    app.resume();
+    await app.notifications.polled(
+      "a",
+      feed(entry("3"), entry("2"), entry("1"))
+    );
+    await app.notifications.polled("b", feed(entry("6"), entry("5")));
+
+    expect(app.shown).toStrictEqual([]);
+
+    await app.notifications.polled(
+      "a",
+      feed(entry("4"), entry("3"), entry("2"), entry("1"))
+    );
+    await app.notifications.polled(
+      "a",
+      feed(entry("4"), entry("3"), entry("2"), entry("1"))
+    );
+
+    expect(titles(app.shown)).toStrictEqual(["Sender 4"]);
+    expect(app.played).toStrictEqual([{ sound: "welcome", volume: 1 }]);
+  });
+
+  it("leaves a wake's first successful feed a launch's when the first read after it fails", async () => {
+    const app = setup();
+
+    await app.notifications.polled("a", feed(entry("1")));
+    app.suspend();
+    app.resume();
+    await app.notifications.polled("a", { kind: "failed", reason: "offline" });
+    await app.notifications.polled("a", feed(entry("2"), entry("1")));
+
+    expect(app.shown).toStrictEqual([]);
+
+    await app.notifications.polled(
+      "a",
+      feed(entry("3"), entry("2"), entry("1"))
+    );
+
+    expect(titles(app.shown)).toStrictEqual(["Sender 3"]);
+  });
+
+  it("takes a resume with no suspend before it as a wake, and notifies as before after it", async () => {
+    const app = setup();
+
+    await app.notifications.polled("a", feed(entry("1")));
+    app.resume();
+    await app.notifications.polled("a", feed(entry("2"), entry("1")));
+    await app.notifications.polled(
+      "a",
+      feed(entry("3"), entry("2"), entry("1"))
+    );
+    app.notifications.showTest("a");
+
+    expect(titles(app.shown)).toStrictEqual(["Sender 3", "Tim from Meru"]);
   });
 });

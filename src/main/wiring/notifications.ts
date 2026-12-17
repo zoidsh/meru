@@ -13,6 +13,7 @@ import { createMailNotifications } from "../notifications.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
 import type { createShowGmail } from "../show-gmail.ts";
+import type { Sleep } from "../sleep.ts";
 
 /**
  * A notification for new mail, with its sound and its actions, where there
@@ -29,6 +30,7 @@ export const wireNotifications = ({
   revealGmail,
   clipboard,
   notifier,
+  sleep,
   log,
 }: {
   isMacOS: boolean;
@@ -41,6 +43,7 @@ export const wireNotifications = ({
   revealGmail: (profileId: string) => void;
   clipboard: ReturnType<typeof createClipboard>;
   notifier: SoundingNotifier;
+  sleep: Sleep;
   log: Log;
 }) => {
   if (!gmail || !mailActions) {
@@ -76,6 +79,7 @@ export const wireNotifications = ({
         ? new Set(outcome.feed.entries.map((entry) => entry.id))
         : null;
     },
+    sleep,
     log,
   });
 
