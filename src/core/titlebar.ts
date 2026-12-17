@@ -22,6 +22,26 @@ const OVERLAY_WIDTH: Record<Exclude<Platform, "darwin">, number> = {
 /** The menu button Windows and Linux draw last in the titlebar, and its gap. */
 const MENU_BUTTON = 28 + 4;
 
+/**
+ * Where a titlebar's content starts and ends, as the custom properties
+ * `--titlebar-start` and `--titlebar-end`. Off macOS the window controls
+ * overlay sits over the titlebar, at whichever side and of whichever buttons
+ * the desktop asks for, and Chromium gives its free area as
+ * `titlebar-area-*`, a view's page included, falling back to the whole width
+ * where none shows.
+ */
+export const titlebarInsets = (platform: Platform) =>
+  platform === "darwin"
+    ? {
+        "--titlebar-start": `${titlebarStart(platform)}px`,
+        "--titlebar-end": "0.5rem",
+      }
+    : {
+        "--titlebar-start": `calc(env(titlebar-area-x, 0px) + ${titlebarStart(platform)}px)`,
+        "--titlebar-end":
+          "calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 0.5rem)",
+      };
+
 /** The main window's smallest size on macOS. */
 const MACOS_MINIMUM = { width: 576, height: 375 };
 
@@ -42,4 +62,22 @@ export const mainWindowMinimumSize = (platform: Platform) =>
           MENU_BUTTON +
           OVERLAY_WIDTH[platform],
         height: MACOS_MINIMUM.height,
+      };
+
+/** A tab's own window's smallest size on macOS. */
+const OWN_WINDOW_MACOS_MINIMUM = { width: 480, height: 320 };
+
+/**
+ * A tab's own window's smallest size: elsewhere than macOS the width that
+ * leaves its titlebar macOS's room once the window controls take its end.
+ */
+export const ownWindowMinimumSize = (platform: Platform) =>
+  platform === "darwin"
+    ? OWN_WINDOW_MACOS_MINIMUM
+    : {
+        width:
+          OWN_WINDOW_MACOS_MINIMUM.width -
+          (titlebarStart("darwin") - titlebarStart(platform)) +
+          OVERLAY_WIDTH[platform],
+        height: OWN_WINDOW_MACOS_MINIMUM.height,
       };
