@@ -189,6 +189,14 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
 
   const overlay = await findOverlayDocument(app);
 
+  // New tab runs only while the main window has the focus, which nothing
+  // above gives it for sure on Windows, so main gives the shell's page it.
+  await app.evaluate(({ webContents }, shellUrl) => {
+    webContents
+      .getAllWebContents()
+      .find((contents) => contents.getURL().startsWith(shellUrl))
+      ?.focus();
+  }, SHELL_URL);
   await clickMenuItem(app, "app.open");
   await expect(overlay.getByRole("dialog", { name: "New tab" })).toBeVisible();
   expectUnderButton(
