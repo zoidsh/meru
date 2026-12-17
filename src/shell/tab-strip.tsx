@@ -1356,19 +1356,20 @@ export const Sidebar = ({
       });
 
   // Reaching into the sidebar's padding far enough to centre the bar in it,
-  // and above the first tab, padded back inside the viewport so the tabs stay
-  // where they were and a mark or cross at a corner is not clipped.
+  // and above the first tab and below the last, padded back inside the
+  // viewport so the tabs stay where they were and a mark or cross at a corner
+  // is not clipped.
   // Room around the tabs inside the scroller, which clips: above for a
-  // tile's badge, at the left for a split's box reaching into the gutter,
-  // and at the right for the scrollbar.
+  // tile's unread count or cross, below for its marks, at the left for a
+  // split's box reaching into the gutter, and at the right for the scrollbar.
   // Narrow, the padding centres a tile's width in the column, however wide
   // the platform makes it; the scroller reaches half of it and the bar's
   // half width into the right one.
   const width = sidebarWidth(state, shellPlatform());
   const padding = wide ? 12 : (width - NARROW_TILE) / 2;
   const reach = padding / 2 + 4;
-  const scroller = cn("-mt-1.5 -ml-1 min-h-0", SCROLLBAR);
-  const inset = "pt-1.5 pl-1";
+  const scroller = cn("-mt-1.5 -mb-1 -ml-1 min-h-0", SCROLLBAR);
+  const inset = "pt-1.5 pb-1 pl-1";
 
   return (
     <Tabs.Root
