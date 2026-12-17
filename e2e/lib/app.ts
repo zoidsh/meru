@@ -14,7 +14,7 @@ import type {
   Page,
   TestInfo,
 } from "@playwright/test";
-import { delay, withTimeout } from "es-toolkit";
+import { delay, omit, withTimeout } from "es-toolkit";
 
 import { DEV_IDENTITY } from "#core/app-identity.ts";
 import { REFUSED_MARKER } from "#core/loopback.ts";
@@ -71,9 +71,20 @@ const executablePath = path.join(
  * `MERU_TEST_ENTITLEMENT`, under which a launch whose `entitlement.json`
  * holds no token or key is a trial from its first frame; a test of an
  * install with neither launches with `NO_TRIAL`.
+ *
+ * The desktop's own variables are left out, since Automatic window controls
+ * on Linux read them, so a run under a tiling window manager would open
+ * every window without its controls; a test of that passes them through
+ * `launchApp`.
  */
 const env = {
-  ...process.env,
+  ...omit(process.env, [
+    "SWAYSOCK",
+    "I3SOCK",
+    "HYPRLAND_INSTANCE_SIGNATURE",
+    "XDG_CURRENT_DESKTOP",
+    "DESKTOP_SESSION",
+  ]),
   MERU_TEST_BACKGROUND: "1",
   MERU_TEST_ENTITLEMENT: "trial",
 } as Record<string, string>;
