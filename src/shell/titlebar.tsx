@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 
 import type { ShellCalls, ShellState } from "#contract/shell.ts";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
@@ -712,16 +713,16 @@ const TitlebarButtons = ({
   );
 };
 
-/** The drag gap's floor, `min-w-2`, below which the app buttons fall back. */
-const DRAG_GAP_FLOOR = 8;
-
 /** A computed length in pixels, `normal` or anything else none. */
 const pixels = (length: string) => Number(length.replace(/px$/u, "")) || 0;
 
 /**
- * Whether the selected profile's app buttons fit the title bar, measured
- * as the title bar, its left group or its right-hand group change size and
- * before each paint, so the buttons are never drawn overflowing first.
+ * Whether the selected profile's app buttons fit the title bar. It is
+ * measured when first observed and whenever the title bar, its left group
+ * or its right-hand group changes size, which a resize, the sidebar shown
+ * or hidden and the control moving into the title bar all do; the answer
+ * is drawn within the observer's callback, before the frame is painted,
+ * so the buttons are never seen overflowing.
  */
 const useAppButtonsFit = (
   header: HTMLElement | null,
@@ -737,36 +738,42 @@ const useAppButtonsFit = (
     }
 
     const measure = () => {
-      const headerStyle = getComputedStyle(header);
       const contentRight =
-        header.getBoundingClientRect().right - pixels(headerStyle.paddingRight);
+        header.getBoundingClientRect().right -
+        pixels(getComputedStyle(header).paddingRight);
       const leftEnd =
         left.getBoundingClientRect().right +
         pixels(getComputedStyle(left).marginRight);
-      const launcher = right.querySelector<HTMLElement>(
-        "[data-opens='titlebar-apps']"
+      const gapFloor = pixels(
+        getComputedStyle(header.querySelector("[data-drag-gap]") ?? header)
+          .minWidth
       );
-      const step =
-        (launcher?.getBoundingClientRect().width ?? 0) +
-        pixels(getComputedStyle(right).columnGap);
+      // Every title bar button is one size, and the navigation's are
+      // always drawn.
+      const button = left.querySelector("button")?.getBoundingClientRect();
+      const drawn = right.querySelector("[data-opens='titlebar-apps']")
+        ? 1
+        : right.querySelectorAll("[data-titlebar-app]").length;
 
-      setFit(
-        appButtonsFit({
-          spare:
-            contentRight -
-            leftEnd -
-            DRAG_GAP_FLOOR -
-            right.getBoundingClientRect().width,
-          shown,
-          step,
-          drawn: launcher ? "launcher" : "buttons",
-        })
-      );
+      return appButtonsFit({
+        spare:
+          contentRight -
+          leftEnd -
+          gapFloor -
+          right.getBoundingClientRect().width,
+        shown,
+        drawn,
+        step: (button?.width ?? 0) + pixels(getComputedStyle(right).columnGap),
+      });
     };
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      // React would draw an observer's update after this frame is painted.
+      flushSync(() => {
+        setFit(measure());
+      });
+    });
 
-    measure();
-
+    // Observing delivers each element's first size before the next paint.
     for (const element of [header, left, right]) {
       observer.observe(element);
     }
@@ -855,7 +862,7 @@ export const Titlebar = ({
         )}
         <div aria-hidden className="h-full w-14 shrink-0" />
       </div>
-      <div aria-hidden className="h-full min-w-2 flex-1" />
+      <div aria-hidden data-drag-gap className="h-full min-w-2 flex-1" />
       <TitlebarButtons
         sidebarShown={sidebarShown}
         buttonsFit={buttonsFit}

@@ -813,3 +813,142 @@ test("Expanded Google app buttons that do not fit the title bar give way to the 
   expect(await formAt(edge)).toBe("buttons");
   expect(await changesOverHalfASecond()).toBe(0);
 });
+
+test("Expanded Google app buttons that no longer fit are never painted overflowing: not as the window narrows, nor as the sidebar hides on a narrow window and the control moves into the title bar", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: ["Home", "Work"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      // A tab beside Gmail, so the sidebar can show.
+      tabs: [
+        { id: `${name}-gmail`, app: "gmail", url: standIn.url, title: "" },
+        {
+          id: `${name}-c`,
+          app: "calendar",
+          url: standIn.calendarUrl,
+          title: "",
+        },
+      ],
+      selectedTabId: `${name}-gmail`,
+      titlebarApps: TEN_APPS.map(([appId]) => appId),
+    })),
+    selectedProfileId: "work",
+  });
+  await writeSettings(userDataDir, { titlebarAppsDisplay: "expanded" });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const bar = titlebar(shell);
+  const launcher = bar.getByRole("button", {
+    name: "Open Google app",
+    exact: true,
+  });
+  const meet = bar.getByRole("button", { name: "Meet", exact: true });
+  const collapse = shell.getByRole("button", { name: "Collapse sidebar" });
+  const expand = shell.getByRole("button", { name: "Expand sidebar" });
+
+  await findPage(app, standIn.url);
+
+  /**
+   * Records, from now on, whether an app button ends past the window: in an
+   * observer made after the app's, so it runs once the app's callback has
+   * drawn its answer, and at the start of each frame.
+   */
+  const watch = () =>
+    bar.evaluate((header) => {
+      const seen: { when: string; over: boolean; width: number }[] = [];
+      const errors: string[] = [];
+      const record = (when: string) => {
+        seen.push({
+          when,
+          over: [...header.querySelectorAll("[data-titlebar-app]")].some(
+            (button) =>
+              button.getBoundingClientRect().right > window.innerWidth + 0.5
+          ),
+          width: window.innerWidth,
+        });
+      };
+      const observer = new ResizeObserver(() => {
+        record("observer");
+      });
+      const right = header.lastElementChild;
+
+      observer.observe(header);
+
+      if (right) {
+        observer.observe(right);
+      }
+
+      let frame = 0;
+      const everyFrame = () => {
+        record("frame");
+        frame = requestAnimationFrame(everyFrame);
+      };
+
+      frame = requestAnimationFrame(everyFrame);
+      window.addEventListener("error", (event) => {
+        errors.push(event.message);
+      });
+      Reflect.set(window, "titlebarWatch", {
+        seen,
+        errors,
+        stop: () => {
+          observer.disconnect();
+          cancelAnimationFrame(frame);
+        },
+      });
+    });
+  const watched = () =>
+    bar.evaluate(() => {
+      const { seen, errors, stop } = Reflect.get(window, "titlebarWatch") as {
+        seen: { when: string; over: boolean; width: number }[];
+        errors: string[];
+        stop: () => void;
+      };
+
+      stop();
+
+      return {
+        overflowing: seen.filter(({ over }) => over),
+        observed: seen.some(({ when }) => when === "observer"),
+        errors,
+      };
+    });
+
+  // The sidebar hidden, at 1000 the ten buttons fit.
+  if ((await collapse.count()) > 0 || (await expand.count()) > 0) {
+    await clickMenuItem(app, "sidebar.toggle");
+  }
+  await resizeMain(app, shell, 1000);
+  await expect(meet).toBeVisible();
+
+  await watch();
+  await resizeMain(app, shell, SMALLEST_WIDTH);
+  await expect(launcher).toBeVisible();
+  await expect(meet).toHaveCount(0);
+  expect(await watched()).toStrictEqual({
+    overflowing: [],
+    observed: true,
+    errors: [],
+  });
+
+  // The sidebar shown, the control is at its foot; hidden, it comes back
+  // to the title bar as the one button, never as the ten.
+  await clickMenuItem(app, "sidebar.toggle");
+  await expect(launcher).toHaveCount(0);
+  await expect(meet).toHaveCount(0);
+
+  await watch();
+  await clickMenuItem(app, "sidebar.toggle");
+  await expect(launcher).toBeVisible();
+  await expect(meet).toHaveCount(0);
+  expect(await watched()).toStrictEqual({
+    overflowing: [],
+    observed: true,
+    errors: [],
+  });
+});

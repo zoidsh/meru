@@ -221,21 +221,22 @@ const ROUNDING = 0.5;
  * either form and nothing flips back and forth at the edge. `spare` is the
  * title bar's width less everything in it that cannot yield: its padding,
  * its left group, the drag gap's floor and the right-hand group as drawn,
- * the profile row yielding all its width first. Drawn as the one button,
- * the buttons need `shown - 1` more steps, a step being a button and the
+ * the profile row yielding all its width first. `drawn` is how many
+ * buttons the apps hold there now: theirs, the one button, or none while
+ * the control is elsewhere. Each button more takes a step, a button and the
  * group's gap.
  */
 export const appButtonsFit = ({
   spare,
   shown,
-  step,
   drawn,
+  step,
 }: {
   spare: number;
   shown: number;
+  drawn: number;
   step: number;
-  drawn: "buttons" | "launcher";
-}) => spare + ROUNDING >= (drawn === "launcher" ? (shown - 1) * step : 0);
+}) => spare + ROUNDING >= (shown - drawn) * step;
 
 interface Modifiers {
   metaKey: boolean;

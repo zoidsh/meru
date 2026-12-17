@@ -159,6 +159,7 @@ export const TitlebarApps = ({ buttonsFit }: { buttonsFit: boolean }) => {
   return apps.map((appId) => (
     <TitlebarButton
       key={appId}
+      data-titlebar-app
       label={NAMES[appId]}
       onClick={onClick(appId)}
       onAuxClick={onClick(appId)}

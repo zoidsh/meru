@@ -420,33 +420,34 @@ describe("the app buttons falling back to the one button", () => {
     ]);
   });
 
-  it("asks of the one button drawn the room for the other buttons, and of the buttons drawn none overflowing, so either form gives the same answer at each width", () => {
+  it("asks for the room of the buttons not drawn yet, so the buttons, the one button or none drawn give the same answer at each width", () => {
     const step = 32;
     const shown = 7;
     // The title bar's spare room with the buttons drawn; drawn as the one
-    // button, the group is six steps narrower and the room six steps more.
+    // button the group is six steps narrower, and with none seven.
     const answers = [-33, -1, -0.4, 0, 12].map((spare) => [
-      appButtonsFit({ spare, shown, step, drawn: "buttons" }),
+      appButtonsFit({ spare, shown, step, drawn: shown }),
       appButtonsFit({
         spare: spare + (shown - 1) * step,
         shown,
         step,
-        drawn: "launcher",
+        drawn: 1,
       }),
+      appButtonsFit({ spare: spare + shown * step, shown, step, drawn: 0 }),
     ]);
 
     expect(answers).toStrictEqual([
-      [false, false],
-      [false, false],
-      [true, true],
-      [true, true],
-      [true, true],
+      [false, false, false],
+      [false, false, false],
+      [true, true, true],
+      [true, true, true],
+      [true, true, true],
     ]);
   });
 
   it("fits one app wherever the one button fits", () => {
     expect(
-      appButtonsFit({ spare: 0, shown: 1, step: 32, drawn: "launcher" })
+      appButtonsFit({ spare: 0, shown: 1, step: 32, drawn: 1 })
     ).toBeTruthy();
   });
 });
