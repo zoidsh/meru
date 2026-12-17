@@ -58,7 +58,6 @@ const resize = async (app: ElectronApplication, width: number) => {
     .toBe(width);
 };
 
-/** Where the titlebar's first button starts and its last ends. */
 /** Where a titlebar's first and last buttons, the main window's by default, start and end. */
 const edges = async (
   page: Page,
