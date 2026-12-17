@@ -1,4 +1,4 @@
-import type { App } from "./apps.ts";
+import type { App, AppId } from "./apps.ts";
 
 /**
  * Google's marketing sites, which it redirects a signed-out session's app
@@ -8,6 +8,22 @@ export const LANDING_ORIGINS: readonly string[] = [
   "https://www.google.com",
   "https://workspace.google.com",
 ];
+
+/**
+ * Marketing pages a signed-out tab of one app is sent to on a site people
+ * also read signed in, so each is caught only in that app's tab and only
+ * as that page, never as its origin.
+ */
+export const APP_LANDING_PAGES: Readonly<
+  Partial<Record<AppId, readonly { origin: string; path: RegExp }[]>>
+> = {
+  classroom: [
+    {
+      origin: "https://edu.google.com",
+      path: /^\/(?:intl\/[\w-]{2,20}\/)?workspace-for-education\/products\/classroom\/?$/u,
+    },
+  ],
+};
 
 /** Redirects guarded within the window before one is let through as a loop. */
 export const SIGN_IN_REDIRECT_LIMIT = 3;
@@ -37,11 +53,19 @@ export const signInTarget = (
 ) => {
   const parsed = URL.parse(url);
 
+  if (!parsed) {
+    return;
+  }
+
+  const appLanding = (APP_LANDING_PAGES[app.id] ?? []).some(
+    (page) => page.origin === parsed.origin && page.path.test(parsed.pathname)
+  );
+
   if (
-    !parsed ||
-    !landingOrigins.includes(parsed.origin) ||
-    (parsed.origin === ACCOUNTS.origin &&
-      parsed.pathname.startsWith(ACCOUNTS.path))
+    !appLanding &&
+    (!landingOrigins.includes(parsed.origin) ||
+      (parsed.origin === ACCOUNTS.origin &&
+        parsed.pathname.startsWith(ACCOUNTS.path)))
   ) {
     return;
   }

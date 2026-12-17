@@ -93,6 +93,59 @@ describe(signInTarget, () => {
   ])("lets a redirect to %s through", (url) => {
     expect(signInTarget(url, google)).toBeUndefined();
   });
+
+  const inTab = (id: string) => ({ ...google, app: app(id) });
+
+  it("sends a signed-out Apps Script tab to sign-in at its first hop, www.google.com, before it reaches developers.google.com", () => {
+    expect(
+      signInTarget("https://www.google.com/script/start/", inTab("appsScript"))
+    ).toBe(
+      "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fscript.google.com"
+    );
+  });
+
+  it.each([
+    "https://edu.google.com/intl/en-US/workspace-for-education/products/classroom/",
+    "https://edu.google.com/intl/ALL_uk/workspace-for-education/products/classroom",
+    "https://edu.google.com/workspace-for-education/products/classroom/?hl=de",
+  ])(
+    "sends a Classroom tab's redirect to Classroom's landing page %s to sign-in",
+    (url) => {
+      expect(signInTarget(url, inTab("classroom"))).toBe(
+        "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fclassroom.google.com"
+      );
+    }
+  );
+
+  it("lets through a redirect to that page in another app's tab, and to any other page of its site in Classroom's", () => {
+    const landing =
+      "https://edu.google.com/intl/en-US/workspace-for-education/products/classroom/";
+
+    expect([
+      signInTarget(landing, inTab("drive")),
+      signInTarget(landing, google),
+      signInTarget(
+        "https://edu.google.com/intl/en-US/workspace-for-education/editions/",
+        inTab("classroom")
+      ),
+      signInTarget("https://edu.google.com/", inTab("classroom")),
+      signInTarget(
+        "https://developers.google.com/apps-script/",
+        inTab("appsScript")
+      ),
+      signInTarget(
+        "http://edu.google.com/workspace-for-education/products/classroom/",
+        inTab("classroom")
+      ),
+    ]).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
 });
 
 describe(allowsGuard, () => {
