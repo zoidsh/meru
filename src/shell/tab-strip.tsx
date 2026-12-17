@@ -949,10 +949,14 @@ const SplitBox = ({
 
 /**
  * Whether an overlay is open that a tab drag cannot start or go on under;
- * what a drag over the pages shows is an overlay of its own.
+ * what a drag over the pages shows is an overlay of its own, and the update
+ * card, which takes no focus, gives way to it.
  */
 const blocksDrag = (overlay: ShellState["overlay"] | undefined) =>
-  overlay !== undefined && overlay.kind !== "none" && overlay.kind !== "drop";
+  overlay !== undefined &&
+  overlay.kind !== "none" &&
+  overlay.kind !== "drop" &&
+  overlay.kind !== "update";
 
 /**
  * The selected profile's tabs, down the left below the titlebar: the pinned
