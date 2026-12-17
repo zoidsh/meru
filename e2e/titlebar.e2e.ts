@@ -431,11 +431,34 @@ const span = (locator: Locator) =>
  * Gives the main window, not Settings', this outer width at the smallest
  * height, and waits for the shell to have laid out at its new width.
  */
+/**
+ * How much of the title bar the window controls overlay takes at each end,
+ * none where it does not show, as on macOS.
+ */
+const controlsBeside = () => {
+  // TypeScript's DOM types have no window controls overlay yet.
+  const overlay = Reflect.get(navigator, "windowControlsOverlay") as
+    | { visible: boolean; getTitlebarAreaRect: () => DOMRect }
+    | undefined;
+
+  if (!overlay?.visible) {
+    return [0, 0];
+  }
+
+  const { x, width } = overlay.getTitlebarAreaRect();
+
+  return [x, window.innerWidth - x - width];
+};
+
 const resizeMain = async (
   app: ElectronApplication,
   shell: Page,
   outerWidth: number
 ) => {
+  // The window controls keep their width, but Chromium moves the free area
+  // beside them a frame or more after the page has the new width.
+  const controls = await shell.evaluate(controlsBeside);
+
   await app.evaluate(
     ({ BrowserWindow }, { next, shellUrl }) => {
       BrowserWindow.getAllWindows()
@@ -481,6 +504,9 @@ const resizeMain = async (
       )
     )
     .toBe(contentWidth);
+  await expect
+    .poll(() => shell.evaluate(controlsBeside))
+    .toStrictEqual(controls);
 };
 
 /** Calls Settings' contract as its page would, to edit a profile's list. */
