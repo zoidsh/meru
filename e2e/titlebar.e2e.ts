@@ -426,8 +426,15 @@ const span = (locator: Locator) =>
     return { left: Math.round(left), right: Math.round(right) };
   });
 
-/** Gives the main window, not Settings', this outer width at the smallest height. */
-const resizeMain = async (app: ElectronApplication, outerWidth: number) => {
+/**
+ * Gives the main window, not Settings', this outer width at the smallest
+ * height, and waits for the shell to have laid out at its new width.
+ */
+const resizeMain = async (
+  app: ElectronApplication,
+  shell: Page,
+  outerWidth: number
+) => {
   await app.evaluate(
     ({ BrowserWindow }, { next, shellUrl }) => {
       BrowserWindow.getAllWindows()
@@ -447,6 +454,32 @@ const resizeMain = async (app: ElectronApplication, outerWidth: number) => {
       )
     )
     .toStrictEqual([outerWidth, SMALLEST_HEIGHT]);
+
+  const [contentWidth] = await app.evaluate(
+    ({ BrowserWindow }, shellUrl) =>
+      BrowserWindow.getAllWindows()
+        .find((window) => window.webContents.getURL().startsWith(shellUrl))
+        ?.getContentSize() ?? [],
+    SHELL_URL
+  );
+
+  // Read after a whole frame, whose layout and observers have run, has
+  // passed at the new width.
+  await expect
+    .poll(() =>
+      shell.evaluate(
+        () =>
+          // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
+          new Promise<number>((resolve) => {
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                resolve(window.innerWidth);
+              })
+            );
+          })
+      )
+    )
+    .toBe(contentWidth);
 };
 
 /** Calls Settings' contract as its page would, to edit a profile's list. */
@@ -491,7 +524,7 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
   const work = row.getByRole("button", { name: /^Work/u, includeHidden: true });
   const newTab = bar.getByRole("button", { name: "New tab", exact: true });
 
-  const resize = (outerWidth: number) => resizeMain(app, outerWidth);
+  const resize = (outerWidth: number) => resizeMain(app, shell, outerWidth);
 
   await findPage(app, standIn.url);
   await expect(newTab).toBeVisible();
@@ -685,7 +718,7 @@ test("Expanded Google app buttons that do not fit the title bar give way to the 
 
   /** Which form the title bar settles on at this outer width. */
   const formAt = async (outerWidth: number) => {
-    await resizeMain(app, outerWidth);
+    await resizeMain(app, shell, outerWidth);
     await expect
       .poll(
         async () => (await launcher.count()) + (await appButtons.count()),
