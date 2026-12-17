@@ -579,7 +579,7 @@ describe(createOwnWindows, () => {
     ]).toStrictEqual([
       "hidden",
       { color: "#eeeeee", symbolColor: "#0a0a0a" },
-      { width: 546, height: 320 },
+      { width: 545, height: 320 },
       ["controls #eeeeee #111111", "color #222222", "controls #222222 #fafafa"],
       [
         [2, "#eeeeee"],

@@ -11,11 +11,12 @@ export const titlebarStart = (platform: Platform) =>
 
 /**
  * The window controls overlay's width at the titlebar's height where it
- * draws all three buttons: on Linux as measured under Electron 45, on
- * Windows three of its 46px caption buttons.
+ * draws all three buttons: on Linux as measured under Electron 45; on
+ * Windows Chromium's 45px caption buttons, the second and third each with
+ * a 1px gap before it, as Electron 45 lays them out in a resizable window.
  */
 const OVERLAY_WIDTH: Record<Exclude<Platform, "darwin">, number> = {
-  win32: 138,
+  win32: 137,
   linux: 113,
 };
 

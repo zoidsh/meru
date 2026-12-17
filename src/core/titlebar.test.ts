@@ -12,7 +12,7 @@ describe(mainWindowMinimumSize, () => {
       (["darwin", "win32", "linux"] as const).map(mainWindowMinimumSize)
     ).toStrictEqual([
       { width: 576, height: 375 },
-      { width: 674, height: 375 },
+      { width: 673, height: 375 },
       { width: 649, height: 375 },
     ]);
   });
@@ -24,7 +24,7 @@ describe(ownWindowMinimumSize, () => {
       (["darwin", "win32", "linux"] as const).map(ownWindowMinimumSize)
     ).toStrictEqual([
       { width: 480, height: 320 },
-      { width: 546, height: 320 },
+      { width: 545, height: 320 },
       { width: 521, height: 320 },
     ]);
   });

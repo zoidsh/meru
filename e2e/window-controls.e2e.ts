@@ -4,7 +4,11 @@ import type { Platform } from "#core/platform.ts";
 import { paletteColor } from "#core/profile-color.ts";
 import { windowControlsColors } from "#core/shell-grey.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
-import { mainWindowMinimumSize, titlebarStart } from "#core/titlebar.ts";
+import {
+  mainWindowMinimumSize,
+  ownWindowMinimumSize,
+  titlebarStart,
+} from "#core/titlebar.ts";
 
 import {
   SHELL_URL,
@@ -135,7 +139,13 @@ test("the main window has one title bar: off macOS the window controls sit over 
     expect(overlay.visible, `${width}`).toBe(hasOverlay);
 
     if (hasOverlay) {
-      expect(overlay.right - overlay.left, `${width}`).toBeLessThan(width);
+      // The width core counts in every window's minimum, read back from
+      // the own window's, which adds nothing else to it.
+      expect(width - (overlay.right - overlay.left), `${width}`).toBe(
+        ownWindowMinimumSize(platform).width -
+          ownWindowMinimumSize("darwin").width +
+          (titlebarStart("darwin") - titlebarStart(platform))
+      );
     }
 
     // oxlint-disable-next-line no-await-in-loop -- one width after another
