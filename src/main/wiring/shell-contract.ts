@@ -213,6 +213,8 @@ export const wireShellContract = ({
     systemBrowser,
     log,
   });
+  // Wired only once a waiting launch's trial choice is made, so the keys of
+  // the trial-ended screen, which draws no Menu, are never taken.
   const menuKeys = createMenuKeys({
     platform,
     mainWindow: shell.window.host,
