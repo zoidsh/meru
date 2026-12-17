@@ -4,6 +4,8 @@ import type { Power } from "#platform/power.ts";
 export interface Sleep {
   /** Whether the system is between its `suspend` and its `resume`. */
   asleep: () => boolean;
+  /** When the last `resume` came, in milliseconds since the epoch; none before one has. */
+  wokeAt: () => number | undefined;
   /**
    * Called at each `resume`, once `asleep` reads false, in the order added and
    * ahead of every resume listener the power was given after the sleep.
@@ -19,12 +21,15 @@ export interface Sleep {
  */
 export const createSleep = ({
   power,
+  now,
   log,
 }: {
   power: Pick<Power, "onSuspend" | "onResume">;
+  now: () => number;
   log: Log;
 }): Sleep => {
   let asleep = false;
+  let wokeAt: number | undefined;
   const listeners: (() => void)[] = [];
 
   power.onSuspend(() => {
@@ -33,6 +38,7 @@ export const createSleep = ({
   });
   power.onResume(() => {
     asleep = false;
+    wokeAt = now();
     log("system-resumed");
 
     for (const listener of listeners) {
@@ -42,6 +48,7 @@ export const createSleep = ({
 
   return {
     asleep: () => asleep,
+    wokeAt: () => wokeAt,
     onWake: (listener) => {
       listeners.push(listener);
     },

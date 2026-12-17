@@ -128,7 +128,11 @@ const setup = ({
       () => !free
     );
   const system = createFakePower();
-  const sleep = createSleep({ power: system.power, log: silentLog });
+  const sleep = createSleep({
+    power: system.power,
+    now: () => clock.getTime(),
+    log: silentLog,
+  });
   const notifications = createMailNotifications({
     notifier: createSoundingNotifier({
       notifier,
@@ -197,6 +201,8 @@ const setup = ({
       showing = true;
     },
     /** Moves the clock on by `milliseconds`. */
+    /** The clock, in milliseconds since the epoch. */
+    now: () => clock.getTime(),
     advance: (milliseconds: number) => {
       clock = new Date(clock.getTime() + milliseconds);
     },
@@ -1519,5 +1525,50 @@ describe("the system's sleep", () => {
     app.notifications.showTest("a");
 
     expect(titles(app.shown)).toStrictEqual(["Sender 3", "Tim from Meru"]);
+  });
+
+  it("takes nothing from a read that began before a wake and ended after it, so the resync's read is the baseline", async () => {
+    const app = setup();
+
+    await app.notifications.polled("a", feed(entry("1")));
+
+    const began = app.now();
+
+    app.advance(1000);
+    app.suspend();
+    app.advance(60_000);
+    app.resume();
+    await app.notifications.polled("a", feed(entry("1")), undefined, began);
+    app.advance(1000);
+    await app.notifications.polled("a", feed(entry("2"), entry("1")));
+
+    expect(app.shown).toStrictEqual([]);
+
+    await app.notifications.polled(
+      "a",
+      feed(entry("3"), entry("2"), entry("1"))
+    );
+
+    expect(titles(app.shown)).toStrictEqual(["Sender 3"]);
+  });
+
+  it("drops what important only found when a wake came during its read", async () => {
+    const { promise, resolve } =
+      Promise.withResolvers<ReadonlySet<string> | null>();
+    const app = setup({ important: () => promise });
+
+    app.set("notificationImportantOnly", true);
+    await app.notifications.polled("a", feed(entry("1")));
+
+    const told = app.notifications.polled("a", feed(entry("2"), entry("1")));
+
+    app.advance(1000);
+    app.suspend();
+    app.advance(60_000);
+    app.resume();
+    resolve(new Set(["2"]));
+    await told;
+
+    expect([app.shown, app.played]).toStrictEqual([[], []]);
   });
 });

@@ -8,9 +8,21 @@ import { createSleep } from "./sleep.ts";
 const setup = () => {
   const system = createFakePower();
   const logs: string[] = [];
-  const sleep = createSleep({ power: system.power, log: recordInto(logs) });
+  let clock = 1000;
+  const sleep = createSleep({
+    power: system.power,
+    now: () => clock,
+    log: recordInto(logs),
+  });
 
-  return { ...system, sleep, logs };
+  return {
+    ...system,
+    sleep,
+    logs,
+    pass: (milliseconds: number) => {
+      clock += milliseconds;
+    },
+  };
 };
 
 describe(createSleep, () => {
@@ -43,6 +55,21 @@ describe(createSleep, () => {
     resume();
 
     expect(told).toStrictEqual(["first false", "second", "resync"]);
+  });
+
+  it("keeps when it last woke, and nothing before it has", () => {
+    const { sleep, suspend, resume, pass } = setup();
+    const seen = [sleep.wokeAt()];
+
+    suspend();
+    pass(60_000);
+    resume();
+    seen.push(sleep.wokeAt());
+    pass(5000);
+    resume();
+    seen.push(sleep.wokeAt());
+
+    expect(seen).toStrictEqual([undefined, 61_000, 66_000]);
   });
 
   it("takes a resume with no suspend before it as a wake, leaving it awake", () => {

@@ -85,8 +85,8 @@ export const wireNotifications = ({
 
   // A removed profile's actions stop here, before its data is cleared.
   profiles.onChange(mailActions.follow);
-  mail.onPoll((profileId, outcome, _startedAt, label) => {
-    void mailNotifications.polled(profileId, outcome, label);
+  mail.onPoll((profileId, outcome, startedAt, label) => {
+    void mailNotifications.polled(profileId, outcome, label, startedAt);
   });
   profiles.onChange(mailNotifications.follow);
 

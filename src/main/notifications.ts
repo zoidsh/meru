@@ -73,9 +73,10 @@ export interface MailNotificationsDeps {
   important: (profileId: string) => Promise<ReadonlySet<string> | null>;
   /**
    * While it sleeps a poll's mail is neither notified nor its code copied, and
-   * each wake forgets what every profile has seen.
+   * each wake forgets what every profile has seen, so a read that began before
+   * a wake is taken for nothing.
    */
-  sleep: Pick<Sleep, "asleep" | "onWake">;
+  sleep: Pick<Sleep, "asleep" | "wokeAt" | "onWake">;
   log: Log;
 }
 
@@ -214,6 +215,10 @@ export const createMailNotifications = ({
     seen.clear();
     feedLabels.clear();
   });
+
+  /** Whether the system is asleep, or has woken, since `startedAt`. */
+  const sleptSince = (startedAt: number) =>
+    sleep.asleep() || startedAt < (sleep.wokeAt() ?? startedAt);
   /**
    * Shows it, held by its profile until it is gone or the profile is, with
    * the sound its role gives it: new mail's the profile's, any other the
@@ -440,13 +445,24 @@ export const createMailNotifications = ({
      * notifies none of it; a label's feed after the whole inbox's lists
      * nothing the inbox did not, so its new mail is still notified. Important
      * only asks the Important feed just when there is something to notify.
+     * A read that began before the last wake, `startedAt` in milliseconds
+     * since the epoch, sets no baseline and notifies nothing, since what it
+     * found came before the wake.
      */
-    polled: async (profileId: string, outcome: FeedOutcome, label?: string) => {
-      const listed = () => checkedProfile(profileId);
+    polled: async (
+      profileId: string,
+      outcome: FeedOutcome,
+      label?: string,
+      startedAt = now().getTime()
+    ) => {
+      // Asked again after the Important feed's read, so mail it found before
+      // a wake that came meanwhile is dropped too.
+      const listed = () =>
+        sleptSince(startedAt) ? undefined : checkedProfile(profileId);
 
       const profile = listed();
 
-      if (!profile || sleep.asleep()) {
+      if (!profile) {
         return;
       }
 

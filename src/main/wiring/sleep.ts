@@ -9,4 +9,4 @@ import { createSleep } from "../sleep.ts";
  * profile's mail had seen before any resync reads a feed.
  */
 export const wireSleep = ({ log }: { log: Log }) =>
-  createSleep({ power: createPower(), log });
+  createSleep({ power: createPower(), now: Date.now, log });
