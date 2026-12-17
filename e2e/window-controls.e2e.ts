@@ -14,6 +14,7 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
+import { pressInPage } from "./lib/keys.ts";
 
 const platform = process.platform as Platform;
 const hasOverlay = platform !== "darwin";
@@ -130,6 +131,8 @@ test("the main window has one title bar: off macOS the window controls sit over 
       .getByRole("button", { name: "Do Not Disturb", exact: true })
   ).toBeVisible();
 
+  // Telling only on Windows, whose system caption took height from the
+  // content; Xvfb has no window manager to draw a frame at all.
   const opened = await readWindow(app);
 
   expect(opened.content).toStrictEqual(opened.bounds);
@@ -170,7 +173,10 @@ test("the main window has one title bar: off macOS the window controls sit over 
     ]);
   }
 
-  await shell.keyboard.press("Alt");
+  // Through the window's own input, as a person's Alt comes: a key the page
+  // is sent over the DevTools protocol never reaches the menu bar.
+  await pressInPage(app, SHELL_URL, { keyCode: "Alt", modifiers: [] });
+  await readOverlay(shell);
 
   const { menuBarVisible } = await readWindow(app);
 
