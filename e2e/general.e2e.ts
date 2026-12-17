@@ -211,6 +211,12 @@ const saveDialogAsked = (app: ElectronApplication) =>
         .asked
   );
 
+const storedDownloads = async (userDataDir: string) => {
+  const { downloads } = await readState<{ downloads?: unknown[] }>(userDataDir);
+
+  return downloads;
+};
+
 test("Ask where to save each file asks through the save dialog at the name it would take, saves where it says, and a cancel leaves nothing", async ({
   launchApp,
   standIn,
@@ -228,6 +234,11 @@ test("Ask where to save each file asks through the save dialog at the name it wo
   await downloadReport(gmail);
 
   await expect.poll(() => filesIn(elsewhere)).toStrictEqual(["minutes.pdf"]);
+  // Chromium's file lands without waiting for the list's write, which
+  // queues behind every other write of state.json and syncs to disk.
+  await expect
+    .poll(() => storedDownloads(userDataDir))
+    .toMatchObject([{ fileName: "minutes.pdf", state: "completed" }]);
 
   await answerSaveDialog(app, null);
   await downloadReport(gmail);
@@ -235,7 +246,7 @@ test("Ask where to save each file asks through the save dialog at the name it wo
   await expect.poll(() => saveDialogAsked(app)).toHaveLength(2);
 
   const asked = await saveDialogAsked(app);
-  const { downloads } = await readState<{ downloads?: unknown[] }>(userDataDir);
+  const downloads = await storedDownloads(userDataDir);
 
   expect([
     asked.map((file) => path.basename(file)),
