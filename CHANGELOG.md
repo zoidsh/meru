@@ -7,4 +7,4 @@ This file is the draft of the next release, written one line at a time as work l
 ### Fixed
 
 - On KDE Plasma under Wayland, switching away from the main window with Alt+Tab no longer brings it straight back to the front
-- Meru no longer checks for new mail, shows notifications or plays their sounds while the computer sleeps; mail that came meanwhile is notified at wake
+- Meru no longer checks for new mail, shows notifications or plays their sounds while the computer sleeps, and after waking notifies only mail that arrives from then on

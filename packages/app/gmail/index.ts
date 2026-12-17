@@ -1215,6 +1215,12 @@ export class Gmail {
     await this.fetchInboxFeed();
   }
 
+  // The next read then only sets the baseline, as the first after launch does,
+  // so the mail in it is never notified.
+  forgetInboxFeedBaseline() {
+    this.inboxFeedBaseline = null;
+  }
+
   /**
    * Both halves are needed after a gap: the feed is what notices the mail, the
    * refresh is what makes the stale view show it.
