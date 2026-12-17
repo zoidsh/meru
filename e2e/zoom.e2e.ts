@@ -208,6 +208,13 @@ test("Zoom In on one Calendar tab zooms every Calendar tab of its profile and no
 
   await findPage(again, standIn.calendarUrl);
   await press(again, standIn.calendarUrl, KEYS.profile(1));
+  // Until the switch reaches the shell, its tab 1 is profile two's Calendar,
+  // already selected, so the click would pass and do nothing.
+  await expect(
+    shellAgain
+      .getByRole("group", { name: "Profiles" })
+      .getByRole("button", { name: /^Default(?:,|$)/u })
+  ).toHaveAttribute("aria-pressed", "true");
   await findPage(again, standIn.url);
   await selectTab(shellAgain, 1);
   await expect
