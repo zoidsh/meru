@@ -35,6 +35,8 @@ export interface OwnWindowsDeps {
    * the tint have them now.
    */
   frameColors: (key: TabKey) => WindowControlsColors;
+  /** Off macOS, whether the run draws the window controls; see `openingOptions`. */
+  windowControls: boolean;
   /** Told of each colour a window's controls are painted, for the suite. */
   onControlsPainted?:
     | ((windowId: number, colors: WindowControlsColors) => void)
@@ -86,6 +88,7 @@ export const createOwnWindows = ({
   platform,
   background,
   frameColors,
+  windowControls,
   onControlsPainted,
   closeTab,
   saveBounds,
@@ -221,6 +224,7 @@ export const createOwnWindows = ({
         isMacOS: platform === "darwin",
         backgroundColor: colors.color,
         overlay: colors,
+        windowControls,
       })
     );
     const entry: Entry = {

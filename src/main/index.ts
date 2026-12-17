@@ -506,6 +506,7 @@ const start = async () => {
     log,
     apps,
     platform,
+    windowControls: windowControls.shown,
     background,
     isTestBackground,
     lifecycle,

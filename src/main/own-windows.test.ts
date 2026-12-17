@@ -57,6 +57,7 @@ const setup = ({
   background = true,
   holdSaves = false,
   platform = "darwin" as Platform,
+  windowControls = true,
 } = {}) => {
   let state = stateWith(true);
   const heldSaves: (() => void)[] = [];
@@ -157,6 +158,7 @@ const setup = ({
     platform,
     background,
     frameColors: () => colors,
+    windowControls,
     onControlsPainted: (windowId, { color }) => {
       painted.push([windowId, color]);
     },
@@ -585,6 +587,20 @@ describe(createOwnWindows, () => {
         [2, "#222222"],
       ],
     ]);
+  });
+
+  it("on Linux with the window controls hidden for the run, opens its title bar hidden with no overlay", () => {
+    const { windows, created } = setup({
+      platform: "linux",
+      windowControls: false,
+    });
+
+    windows.open(CALENDAR);
+
+    expect([
+      created[0]?.options.titleBarStyle,
+      created[0]?.options.overlay,
+    ]).toStrictEqual(["hidden", undefined]);
   });
 
   it("on macOS, paints no window controls", () => {

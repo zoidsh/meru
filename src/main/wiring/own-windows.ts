@@ -36,6 +36,7 @@ export const inOwnWindow = (key: TabKey): FocusTarget[] => [
 export const wireOwnWindows = ({
   apps,
   platform,
+  windowControls,
   background,
   isTestBackground,
   lifecycle,
@@ -50,6 +51,8 @@ export const wireOwnWindows = ({
 }: {
   apps: readonly App[];
   platform: Platform;
+  /** Off macOS, whether the run draws the window controls. */
+  windowControls: boolean;
   background: boolean;
   isTestBackground: boolean;
   lifecycle: ReturnType<typeof createAppLifecycle>;
@@ -73,6 +76,7 @@ export const wireOwnWindows = ({
     platform,
     background,
     frameColors: frameColors.ownWindow,
+    windowControls,
     onControlsPainted: windowControlsOfRecorder(),
     closeTab: profiles.closeTab,
     saveBounds: profiles.setOwnWindowBounds,

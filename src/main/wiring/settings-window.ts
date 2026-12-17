@@ -198,6 +198,8 @@ export const wireSettingsWindow = ({
           isMacOS,
           backgroundColor: colors.color,
           overlay: colors,
+          // Decided for the run on Linux alone; elsewhere always drawn.
+          windowControls: windowControls?.shown ?? true,
         }),
         preloadPath: path.join(import.meta.dirname, "preload-settings.cjs"),
         contentUrl: url(),

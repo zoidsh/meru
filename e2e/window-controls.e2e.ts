@@ -16,6 +16,7 @@ import {
   writeState,
 } from "./lib/app.ts";
 import { pressInPage } from "./lib/keys.ts";
+import { findTitlebar } from "./lib/own-window.ts";
 import { openSection, openSettings } from "./lib/settings.ts";
 import { readOverlay } from "./lib/window-controls.ts";
 
@@ -58,10 +59,14 @@ const resize = async (app: ElectronApplication, width: number) => {
 };
 
 /** Where the titlebar's first button starts and its last ends. */
-const edges = async (shell: Page) => {
-  const bar = shell.getByRole("banner", { name: "Title bar" });
+/** Where a titlebar's first and last buttons, the main window's by default, start and end. */
+const edges = async (
+  page: Page,
+  names = ["Sidebar", platform === "darwin" ? "Do Not Disturb" : "Menu"]
+) => {
+  const bar = page.getByRole("banner", { name: "Title bar" });
   const [first, last] = await Promise.all(
-    ["Sidebar", platform === "darwin" ? "Do Not Disturb" : "Menu"].map((name) =>
+    names.map((name) =>
       bar.getByRole("button", { name, exact: true }).boundingBox()
     )
   );
@@ -211,16 +216,39 @@ const openAppearance = async (app: ElectronApplication) => {
   return page;
 };
 
-test("on Linux, Hide opens the main window with no window controls, the titlebar running 8px from each edge, and Show brings them back at the next launch", async ({
+test("on Linux, Hide opens the main window, a tab's own window and Settings with no window controls, each titlebar running 8px from each edge, and Show brings them back at the next launch", async ({
   launchApp,
   userDataDir,
+  standIn,
 }) => {
   test.skip(platform !== "linux", "the Window controls setting is Linux's");
 
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: "",
+            ownWindow: true,
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
   await writeSettings(userDataDir, { linuxWindowControls: "hide" });
 
   const app = await launchApp();
   const shell = await findPage(app, "meru-app:");
+  // Reported before anything else, as every document of an own window must be.
+  const titlebar = await findTitlebar(app);
 
   await resize(app, 1000);
 
@@ -229,7 +257,25 @@ test("on Linux, Hide opens the main window with no window controls, the titlebar
   expect(hidden.visible).toBeFalsy();
   await expect.poll(() => edges(shell)).toStrictEqual([8, 1000 - 8]);
 
+  const own = await readOverlay(titlebar);
+
+  expect(own.visible).toBeFalsy();
+  await expect
+    .poll(() => edges(titlebar, ["Back", "More options"]))
+    .toStrictEqual([8, own.right - 8]);
+
   const page = await openAppearance(app);
+  const settingsOverlay = await readOverlay(page);
+
+  expect(settingsOverlay.visible).toBeFalsy();
+  await expect
+    .poll(async () => {
+      const [, menuEnd] = await edges(page, ["Back", "Menu"]);
+
+      return menuEnd;
+    })
+    .toBe(settingsOverlay.right - 8);
+
   const menu = page.getByRole("combobox", { name: "Window controls" });
 
   await expect(menu).toContainText("Hide");
@@ -255,6 +301,8 @@ test("on Linux, Hide opens the main window with no window controls, the titlebar
 
   const again = await launchApp();
   const reopened = await findPage(again, "meru-app:");
+
+  await findTitlebar(again);
   const shown = await readOverlay(reopened);
 
   expect(shown.visible).toBeTruthy();
