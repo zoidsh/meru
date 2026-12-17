@@ -19,11 +19,10 @@ const toggleUnder = (button: HTMLButtonElement | null) => {
 };
 
 /**
- * Windows and Linux have no menu bar, so this button is the application
- * menu, popped up under it. F10 and a tap of Alt reach it through main,
- * which counts them in `applicationMenu`, so the menu comes up here
- * whichever way it was asked for. Not a tab stop: those keys are the
- * keyboard's way in, as anywhere else on those platforms.
+ * Main counts F10 and Alt taps in `applicationMenu`, and the button answers
+ * each new count with the popup its click asks for, since only it knows
+ * where it is drawn. Out of the tab order, as those keys reach it from
+ * wherever focus is.
  */
 const MenuButtonShown = () => {
   const { t } = useLingui();

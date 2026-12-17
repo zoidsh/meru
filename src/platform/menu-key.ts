@@ -21,13 +21,15 @@ const watch = (
       event.preventDefault();
     }
   });
-  // `before-input-event` carries keys alone.
+  // A click while Alt is down means Alt was held for the click, and only
+  // `input-event` reports presses of the mouse.
   contents.on("input-event", (_event, input) => {
     if (input.type === "mouseDown") {
       ({ state } = readMenuKey(state, input));
     }
   });
-  // Alt+Tab takes the keys away mid-tap, and its release never comes.
+  // Alt's release lands wherever the keys went meanwhile, Alt+Tab's in
+  // another app, so a later lone release here must not count.
   contents.on("blur", () => {
     state = "idle";
   });

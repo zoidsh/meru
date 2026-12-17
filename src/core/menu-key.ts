@@ -16,10 +16,10 @@ export interface MenuKeyInput {
 export type MenuKeyState = "idle" | "alt-alone";
 
 /**
- * Windows and Linux open an application menu with F10, or with a tap of
- * Alt on its own. The tap counts only with nothing between its press and
- * release, so Alt+Tab, Alt with a letter, Alt held over a click and the
- * Ctrl+Alt that AltGr sends on Windows all pass untouched.
+ * Alt is a modifier first, so a tap of it is known only at its release:
+ * anything between press and release means it was held for something else,
+ * a shortcut, a click or the Ctrl+Alt of AltGr on Windows, which must keep
+ * working.
  */
 export const readMenuKey = (
   state: MenuKeyState,
