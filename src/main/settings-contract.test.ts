@@ -411,6 +411,7 @@ const setup = (
       },
     },
     userStyles,
+    windowControls: null,
   };
 
   settings.onChange("notificationSender", () =>
@@ -1783,8 +1784,12 @@ describe("the Settings window's Tabs & Google Apps page", () => {
 });
 
 describe("the Settings window's Appearance page", () => {
-  it("sends each of the page's settings, the default where none is stored", () => {
-    const app = setup(stateOf("Work"), { version: 1, theme: "light" });
+  it("sends each of the page's settings, the default where none is stored or one this build cannot read is", () => {
+    const app = setup(stateOf("Work"), {
+      version: 1,
+      theme: "light",
+      linuxWindowControls: "tiled",
+    });
 
     expect(
       Object.fromEntries(
@@ -1793,6 +1798,7 @@ describe("the Settings window's Appearance page", () => {
     ).toStrictEqual({
       theme: "light",
       profileTint: true,
+      linuxWindowControls: "auto",
       titlebarNewTab: true,
       titlebarUnifiedInbox: true,
       titlebarSavedSearches: true,

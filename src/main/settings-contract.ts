@@ -163,6 +163,8 @@ export interface SettingsContractDeps {
     "read" | "openSettingsFile" | "clearCache" | "exportLogs"
   >;
   about: Pick<AboutPage, "read" | "copy">;
+  /** As the run decided at launch; `null` off Linux. */
+  windowControls: SettingsState["windowControls"];
   updates: Pick<Updates, "read" | "check" | "restart" | "openRelease">;
   /** Meru's releases, from GitHub once a run. */
   releases: Pick<Releases, "list">;
@@ -670,6 +672,7 @@ export const readSettingsState = ({
   entitlement,
   licenseRequests,
   userStyles,
+  windowControls,
 }: Pick<
   SettingsContractDeps,
   | "applicationMenu"
@@ -688,6 +691,7 @@ export const readSettingsState = ({
   | "entitlement"
   | "licenseRequests"
   | "userStyles"
+  | "windowControls"
 >): SettingsState => {
   const store = settings as unknown as LooseStore;
   const state = profiles.get();
@@ -750,6 +754,7 @@ export const readSettingsState = ({
     general: general.read(state.profiles.map((profile) => profile.id)),
     trustedSites: trustedSites.list(),
     advanced: advanced.read(),
+    windowControls,
     userStylesFile: userStyles.status(),
     about: about.read(),
     updates: updates.read(),

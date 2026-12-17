@@ -13,6 +13,11 @@ import type {
   TitlebarAppsPlacement,
 } from "#core/settings.ts";
 import {
+  WINDOW_CONTROLS_CHOICES,
+  windowControlsShown,
+} from "#core/window-controls.ts";
+import type { WindowControlsChoice } from "#core/window-controls.ts";
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -36,16 +41,21 @@ type SwitchKey =
   | "titlebarDownloads"
   | "titlebarDoNotDisturb";
 
-type SelectKey = "theme" | "titlebarAppsDisplay" | "titlebarAppsPlacement";
+type SelectKey =
+  | "theme"
+  | "linuxWindowControls"
+  | "titlebarAppsDisplay"
+  | "titlebarAppsPlacement";
 
 /**
- * How Meru looks: its theme, the profile tint, which titlebar buttons show
- * and how the Google app buttons do. App settings alone, so the page has no
- * scopes.
+ * How Meru looks: its theme, the profile tint, on Linux the window controls,
+ * which titlebar buttons show and how the Google app buttons do. App
+ * settings alone, so the page has no scopes.
  */
 export const AppearancePage = () => {
   const { t } = useLingui();
   const settings = useSettingsState("settings");
+  const windowControls = useSettingsState("windowControls");
   const needsPro = useNeedsPro();
   const appButtonsTitle = useGoogleAppButtonsTitle();
 
@@ -195,6 +205,35 @@ export const AppearancePage = () => {
     }),
   };
 
+  const controlsChoices: Record<WindowControlsChoice, string> = {
+    auto: t({
+      message: "Automatic",
+      context: "Window controls",
+      comment:
+        "Option of the Window controls menu in Settings on Linux: the buttons show unless the window manager doesn't use them",
+    }),
+    show: t({
+      message: "Show",
+      context: "Window controls",
+      comment:
+        "Option of the Window controls menu in Settings on Linux: the close, minimize and maximize buttons always show",
+    }),
+    hide: t({
+      message: "Hide",
+      context: "Window controls",
+      comment:
+        "Option of the Window controls menu in Settings on Linux: the close, minimize and maximize buttons never show",
+    }),
+  };
+
+  // Electron sets a window's controls only as it opens it.
+  const controlsRestart = windowControls
+    ? windowControlsShown(
+        settings.linuxWindowControls,
+        windowControls.automatic
+      ) !== windowControls.shown
+    : false;
+
   return (
     <SettingGroups>
       <SettingGroup>
@@ -229,6 +268,34 @@ export const AppearancePage = () => {
                   "Description of the Tint with profile color switch in Settings",
               }),
             }),
+            // Linux alone draws them by the desktop's choice; elsewhere no row.
+            ...(windowControls
+              ? [
+                  selectRow({
+                    key: "linuxWindowControls",
+                    values: WINDOW_CONTROLS_CHOICES,
+                    names: controlsChoices,
+                    label: t({
+                      message: "Window controls",
+                      comment:
+                        "Label of the menu in Settings, on Linux only, choosing whether the title bar shows the close, minimize and maximize buttons",
+                    }),
+                    description: controlsRestart
+                      ? t({
+                          message:
+                            "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway. Restart Meru to apply the change.",
+                          comment:
+                            "Description of the Window controls menu in Settings once it was changed, which applies only when Meru starts again; Automatic quotes its option, i3 and sway are window managers",
+                        })
+                      : t({
+                          message:
+                            "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway.",
+                          comment:
+                            "Description of the Window controls menu in Settings; Automatic quotes its option, i3 and sway are window managers",
+                        }),
+                  }),
+                ]
+              : []),
           ]}
         </Rows>
       </SettingGroup>

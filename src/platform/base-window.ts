@@ -17,7 +17,8 @@ export interface BaseWindowOptions {
   /**
    * `hiddenInset` keeps the macOS traffic lights over a page-drawn titlebar,
    * `hidden` the window controls overlay of Windows and Linux, in `overlay`'s
-   * colours; `default` is the system's own title bar.
+   * colours, or no controls at all without them; `default` is the system's
+   * own title bar.
    */
   titleBarStyle: "default" | "hiddenInset" | "hidden";
   overlay?: WindowControlsColors;
@@ -53,9 +54,10 @@ export const baseWindowOptions = (
   ...(options.titleBarStyle === "hiddenInset" && {
     trafficLightPosition: TRAFFIC_LIGHTS,
   }),
-  ...(options.titleBarStyle === "hidden" && {
-    titleBarOverlay: { ...options.overlay, height: TITLEBAR_HEIGHT },
-  }),
+  ...(options.titleBarStyle === "hidden" &&
+    options.overlay && {
+      titleBarOverlay: { ...options.overlay, height: TITLEBAR_HEIGHT },
+    }),
   backgroundColor: options.backgroundColor,
   // Windows and Linux show the application menu's bar only while Alt is held
   // or after it is pressed, so the content keeps its height; under the

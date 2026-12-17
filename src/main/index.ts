@@ -115,6 +115,7 @@ import { wireTray } from "./wiring/tray.ts";
 import { wireUnreadCount } from "./wiring/unread-count.ts";
 import { wireUpdateCard } from "./wiring/update-card.ts";
 import { wireUpdates } from "./wiring/updates.ts";
+import { startWindowControls } from "./wiring/window-controls.ts";
 
 const {
   apps,
@@ -235,6 +236,12 @@ const start = async () => {
     platform: process.platform as Platform,
   });
 
+  // Linux's commands run while the app gets ready and the stores load.
+  const windowControlsAtLaunch = startWindowControls({
+    platform: process.platform as Platform,
+    log,
+  });
+
   const appProtocol = createAppProtocol();
 
   appProtocol.registerPrivilegedScheme(APP_SCHEME);
@@ -303,6 +310,7 @@ const start = async () => {
   const settingsOrigin = `${settingsUrl.protocol}//${settingsUrl.host}`;
   const ipc = createIpc();
 
+  const windowControls = await windowControlsAtLaunch.decide(settings);
   const theme = createTheme();
 
   followThemeSetting({ theme, settings });
@@ -332,6 +340,7 @@ const start = async () => {
     platform,
     background,
     frameColors: frameColors.mainWindow,
+    windowControls: windowControls.shown,
     onControlsPainted: windowControlsRecorder(),
   });
 
@@ -967,6 +976,7 @@ const start = async () => {
       forgetClosedTabs: closedTabs.forget,
     }),
     hardwareAccelerationAtLaunch,
+    windowControls: windowControls.state,
     settingsFile,
     trustedSites,
     entitlement,

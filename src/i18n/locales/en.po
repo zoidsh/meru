@@ -586,6 +586,12 @@ msgstr "Auto shows up to three Google apps as their own buttons and puts more be
 msgid "Automatic"
 msgstr "Automatic"
 
+#. Option of the Window controls menu in Settings on Linux: the buttons show unless the window manager doesn't use them
+#: src/settings/appearance-page.tsx
+msgctxt "Window controls"
+msgid "Automatic"
+msgstr "Automatic"
+
 #. Accessible name and tooltip of the title bar button that goes to the page the tab showed before
 #. Accessible name of the Settings window's button that goes back to the page shown before, a section or a profile's page
 #. Menu item in the View menu that goes to the page the selected tab showed before
@@ -1631,6 +1637,12 @@ msgstr "Halo"
 #: src/main/application-menu.ts
 msgid "Help"
 msgstr "Help"
+
+#. Option of the Window controls menu in Settings on Linux: the close, minimize and maximize buttons never show
+#: src/settings/appearance-page.tsx
+msgctxt "Window controls"
+msgid "Hide"
+msgstr "Hide"
 
 #. Menu item in the macOS app menu that hides the app; {appName} is the app's name
 #: src/main/application-menu.ts
@@ -3308,6 +3320,12 @@ msgstr "Shortcuts need Ctrl or Alt."
 msgid "Show"
 msgstr "Show"
 
+#. Option of the Window controls menu in Settings on Linux: the close, minimize and maximize buttons always show
+#: src/settings/appearance-page.tsx
+msgctxt "Window controls"
+msgid "Show"
+msgstr "Show"
+
 #. Accessible name of the badge under a Settings row that switches to the profile's scope; {name} is the profile's name
 #: src/settings/row-scope.tsx
 msgid "Show {name}"
@@ -3427,6 +3445,16 @@ msgstr "Show subject"
 #: src/settings/notifications-page.tsx
 msgid "Show test notification"
 msgstr "Show test notification"
+
+#. Description of the Window controls menu in Settings; Automatic quotes its option, i3 and sway are window managers
+#: src/settings/appearance-page.tsx
+msgid "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway."
+msgstr "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway."
+
+#. Description of the Window controls menu in Settings once it was changed, which applies only when Meru starts again; Automatic quotes its option, i3 and sway are window managers
+#: src/settings/appearance-page.tsx
+msgid "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway. Restart Meru to apply the change."
+msgstr "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway. Restart Meru to apply the change."
 
 #. Label of the switch in Settings that shows a small mark on the sidebar tab that opens a Google app's links
 #: src/settings/tabs-apps-page.tsx
@@ -4303,6 +4331,11 @@ msgstr "White"
 #: src/main/application-menu.ts
 msgid "Window"
 msgstr "Window"
+
+#. Label of the menu in Settings, on Linux only, choosing whether the title bar shows the close, minimize and maximize buttons
+#: src/settings/appearance-page.tsx
+msgid "Window controls"
+msgstr "Window controls"
 
 #. Tab of the screen sharing card listing the open app windows to share, never the Windows operating system
 #: src/shell/screen-picker.tsx

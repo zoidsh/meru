@@ -62,6 +62,7 @@ export const GENERAL_PAGE_KEYS = [
 export const APPEARANCE_PAGE_KEYS = [
   "theme",
   "profileTint",
+  "linuxWindowControls",
   "titlebarNewTab",
   "titlebarUnifiedInbox",
   "titlebarSavedSearches",
@@ -825,6 +826,14 @@ export const SETTINGS_STATE = {
    * such as `https://example.com`, in the order trusted.
    */
   trustedSites: z.array(z.string()),
+  /**
+   * On Linux, whether this run's windows show their controls, which a
+   * change of the setting leaves as it is until the next launch, and what
+   * Automatic resolves to on this desktop; `null` elsewhere.
+   */
+  windowControls: z.nullable(
+    z.object({ shown: z.boolean(), automatic: z.boolean() })
+  ),
   /** What the Advanced page shows that is not a setting. */
   advanced: z.object({
     /**

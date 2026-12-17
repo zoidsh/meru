@@ -26,6 +26,8 @@ export interface ShellWindowDeps {
    * profile have them now.
    */
   frameColors: () => WindowControlsColors;
+  /** Off macOS, whether the run draws the window controls; see `openingOptions`. */
+  windowControls: boolean;
   /** Told of each colour the window controls are painted, for the suite. */
   onControlsPainted?: ((colors: WindowControlsColors) => void) | undefined;
 }
@@ -51,6 +53,7 @@ export const createShellWindow = ({
   background,
   atLaunch,
   frameColors,
+  windowControls,
   onControlsPainted,
 }: ShellWindowDeps) => {
   const first = frameColors();
@@ -65,6 +68,7 @@ export const createShellWindow = ({
       isMacOS: platform === "darwin",
       backgroundColor: first.color,
       overlay: first,
+      windowControls,
     }),
     preloadPath,
     contentUrl: url,

@@ -17,6 +17,8 @@ import { decodeVersioned } from "./store-file.ts";
 import type { Decoded } from "./store-file.ts";
 import { UPDATE_CHANNELS } from "./updates.ts";
 import type { UpdateChannel } from "./updates.ts";
+import { WINDOW_CONTROLS_CHOICES } from "./window-controls.ts";
+import type { WindowControlsChoice } from "./window-controls.ts";
 
 /**
  * Never changes. An older integer here reads as unreadable, so a bump would
@@ -297,6 +299,16 @@ export const SETTINGS = {
   profileTint: setting<boolean>({
     schema: z.boolean(),
     default: true,
+  }),
+  /**
+   * On Linux, whether windows draw the close, minimize and maximize
+   * buttons; `auto` hides them under a tiling window manager. Read once at
+   * launch, since Electron sets a window's controls only as it opens it:
+   * v3's `window.linuxWindowControls`.
+   */
+  linuxWindowControls: setting<WindowControlsChoice>({
+    schema: z.enum(WINDOW_CONTROLS_CHOICES),
+    default: "auto",
   }),
   /**
    * Whether the titlebar shows New tab, which it does only while the sidebar

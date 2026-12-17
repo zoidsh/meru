@@ -21,26 +21,37 @@ export interface OpeningOptions {
    * whole title bar off macOS too; without them it keeps the system's.
    */
   overlay?: WindowControlsColors | undefined;
+  /**
+   * With `overlay`, whether the controls are drawn: false for Linux's Hide
+   * or a tiling window manager, leaving the page's title bar alone. The run
+   * decides it once, so every such window passes the same.
+   */
+  windowControls?: boolean | undefined;
 }
 
 const titleBar = (
   isMacOS: boolean,
-  overlay: WindowControlsColors | undefined
+  overlay: WindowControlsColors | undefined,
+  windowControls: boolean
 ): Pick<BaseWindowOptions, "titleBarStyle" | "overlay"> => {
   if (isMacOS) {
     return { titleBarStyle: "hiddenInset" };
   }
 
-  return overlay
+  if (!overlay) {
+    return { titleBarStyle: "default" };
+  }
+
+  return windowControls
     ? { titleBarStyle: "hidden", overlay }
-    : { titleBarStyle: "default" };
+    : { titleBarStyle: "hidden" };
 };
 
 /**
  * Where a window opens and how: where it last was while that is on a screen,
  * else the default size on the primary one; on macOS with its title bar
  * hidden under the page-drawn one, and elsewhere too when given the overlay's
- * colours, the window controls drawn over the page.
+ * colours, the window controls drawn over the page unless the run hides them.
  */
 export const openingOptions = ({
   displays,
@@ -51,6 +62,7 @@ export const openingOptions = ({
   isMacOS,
   backgroundColor,
   overlay,
+  windowControls = true,
 }: OpeningOptions): BaseWindowOptions => ({
   title,
   bounds: resolveWindowBounds({
@@ -61,7 +73,7 @@ export const openingOptions = ({
   }),
   minimumSize,
   backgroundColor,
-  ...titleBar(isMacOS, overlay),
+  ...titleBar(isMacOS, overlay, windowControls),
 });
 
 /**

@@ -1,4 +1,4 @@
-import type { ElectronApplication } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 
 import type { Platform } from "#core/platform.ts";
 import { paletteColor } from "#core/profile-color.ts";
@@ -12,9 +12,11 @@ import {
   expect,
   findPage,
   test,
+  writeSettings,
   writeState,
 } from "./lib/app.ts";
 import { pressInPage } from "./lib/keys.ts";
+import { openSection, openSettings } from "./lib/settings.ts";
 import { readOverlay } from "./lib/window-controls.ts";
 
 const platform = process.platform as Platform;
@@ -53,6 +55,21 @@ const resize = async (app: ElectronApplication, width: number) => {
       return bounds?.width;
     })
     .toBe(width);
+};
+
+/** Where the titlebar's first button starts and its last ends. */
+const edges = async (shell: Page) => {
+  const bar = shell.getByRole("banner", { name: "Title bar" });
+  const [first, last] = await Promise.all(
+    ["Sidebar", platform === "darwin" ? "Do Not Disturb" : "Menu"].map((name) =>
+      bar.getByRole("button", { name, exact: true }).boundingBox()
+    )
+  );
+
+  return [
+    Math.round(first?.x ?? Number.NaN),
+    Math.round((last?.x ?? Number.NaN) + (last?.width ?? 0)),
+  ];
 };
 
 const expected = (isDark: boolean, color: "blue" | "amber") => ({
@@ -102,23 +119,6 @@ test("the main window has one title bar: off macOS the window controls sit over 
 
   expect(opened.content).toStrictEqual(opened.bounds);
 
-  const bar = shell.getByRole("banner", { name: "Title bar" });
-  const edges = async () => {
-    const [first, last] = await Promise.all(
-      [
-        "Sidebar",
-        process.platform === "darwin" ? "Do Not Disturb" : "Menu",
-      ].map((name) =>
-        bar.getByRole("button", { name, exact: true }).boundingBox()
-      )
-    );
-
-    return [
-      Math.round(first?.x ?? Number.NaN),
-      Math.round((last?.x ?? Number.NaN) + (last?.width ?? 0)),
-    ];
-  };
-
   for (const width of [mainWindowMinimumSize(platform).width, 1000]) {
     // oxlint-disable-next-line no-await-in-loop -- one width after another
     await resize(app, width);
@@ -135,7 +135,7 @@ test("the main window has one title bar: off macOS the window controls sit over 
     }
 
     // oxlint-disable-next-line no-await-in-loop -- one width after another
-    expect(await edges(), `${width}`).toStrictEqual([
+    expect(await edges(shell), `${width}`).toStrictEqual([
       overlay.left + titlebarStart(platform),
       overlay.right - 8,
     ]);
@@ -195,4 +195,89 @@ test("off macOS the window controls take the frame's colours, following the sele
 
   await setTheme(app, "dark");
   await expect.poll(painted).toStrictEqual(expected(true, "amber"));
+});
+
+const WINDOW_CONTROLS_DESCRIPTION =
+  "Show the close, minimize and maximize buttons in the title bar. Automatic hides them on window managers that don't use them, such as i3 and sway.";
+
+const openAppearance = async (app: ElectronApplication) => {
+  const page = await openSettings(app);
+
+  await openSection(page, "Appearance");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Appearance"
+  );
+
+  return page;
+};
+
+test("on Linux, Hide opens the main window with no window controls, the titlebar running 8px from each edge, and Show brings them back at the next launch", async ({
+  launchApp,
+  userDataDir,
+}) => {
+  test.skip(platform !== "linux", "the Window controls setting is Linux's");
+
+  await writeSettings(userDataDir, { linuxWindowControls: "hide" });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+
+  await resize(app, 1000);
+
+  const hidden = await readOverlay(shell);
+
+  expect(hidden.visible).toBeFalsy();
+  await expect.poll(() => edges(shell)).toStrictEqual([8, 1000 - 8]);
+
+  const page = await openAppearance(app);
+  const menu = page.getByRole("combobox", { name: "Window controls" });
+
+  await expect(menu).toContainText("Hide");
+  await expect(menu).toHaveAccessibleDescription(WINDOW_CONTROLS_DESCRIPTION);
+
+  await menu.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Automatic",
+    "Show",
+    "Hide",
+  ]);
+  await page.getByRole("option", { name: "Show" }).click();
+  await expect(menu).toHaveAccessibleDescription(
+    `${WINDOW_CONTROLS_DESCRIPTION} Restart Meru to apply the change.`
+  );
+
+  // The overlay is set as a window opens, so this run keeps none.
+  const stillHidden = await readOverlay(shell);
+
+  expect(stillHidden.visible).toBeFalsy();
+
+  await app.close();
+
+  const again = await launchApp();
+  const reopened = await findPage(again, "meru-app:");
+  const shown = await readOverlay(reopened);
+
+  expect(shown.visible).toBeTruthy();
+  await expect
+    .poll(() => edges(reopened))
+    .toStrictEqual([shown.left + titlebarStart(platform), shown.right - 8]);
+
+  const settings = await openAppearance(again);
+
+  await expect(
+    settings.getByRole("combobox", { name: "Window controls" })
+  ).toHaveAccessibleDescription(WINDOW_CONTROLS_DESCRIPTION);
+});
+
+test("on macOS and Windows, Appearance has no Window controls row", async ({
+  app,
+}) => {
+  test.skip(platform === "linux", "Linux has the row");
+
+  const page = await openAppearance(app);
+
+  await expect(page.getByRole("combobox", { name: "Theme" })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Window controls" })
+  ).toHaveCount(0);
 });

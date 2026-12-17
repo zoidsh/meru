@@ -114,6 +114,15 @@ describe(baseWindowOptions, () => {
     ]);
   });
 
+  it("hidden without the overlay's colours, draws no window controls at all", () => {
+    const options = baseWindowOptions({ ...OPTIONS, titleBarStyle: "hidden" });
+
+    expect([options.titleBarStyle, options.titleBarOverlay]).toStrictEqual([
+      "hidden",
+      undefined,
+    ]);
+  });
+
   it("with the system's frame, sets no overlay", () => {
     const options = baseWindowOptions({ ...OPTIONS, titleBarStyle: "default" });
 

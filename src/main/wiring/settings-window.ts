@@ -6,6 +6,7 @@ import {
   SETTINGS_CHANNELS,
   SETTINGS_STATE,
 } from "#contract/settings.ts";
+import type { SettingsState } from "#contract/settings.ts";
 import type { BrowsingDataKinds } from "#core/browsing-data.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
@@ -100,6 +101,7 @@ export const wireSettingsWindow = ({
   showTestNotification,
   deleteBrowsingData,
   hardwareAccelerationAtLaunch,
+  windowControls,
   settingsFile,
   signIn,
   contactSupport,
@@ -150,6 +152,8 @@ export const wireSettingsWindow = ({
   ) => Promise<void>;
   /** Whether this run started with hardware acceleration. */
   hardwareAccelerationAtLaunch: boolean;
+  /** Linux's window controls as this run decided them; `null` elsewhere. */
+  windowControls: SettingsState["windowControls"];
   settingsFile: TextFile;
   signIn: (profileId: string) => Promise<void>;
   contactSupport: () => Promise<void>;
@@ -399,6 +403,7 @@ export const wireSettingsWindow = ({
       updates,
       releases,
       shortcuts,
+      windowControls,
       shortcutEditor,
       entitlement,
       licenseRequests,
@@ -433,6 +438,7 @@ export const wireSettingsWindow = ({
           entitlement,
           licenseRequests,
           userStyles,
+          windowControls,
         }),
       onChange: (listener) => {
         onSettingsStateChange(

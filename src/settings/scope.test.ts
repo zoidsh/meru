@@ -87,6 +87,7 @@ const APP: PageSettings = {
   downloadsNotificationClick: "showInFolder",
   theme: "system",
   profileTint: true,
+  linuxWindowControls: "auto",
   titlebarNewTab: true,
   titlebarUnifiedInbox: true,
   titlebarSavedSearches: true,

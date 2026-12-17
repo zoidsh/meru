@@ -174,6 +174,7 @@ const open = ({
   background = false,
   platform = "darwin" as Platform,
   atLaunch = "shown" as LaunchWindow,
+  windowControls = true,
 } = {}) => {
   const fake = createFakeWindow();
   const created: WindowOptions[] = [];
@@ -200,6 +201,7 @@ const open = ({
     background,
     atLaunch,
     frameColors: () => colors,
+    windowControls,
     onControlsPainted: ({ color }) => {
       painted.push(color);
     },
@@ -372,6 +374,18 @@ describe(createShellWindow, () => {
       ],
       ["#ebebeb", "#d7e3ff", "#d7e3ff"],
     ]);
+  });
+
+  it("with the controls hidden for the run, as Linux's Hide, hides the title bar with no overlay, the frame still following the colours", () => {
+    const shell = open({ platform: "linux", windowControls: false });
+
+    shell.paint("#d7e3ff");
+
+    expect([
+      shell.options?.titleBarStyle,
+      shell.options?.overlay,
+      shell.calls[0],
+    ]).toStrictEqual(["hidden", undefined, "setBackgroundColor #d7e3ff"]);
   });
 
   it("lets the page open the overlay's blank document and nothing else", () => {
