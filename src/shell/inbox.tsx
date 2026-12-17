@@ -235,6 +235,59 @@ const ActionNotice = ({
 };
 
 /**
+ * The empty inbox's heading and description. Main lists only the profiles
+ * shown in the inbox, and opens it only with more than one enabled, so none
+ * listed means every one is left out. "No unread" only once a feed has been
+ * read; before that, signed out, loading or offline, nothing is known.
+ */
+const useEmptyText = (profiles: InboxState["profiles"]) => {
+  const { t } = useLingui();
+
+  if (profiles.length === 0) {
+    return {
+      title: t({
+        message: "No profiles in the Unified inbox",
+        comment:
+          "Heading of the unified inbox when every profile is set to stay out of it",
+      }),
+      description: t({
+        message:
+          "Turn on Show in Unified inbox on a profile's page in Settings to see its unread mail here.",
+        comment:
+          "Shown in the unified inbox when every profile is set to stay out of it; Show in Unified inbox is the switch's name on each profile's page in Settings",
+      }),
+    };
+  }
+
+  if (profiles.some((profile) => profile.status === "ok")) {
+    return {
+      title: t({
+        message: "No unread messages",
+        comment: "Heading of the unified inbox when no profile has unread mail",
+      }),
+      description: t({
+        message:
+          "Unread mail from all your profiles shows here. A message leaves the list once you read it.",
+        comment: "Shown in the unified inbox when no profile has unread mail",
+      }),
+    };
+  }
+
+  return {
+    title: t({
+      message: "No mail to show yet",
+      comment:
+        "Heading of the unified inbox before any profile's mail has been read, as when none is signed in or Meru is offline",
+    }),
+    description: t({
+      message: "Unread mail appears here once a profile is signed in to Gmail.",
+      comment:
+        "Shown in the unified inbox before any profile's mail has been read, as when none is signed in or Meru is offline",
+    }),
+  };
+};
+
+/**
  * What screen readers are told of the row that last started waiting, until
  * it stops; rows already waiting as the inbox opens are not told.
  */
@@ -580,8 +633,7 @@ export const Inbox = ({
     () => new Map(profiles.map((profile) => [profile.id, profile.name])),
     [profiles]
   );
-  // Before any feed has read, an empty list says nothing of the mail.
-  const checked = profiles.some((profile) => profile.status === "ok");
+  const emptyText = useEmptyText(profiles);
   const colorOf = (profileId: string) =>
     colors?.profiles.find((profile) => profile.id === profileId)?.color;
 
@@ -695,41 +747,13 @@ export const Inbox = ({
             </tbody>
           </table>
           {rows.length === 0 && (
-            // "No unread" only once a feed has been read; before that, signed
-            // out, loading or offline, nothing is known.
             <Empty id={emptyId}>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <InboxIcon />
                 </EmptyMedia>
-                <EmptyTitle>
-                  {checked
-                    ? t({
-                        message: "No unread messages",
-                        comment:
-                          "Heading of the unified inbox when no profile has unread mail",
-                      })
-                    : t({
-                        message: "No mail to show yet",
-                        comment:
-                          "Heading of the unified inbox before any profile's mail has been read, as when none is signed in or Meru is offline",
-                      })}
-                </EmptyTitle>
-                <EmptyDescription>
-                  {checked
-                    ? t({
-                        message:
-                          "Unread mail from all your profiles shows here. A message leaves the list once you read it.",
-                        comment:
-                          "Shown in the unified inbox when no profile has unread mail",
-                      })
-                    : t({
-                        message:
-                          "Unread mail appears here once a profile is signed in to Gmail.",
-                        comment:
-                          "Shown in the unified inbox before any profile's mail has been read, as when none is signed in or Meru is offline",
-                      })}
-                </EmptyDescription>
+                <EmptyTitle>{emptyText.title}</EmptyTitle>
+                <EmptyDescription>{emptyText.description}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           )}

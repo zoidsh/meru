@@ -2325,6 +2325,11 @@ msgstr "No Guesses Found"
 msgid "No mail to show yet"
 msgstr "No mail to show yet"
 
+#. Heading of the unified inbox when every profile is set to stay out of it
+#: src/shell/inbox.tsx
+msgid "No profiles in the Unified inbox"
+msgstr "No profiles in the Unified inbox"
+
 #. Said in the New tab launcher when no Google app or bookmark matches what was typed
 #: src/shell/open-app.tsx
 msgid "No results."
@@ -4024,6 +4029,11 @@ msgstr "Turn on Show in menu bar first."
 #: src/settings/menu-bar-page.tsx
 msgid "Turn on Show in system tray first."
 msgstr "Turn on Show in system tray first."
+
+#. Shown in the unified inbox when every profile is set to stay out of it; Show in Unified inbox is the switch's name on each profile's page in Settings
+#: src/shell/inbox.tsx
+msgid "Turn on Show in Unified inbox on a profile's page in Settings to see its unread mail here."
+msgstr "Turn on Show in Unified inbox on a profile's page in Settings to see its unread mail here."
 
 #. Description of the Use hardware acceleration switch in Settings once it was changed, which applies only when Meru starts again
 #: src/settings/advanced-page.tsx

@@ -331,6 +331,24 @@ test("leaves out an open inbox's rows of a profile set to stay out of it, and li
   await expect
     .poll(() => subjects(overlay))
     .toStrictEqual(["Subject a1", "Subject b2", "Subject a3"]);
+
+  await Promise.all(PROFILES.map(({ id }) => setInboxOverride(app, id, false)));
+
+  await expect(
+    emptyTitle(overlay, "No profiles in the Unified inbox")
+  ).toBeVisible();
+  await expect(grid(overlay)).toHaveAccessibleDescription(
+    "No profiles in the Unified inbox Turn on Show in Unified inbox on a profile's page in Settings to see its unread mail here."
+  );
+  await expect(emptyTitle(overlay, "No mail to show yet")).toHaveCount(0);
+  await expect(emptyTitle(overlay, "No unread messages")).toHaveCount(0);
+
+  await setInboxOverride(app, "p1", undefined);
+
+  await expect.poll(() => subjects(overlay)).toStrictEqual(["Subject b2"]);
+  await expect(
+    emptyTitle(overlay, "No profiles in the Unified inbox")
+  ).toHaveCount(0);
 });
 
 test("reloads the page under it, as under any other overlay, and stays open", async ({
@@ -1011,6 +1029,12 @@ test("draws the empty inbox before and after a feed has been read, light and dar
     // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
     await shootWindow(app, shell, shotPath("inbox-empty", theme));
   }
+
+  await Promise.all(PROFILES.map(({ id }) => setInboxOverride(app, id, false)));
+  await expect(
+    emptyTitle(overlay, "No profiles in the Unified inbox")
+  ).toBeVisible();
+  await shootThemes(app, shell, "inbox-empty-all-left-out");
 });
 
 /** The window drawn in each theme as `surface`. */
