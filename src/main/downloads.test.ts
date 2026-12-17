@@ -865,6 +865,34 @@ describe("a download ending", () => {
       ["d2", "report (1).pdf", "failed", "failed"],
     ]);
   });
+
+  it("tells of each as it ends with the profile it was taken for, through the save dialog too, and none for one taken for no profile", async () => {
+    const { downloads, askEachTime } = setup();
+    const told: [string, string | undefined][] = [];
+    const items = [fakeItem(), fakeItem(), fakeItem()];
+
+    downloads.onEnded(({ id, profileId }) => {
+      told.push([id, profileId]);
+    });
+    downloads.take(items[0] ?? fakeItem(), "p1");
+    downloads.take(items[1] ?? fakeItem(), undefined);
+    askEachTime();
+    downloads.take(items[2] ?? fakeItem(), "p1");
+    items[2]?.answer("/Elsewhere/report.pdf");
+    await settle();
+
+    for (const item of items) {
+      item.end("completed");
+    }
+
+    await settle();
+
+    expect(told).toStrictEqual([
+      ["d1", "p1"],
+      ["d2", undefined],
+      ["d3", "p1"],
+    ]);
+  });
 });
 
 describe("the card", () => {

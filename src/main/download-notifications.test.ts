@@ -7,6 +7,7 @@ import type { QuietWindow } from "#core/notification-gate.ts";
 import { createInitialSettings, readSetting } from "#core/settings.ts";
 import type { Settings } from "#core/settings.ts";
 import type { DoNotDisturb } from "#core/state.ts";
+import type { DownloadEnd } from "#platform/downloads.ts";
 import type {
   NotificationContent,
   NotificationEvents,
@@ -14,6 +15,7 @@ import type {
 } from "#platform/notifications.ts";
 
 import { createDownloadNotifications } from "./download-notifications.ts";
+import type { EndedDownload } from "./downloads.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
 
 interface Shown extends NotificationContent {
@@ -27,7 +29,9 @@ const setup = ({
   isMacOS = true,
   quiet = false,
   free = false,
-  quietHours = [] as QuietWindow[],
+  quietHours = (() => []) as (
+    profileId: string | undefined
+  ) => readonly QuietWindow[],
   doNotDisturb = undefined as DoNotDisturb | undefined,
   settings: changed = {} as Partial<Settings>,
 } = {}) => {
@@ -36,6 +40,7 @@ const setup = ({
   const shownFiles: string[] = [];
   const openedFiles: string[] = [];
   const logs: string[] = [];
+  const quietAsked: (string | undefined)[] = [];
   let settings: Settings = { ...createInitialSettings(), ...changed };
   let clock = NOW;
   let listed = 0;
@@ -70,7 +75,11 @@ const setup = ({
     isMacOS,
     enabled: () => readSetting(settings, "downloadsNotification", "darwin"),
     click: () => readSetting(settings, "downloadsNotificationClick", "darwin"),
-    quietHours: () => quietHours,
+    quietHours: (profileId) => {
+      quietAsked.push(profileId);
+
+      return quietHours(profileId);
+    },
     doNotDisturb: () => doNotDisturb,
     now: () => clock,
     showInFolder: (id) => {
@@ -95,6 +104,8 @@ const setup = ({
       settings = { ...settings, ...next };
     },
     logs,
+    /** The profiles quiet hours were read for, in order. */
+    quietAsked,
     listed: () => listed,
     pass: (milliseconds: number) => {
       clock = new Date(clock.getTime() + milliseconds);
@@ -104,6 +115,14 @@ const setup = ({
     },
   };
 };
+
+/** A download of profile `p1` unless another is named. */
+const ending = (
+  id: string,
+  fileName: string,
+  end: DownloadEnd,
+  profileId: string | undefined = "p1"
+): EndedDownload => ({ id, fileName, end, profileId });
 
 const text = ({ title, body, actions, silent }: NotificationContent) => ({
   title,
@@ -117,8 +136,8 @@ describe(createDownloadNotifications, () => {
     const { notifications, shown, played, suspend } = setup();
 
     suspend();
-    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
-    notifications.ended({ id: "d2", fileName: "photo.jpg", end: "failed" });
+    notifications.ended(ending("d1", "report.pdf", "completed"));
+    notifications.ended(ending("d2", "photo.jpg", "failed"));
 
     expect([shown, played]).toStrictEqual([[], []]);
   });
@@ -126,7 +145,7 @@ describe(createDownloadNotifications, () => {
   it("tells of a finished download by its name, choosing it or its button showing the file in its folder", () => {
     const { notifications, shown, shownFiles } = setup();
 
-    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    notifications.ended(ending("d1", "report.pdf", "completed"));
     shown[0]?.events.onClick();
     shown[0]?.events.onAction?.(0);
 
@@ -149,7 +168,7 @@ describe(createDownloadNotifications, () => {
       settings: { downloadsNotificationClick: "openFile" },
     });
 
-    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    notifications.ended(ending("d1", "report.pdf", "completed"));
     change({ downloadsNotificationClick: "showInFolder" });
     shown[0]?.events.onClick();
     shown[0]?.events.onAction?.(0);
@@ -168,7 +187,7 @@ describe(createDownloadNotifications, () => {
       },
     });
 
-    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    notifications.ended(ending("d1", "report.pdf", "completed"));
     shown[0]?.events.onClick();
 
     expect([openedFiles, shownFiles]).toStrictEqual([[], ["d1"]]);
@@ -177,7 +196,7 @@ describe(createDownloadNotifications, () => {
   it("names the button Show in folder off macOS", () => {
     const { notifications, shown } = setup({ isMacOS: false });
 
-    notifications.ended({ id: "d1", fileName: "report.pdf", end: "completed" });
+    notifications.ended(ending("d1", "report.pdf", "completed"));
 
     expect(shown.map(({ actions }) => actions)).toStrictEqual([
       ["Show in folder"],
@@ -187,8 +206,8 @@ describe(createDownloadNotifications, () => {
   it("tells of a failed download with its name, choosing it showing the list, and of a cancelled one nothing", () => {
     const { notifications, shown, listed } = setup();
 
-    notifications.ended({ id: "d1", fileName: "minutes.pdf", end: "failed" });
-    notifications.ended({ id: "d2", fileName: "backup.zip", end: "cancelled" });
+    notifications.ended(ending("d1", "minutes.pdf", "failed"));
+    notifications.ended(ending("d2", "backup.zip", "cancelled"));
     shown[0]?.events.onClick();
 
     expect([shown.map(text), listed()]).toStrictEqual([
@@ -212,10 +231,10 @@ describe(createDownloadNotifications, () => {
       },
     });
 
-    notifications.ended({ id: "d1", fileName: "a.pdf", end: "completed" });
-    notifications.ended({ id: "d2", fileName: "b.pdf", end: "failed" });
+    notifications.ended(ending("d1", "a.pdf", "completed"));
+    notifications.ended(ending("d2", "b.pdf", "failed"));
     pass(5000);
-    notifications.ended({ id: "d3", fileName: "c.pdf", end: "completed" });
+    notifications.ended(ending("d3", "c.pdf", "completed"));
 
     expect(played).toStrictEqual([
       { sound: "glint", volume: 0.4 },
@@ -232,7 +251,7 @@ describe(createDownloadNotifications, () => {
     const none = setup({ settings: { otherNotificationSound: "none" } });
 
     for (const { notifications } of [free, system, none]) {
-      notifications.ended({ id: "d1", fileName: "a.pdf", end: "completed" });
+      notifications.ended(ending("d1", "a.pdf", "completed"));
     }
 
     expect(
@@ -253,7 +272,7 @@ describe(createDownloadNotifications, () => {
       settings: { otherNotificationSound: "system" },
     });
 
-    notifications.ended({ id: "d1", fileName: "a.pdf", end: "completed" });
+    notifications.ended(ending("d1", "a.pdf", "completed"));
 
     expect(shown.map(({ silent }) => silent)).toStrictEqual([true]);
   });
@@ -262,12 +281,12 @@ describe(createDownloadNotifications, () => {
     const held = [
       setup({ settings: { downloadsNotification: false } }),
       setup({ doNotDisturb: { until: null } }),
-      setup({ quietHours: [{ start: "13:00", end: "15:00" }] }),
+      setup({ quietHours: () => [{ start: "13:00", end: "15:00" }] }),
     ];
 
     for (const { notifications } of held) {
-      notifications.ended({ id: "d1", fileName: "a.pdf", end: "completed" });
-      notifications.ended({ id: "d2", fileName: "b.pdf", end: "failed" });
+      notifications.ended(ending("d1", "a.pdf", "completed"));
+      notifications.ended(ending("d2", "b.pdf", "failed"));
     }
 
     expect(
@@ -282,5 +301,28 @@ describe(createDownloadNotifications, () => {
         ],
       ])
     );
+  });
+
+  it("holds a download's notification by the quiet hours of the profile it was taken for, asking for no profile's for one taken for none", () => {
+    const { notifications, shown, logs, quietAsked } = setup({
+      quietHours: (profileId) =>
+        profileId === "p1" ? [{ start: "13:00", end: "15:00" }] : [],
+    });
+
+    notifications.ended(ending("d1", "a.pdf", "completed"));
+    notifications.ended(ending("d2", "b.pdf", "completed", "p2"));
+    // Spelled out, since `undefined` would take `ending`'s default.
+    notifications.ended({
+      id: "d3",
+      fileName: "c.pdf",
+      end: "completed",
+      profileId: undefined,
+    });
+
+    expect([shown.map(({ title }) => title), logs, quietAsked]).toStrictEqual([
+      ["Downloaded b.pdf", "Downloaded c.pdf"],
+      ["download-notification-held reason=quietHours"],
+      ["p1", "p2", undefined],
+    ]);
   });
 });

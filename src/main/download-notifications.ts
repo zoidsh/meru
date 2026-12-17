@@ -18,7 +18,8 @@ export interface DownloadNotificationsDeps {
   enabled: () => boolean;
   /** What a finished download's click or button does, read as it ends. */
   click: () => DownloadNotificationClick;
-  quietHours: () => readonly QuietWindow[];
+  /** The profile's own, else the app's; the app's for a download of no profile. */
+  quietHours: (profileId: string | undefined) => readonly QuietWindow[];
   /** As the state holds it; one that has ended holds nothing. */
   doNotDisturb: () => DoNotDisturb | undefined;
   now: () => Date;
@@ -35,8 +36,8 @@ export interface DownloadNotificationsDeps {
  * Tells of each download that finished, "Downloaded" and its name, choosing
  * which shows the file in its folder or opens it, as the setting says, and
  * of each that failed, which shows the list; one cancelled tells nothing. Each plays the sound of every
- * notification that is not new mail. The switch, quiet hours and Do Not
- * Disturb hold both, sound and all.
+ * notification that is not new mail. The switch, the download's profile's
+ * quiet hours and Do Not Disturb hold both, sound and all.
  */
 export const createDownloadNotifications = ({
   notifier,
@@ -51,7 +52,7 @@ export const createDownloadNotifications = ({
   showList,
   log,
 }: DownloadNotificationsDeps) => ({
-  ended: ({ id, fileName, end }: EndedDownload) => {
+  ended: ({ id, fileName, end, profileId }: EndedDownload) => {
     if (end === "cancelled") {
       return;
     }
@@ -59,7 +60,7 @@ export const createDownloadNotifications = ({
     const decision = decideNotification({
       kind: "download",
       notifications: enabled(),
-      quietHours: quietHours(),
+      quietHours: quietHours(profileId),
       doNotDisturb: doNotDisturb(),
       now: momentOf(now()),
     });

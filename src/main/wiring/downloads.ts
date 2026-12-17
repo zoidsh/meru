@@ -98,7 +98,7 @@ export const wireDownloads = ({
     notifier,
     isMacOS,
     enabled: () => settings.get("downloadsNotification"),
-    quietHours: () => settings.get("quietHours"),
+    quietHours: (profileId) => settings.get("quietHours", profileId),
     doNotDisturb: () => profiles.get().doNotDisturb,
     now: () => new Date(),
     click: () => settings.get("downloadsNotificationClick"),

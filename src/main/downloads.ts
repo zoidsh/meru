@@ -34,6 +34,8 @@ export interface EndedDownload {
   id: string;
   fileName: string;
   end: DownloadEnd;
+  /** The profile whose session started it, none when no profile had that session. */
+  profileId: string | undefined;
 }
 
 export interface DownloadsDeps {
@@ -89,6 +91,7 @@ type ShellDownloads = ShellState["downloads"];
 interface Running {
   item: DownloadItem;
   path: string;
+  profileId: string | undefined;
 }
 
 /** How long after Save As… its download may start and still ask where. */
@@ -212,8 +215,7 @@ export const createDownloads = ({
 
   const ended = async (
     id: string,
-    item: DownloadItem,
-    filePath: string,
+    { item, path: filePath, profileId }: Running,
     end: DownloadEnd
   ) => {
     running.delete(id);
@@ -267,7 +269,7 @@ export const createDownloads = ({
     notify();
 
     for (const listener of endListeners) {
-      listener({ id, fileName: path.basename(filePath), end });
+      listener({ id, fileName: path.basename(filePath), end, profileId });
     }
   };
 
@@ -298,14 +300,19 @@ export const createDownloads = ({
   };
 
   /** Runs and lists the download, saving to `filePath`. */
-  const start = (item: DownloadItem, filePath: string) => {
+  const start = (
+    item: DownloadItem,
+    filePath: string,
+    profileId: string | undefined
+  ) => {
     const id = newId();
     const fileName = path.basename(filePath);
+    const run: Running = { item, path: filePath, profileId };
 
-    running.set(id, { item, path: filePath });
+    running.set(id, run);
     watchRunning();
     item.onDone((end) => {
-      void ended(id, item, filePath, end);
+      void ended(id, run, end);
     });
 
     const entry: DownloadEntry = {
@@ -323,11 +330,15 @@ export const createDownloads = ({
     notify();
   };
 
-  const askWhere = async (item: DownloadItem, offered: string) => {
+  const askWhere = async (
+    item: DownloadItem,
+    offered: string,
+    profileId: string | undefined
+  ) => {
     const chosen = await item.askWhere(offered);
 
     if (chosen !== undefined) {
-      start(item, chosen);
+      start(item, chosen, profileId);
     }
   };
 
@@ -357,12 +368,12 @@ export const createDownloads = ({
 
     if (!asks) {
       item.saveTo(filePath);
-      start(item, filePath);
+      start(item, filePath, profileId);
 
       return;
     }
 
-    void askWhere(item, filePath);
+    void askWhere(item, filePath, profileId);
   };
 
   const listed = () => historyOf(state());
