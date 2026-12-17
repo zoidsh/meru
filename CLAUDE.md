@@ -64,4 +64,4 @@ Compare `MERU_BUILD_MODE` and `MERU_E2E_BUILD` directly, never through a variabl
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `v4`, and `gh workflow run ci.yml --ref v4` on demand. No hosted job runs the end-to-end suite on macOS: run it on the Mac mini before pushing. An end-to-end job uploads `test-results/` as its `e2e-linux` or `e2e-windows` artifact, which `gh run download <run id> -n e2e-linux` fetches.
+`.github/workflows/ci.yml` runs on every push to `v4`, and `gh workflow run ci.yml --ref v4` on demand. No hosted job runs the end-to-end suite on macOS: run it on the Mac mini before pushing. An end-to-end job uploads `test-results/` as its `e2e-linux` or `e2e-windows` artifact, which `gh run download <run id> -n e2e-linux` fetches. The Windows one also holds `machine.log`, a line every 5 s of the whole job from `scripts/sample-machine.ps1`: processor load, free memory and the three processes busiest since the line before.

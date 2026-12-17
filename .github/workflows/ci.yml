@@ -50,7 +50,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+      # Outside test-results/, which Playwright empties as it starts; the job's
+      # end stops it.
+      - if: runner.os == 'Windows'
+        run: Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/sample-machine.ps1', '-Path', "$env:RUNNER_TEMP\machine.log"
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm test:e2e
+      - if: always() && runner.os == 'Windows'
+        run: New-Item -ItemType Directory -Force test-results | Out-Null; Copy-Item "$env:RUNNER_TEMP\machine.log" test-results -ErrorAction SilentlyContinue
       # always(), not failure(): a job killed for its timeout counts as
       # cancelled, and its trace is the one most worth having.
       - if: always()
