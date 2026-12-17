@@ -104,7 +104,7 @@ test("Expanded draws a button per shown app after New tab, in the list's order a
         name: "Home",
         tabs: [gmailTab(standIn)],
         selectedTabId: "gmail",
-        titlebarApps: ["gmail", "drive", "chat", "calendar", "drive", 7],
+        titlebarApps: ["gmail", "drive", "wave", "calendar", "drive", 7],
       },
       {
         id: "work",
@@ -505,7 +505,7 @@ const seedLauncher = async (userDataDir: string, standIn: StandIn) => {
         name: "Home",
         tabs: [gmailTab(standIn)],
         selectedTabId: "gmail",
-        titlebarApps: ["drive", "gmail", "chat", "calendar", "docs", "drive"],
+        titlebarApps: ["drive", "gmail", "wave", "calendar", "docs", "drive"],
       },
       { id: "work", name: "Work", tabs: [gmailTab(standIn)] },
     ],

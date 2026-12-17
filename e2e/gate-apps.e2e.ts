@@ -108,7 +108,7 @@ const seed = async (
         bookmarks: [
           { id: "b", url: standIn.driveUrl, title: "Drive", app: "drive" },
         ],
-        titlebarApps: ["calendar", "chat"],
+        titlebarApps: ["calendar", "wave"],
       },
     ],
     selectedProfileId: "p",
@@ -145,7 +145,7 @@ const SEEDED = {
   selectedTabId: "d1",
   splits: 1,
   bookmarks: 1,
-  titlebarApps: ["calendar", "chat"],
+  titlebarApps: ["calendar", "wave"],
 };
 
 const snapshot = (app: ElectronApplication) =>

@@ -89,7 +89,7 @@ describe(titlebarApps, () => {
     const state = stateWith([
       "drive",
       "gmail",
-      "chat",
+      "wave",
       7,
       null,
       { id: "docs" },
@@ -135,9 +135,9 @@ describe(addTitlebarApp, () => {
   it("adds the app last, every stored entry kept where it was", () => {
     expect(
       written(
-        addTitlebarApp(stateWith(["gmail", "chat", "drive"]), PROFILE, "docs")
+        addTitlebarApp(stateWith(["gmail", "wave", "drive"]), PROFILE, "docs")
       )
-    ).toStrictEqual([["gmail", "chat", "drive", "docs"], ["meet"]]);
+    ).toStrictEqual([["gmail", "wave", "drive", "docs"], ["meet"]]);
   });
 
   it("starts a list for a profile with none, and replaces a value that is no list with the app alone", () => {
@@ -153,7 +153,7 @@ describe(addTitlebarApp, () => {
     expect([
       addTitlebarApp(state, PROFILE, "drive"),
       addTitlebarApp(state, PROFILE, "gmail"),
-      addTitlebarApp(state, PROFILE, "chat"),
+      addTitlebarApp(state, PROFILE, "wave"),
       addTitlebarApp(state, "gone", "docs"),
     ]).toStrictEqual([undefined, undefined, undefined, undefined]);
   });
@@ -164,18 +164,18 @@ describe(removeTitlebarApp, () => {
     expect(
       written(
         removeTitlebarApp(
-          stateWith(["drive", "gmail", "calendar", "chat", "drive", 3]),
+          stateWith(["drive", "gmail", "calendar", "wave", "drive", 3]),
           PROFILE,
           "drive"
         )
       )
-    ).toStrictEqual([["gmail", "calendar", "chat", 3], ["meet"]]);
+    ).toStrictEqual([["gmail", "calendar", "wave", 3], ["meet"]]);
   });
 
   it("removes nothing that does not show", () => {
     expect([
-      removeTitlebarApp(stateWith(["gmail", "chat"]), PROFILE, "gmail"),
-      removeTitlebarApp(stateWith(["gmail", "chat"]), PROFILE, "chat"),
+      removeTitlebarApp(stateWith(["gmail", "wave"]), PROFILE, "gmail"),
+      removeTitlebarApp(stateWith(["gmail", "wave"]), PROFILE, "wave"),
       removeTitlebarApp(stateWith(["drive"]), PROFILE, "docs"),
       removeTitlebarApp(stateWith("drive"), PROFILE, "drive"),
     ]).toStrictEqual([undefined, undefined, undefined, undefined]);
@@ -184,16 +184,16 @@ describe(removeTitlebarApp, () => {
 
 describe(moveTitlebarApp, () => {
   it("moves an app among the shown ones, each entry that does not show staying at its index", () => {
-    const state = stateWith(["calendar", "chat", "drive", "gmail", "docs"]);
+    const state = stateWith(["calendar", "wave", "drive", "gmail", "docs"]);
 
     expect([
       written(moveTitlebarApp(state, PROFILE, "docs", 0))?.[0],
       written(moveTitlebarApp(state, PROFILE, "calendar", 2))?.[0],
       written(moveTitlebarApp(state, PROFILE, "drive", 0))?.[0],
     ]).toStrictEqual([
-      ["docs", "chat", "calendar", "gmail", "drive"],
-      ["drive", "chat", "docs", "gmail", "calendar"],
-      ["drive", "chat", "calendar", "gmail", "docs"],
+      ["docs", "wave", "calendar", "gmail", "drive"],
+      ["drive", "wave", "docs", "gmail", "calendar"],
+      ["drive", "wave", "calendar", "gmail", "docs"],
     ]);
   });
 

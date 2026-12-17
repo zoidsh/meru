@@ -549,7 +549,7 @@ describe("opening an app's home as asked", () => {
           { id: "s1", app: "sheets", url: SHEET, title: "Budget" },
         ],
         selectedTabId: "c1",
-        titlebarApps: ["calendar", "gmail", "chat", "drive"],
+        titlebarApps: ["calendar", "gmail", "wave", "drive"],
       },
     ],
   };
@@ -842,7 +842,7 @@ describe("opening an app's home as asked", () => {
 
     const opened = [
       await pro.openApp.openListed("gmail", "foreground"),
-      await pro.openApp.openListed("chat", "foreground"),
+      await pro.openApp.openListed("wave", "foreground"),
       await pro.openApp.openListed("meet", "foreground"),
       await pro.openApp.openListed("docs", "background"),
       await free.openApp.openListed("calendar", "foreground"),
@@ -863,7 +863,7 @@ describe("opening an app's home as asked", () => {
       [["gmail", false]],
       [
         "titlebar-app-refused app=gmail",
-        "titlebar-app-refused app=chat",
+        "titlebar-app-refused app=wave",
         "titlebar-app-refused app=meet",
         "titlebar-app-refused app=docs",
         "titlebar-app-refused app=calendar",

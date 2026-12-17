@@ -26,7 +26,7 @@ const seed = (userDataDir: string, standIn: StandIn) =>
         name: "Home",
         tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
         selectedTabId: "gmail",
-        titlebarApps: ["drive", "gmail", "chat", "calendar", "drive"],
+        titlebarApps: ["drive", "gmail", "wave", "calendar", "drive"],
       },
       {
         id: "work",
@@ -129,7 +129,7 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect
     .poll(() => stored(userDataDir))
     .toStrictEqual([
-      ["drive", "gmail", "chat", "calendar", "drive", "docs"],
+      ["drive", "gmail", "wave", "calendar", "drive", "docs"],
       undefined,
     ]);
 
@@ -144,7 +144,7 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect
     .poll(() => stored(userDataDir))
     .toStrictEqual([
-      ["drive", "gmail", "chat", "docs", "drive", "calendar"],
+      ["drive", "gmail", "wave", "docs", "drive", "calendar"],
       undefined,
     ]);
 
@@ -154,7 +154,7 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect(button(page, "Remove Docs")).toBeFocused();
   await expect
     .poll(() => stored(userDataDir))
-    .toStrictEqual([["gmail", "chat", "docs", "calendar"], undefined]);
+    .toStrictEqual([["gmail", "wave", "docs", "calendar"], undefined]);
 
   await button(page, "Remove Calendar").click();
 
@@ -186,7 +186,7 @@ test("a profile's card lists its Google apps in order, adds, moves and removes t
   await expect
     .poll(() => stored(userDataDir))
     .toStrictEqual([
-      ["gmail", "chat", ...OFFERED.map(([appId]) => appId)],
+      ["gmail", "wave", ...OFFERED.map(([appId]) => appId)],
       undefined,
     ]);
 

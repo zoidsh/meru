@@ -514,7 +514,7 @@ const listed = (list: unknown): State => ({
 describe("Google app buttons", () => {
   it("writes each add, move and remove, keeping Gmail and ids it does not know where they are, and writes nothing that changes nothing", async () => {
     const { profiles, saved } = setup({
-      initial: listed(["calendar", "chat", "gmail"]),
+      initial: listed(["calendar", "wave", "gmail"]),
     });
 
     const results = [
@@ -534,16 +534,16 @@ describe("Google app buttons", () => {
     ]).toStrictEqual([
       [true, false, true, true, false, true],
       [
-        [["calendar", "chat", "gmail", "drive"], undefined],
-        [["drive", "chat", "gmail", "calendar"], undefined],
-        [["drive", "chat", "gmail"], undefined],
-        [["drive", "chat", "gmail"], ["meet"]],
+        [["calendar", "wave", "gmail", "drive"], undefined],
+        [["drive", "wave", "gmail", "calendar"], undefined],
+        [["drive", "wave", "gmail"], undefined],
+        [["drive", "wave", "gmail"], ["meet"]],
       ],
     ]);
   });
 
   it("lists none without Meru Pro, changes none, writes each stored list back as found, and brings them back with a license", async () => {
-    const stored = listed(["calendar", "chat"]);
+    const stored = listed(["calendar", "wave"]);
     const { profiles, saved, heard, license } = setupGated(
       stored,
       "workspaceApps"
@@ -568,8 +568,8 @@ describe("Google app buttons", () => {
     ]).toStrictEqual([
       [[], undefined],
       ["rejected", "rejected", "rejected"],
-      [[["calendar", "chat"], undefined]],
-      [["calendar", "chat"], undefined],
+      [[["calendar", "wave"], undefined]],
+      [["calendar", "wave"], undefined],
       2,
     ]);
   });

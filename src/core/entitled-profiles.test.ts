@@ -458,7 +458,7 @@ describe(entitledView, () => {
 
   it("holds no Google app buttons without workspaceApps, and writes each profile's back as found, in its place", () => {
     const grants = { ...ALL, workspaceApps: false };
-    const list = ["calendar", "chat", "gmail", "drive"];
+    const list = ["calendar", "wave", "gmail", "drive"];
     const decoded = decodeState({
       version: 1,
       profiles: [

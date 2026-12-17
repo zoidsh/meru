@@ -2677,7 +2677,7 @@ const withTitlebarApps = (titlebarApps: unknown): State => {
 
 describe("the Settings window's Google app buttons", () => {
   it("adds, moves and removes a profile's apps, and sends those that show, in order", async () => {
-    const app = setup(withTitlebarApps(["drive", "chat", "gmail", "drive"]));
+    const app = setup(withTitlebarApps(["drive", "wave", "gmail", "drive"]));
     const sent = () =>
       app.read().profiles.map((profile) => profile.titlebarApps);
     const before = sent();
