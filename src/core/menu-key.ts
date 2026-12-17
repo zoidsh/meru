@@ -33,9 +33,9 @@ export const readMenuKey = (
   const unmodified = !input.control && !input.shift && !input.meta;
 
   if (input.type === "keyDown") {
-    // Shift+F10 is the context menu's key.
+    // Shift+F10 is the context menu's key; a repeat is still the one press.
     if (input.key === "F10" && unmodified) {
-      return { state: "idle", opens: true };
+      return { state: "idle", opens: !input.isAutoRepeat };
     }
 
     return {

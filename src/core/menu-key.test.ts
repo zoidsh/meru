@@ -43,6 +43,12 @@ describe(readMenuKey, () => {
     expect(opened([down("F10"), up("F10")])).toBe(1);
   });
 
+  it("F10 held until it repeats opens it once", () => {
+    expect(
+      opened([down("F10"), down("F10", { isAutoRepeat: true }), up("F10")])
+    ).toBe(1);
+  });
+
   it("Shift+F10, the context menu's key, and Ctrl+F10 do not", () => {
     expect(opened([down("F10", { shift: true }), up("F10")])).toBe(0);
     expect(opened([down("F10", { control: true }), up("F10")])).toBe(0);
