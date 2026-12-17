@@ -1,8 +1,8 @@
-import { Notification, type NotificationConstructorOptions, powerMonitor } from "electron";
+import { Notification, type NotificationConstructorOptions } from "electron";
 import { config } from "./config";
 import { ipc } from "./ipc";
 import { checkWithinNotificationTimes, shouldPlayNewEmailSound } from "./lib/notifications";
-import { isSuspended, resume, suspend } from "./lib/suspended";
+import { isSuspended } from "./lib/suspended";
 import { licenseKey } from "./license-key";
 import { main } from "./main";
 
@@ -51,13 +51,6 @@ export function areWorkspaceAppNotificationsAllowed() {
   return licenseKey.isValid && config.get("notifications.allowFromWorkspaceApps");
 }
 
-// A sound requested while the computer sleeps, as in a dark wake, may wait in
-// the audio system and play at the real wake together with every other one.
-export function initNotificationSoundSuspend() {
-  powerMonitor.on("suspend", suspend);
-  powerMonitor.on("resume", resume);
-}
-
 // One inbox check can post several notifications at once, and each starting its
 // own copy of the sound plays them over each other.
 let lastNewEmailNotificationAt: number | undefined;
@@ -78,6 +71,8 @@ export function createNewEmailNotification({
   const sound = config.get("notifications.sound");
   const playSound =
     config.get("notifications.playSound") &&
+    // A check already under way at suspend may still finish, and a sound
+    // requested then may wait in the audio system until the real wake.
     !isSuspended() &&
     shouldPlayNewEmailSound(now, lastNewEmailNotificationAt);
 

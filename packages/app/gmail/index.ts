@@ -36,6 +36,7 @@ import { ipc } from "@/ipc";
 import { copyText } from "@/lib/clipboard";
 import { loadUrl } from "@/lib/load-url";
 import { log } from "@/lib/log";
+import { isSuspended } from "@/lib/suspended";
 import {
   createChildWebContentsView,
   logLoadFailures,
@@ -819,6 +820,10 @@ export class Gmail {
     // Set once the feed has parsed, so that a later throw, such as from a
     // malformed entry or a notification, is not held against the feed.
     let isFeedRead = false;
+
+    if (isSuspended()) {
+      return "notReady";
+    }
 
     try {
       if (!this.view.webContents.getURL().startsWith(gmailUrl)) {
