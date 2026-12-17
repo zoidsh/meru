@@ -14,7 +14,7 @@ import { Account } from "./account";
 import { config } from "./config";
 import { extensions } from "./extensions";
 import { ipc } from "./ipc";
-import { resume, suspend } from "./lib/suspended";
+import { isSuspended, resume, suspend } from "./lib/suspended";
 import { resolveViewFocusTarget } from "./lib/view-focus";
 import { licenseKey } from "./license-key";
 import { main } from "./main";
@@ -121,7 +121,7 @@ class Accounts {
 
       wasOnline = isOnline;
 
-      if (cameBack) {
+      if (cameBack && !isSuspended()) {
         accounts.resyncInboxes();
       }
     }, NETWORK_RECOVERY_SWEEP_INTERVAL);
