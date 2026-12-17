@@ -15,6 +15,7 @@ import type {
 } from "#contract/settings.ts";
 import { bookmarks } from "#core/bookmarks.ts";
 import type { BrowsingDataKinds } from "#core/browsing-data.ts";
+import { menuPointInside } from "#core/context-menu.ts";
 import { isFreeSound } from "#core/entitled-settings.ts";
 import { CAPABILITIES } from "#core/entitlement.ts";
 import { labelColors } from "#core/label-colors.ts";
@@ -36,6 +37,7 @@ import {
 } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
 import { titlebarApps } from "#core/titlebar-apps.ts";
+import type { PlainWindow } from "#platform/base-window.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
 import type { AboutPage } from "./about-page.ts";
@@ -61,6 +63,16 @@ import type { Updates } from "./updates.ts";
 import type { UserStylesFile } from "./user-styles.ts";
 
 export interface SettingsContractDeps {
+  /**
+   * The Menu button's: how many times the keys have asked for the
+   * application menu in the window, and the window, while open.
+   */
+  applicationMenu: {
+    requests: () => number;
+    window: () =>
+      | Pick<PlainWindow, "getContentAreaSize" | "toggleApplicationMenu">
+      | undefined;
+  };
   settings: Pick<
     SettingsStore,
     | "get"
@@ -259,6 +271,7 @@ const assertEmailLinks = (entitlement: Pick<Entitlement, "can">) => {
 
 /** What the Settings window's calls do. */
 export const settingsHandlers = ({
+  applicationMenu,
   settings,
   profiles,
   addProfile,
@@ -360,6 +373,18 @@ export const settingsHandlers = ({
     goForward: () =>
       Promise.try(() => {
         pages.step(1);
+      }),
+    toggleApplicationMenu: (point) =>
+      Promise.try(() => {
+        const window = applicationMenu.window();
+
+        if (!window || !menuPointInside(point, window.getContentAreaSize())) {
+          throw new Error(
+            "The application menu was asked for outside Settings"
+          );
+        }
+
+        window.toggleApplicationMenu(point);
       }),
     addProfile: async () => {
       const profileId = await addProfile();
@@ -629,6 +654,7 @@ export const settingsHandlers = ({
 
 /** The state the Settings window reads; overrides of an unlisted id are never sent. */
 export const readSettingsState = ({
+  applicationMenu,
   settings,
   profiles,
   mail,
@@ -646,6 +672,7 @@ export const readSettingsState = ({
   userStyles,
 }: Pick<
   SettingsContractDeps,
+  | "applicationMenu"
   | "settings"
   | "profiles"
   | "mail"
@@ -671,6 +698,7 @@ export const readSettingsState = ({
   const current = doNotDisturb.current();
 
   return {
+    applicationMenu: { requests: applicationMenu.requests() },
     settings: Object.fromEntries(
       PAGE_SETTING_KEYS.map((key) => [key, store.get(key)])
     ) as PageSettings,

@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { noop } from "es-toolkit";
 import { EllipsisVerticalIcon } from "lucide-react";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 import type { ShellState } from "#contract/shell.ts";
 import { isAppId } from "#core/apps.ts";
+import type { MenuPoint } from "#core/context-menu.ts";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import {
   OWN_WINDOW_INSET,
@@ -17,10 +18,10 @@ import {
 } from "#core/own-window.ts";
 import { titlebarInsets } from "#core/titlebar.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
+import { pointUnder, useMenuRequests } from "#shared/menu-button.tsx";
 import { Badge } from "#ui/badge.tsx";
 
 import { OwnWindowBookmarkButton } from "./bookmarks.tsx";
-import { wholePoint } from "./context-menu.ts";
 import { Downloads, DownloadsButton } from "./downloads.tsx";
 import { FindBar } from "./find-bar.tsx";
 import { shellPlatform } from "./platform.ts";
@@ -40,32 +41,43 @@ import { NavigationButtons } from "./titlebar.tsx";
 
 type OwnWindow = ShellState["windows"][number];
 
-/** More options, last in the titlebar, whose native menu main pops up under it. */
+/**
+ * More options, last in the titlebar, whose native menu main pops up under
+ * it; off macOS it holds the application menu too, so F10 and a tap of Alt
+ * open it as they open the main window's Menu.
+ */
 const MoreOptionsButton = ({
   profileId,
   tabId,
+  menuRequests,
 }: {
   profileId: string;
   tabId: string;
+  menuRequests: number;
 }) => {
   const { t } = useLingui();
+  const button = useRef<HTMLButtonElement>(null);
+  const openAt = (at: MenuPoint) => {
+    shellCalls().openOwnWindowMenu({ profileId, tabId, ...at });
+  };
+
+  useMenuRequests(menuRequests, button, openAt);
 
   return (
     <TitlebarButton
+      ref={button}
       label={t({
         message: "More options",
         comment:
           "Accessible name and tooltip of the button at the right of a tab's own window's title bar that opens a menu: Move to main window, Copy URL and the like",
       })}
       aria-haspopup="menu"
-      onClick={(event) => {
-        const { left, bottom } = event.currentTarget.getBoundingClientRect();
+      onClick={() => {
+        const at = pointUnder(button.current);
 
-        shellCalls().openOwnWindowMenu({
-          profileId,
-          tabId,
-          ...wholePoint(left, bottom),
-        });
+        if (at) {
+          openAt(at);
+        }
       }}
     >
       <EllipsisVerticalIcon />
@@ -155,7 +167,11 @@ const OwnWindowFrame = ({ own }: { own: OwnWindow }) => {
               window={{ profileId: own.profileId, tabId: own.tabId }}
             />
           )}
-          <MoreOptionsButton profileId={own.profileId} tabId={own.tabId} />
+          <MoreOptionsButton
+            profileId={own.profileId}
+            tabId={own.tabId}
+            menuRequests={own.menuRequests}
+          />
         </div>
       </header>
       {/* Where main places the page, by the same measurements. */}

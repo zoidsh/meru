@@ -18,6 +18,7 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 
 import type { ShellCalls, ShellState } from "#contract/shell.ts";
+import { wholePoint } from "#core/context-menu.ts";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import { endsTomorrow } from "#core/notification-gate.ts";
 import { selectProfileCommandId } from "#core/profile-shortcuts.ts";
@@ -27,7 +28,7 @@ import { titlebarInsets } from "#core/titlebar.ts";
 import { useNowByTheDay } from "#shared/now-by-the-day.ts";
 import { Button } from "#ui/button.tsx";
 
-import { isKeyMadeMenu, isMenuKey, wholePoint } from "./context-menu.ts";
+import { isKeyMadeMenu, isMenuKey } from "./context-menu.ts";
 import { DownloadsButton } from "./downloads.tsx";
 import { InboxButton } from "./inbox.tsx";
 import { keepInViewBy } from "./keep-in-view.ts";

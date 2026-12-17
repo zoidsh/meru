@@ -53,9 +53,3 @@ export const onEmptySpace = (event: {
 
   return true;
 };
-
-/** A point of the window in whole CSS pixels, as main takes a menu's. */
-export const wholePoint = (x: number, y: number) => ({
-  x: Math.max(0, Math.round(x)),
-  y: Math.max(0, Math.round(y)),
-});

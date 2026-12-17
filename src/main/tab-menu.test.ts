@@ -8,7 +8,7 @@ import { createInitialSettings } from "#core/settings.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
-import type { ContextMenuItem } from "#platform/context-menu.ts";
+import type { PopupItem } from "#platform/context-menu.ts";
 
 import { COMMANDS } from "./commands.ts";
 import { createKeymap } from "./keymap.ts";
@@ -49,25 +49,28 @@ const at = (tabId: string) => ({ profileId: "p", tabId, x: 20, y: 80 });
 
 interface Popup {
   window: string;
-  items: readonly ContextMenuItem[];
+  items: readonly PopupItem[];
   at: MenuPoint | undefined;
 }
 
 /** A window that records each menu popped up in it. */
 const menuWindow = (name: string, popups: Popup[]) => ({
   getContentAreaSize: () => ({ width: 800, height: 600 }),
-  showContextMenu: (items: readonly ContextMenuItem[], point?: MenuPoint) => {
+  showContextMenu: (items: readonly PopupItem[], point?: MenuPoint) => {
     popups.push({ window: name, items, at: point });
   },
 });
 
 const CHECKS = { true: " [x]", false: " [ ]", undefined: "" } as const;
 
-/** The labels of a popup, "—" a line, "(off)" a disabled item, "[x]" a checked one. */
+/**
+ * The labels of a popup, "—" a line, "(off)" a disabled item, "[x]" a
+ * checked one, "≡" the application menu's menus.
+ */
 const labels = (popup: Popup | undefined) =>
   popup?.items.map((item) =>
     "type" in item
-      ? "—"
+      ? { separator: "—", applicationMenu: "≡" }[item.type]
       : `${item.label}${item.enabled ? "" : " (off)"}${CHECKS[`${item.checked}`]}${item.accelerator ? ` ${item.accelerator}` : ""}`
   );
 
@@ -79,6 +82,7 @@ const setup = ({
   sleepIdleTabs = "unpinned" as SleepIdleTabs,
   showWindows = true,
   openAppsIn = "tabs" as OpenAppsIn,
+  moreOptionsHoldsApplicationMenu = false,
 } = {}) => {
   const done: unknown[] = [];
   const popups: Popup[] = [];
@@ -97,6 +101,7 @@ const setup = ({
     window: menuWindow("main", popups),
     ownWindow: (each) =>
       each.tabId === "w" ? menuWindow("own", popups) : undefined,
+    moreOptionsHoldsApplicationMenu,
     accelerator: createKeymap({
       platform: "linux",
       appName: "Meru",
@@ -459,6 +464,26 @@ describe(createTabMenu, () => {
       [["clipboard", "https://docs.google.com/document/d/1"]],
       [["moveToMainWindow", "p/w"]],
     ]);
+  });
+
+  it("ends More options with the application menu's menus after a line where no menu bar shows them, and leaves a tab's menu in the sidebar as it is", () => {
+    const { menu, popups } = setup({ moreOptionsHoldsApplicationMenu: true });
+
+    menu.openOwnWindow({ ...at("w"), x: 760, y: 40 });
+    menu.open(at("c"));
+
+    expect([labels(popups[0]), labels(popups[1])?.includes("≡")]).toStrictEqual(
+      [
+        [
+          "Move to Main Window CommandOrControl+Shift+M",
+          "Copy URL",
+          "Open in Default Browser",
+          "—",
+          "≡",
+        ],
+        false,
+      ]
+    );
   });
 
   it("copies, duplicates and opens in the browser the page a tab shows now, not its saved URL, which lags behind it", async () => {

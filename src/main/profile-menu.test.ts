@@ -4,7 +4,7 @@ import type { MenuPoint } from "#core/context-menu.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { isAsleep, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
-import type { ContextMenuItem } from "#platform/context-menu.ts";
+import type { PopupItem } from "#platform/context-menu.ts";
 
 import { createProfileMenu } from "./profile-menu.ts";
 import { createProfiles } from "./profiles.ts";
@@ -18,7 +18,7 @@ const two: State = {
 /** The menu over the real profiles, saving nowhere, and a window that records each popup. */
 const setup = () => {
   const logs: string[] = [];
-  const popups: { items: readonly ContextMenuItem[]; at?: MenuPoint }[] = [];
+  const popups: { items: readonly PopupItem[]; at?: MenuPoint }[] = [];
   const profiles = createProfiles({
     initial: two,
     save: () => Promise.resolve(),

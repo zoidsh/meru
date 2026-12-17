@@ -21,6 +21,7 @@ import { createErrorDialog } from "#platform/dialog.ts";
 import { createDisplays } from "#platform/displays.ts";
 import { createIpc } from "#platform/ipc.ts";
 import { createLogFile } from "#platform/log-file.ts";
+import { watchMenuKeys } from "#platform/menu-key.ts";
 import { setApplicationMenu } from "#platform/menu.ts";
 import { createAppProtocol } from "#platform/protocol.ts";
 import { createSpellChecker } from "#platform/spellcheck.ts";
@@ -41,6 +42,7 @@ import { createTabShower } from "./google-app-notifications.ts";
 import { createKeymap } from "./keymap.ts";
 import { createLanguage } from "./language.ts";
 import { createLogger, LOG_FILE } from "./logger.ts";
+import { createMenuKeys } from "./menu-keys.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
 import { closeCovering, createOverlays } from "./overlay.ts";
 import { createProfileQuestion } from "./profile-question.ts";
@@ -923,6 +925,9 @@ const start = async () => {
     openExternal: systemBrowser.open,
     log,
   });
+  // Made only once a waiting launch's trial choice is made, so the keys of
+  // the trial-ended screen, which draws no Menu, are never taken.
+  const menuKeys = createMenuKeys({ platform, watch: watchMenuKeys });
   const {
     openSettings,
     settingsFocused,
@@ -931,6 +936,7 @@ const start = async () => {
     about,
   } = wireSettingsWindow({
     log,
+    menuKeys,
     logs: logger,
     platform,
     keymap,
@@ -1050,6 +1056,7 @@ const start = async () => {
   wireShellContract({
     log,
     platform,
+    menuKeys,
     keymap,
     language,
     apps,

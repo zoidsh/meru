@@ -47,6 +47,12 @@ export interface MenuPoint {
   y: number;
 }
 
+/** A point of the window in whole CSS pixels, as main takes a menu's. */
+export const wholePoint = (x: number, y: number) => ({
+  x: Math.max(0, Math.round(x)),
+  y: Math.max(0, Math.round(y)),
+});
+
 /** Whether a menu's point lies in the content area, in whole CSS pixels. */
 export const menuPointInside = ({ x, y }: MenuPoint, contentSize: Size) =>
   Number.isInteger(x) &&

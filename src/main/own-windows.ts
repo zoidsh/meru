@@ -362,6 +362,11 @@ export const createOwnWindows = ({
     /** The web contents of the tab's window's card, while one is there. */
     cardContentsId: (key: TabKey) =>
       entries.get(tabKey(key))?.card?.webContentsId,
+    /** Whether the window of that id is a tab's own window, open. */
+    isOwnWindow: (windowId: number) =>
+      [...entries.values()].some(
+        ({ window }) => window.host.hostId === windowId
+      ),
     /** The tab's window, while it is open, for whether it holds the keys. */
     window: (key: TabKey) => entries.get(tabKey(key))?.window,
     /** Titles each window after its page, as its tab is. */

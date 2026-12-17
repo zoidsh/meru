@@ -22,6 +22,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import type { SettingsSection } from "#core/settings-pages.ts";
 import { titlebarInsets } from "#core/titlebar.ts";
+import { MenuButton } from "#shared/menu-button.tsx";
 import { documentPlatform } from "#shared/platform.ts";
 import { Button } from "#ui/button.tsx";
 
@@ -163,6 +164,20 @@ const useSectionTitles = (): Record<SettingsSection, string> => {
   };
 };
 
+/** The application menu, off macOS, where no menu bar shows it. */
+const SettingsMenuButton = () => {
+  const requests = useSettingsState("applicationMenu")?.requests;
+
+  return documentPlatform() === "darwin" ? null : (
+    <MenuButton
+      requests={requests}
+      toggle={(at) => {
+        void settingsCalls().toggleApplicationMenu(at);
+      }}
+    />
+  );
+};
+
 export const App = () => {
   const { t } = useLingui();
   const page = useSettingsState("page");
@@ -260,7 +275,8 @@ export const App = () => {
         >
           <ChevronRightIcon />
         </Button>
-        <h1 className="ml-1 truncate text-sm font-semibold">{title}</h1>
+        <h1 className="ml-1 flex-1 truncate text-sm font-semibold">{title}</h1>
+        <SettingsMenuButton />
       </header>
       <div className="flex min-h-0 flex-1">
         <nav

@@ -23,6 +23,7 @@ import type {
 
 import type { ShellState } from "#contract/shell.ts";
 import { APPS, findApp, isAppId } from "#core/apps.ts";
+import { wholePoint } from "#core/context-menu.ts";
 import {
   itemTabs,
   listRoom,
@@ -40,12 +41,7 @@ import { AppIcon } from "#shared/app-icon.tsx";
 import { Button, buttonVariants } from "#ui/button.tsx";
 import { ScrollArea } from "#ui/scroll-area.tsx";
 
-import {
-  isKeyMadeMenu,
-  isMenuKey,
-  onEmptySpace,
-  wholePoint,
-} from "./context-menu.ts";
+import { isKeyMadeMenu, isMenuKey, onEmptySpace } from "./context-menu.ts";
 import { keepFocus } from "./keep-focus.ts";
 import { keepInView } from "./keep-in-view.ts";
 import { OpenAppSidebarButton } from "./open-app.tsx";

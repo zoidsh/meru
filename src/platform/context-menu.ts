@@ -24,6 +24,12 @@ export type ContextMenuItem =
     }
   | { type: "separator" };
 
+/**
+ * An item of a popped up menu: one of the above, or the application menu's
+ * menus, each as a submenu, in its place.
+ */
+export type PopupItem = ContextMenuItem | { type: "applicationMenu" };
+
 export interface ContextMenus {
   /**
    * Pops the menu up in `window`, at `at` in its content area or at the
@@ -31,7 +37,7 @@ export interface ContextMenus {
    */
   popup: (
     window: BaseWindow,
-    items: readonly ContextMenuItem[],
+    items: readonly PopupItem[],
     at?: MenuPoint,
     frame?: WebFrameMain
   ) => void;
@@ -42,24 +48,30 @@ export interface ContextMenus {
   toggleApplicationMenu: (window: BaseWindow, at: MenuPoint) => void;
 }
 
-const template = (item: ContextMenuItem): MenuItemConstructorOptions => {
+const template = (item: PopupItem): MenuItemConstructorOptions[] => {
   if ("type" in item) {
-    return { type: "separator" };
+    return item.type === "separator"
+      ? [{ type: "separator" }]
+      : (Menu.getApplicationMenu()?.items ?? []).flatMap(({ label, submenu }) =>
+          submenu ? [{ label, submenu }] : []
+        );
   }
 
-  return {
-    label: item.label,
-    enabled: item.enabled,
-    ...(item.checked !== undefined && {
-      type: "checkbox" as const,
-      checked: item.checked,
-    }),
-    ...(item.accelerator !== undefined && {
-      accelerator: item.accelerator,
-      registerAccelerator: false,
-    }),
-    ...(item.click && { click: item.click }),
-  };
+  return [
+    {
+      label: item.label,
+      enabled: item.enabled,
+      ...(item.checked !== undefined && {
+        type: "checkbox" as const,
+        checked: item.checked,
+      }),
+      ...(item.accelerator !== undefined && {
+        accelerator: item.accelerator,
+        registerAccelerator: false,
+      }),
+      ...(item.click && { click: item.click }),
+    },
+  ];
 };
 
 /** Native menus, as the system draws them. */
@@ -68,7 +80,7 @@ export const createContextMenus = (): ContextMenus => {
 
   return {
     popup: (window, items, at, frame) => {
-      Menu.buildFromTemplate(items.map(template)).popup({
+      Menu.buildFromTemplate(items.flatMap(template)).popup({
         window,
         ...(at && { x: at.x, y: at.y }),
         ...(frame && { frame }),
@@ -118,6 +130,15 @@ interface CapturedContextMenu {
   choose: (label: string) => void;
 }
 
+/** The application menu's top-level menus, as a captured menu lists them. */
+const applicationMenuItems = () =>
+  (Menu.getApplicationMenu()?.items ?? []).map((item) => ({
+    label: item.label,
+    enabled: item.enabled,
+    checked: null,
+    accelerator: null,
+  }));
+
 /**
  * The end-to-end build's menus, which never reach the screen, so popping
  * one up never brings the app forward. Each is added to the main process's
@@ -133,16 +154,22 @@ export const createCapturedContextMenus = (): ContextMenus => {
       captured.push({
         windowId: window.id,
         at: at ?? null,
-        items: items.map((item) =>
-          "type" in item
-            ? { separator: true }
-            : {
+        items: items.flatMap((item): CapturedContextMenu["items"] => {
+          if (!("type" in item)) {
+            return [
+              {
                 label: item.label,
                 enabled: item.enabled,
                 checked: item.checked ?? null,
                 accelerator: item.accelerator ?? null,
-              }
-        ),
+              },
+            ];
+          }
+
+          return item.type === "separator"
+            ? [{ separator: true as const }]
+            : applicationMenuItems();
+        }),
         choose: (label) => {
           const item = items.find(
             (candidate) => !("type" in candidate) && candidate.label === label
@@ -162,12 +189,7 @@ export const createCapturedContextMenus = (): ContextMenus => {
       captured.push({
         windowId: window.id,
         at,
-        items: (Menu.getApplicationMenu()?.items ?? []).map((item) => ({
-          label: item.label,
-          enabled: item.enabled,
-          checked: null,
-          accelerator: null,
-        })),
+        items: applicationMenuItems(),
         choose: (label) => {
           throw new Error(`The application menu's ${label} is a submenu`);
         },

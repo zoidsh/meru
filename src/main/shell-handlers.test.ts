@@ -9,7 +9,7 @@ import type { SidebarState } from "#core/sidebar.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabStatus } from "#core/tab-machine.ts";
-import type { ContextMenuItem } from "#platform/context-menu.ts";
+import type { PopupItem } from "#platform/context-menu.ts";
 
 import { createSavedSearchesOverlay } from "./saved-searches-overlay.ts";
 import {
@@ -25,9 +25,9 @@ const two: State = {
   selectedProfileId: "a",
 };
 
-type Item = Exclude<ContextMenuItem, { type: "separator" }>;
+type Item = Extract<PopupItem, { label: string }>;
 
-const isItem = (item: ContextMenuItem): item is Item => !("type" in item);
+const isItem = (item: PopupItem): item is Item => !("type" in item);
 
 const setup = ({
   state = two,

@@ -9,7 +9,6 @@ import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import { titlebarApps } from "#core/titlebar-apps.ts";
 import type { createClipboard } from "#platform/clipboard.ts";
-import { watchMenuKeys } from "#platform/menu-key.ts";
 import type { createSystemBrowser } from "#platform/system-browser.ts";
 
 import type { createApplicationMenu } from "../application-menu.ts";
@@ -23,7 +22,7 @@ import type { Inbox } from "../inbox.ts";
 import type { KeymapService } from "../keymap.ts";
 import type { Language } from "../language.ts";
 import type { MailPoller } from "../mail.ts";
-import { createMenuKeys } from "../menu-keys.ts";
+import type { MenuKeys } from "../menu-keys.ts";
 import type { OpenApp } from "../open-app.ts";
 import type { Overlays } from "../overlay.ts";
 import type { OwnWindows } from "../own-windows.ts";
@@ -72,6 +71,7 @@ const ownWindowCard = (
  */
 export const wireShellContract = ({
   platform,
+  menuKeys,
   apps,
   shellContract,
   launchHandlers,
@@ -113,6 +113,8 @@ export const wireShellContract = ({
   log,
 }: {
   platform: Platform;
+  /** F10 and a tap of Alt, for the main window's Menu and own windows' More options. */
+  menuKeys: MenuKeys;
   /** Each command's key, which the shell's hints and the tab menu show. */
   keymap: Pick<KeymapService, "commands" | "accelerator" | "onChange">;
   /** The language Meru shows, which the shell shows too. */
@@ -192,6 +194,7 @@ export const wireShellContract = ({
     apps,
     window: shell.window,
     ownWindow: (key) => ownWindows.window(key),
+    moreOptionsHoldsApplicationMenu: platform !== "darwin",
     accelerator: keymap.accelerator,
     bookmarks,
     profiles,
@@ -213,13 +216,10 @@ export const wireShellContract = ({
     systemBrowser,
     log,
   });
-  // Wired only once a waiting launch's trial choice is made, so the keys of
-  // the trial-ended screen, which draws no Menu, are never taken.
-  const menuKeys = createMenuKeys({
-    platform,
-    mainWindow: shell.window.host,
-    watch: watchMenuKeys,
-  });
+  menuKeys.serve(
+    (windowId) =>
+      windowId === shell.window.host.hostId || ownWindows.isOwnWindow(windowId)
+  );
   const profileMenu = createProfileMenu({
     state: profiles.get,
     window: shell.window,
@@ -329,7 +329,9 @@ export const wireShellContract = ({
               placement: settings.get("titlebarAppsPlacement"),
             },
             ...shortcuts(keymap.commands()),
-            applicationMenu: { requests: menuKeys.requests() },
+            applicationMenu: {
+              requests: menuKeys.requests(shell.window.host.hostId),
+            },
             navigation: views.navigation(),
             downloads: downloads.shellSlice(),
             screenPicker: screenPicker.mainCard() ?? null,
@@ -354,6 +356,9 @@ export const wireShellContract = ({
                       status: shellTabStatus(views.status(key)),
                       navigation,
                       bookmarked: bookmarks.bookmarked(key) ?? null,
+                      menuRequests: menuKeys.requests(
+                        ownWindows.window(key)?.host.hostId
+                      ),
                       card: ownWindowCard(picker, downloadsIn, key),
                       find: bar
                         ? {

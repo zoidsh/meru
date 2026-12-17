@@ -310,7 +310,18 @@ const setup = (
     now: () => 1000,
     log: silentLog,
   });
+  const applicationMenuAt: unknown[] = [];
+  let applicationMenuRequests = 0;
   const deps = {
+    applicationMenu: {
+      requests: () => applicationMenuRequests,
+      window: () => ({
+        getContentAreaSize: () => ({ width: 800, height: 600 }),
+        toggleApplicationMenu: (at: unknown) => {
+          applicationMenuAt.push(at);
+        },
+      }),
+    },
     updates,
     settings,
     profiles,
@@ -419,6 +430,10 @@ const setup = (
       });
 
       return () => count;
+    },
+    applicationMenuAt,
+    askForApplicationMenu: () => {
+      applicationMenuRequests += 1;
     },
     saved,
     announced,
@@ -705,6 +720,29 @@ describe("the Settings window's pages", () => {
       canGoBack: false,
       canGoForward: false,
     });
+    app.dispose();
+  });
+});
+
+describe("the Settings window's Menu button", () => {
+  it("toggles the application menu at the point asked for, refusing one outside the content area", async () => {
+    const app = setup(stateOf("Home"));
+
+    await app.handlers.toggleApplicationMenu({ x: 760, y: 36 });
+    await expect(
+      app.handlers.toggleApplicationMenu({ x: 900, y: 36 })
+    ).rejects.toThrow("outside Settings");
+    expect(app.applicationMenuAt).toStrictEqual([{ x: 760, y: 36 }]);
+    app.dispose();
+  });
+
+  it("reads how many times the keys have asked for the menu", () => {
+    const app = setup(stateOf("Home"));
+
+    app.askForApplicationMenu();
+    app.askForApplicationMenu();
+
+    expect(app.read().applicationMenu).toStrictEqual({ requests: 2 });
     app.dispose();
   });
 });

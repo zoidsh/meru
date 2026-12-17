@@ -1973,7 +1973,7 @@ msgid "Maximized · Restore"
 msgstr "Maximized · Restore"
 
 #. Name and tooltip of the ⋮ button at the right end of the title bar on Windows and Linux, which opens Meru's menu in place of a menu bar
-#: src/shell/menu-button.tsx
+#: src/shared/menu-button.tsx
 msgid "Menu"
 msgstr "Menu"
 

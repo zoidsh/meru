@@ -550,6 +550,11 @@ export const SHELL_STATE = {
         loading: z.boolean(),
       }),
       bookmarked,
+      /**
+       * How many times F10 or a tap of Alt has asked for its menu, which
+       * More options opens under itself as each one arrives.
+       */
+      menuRequests: z.int().check(z.nonnegative()),
       /** The card open in it, drawn over the page, one at a time. */
       card: z.nullable(
         z.discriminatedUnion("kind", [

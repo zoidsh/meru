@@ -10,7 +10,6 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
-import { findTitlebar } from "./lib/own-window.ts";
 
 const isMacOS = process.platform === "darwin";
 
@@ -110,7 +109,7 @@ const followKeys = async (page: Page) => {
     page.evaluate(() => Reflect.get(window, "heardKeys") as string[]);
 };
 
-test("off macOS the title bar's last button, Menu, pops up the application menu under itself, as F10 and a bare tap of Alt do from the main window's page, overlay and shell, swallowing the key, while Alt with another key or a click, and F10 in a tab's own window, open none; macOS draws no button and leaves F10 to the page", async ({
+test("off macOS the title bar's last button, Menu, pops up the application menu under itself, as F10 and a bare tap of Alt do from the main window's page, overlay and shell, swallowing the key, while Alt with another key or a click opens none; macOS draws no button and leaves F10 to the page", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -120,16 +119,7 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
       {
         id: "p",
         name: "Default",
-        tabs: [
-          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
-          {
-            id: "c",
-            app: "calendar",
-            url: standIn.calendarUrl,
-            title: "",
-            ownWindow: true,
-          },
-        ],
+        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
         selectedTabId: "gmail",
       },
     ],
@@ -139,14 +129,9 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
   const app = await launchApp();
   const shell = await findPage(app, "meru-app:");
   const gmail = await findPage(app, standIn.url);
-  const calendar = await findPage(app, standIn.calendarUrl);
   const button = shell
     .getByRole("banner", { name: "Title bar" })
     .getByRole("button", { name: "Menu" });
-
-  // The own window's titlebar is a document of the shell's, which must be
-  // reported before anything else.
-  await findTitlebar(app);
 
   const gmailKeys = await followKeys(gmail);
 
@@ -217,7 +202,6 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
   );
 
   // None of these opens one, so the F10 after them is the only one counted.
-  const calendarKeys = await followKeys(calendar);
   const before = await menuCount(app);
 
   await send(app, gmailPage, [
@@ -232,8 +216,6 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
     { type: "mouseUp", x: 10, y: 10 },
     { type: "keyUp", keyCode: "Alt" },
   ]);
-  await send(app, { url: standIn.calendarUrl }, [...F10, ...ALT]);
-  await expect.poll(calendarKeys).toStrictEqual(["F10", "Alt"]);
   await send(app, gmailPage, F10);
   await expect.poll(() => menuCount(app)).toBe(before + 1);
   expect(await menuCount(app)).toBe(before + 1);

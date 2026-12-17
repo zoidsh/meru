@@ -22,6 +22,7 @@ import { findTab } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { PlainWindow } from "#platform/base-window.ts";
 import type { Clipboard } from "#platform/clipboard.ts";
+import type { PopupItem } from "#platform/context-menu.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
 
 import type { Bookmarks } from "./bookmarks.ts";
@@ -39,6 +40,11 @@ export interface TabMenuDeps {
   window: MenuWindow;
   /** The tab's own window while it is open, whose titlebar has More options. */
   ownWindow: (key: TabKey) => MenuWindow | undefined;
+  /**
+   * Whether More options ends with the application menu, as it does where
+   * no menu bar shows it: Windows and Linux.
+   */
+  moreOptionsHoldsApplicationMenu: boolean;
   /** The shortcut the registry gives a command on this platform, if any. */
   accelerator: (command: string) => string | undefined;
   bookmarks: Pick<Bookmarks, "bookmarked" | "toggle">;
@@ -186,6 +192,7 @@ export const createTabMenu = ({
   apps,
   window,
   ownWindow,
+  moreOptionsHoldsApplicationMenu,
   accelerator,
   bookmarks,
   profiles,
@@ -398,7 +405,8 @@ export const createTabMenu = ({
   const popup = <Id extends TabMenuItemId>(
     target: MenuWindow,
     current: () => readonly MenuEntry<Id>[] | undefined,
-    request: TabMenuRequest
+    request: TabMenuRequest,
+    after: readonly PopupItem[] = []
   ) => {
     const key = { profileId: request.profileId, tabId: request.tabId };
     const entries = current();
@@ -411,11 +419,14 @@ export const createTabMenu = ({
     const app = findApp(apps, findTab(state(), key)?.app ?? "")?.name ?? "";
 
     target.showContextMenu(
-      nativeMenu(entries, {
-        label: (item) => LABELS[item](app),
-        accelerator,
-        choose: (item) => choose(current, item, key),
-      }),
+      [
+        ...nativeMenu(entries, {
+          label: (item) => LABELS[item](app),
+          accelerator,
+          choose: (item) => choose(current, item, key),
+        }),
+        ...after,
+      ],
       { x: request.x, y: request.y }
     );
   };
@@ -456,7 +467,14 @@ export const createTabMenu = ({
         return;
       }
 
-      popup(target, () => ownWindowMenu(state(), key, pageUrl(key)), request);
+      popup(
+        target,
+        () => ownWindowMenu(state(), key, pageUrl(key)),
+        request,
+        moreOptionsHoldsApplicationMenu
+          ? [{ type: "separator" }, { type: "applicationMenu" }]
+          : []
+      );
     },
   };
 };

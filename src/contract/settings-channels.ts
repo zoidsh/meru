@@ -14,6 +14,7 @@ export const SETTINGS_CALL_NAMES = [
   "openPage",
   "goBack",
   "goForward",
+  "toggleApplicationMenu",
   "addProfile",
   "renameProfile",
   "setProfileColor",

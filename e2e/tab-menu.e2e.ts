@@ -416,7 +416,9 @@ test("Move to New Window, then the own window's tab in the sidebar and its More 
     x: Math.round(box?.x ?? 0),
     y: Math.round((box?.y ?? 0) + (box?.height ?? 0)),
   });
-  expect(options.items).toStrictEqual([
+  // Off macOS the application menu follows them, as own-window-chrome
+  // tests.
+  expect(options.items.slice(0, 3)).toStrictEqual([
     "Move to Main Window CommandOrControl+Shift+M",
     "Copy URL",
     "Open in Default Browser",

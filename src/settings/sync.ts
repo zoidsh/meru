@@ -33,6 +33,7 @@ const connect = () => {
     "language",
     "entitlement",
     "licenseRequest",
+    "applicationMenu",
   ]);
 
   return connection;

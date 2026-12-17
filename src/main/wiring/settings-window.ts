@@ -33,6 +33,7 @@ import type { KeymapService } from "../keymap.ts";
 import type { Language } from "../language.ts";
 import type { LicenseRequests } from "../license-requests.ts";
 import type { MailPoller } from "../mail.ts";
+import type { MenuKeys } from "../menu-keys.ts";
 import type { Profiles } from "../profiles.ts";
 import { createReleases } from "../releases.ts";
 import { createRemoveProfile } from "../remove-profile.ts";
@@ -75,6 +76,7 @@ const SETTINGS_SIZE = { width: 800, height: 600 };
  * through.
  */
 export const wireSettingsWindow = ({
+  menuKeys,
   platform,
   downloadFiles,
   isMacOS,
@@ -111,6 +113,8 @@ export const wireSettingsWindow = ({
   logs,
   log,
 }: {
+  /** F10 and a tap of Alt, for the Menu button. */
+  menuKeys: MenuKeys;
   platform: Platform;
   /** The log, which Export logs… copies. */
   logs: { copyTo: (destination: string) => Promise<void> };
@@ -220,6 +224,14 @@ export const wireSettingsWindow = ({
     },
     log,
   });
+
+  const settingsHostId = () => settingsWindow.current()?.host.hostId;
+  const applicationMenu = {
+    requests: () => menuKeys.requests(settingsHostId()),
+    window: settingsWindow.current,
+  };
+
+  menuKeys.serve((windowId) => windowId === settingsHostId());
 
   const picker = folderPicker();
   // The General page and the reset share one login item because the test
@@ -367,6 +379,7 @@ export const wireSettingsWindow = ({
     slices: SETTINGS_STATE,
     channels: SETTINGS_CHANNELS,
     handlers: settingsHandlers({
+      applicationMenu,
       settings,
       profiles,
       addProfile,
@@ -404,6 +417,7 @@ export const wireSettingsWindow = ({
     state: {
       read: () =>
         readSettingsState({
+          applicationMenu,
           settings,
           profiles,
           mail,
@@ -438,6 +452,7 @@ export const wireSettingsWindow = ({
         );
         keymap.onChange(listener);
         shortcutEditor.onChange(listener);
+        menuKeys.onChange(listener);
       },
     },
     log,

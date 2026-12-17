@@ -330,6 +330,17 @@ export const SETTINGS_CALLS = {
   goBack: { request: none, response: z.undefined() },
   goForward: { request: none, response: z.undefined() },
   /**
+   * Pops up the application menu at a point of the content area, which
+   * main refuses outside it, or closes it if it is open; Windows and Linux.
+   */
+  toggleApplicationMenu: {
+    request: z.object({
+      x: z.int().check(z.nonnegative()),
+      y: z.int().check(z.nonnegative()),
+    }),
+    response: z.undefined(),
+  },
+  /**
    * Adds a profile, selected in the main window, and shows its page;
    * answers its id.
    */
@@ -676,6 +687,11 @@ const shortcutKeys = z.nullable(shortcutKey);
 
 /** The slices of main's state the Settings window may subscribe to. */
 export const SETTINGS_STATE = {
+  /**
+   * How many times F10 or a tap of Alt has asked for the application menu,
+   * which the Menu button opens under itself as each one arrives.
+   */
+  applicationMenu: z.object({ requests: z.int().check(z.nonnegative()) }),
   /** The app value of each of the page's settings. */
   settings: pageSettings,
   /** Whether Do Not Disturb holds, and until when: `null` for until turned off. */

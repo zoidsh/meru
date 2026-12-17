@@ -5,7 +5,7 @@ import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 
-import type { ContextMenuItem, ContextMenus } from "./context-menu.ts";
+import type { ContextMenus, PopupItem } from "./context-menu.ts";
 import { viewHost } from "./view-host.ts";
 import type { ViewHost } from "./view-host.ts";
 
@@ -103,7 +103,7 @@ export interface PlainWindow {
   destroy: () => void;
   isDestroyed: () => boolean;
   /** A native menu at `at` in its content area, or at the pointer. */
-  showContextMenu: (items: readonly ContextMenuItem[], at?: MenuPoint) => void;
+  showContextMenu: (items: readonly PopupItem[], at?: MenuPoint) => void;
   /** The application menu at `at` in its content area, or closed if open there. */
   toggleApplicationMenu: (at: MenuPoint) => void;
 }
