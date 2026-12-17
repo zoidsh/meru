@@ -68,9 +68,13 @@ export const wireDownloads = ({
     onFolderMissing: () => {
       log("downloads-folder-unusable");
 
-      if (leavesViewFree(overlays.current())) {
-        overlays.open({ kind: "toast", message: "downloads-folder-missing" });
+      if (!leavesViewFree(overlays.current())) {
+        return false;
       }
+
+      overlays.open({ kind: "toast", message: "downloads-folder-missing" });
+
+      return true;
     },
     overlay: {
       isOpen: () => overlays.current()?.kind === "downloads",

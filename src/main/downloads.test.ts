@@ -152,6 +152,7 @@ const setup = ({
   let saveAs = false;
   let showWhenDone = false;
   let time = NOW;
+  let viewHeld = false;
   const files: DownloadFiles = {
     folder: () => FOLDER,
     systemFolder: () => FOLDER,
@@ -233,6 +234,8 @@ const setup = ({
     },
     onFolderMissing: (folder) => {
       calls.push(`missing ${folder}`);
+
+      return !viewHeld;
     },
     overlay: {
       isOpen: () => open,
@@ -286,6 +289,10 @@ const setup = ({
     },
     askEachTime: () => {
       saveAs = true;
+    },
+    /** Whether a card or menu holds the overlay's view, so no toast can tell. */
+    holdView: (held: boolean) => {
+      viewHeld = held;
     },
     showEachWhenDone: () => {
       showWhenDone = true;
@@ -404,6 +411,32 @@ describe("taking a download", () => {
         "/Other/report.pdf",
       ],
       ["missing /Gone", "missing /Other"],
+    ]);
+  });
+
+  it("tells of a missing folder again on its next download while the person could not be told, and only until they were", () => {
+    const { downloads, choose, holdView, calls } = setup();
+    const items = [fakeItem(), fakeItem(), fakeItem(), fakeItem()];
+
+    choose("/Gone");
+    holdView(true);
+    downloads.take(items[0] ?? fakeItem(), "a");
+    downloads.take(items[1] ?? fakeItem(), "a");
+    holdView(false);
+    downloads.take(items[2] ?? fakeItem(), "a");
+    downloads.take(items[3] ?? fakeItem(), "a");
+
+    expect([
+      items.map((item) => item.savedTo),
+      calls.filter((call) => call.startsWith("missing")),
+    ]).toStrictEqual([
+      [
+        "/Downloads/report.pdf",
+        "/Downloads/report (1).pdf",
+        "/Downloads/report (2).pdf",
+        "/Downloads/report (3).pdf",
+      ],
+      ["missing /Gone", "missing /Gone", "missing /Gone"],
     ]);
   });
 

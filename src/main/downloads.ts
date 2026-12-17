@@ -57,10 +57,12 @@ export interface DownloadsDeps {
     showWhenDone: () => boolean;
   };
   /**
-   * Told once a run of each chosen folder that was not there or could not be
-   * written, a download having gone to the system's folder instead.
+   * Told of a chosen folder that was not there or could not be written, a
+   * download having gone to the system's folder instead; returns whether the
+   * person was told, and is asked again on the folder's next download until
+   * they were, then not again in the run.
    */
-  onFolderMissing: (folder: string) => void;
+  onFolderMissing: (folder: string) => boolean;
   /** The main window's overlay it shows in there, which keeps whether it is open. */
   overlay: {
     isOpen: () => boolean;
@@ -141,7 +143,7 @@ export const createDownloads = ({
   let inWindow: TabKey | undefined;
   /** Addresses Save As… asked for, by when, whose download asks where. */
   const askFor = new Map<string, number>();
-  /** The chosen folders found missing, each told of once. */
+  /** The chosen folders found missing that the person was told of. */
   const missing = new Set<string>();
   /** Bytes of those that finished since nothing last ran. */
   let finishedBytes = 0;
@@ -282,9 +284,14 @@ export const createDownloads = ({
       system: files.folder,
     });
 
-    if (fallback && announce && chosen !== null && !missing.has(chosen)) {
+    if (
+      fallback &&
+      announce &&
+      chosen !== null &&
+      !missing.has(chosen) &&
+      onFolderMissing(chosen)
+    ) {
       missing.add(chosen);
-      onFolderMissing(chosen);
     }
 
     return folder;
