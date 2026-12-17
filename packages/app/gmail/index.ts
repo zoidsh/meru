@@ -872,12 +872,6 @@ export class Gmail {
 
       const feedEntries = Array.isArray(feed.entry) ? feed.entry : feed.entry ? [feed.entry] : [];
 
-      // Before anything is marked seen, so the resync at resume finds this mail
-      // new and notifies it then.
-      if (isSuspended()) {
-        return "notReady";
-      }
-
       // The feed URL is part of the baseline because the inbox type and the
       // monitored categories decide which entries the feed carries at all, so
       // diffing across a change of URL would report every entry as new.
