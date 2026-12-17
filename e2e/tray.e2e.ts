@@ -139,6 +139,31 @@ const readBadge = (app: ElectronApplication) =>
         | undefined
   );
 
+/** Sets a setting as a settings page would, its listeners told of the change. */
+const setSetting = (app: ElectronApplication, key: string, value: unknown) =>
+  app.evaluate(
+    async (_electron, change) => {
+      const settings = Reflect.get(globalThis, "meruTestSettings") as {
+        set: (key: string, value: unknown) => Promise<void>;
+      };
+
+      await settings.set(change.key, change.value);
+    },
+    { key, value }
+  );
+
+const readTrayImage = async (app: ElectronApplication) => {
+  const tray = await readTray(app);
+
+  return tray?.image;
+};
+
+const readTrayTitle = async (app: ElectronApplication) => {
+  const tray = await readTray(app);
+
+  return tray?.title;
+};
+
 const windowVisible = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().some(
@@ -427,4 +452,64 @@ test("closing the window quits with the tray off on Windows and Linux, and the t
   await expect.poll(() => readTray(app)).toBeDefined();
   await clickTrayItem(app, QUIT);
   await closed;
+});
+
+test("the tray's and badge's settings apply while Meru runs, and turning the tray off reveals a hidden window on Windows and Linux", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seed(userDataDir, standIn, { tray: true });
+
+  const app = await launchApp();
+
+  await findPage(app, "meru-app:");
+  await findPage(app, standIn.url);
+  await signIn(app, standIn, "p0");
+  standIn.setFeed("persist:p0", { unreadCount: 7 });
+  await retitle(app, standIn, "Inbox (7)");
+
+  await expect.poll(() => readBadge(app)).toMatchObject({ text: "7" });
+  await expect.poll(() => readTrayTitle(app)).toBe(isMacOS ? "7" : "");
+
+  // macOS's menu bar image is a template the system colors, whatever the
+  // setting; elsewhere each color has an image of its own.
+  await setSetting(app, "trayIconColor", "light");
+  await expect
+    .poll(() => readTrayImage(app))
+    .toMatch(
+      isMacOS ? /^IconMenuBarTemplate\.png$/u : /^IconTrayUnread-Light\./u
+    );
+  await setSetting(app, "trayIconColor", "dark");
+  await expect
+    .poll(() => readTrayImage(app))
+    .toMatch(
+      isMacOS ? /^IconMenuBarTemplate\.png$/u : /^IconTrayUnread-Dark\./u
+    );
+
+  const image = await readTrayImage(app);
+
+  await setSetting(app, "trayUnreadCount", false);
+  await expect.poll(() => readTrayTitle(app)).toBe("");
+  await setSetting(app, "trayUnreadCount", true);
+  await expect.poll(() => readTrayTitle(app)).toBe(isMacOS ? "7" : "");
+
+  await setSetting(app, "unreadBadge", false);
+  await expect.poll(() => readBadge(app)).toBeUndefined();
+  await setSetting(app, "unreadBadge", true);
+  await expect.poll(() => readBadge(app)).toMatchObject({ text: "7" });
+
+  await setSetting(app, "tray", false);
+  await expect.poll(() => readTray(app)).toBeUndefined();
+  await setSetting(app, "tray", true);
+  await expect.poll(() => readTrayImage(app)).toBe(image);
+
+  await closeWindow(app);
+  await expect.poll(() => windowVisible(app)).toBeFalsy();
+  await setSetting(app, "tray", false);
+  await expect.poll(() => readTray(app)).toBeUndefined();
+
+  // The listener reveals the window as it takes the tray away, so it has
+  // either shown by now or never will.
+  await expect.poll(() => windowVisible(app)).toBe(!isMacOS);
 });
