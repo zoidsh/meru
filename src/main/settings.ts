@@ -62,15 +62,11 @@ export interface SettingsStoreDeps {
   platform: Platform;
   log: Log;
   /**
-   * Whether a profile's own values apply, the entitlement's
-   * `can("profiles")`, asked again at each `recheck`; while not, each reads
-   * as unset and stays stored. Always when absent.
-   */
-  profileValues?: () => boolean;
-  /**
    * The entitlement's `can`, asked at each read of a setting a capability
    * gates and again at each `recheck`; while it refuses, the setting reads
-   * its free value, stays stored and is not written. Everything when absent.
+   * its free value, stays stored and is not written, and while
+   * `can("profiles")` refuses, a profile's own values read as unset and stay
+   * stored. Everything when absent.
    */
   can?: (capability: Capability) => boolean;
 }
@@ -93,13 +89,12 @@ export const createSettingsStore = ({
   save,
   platform,
   log,
-  profileValues = () => true,
   can = () => true,
 }: SettingsStoreDeps) => {
   const mutex = new Mutex();
   const listeners = new Map<SettingKey, Set<() => void>>();
   let settings = initial;
-  let applied = profileValues();
+  let applied = can("profiles");
   const grantsOf = () =>
     new Map(GATED_KEYS.map((key) => [key, settingWritable(key, can)]));
   let granted = grantsOf();
@@ -288,13 +283,13 @@ export const createSettingsStore = ({
     overridingProfiles: (key: OverridableSettingKey) =>
       applied ? overridingProfiles(settings, key) : [],
     /**
-     * Asks `profileValues` and `can` again, for a change of the entitlement,
-     * and tells the listeners of every key a profile may hold when the first
+     * Asks `can` again, for a change of the entitlement, and tells the
+     * listeners of every key a profile may hold when `can("profiles")`'s
      * answer changed, and of each gated key whose capability's answer did,
      * each listener once.
      */
     recheck: () => {
-      const next = profileValues();
+      const next = can("profiles");
       const nextGranted = grantsOf();
       const told = new Set(
         GATED_KEYS.filter((key) => nextGranted.get(key) !== granted.get(key))

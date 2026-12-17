@@ -292,7 +292,7 @@ describe(createSettingsStore, () => {
       },
       platform: "darwin",
       log: silentLog,
-      profileValues: () => apply,
+      can: (capability) => (capability === "profiles" ? apply : true),
     });
     const heard: string[] = [];
 
@@ -476,7 +476,7 @@ describe(createSettingsStore, () => {
       save: () => Promise.resolve(),
       platform: "darwin",
       log: silentLog,
-      can: () => licensed,
+      can: (capability) => capability === "profiles" || licensed,
     });
     let pushes = 0;
     const push = () => {
@@ -520,7 +520,7 @@ describe(createSettingsStore, () => {
       },
       platform: "darwin",
       log: silentLog,
-      can: () => false,
+      can: (capability) => capability === "profiles",
     });
 
     await settings.update("notificationSoundVolume", () => 0.2);
@@ -581,7 +581,7 @@ describe(followRemovedProfiles, () => {
       clearSession: () => Promise.resolve(),
       now: () => 0,
       log: silentLog,
-      multipleProfiles: () => multiple,
+      can: (capability) => (capability === "profiles" ? multiple : true),
     });
 
     followRemovedProfiles({ settings, profiles, log: () => {} });

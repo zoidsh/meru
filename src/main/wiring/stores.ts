@@ -67,13 +67,11 @@ export const wireStores = async ({
     clipboard,
     log,
   });
-  const multipleProfiles = () => entitlement.can("profiles");
   const settings = createSettingsStore({
     initial: stores.settings,
     save: (next) => saveSettings(settingsFile, next),
     platform,
     log,
-    profileValues: multipleProfiles,
     can: entitlement.can,
   });
   const profiles = createProfiles({
@@ -84,7 +82,6 @@ export const wireStores = async ({
     clearSession: sessions.clear,
     now: Date.now,
     log,
-    multipleProfiles,
     can: entitlement.can,
     openAppsIn: openAppsInOf(settings),
   });

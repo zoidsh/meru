@@ -104,13 +104,8 @@ export interface ProfilesDeps {
   now: () => number;
   log: Log;
   /**
-   * Whether this run may use more than one profile, the entitlement's
-   * `can("profiles")`, asked again at each `recheck`; every profile when
-   * absent.
-   */
-  multipleProfiles?: () => boolean;
-  /**
-   * The entitlement's `can`, asked again at each `recheck`: without
+   * The entitlement's `can`, asked again at each `recheck`: while
+   * `can("profiles")` refuses, the run uses the first profile alone, and without
    * `notificationGates` the state has no Do Not Disturb and none is
    * switched, the stored one kept. Everything when absent.
    */
@@ -135,7 +130,6 @@ export const createProfiles = ({
   clearSession,
   now,
   log,
-  multipleProfiles = () => true,
   can = () => true,
   openAppsIn = () => "tabs",
 }: ProfilesDeps) => {
@@ -145,10 +139,7 @@ export const createProfiles = ({
   const closeListeners = new Set<
     (profileId: string, removed: readonly RemovedTab[]) => void
   >();
-  const grantsNow = (): StateGrants => ({
-    ...stateGrants(can),
-    profiles: multipleProfiles(),
-  });
+  const grantsNow = (): StateGrants => stateGrants(can);
   let grants = grantsNow();
   // What the file holds, and what this run may use of it, which every reader
   // and every change but the clears sees.
@@ -360,8 +351,8 @@ export const createProfiles = ({
     /** The stored profiles this run does not use, for Settings to list. */
     locked: () => lockedProfiles(stored, grants.profiles),
     /**
-     * Asks `multipleProfiles` and `can` again, for a change of the
-     * entitlement, and tells every listener when an answer changed.
+     * Asks `can` again, for a change of the entitlement, and tells every
+     * listener when an answer changed.
      */
     recheck: () => {
       const next = grantsNow();

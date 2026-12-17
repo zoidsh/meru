@@ -79,8 +79,8 @@ const setup = ({ start = initial() }: { start?: State } = {}) => {
     clearSession: () => Promise.resolve(),
     now: () => 0,
     log: silentLog,
-    multipleProfiles: () => multipleProfiles,
-    can: (capability) => granted.has(capability),
+    can: (capability) =>
+      capability === "profiles" ? multipleProfiles : granted.has(capability),
     openAppsIn: () => "windows",
   });
 

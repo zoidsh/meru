@@ -133,7 +133,6 @@ const setup = (
     now: Date.now,
     log: silentLog,
   });
-  const multipleProfiles = () => entitlement.can("profiles");
   const settings = createSettingsStore({
     initial: initial ?? { version: 1 },
     save: (next) => {
@@ -143,7 +142,6 @@ const setup = (
     },
     platform: "darwin",
     log: silentLog,
-    profileValues: multipleProfiles,
     can: entitlement.can,
   });
   const profiles = createProfiles({
@@ -154,7 +152,6 @@ const setup = (
     clearSession: () => Promise.resolve(),
     now: Date.now,
     log: silentLog,
-    multipleProfiles,
     can: entitlement.can,
   });
 

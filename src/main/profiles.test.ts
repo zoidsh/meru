@@ -388,7 +388,10 @@ const setupGated = (
     clearSession: () => Promise.resolve(),
     now: () => 2000,
     log: silentLog,
-    can: (capability) => granted || ![refused].flat().includes(capability),
+    can: (capability) =>
+      capability === "profiles" ||
+      granted ||
+      ![refused].flat().includes(capability),
   });
 
   profiles.onChange((state) => heard.push(state));
@@ -1005,7 +1008,7 @@ const setupFree = (initial: State = two) => {
     },
     now: () => 0,
     log: silentLog,
-    multipleProfiles: () => multiple,
+    can: (capability) => (capability === "profiles" ? multiple : true),
   });
 
   profiles.onChange((state) => heard.push(state));
