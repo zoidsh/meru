@@ -40,9 +40,9 @@ export interface GeneralPageDeps {
 /**
  * What the General page shows that is not a plain setting: the languages it
  * offers, the system's login item, which Linux has none of here, as in v3,
- * whether the system sends email links to Meru, which the system holds and
- * is asked again as the Settings window regains focus, and the folder
- * downloads are saved to, which only the system's picker sets.
+ * whether the system sends email links to Meru, both of which the system
+ * holds and are asked again as the Settings window regains focus, and the
+ * folder downloads are saved to, which only the system's picker sets.
  */
 export const createGeneralPage = ({
   platform,
@@ -58,6 +58,7 @@ export const createGeneralPage = ({
 }: GeneralPageDeps) => {
   const listeners = new Set<() => void>();
   let mailDefault = false;
+  let openAtLogin = platform === "linux" ? false : loginItem.isOn();
 
   const notify = () => {
     for (const listener of listeners) {
@@ -75,6 +76,19 @@ export const createGeneralPage = ({
       }
     } catch (error) {
       log("email-links-read-failed", { error: scrub.error(error) });
+    }
+  };
+
+  const readOpenAtLogin = () => {
+    if (platform === "linux") {
+      return;
+    }
+
+    const next = loginItem.isOn();
+
+    if (next !== openAtLogin) {
+      openAtLogin = next;
+      notify();
     }
   };
 
@@ -124,6 +138,11 @@ export const createGeneralPage = ({
         emailLinks: { isDefault: mailDefault, real: mailHandler.real },
       };
     },
+    /**
+     * Asks the system again whether it opens Meru at login, which a person
+     * changes in System Settings or Task Manager.
+     */
+    readOpenAtLogin,
     /** Asks the system again whether it sends email links to Meru. */
     readEmailLinks: readMailDefault,
     /** Whether the system sent email links to Meru when it was last asked. */
@@ -160,6 +179,7 @@ export const createGeneralPage = ({
       }
 
       loginItem.set(on);
+      openAtLogin = on;
       notify();
     },
     /**

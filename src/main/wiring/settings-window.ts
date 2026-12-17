@@ -231,11 +231,12 @@ export const wireSettingsWindow = ({
     log,
   });
 
-  // The system holds the answer, which a person changes outside Meru.
+  // The system holds both answers, which a person changes outside Meru.
   void general.readEmailLinks();
   settingsWindow.onFocusChange(() => {
     if (settingsWindow.isFocused()) {
       void general.readEmailLinks();
+      general.readOpenAtLogin();
     }
   });
 
