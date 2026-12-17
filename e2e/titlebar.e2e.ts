@@ -902,14 +902,23 @@ test("Expanded Google app buttons that no longer fit are never painted overflowi
         },
       });
     });
+  /**
+   * What was recorded, once two more frames have run: a change the shell
+   * drew between frames, such as the sidebar hiding, reads as done before
+   * the frame that paints it, which would otherwise go unwatched.
+   */
   const watched = () =>
-    bar.evaluate(() => {
+    bar.evaluate(async () => {
       const { seen, errors, stop } = Reflect.get(window, "titlebarWatch") as {
         seen: { when: string; over: boolean; width: number }[];
         errors: string[];
         stop: () => void;
       };
 
+      // oxlint-disable-next-line promise/avoid-new -- a frame is only had by waiting for one
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
       stop();
 
       return {
