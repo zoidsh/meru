@@ -1,4 +1,5 @@
-import { BaseWindow } from "electron";
+import { BaseWindow, BrowserWindow } from "electron";
+import type { WebContents } from "electron";
 
 /**
  * A window views can be put in: the main window or a tab's own. Named by
@@ -18,3 +19,12 @@ export const hostWindow = ({ hostId }: ViewHost): BaseWindow | undefined => {
 
   return window && !window.isDestroyed() ? window : undefined;
 };
+
+/** The window a web contents shows in: its own, or the one its view is put in. */
+export const windowOf = (contents: WebContents) =>
+  BrowserWindow.fromWebContents(contents) ??
+  BaseWindow.getAllWindows().find((window) =>
+    window.contentView.children.some(
+      (view) => "webContents" in view && view.webContents === contents
+    )
+  );

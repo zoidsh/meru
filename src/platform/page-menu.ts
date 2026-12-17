@@ -1,9 +1,10 @@
-import { BaseWindow, BrowserWindow, app } from "electron";
+import { app } from "electron";
 import type { ContextMenuParams, WebContents } from "electron";
 
 import type { PageClick } from "#core/page-menu.ts";
 
 import type { ContextMenuItem, ContextMenus } from "./context-menu.ts";
+import { windowOf } from "./view-host.ts";
 
 export type EditCommand =
   | "cut"
@@ -63,15 +64,6 @@ const clickOf = (params: ContextMenuParams): PageClick => ({
     canSelectAll: params.editFlags.canSelectAll,
   },
 });
-
-/** The window a page shows in: its own, or the one its view is put in. */
-const windowOf = (contents: WebContents) =>
-  BrowserWindow.fromWebContents(contents) ??
-  BaseWindow.getAllWindows().find((window) =>
-    window.contentView.children.some(
-      (view) => "webContents" in view && view.webContents === contents
-    )
-  );
 
 /** What a target does with what the system shares, the clipboard and the screen. */
 type SystemActions = Pick<
