@@ -1,5 +1,6 @@
 import type { App } from "#core/apps.ts";
 import type { Log } from "#core/log.ts";
+import type { Platform } from "#core/platform.ts";
 import { gmailOwnWindow } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
@@ -13,6 +14,7 @@ import type { Profiles } from "../profiles.ts";
 import type { createShellWindow } from "../shell-window.ts";
 import { revealWindow } from "../windows.ts";
 import type { wireFrameColors } from "./frame-colors.ts";
+import { windowControlsOfRecorder } from "./test-build.ts";
 
 /** The longest a quit waits for the last writes of the stores. */
 const QUIT_WAIT_MS = 3000;
@@ -33,7 +35,7 @@ export const inOwnWindow = (key: TabKey): FocusTarget[] => [
  */
 export const wireOwnWindows = ({
   apps,
-  isMacOS,
+  platform,
   background,
   isTestBackground,
   lifecycle,
@@ -47,7 +49,7 @@ export const wireOwnWindows = ({
   log,
 }: {
   apps: readonly App[];
-  isMacOS: boolean;
+  platform: Platform;
   background: boolean;
   isTestBackground: boolean;
   lifecycle: ReturnType<typeof createAppLifecycle>;
@@ -68,9 +70,10 @@ export const wireOwnWindows = ({
     displays,
     apps,
     state: profiles.get,
-    isMacOS,
+    platform,
     background,
-    backgroundColor: frameColors.ownWindow,
+    frameColors: frameColors.ownWindow,
+    onControlsPainted: windowControlsOfRecorder(),
     closeTab: profiles.closeTab,
     saveBounds: profiles.setOwnWindowBounds,
     // Keys go to its find bar while that is open, else its page, as in the

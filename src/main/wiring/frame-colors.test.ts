@@ -98,14 +98,14 @@ describe(wireFrameColors, () => {
 
     expect([
       frame.mainWindow().color,
-      frame.ownWindow({ profileId: "work", tabId: "t" }),
+      frame.ownWindow({ profileId: "work", tabId: "t" }).color,
     ]).toStrictEqual([shell("blue"), shell("amber")]);
 
     change({ dark: true, selected: "work" });
 
     expect([
       frame.mainWindow().color,
-      frame.ownWindow({ profileId: "home", tabId: "t" }),
+      frame.ownWindow({ profileId: "home", tabId: "t" }).color,
     ]).toStrictEqual([shell("amber", true), shell("blue", true)]);
   });
 
@@ -133,7 +133,7 @@ describe(wireFrameColors, () => {
 
     expect([
       frame.mainWindow().color,
-      frame.ownWindow({ profileId: "work", tabId: "t" }),
+      frame.ownWindow({ profileId: "work", tabId: "t" }).color,
     ]).toStrictEqual([SHELL_GREY.light, SHELL_GREY.light]);
   });
 

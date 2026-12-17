@@ -248,6 +248,26 @@ export const windowControlsRecorder = () =>
       }
     : undefined;
 
+/**
+ * The suite reads the last colours of each other window's controls, a tab's
+ * own window's or Settings', from `meruTestWindowControlsOf` by window id.
+ */
+export const windowControlsOfRecorder = () => {
+  if (!MERU_E2E_BUILD) {
+    return;
+  }
+
+  // Shared by every caller, so a second one never replaces the first's.
+  const painted = (Reflect.get(globalThis, "meruTestWindowControlsOf") ??
+    {}) as Record<number, WindowControlsColors>;
+
+  Reflect.set(globalThis, "meruTestWindowControlsOf", painted);
+
+  return (windowId: number, colors: WindowControlsColors) => {
+    painted[windowId] = colors;
+  };
+};
+
 /** The suite switches settings while the app runs, as a settings page will. */
 export const exposeSettingsToSuite = (settings: SettingsStore) => {
   if (MERU_E2E_BUILD) {

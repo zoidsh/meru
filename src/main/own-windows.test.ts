@@ -2,6 +2,7 @@ import { noop } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { APPS } from "#core/apps.ts";
+import type { Platform } from "#core/platform.ts";
 import { gmailTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { tabKey } from "#core/tabs.ts";
@@ -52,10 +53,15 @@ interface FakeWindow {
   close: () => boolean;
 }
 
-const setup = ({ background = true, holdSaves = false } = {}) => {
+const setup = ({
+  background = true,
+  holdSaves = false,
+  platform = "darwin" as Platform,
+} = {}) => {
   let state = stateWith(true);
   const heldSaves: (() => void)[] = [];
-  let color = "#eeeeee";
+  let colors = { color: "#eeeeee", symbolColor: "#0a0a0a" };
+  const painted: [number, string][] = [];
   const created: FakeWindow[] = [];
   const closedTabs: string[] = [];
   const saved: [string, Rectangle][] = [];
@@ -93,6 +99,8 @@ const setup = ({ background = true, holdSaves = false } = {}) => {
           restore: () => fake.calls.push("restore"),
           setTitle: (title) => fake.calls.push(`title ${title}`),
           setBackgroundColor: (next) => fake.calls.push(`color ${next}`),
+          setWindowControlsColors: ({ color, symbolColor }) =>
+            fake.calls.push(`controls ${color} ${symbolColor}`),
           getBounds: () => fake.bounds,
           getContentAreaSize: () => ({
             width: fake.bounds.width,
@@ -146,9 +154,12 @@ const setup = ({ background = true, holdSaves = false } = {}) => {
     },
     apps: APPS,
     state: () => state,
-    isMacOS: true,
+    platform,
     background,
-    backgroundColor: () => color,
+    frameColors: () => colors,
+    onControlsPainted: (windowId, { color }) => {
+      painted.push([windowId, color]);
+    },
     closeTab: (key) => {
       closedTabs.push(tabKey(key));
 
@@ -189,8 +200,9 @@ const setup = ({ background = true, holdSaves = false } = {}) => {
     closeInState: () => {
       state = stateWith(false);
     },
-    setColor: (next: string) => {
-      color = next;
+    painted,
+    setColor: (color: string, symbolColor = colors.symbolColor) => {
+      colors = { color, symbolColor };
     },
   };
 };
@@ -542,5 +554,50 @@ describe(createOwnWindows, () => {
     expect(
       created[0]?.calls.filter((call) => call.startsWith("color"))
     ).toStrictEqual(["color #222222"]);
+  });
+
+  it("off macOS, opens with the window controls over its titlebar in its frame's colours, wider for them, and paints them again with each change", () => {
+    const { windows, created, setColor, painted } = setup({
+      platform: "win32",
+    });
+
+    windows.open(CALENDAR);
+    setColor("#eeeeee", "#111111");
+    windows.recolor();
+    setColor("#222222", "#fafafa");
+    windows.recolor();
+    windows.recolor();
+
+    expect([
+      created[0]?.options.titleBarStyle,
+      created[0]?.options.overlay,
+      created[0]?.options.minimumSize,
+      created[0]?.calls.filter((call) => call !== "showInactive"),
+      painted,
+    ]).toStrictEqual([
+      "hidden",
+      { color: "#eeeeee", symbolColor: "#0a0a0a" },
+      { width: 546, height: 320 },
+      ["controls #eeeeee #111111", "color #222222", "controls #222222 #fafafa"],
+      [
+        [2, "#eeeeee"],
+        [2, "#eeeeee"],
+        [2, "#222222"],
+      ],
+    ]);
+  });
+
+  it("on macOS, paints no window controls", () => {
+    const { windows, created, setColor, painted } = setup();
+
+    windows.open(CALENDAR);
+    setColor("#222222", "#fafafa");
+    windows.recolor();
+
+    expect([
+      created[0]?.options.overlay,
+      created[0]?.calls.some((call) => call.startsWith("controls")),
+      painted,
+    ]).toStrictEqual([undefined, false, []]);
   });
 });

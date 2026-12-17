@@ -79,6 +79,8 @@ export interface PlainWindow {
   restore: () => void;
   setTitle: (title: string) => void;
   setBackgroundColor: (color: string) => void;
+  /** Paints the window controls overlay, which a window opened without one ignores. */
+  setWindowControlsColors: (colors: WindowControlsColors) => void;
   getBounds: () => Rectangle;
   /** The area child views are laid out in, below any menu bar. */
   getContentAreaSize: () => Size;
@@ -108,7 +110,9 @@ export interface PlainWindow {
 
 export const plainWindow = (
   window: BaseWindow,
-  menus: ContextMenus
+  menus: ContextMenus,
+  /** Whether it opened with the window controls overlay, which Electron refuses to paint otherwise. */
+  hasOverlay = false
 ): PlainWindow => {
   // Electron's own `hide` event on macOS follows the window's occlusion: it
   // fires when another window covers it whole, and not at all when a window
@@ -141,6 +145,11 @@ export const plainWindow = (
     restore: () => window.restore(),
     setTitle: (title) => window.setTitle(title),
     setBackgroundColor: (color) => window.setBackgroundColor(color),
+    setWindowControlsColors: (colors) => {
+      if (hasOverlay) {
+        window.setTitleBarOverlay(colors);
+      }
+    },
     getBounds: () => window.getBounds(),
     // The root view rather than the window's content size, which on Windows
     // changes after a hidden window is first shown with no `resize`.

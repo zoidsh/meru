@@ -18,5 +18,9 @@ export const createOwnWindowFactory = (
   menus: ContextMenus
 ): OwnWindowFactory => ({
   create: (options) =>
-    plainWindow(new BaseWindow(baseWindowOptions(options)), menus),
+    plainWindow(
+      new BaseWindow(baseWindowOptions(options)),
+      menus,
+      options.overlay !== undefined
+    ),
 });

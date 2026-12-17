@@ -494,7 +494,7 @@ const start = async () => {
   const { ownWindows, showOwnWindow, revealGmail, openTab } = wireOwnWindows({
     log,
     apps,
-    isMacOS,
+    platform,
     background,
     isTestBackground,
     lifecycle,

@@ -1,13 +1,18 @@
+import { isEqual } from "es-toolkit";
+
 import type { App } from "#core/apps.ts";
 import { findRectangle } from "#core/find.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { ownWindowPageBounds } from "#core/own-window.ts";
+import type { Platform } from "#core/platform.ts";
+import type { WindowControlsColors } from "#core/shell-grey.ts";
 import { inOwnWindow, ownWindowBounds } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { shownTabTitle } from "#core/tab-title.ts";
 import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
+import { ownWindowMinimumSize } from "#core/titlebar.ts";
 import type { Rectangle } from "#core/window-bounds.ts";
 import type { Displays } from "#platform/displays.ts";
 import type { OverlayView } from "#platform/overlay-view.ts";
@@ -22,11 +27,18 @@ export interface OwnWindowsDeps {
   /** The registry, or the suite's stand-ins for it, which name a page with no title. */
   apps: readonly App[];
   state: () => State;
-  isMacOS: boolean;
+  platform: Platform;
   /** Reveals a window without activating the app or taking focus. */
   background: boolean;
-  /** The frame's colour for the tab's window as the theme and the tint have it now. */
-  backgroundColor: (key: TabKey) => string;
+  /**
+   * The frame's colour for the tab's window and its text's, as the theme and
+   * the tint have them now.
+   */
+  frameColors: (key: TabKey) => WindowControlsColors;
+  /** Told of each colour a window's controls are painted, for the suite. */
+  onControlsPainted?:
+    | ((windowId: number, colors: WindowControlsColors) => void)
+    | undefined;
   /** Closes the tab, as closing its window does, as Close Tab would. */
   closeTab: (key: TabKey) => Promise<unknown>;
   saveBounds: (key: TabKey, bounds: Rectangle) => Promise<unknown>;
@@ -43,8 +55,6 @@ export interface OwnWindowPlace {
 
 const DEFAULT_SIZE = { width: 1000, height: 700 };
 
-const MINIMUM_SIZE = { width: 480, height: 320 };
-
 interface Entry {
   key: TabKey;
   window: OwnWindow;
@@ -54,8 +64,8 @@ interface Entry {
   /** The view of its card, Downloads or another, over the page while one is open there. */
   card: OverlayView | undefined;
   saveBounds: ReturnType<typeof keepBounds>;
-  /** The colour last given the window. */
-  color: string;
+  /** The colours last given the window. */
+  colors: WindowControlsColors;
 }
 
 /**
@@ -73,9 +83,10 @@ export const createOwnWindows = ({
   displays,
   apps,
   state,
-  isMacOS,
+  platform,
   background,
-  backgroundColor,
+  frameColors,
+  onControlsPainted,
   closeTab,
   saveBounds,
   onFocus,
@@ -199,16 +210,17 @@ export const createOwnWindows = ({
 
   const create = (key: TabKey): Entry => {
     const tab = findTab(state(), key);
-    const color = backgroundColor(key);
+    const colors = frameColors(key);
     const window = windows.create(
       openingOptions({
         displays,
         saved: tab && ownWindowBounds(tab),
         defaultSize: DEFAULT_SIZE,
-        minimumSize: MINIMUM_SIZE,
+        minimumSize: ownWindowMinimumSize(platform),
         title: titleOf(key),
-        isMacOS,
-        backgroundColor: color,
+        isMacOS: platform === "darwin",
+        backgroundColor: colors.color,
+        overlay: colors,
       })
     );
     const entry: Entry = {
@@ -217,11 +229,15 @@ export const createOwnWindows = ({
       titlebar: undefined,
       find: undefined,
       card: undefined,
-      color,
+      colors,
       saveBounds: keepBounds(window, (bounds) => {
         save(key, bounds);
       }),
     };
+
+    if (platform !== "darwin") {
+      onControlsPainted?.(window.host.hostId, colors);
+    }
 
     window.onContentAreaResize(() => {
       placeDocuments(entry);
@@ -354,15 +370,24 @@ export const createOwnWindows = ({
         entry.window.setTitle(titleOf(entry.key));
       }
     },
-    /** Paints each window in its frame's colour as it is now, where that changed. */
+    /**
+     * Paints each window, and off macOS its window controls, in its frame's
+     * colours as they are now, where they changed.
+     */
     recolor: () => {
       for (const entry of entries.values()) {
-        const color = backgroundColor(entry.key);
+        const colors = frameColors(entry.key);
 
-        if (color !== entry.color) {
-          entry.color = color;
-          entry.window.setBackgroundColor(color);
+        if (colors.color !== entry.colors.color) {
+          entry.window.setBackgroundColor(colors.color);
         }
+
+        if (platform !== "darwin" && !isEqual(colors, entry.colors)) {
+          entry.window.setWindowControlsColors(colors);
+          onControlsPainted?.(entry.window.host.hostId, colors);
+        }
+
+        entry.colors = colors;
       }
     },
     /** Told when a window's content area changes size, which its page follows. */

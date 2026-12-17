@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { noop } from "es-toolkit";
 import { EllipsisVerticalIcon } from "lucide-react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
 import type { ShellState } from "#contract/shell.ts";
@@ -14,7 +15,7 @@ import {
   ownWindowFindFrameName,
   ownWindowFrameName,
 } from "#core/own-window.ts";
-import { titlebarStart } from "#core/titlebar.ts";
+import { titlebarInsets } from "#core/titlebar.ts";
 import { AppIcon } from "#shared/app-icon.tsx";
 import { Badge } from "#ui/badge.tsx";
 
@@ -92,6 +93,8 @@ const OwnWindowFrame = ({ own }: { own: OwnWindow }) => {
 
   return (
     <div className="flex h-screen flex-col bg-shell">
+      {/* The traffic lights take its left end on macOS, the window controls
+          either end elsewhere. */}
       <header
         aria-label={t({
           message: "Title bar",
@@ -99,11 +102,13 @@ const OwnWindowFrame = ({ own }: { own: OwnWindow }) => {
             "Accessible name of the strip across the top of the window, read by screen readers",
         })}
         data-frame
-        style={{
-          height: TITLEBAR_HEIGHT,
-          paddingLeft: titlebarStart(shellPlatform()),
-        }}
-        className="flex shrink-0 items-center gap-2 bg-shell pr-2 [app-region:drag]"
+        style={
+          {
+            height: TITLEBAR_HEIGHT,
+            ...titlebarInsets(shellPlatform()),
+          } as CSSProperties
+        }
+        className="flex shrink-0 items-center gap-2 bg-shell pr-(--titlebar-end) pl-(--titlebar-start) [app-region:drag]"
       >
         <div className="flex items-center gap-1">
           <NavigationButtons

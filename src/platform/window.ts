@@ -3,7 +3,6 @@ import type { WebContents } from "electron";
 
 import { isSameSite } from "#core/app-url.ts";
 import type { Bitmap } from "#core/badge-image.ts";
-import type { WindowControlsColors } from "#core/shell-grey.ts";
 
 import { baseWindowOptions, plainWindow } from "./base-window.ts";
 import type { BaseWindowOptions, PlainWindow } from "./base-window.ts";
@@ -85,8 +84,6 @@ export interface AppWindow extends PlainWindow {
   reload: () => void;
   /** Whether the application menu's keys act while the page has the keys. */
   setIgnoreMenuShortcuts: (ignore: boolean) => void;
-  /** Paints the window controls overlay, which a window opened without one ignores. */
-  setWindowControlsColors: (colors: WindowControlsColors) => void;
   isFullScreen: () => boolean;
   /** Leaves full screen, then runs `then` once the window has. */
   leaveFullScreen: (then: () => void) => void;
@@ -210,7 +207,7 @@ export const createWindowFactory = (menus: ContextMenus): WindowFactory => ({
     );
 
     return {
-      ...plainWindow(window, menus),
+      ...plainWindow(window, menus, options.overlay !== undefined),
       webContentsId: webContents.id,
       loadURL: (url) => window.loadURL(url),
       once: (event, listener) => {
@@ -246,11 +243,6 @@ export const createWindowFactory = (menus: ContextMenus): WindowFactory => ({
       },
       setIgnoreMenuShortcuts: (ignore) => {
         webContents.setIgnoreMenuShortcuts(ignore);
-      },
-      setWindowControlsColors: (colors) => {
-        if (options.titleBarStyle === "hidden") {
-          window.setTitleBarOverlay(colors);
-        }
       },
       isFullScreen: () => window.isFullScreen(),
       leaveFullScreen: (then) => {

@@ -1,7 +1,7 @@
 import { noop } from "es-toolkit";
 
 import { profileColor } from "#core/profile-color.ts";
-import { windowBackground, windowControlsColors } from "#core/shell-grey.ts";
+import { windowControlsColors } from "#core/shell-grey.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { Theme } from "#platform/theme.ts";
 
@@ -41,8 +41,9 @@ export const wireFrameColors = ({
           ? undefined
           : tintOf(profiles.get().selectedProfileId)
       ),
+    /** A tab's own window's, its tab's profile's, and its controls'. */
     ownWindow: (key: TabKey) =>
-      windowBackground(theme.isDark(), tintOf(key.profileId)),
+      windowControlsColors(theme.isDark(), tintOf(key.profileId)),
     /** Told whenever a colour may have changed; the windows set only what did. */
     onChange: (listener: () => void) => {
       theme.onChange(listener);
