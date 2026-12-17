@@ -134,6 +134,7 @@ export const gmailWindowLinks = (
     <button type="button" onclick="window.open('about:blank')">Open a blank window</button>
     <button type="button" onclick="window.open(undefined, 'signin', 'width=500,height=600').location.href = '${signIn}${SIGN_IN_PATH.slice(1)}'">Sign in from a blank pop-up</button>
     <button type="button" onclick="window.open('about:blank', 'elsewhere', 'width=500,height=600').location.href = '${ELSEWHERE_URL}'">Leave from a blank pop-up</button>
+    <button type="button" onclick="window.open(undefined, 'blank-redirected', 'width=${POPOUT_SIZE.width},height=${POPOUT_SIZE.height}').location.href = '${POPOUT_REDIRECT_PATH}'">Redirect a blank pop-up off Gmail</button>
     <button type="button" onclick="window.open('${POPOUT_REDIRECT_PATH}', 'redirected', 'width=${POPOUT_SIZE.width},height=${POPOUT_SIZE.height}')">Pop out elsewhere</button>`;
 
 export const MEET_TITLE = "Meet stand-in";

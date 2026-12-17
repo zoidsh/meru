@@ -223,6 +223,25 @@ test("closes a pop-out whose first load is redirected off Gmail, handing the lin
     .toStrictEqual([expect.stringMatching(/^meru-app:/u)]);
 });
 
+test("closes a blank pop-up kept for Gmail whose first load is redirected off it, handing the link to the browser", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+
+  await stubSystemBrowser(app);
+  await view
+    .getByRole("button", { name: "Redirect a blank pop-up off Gmail" })
+    .click();
+
+  await expect
+    .poll(() => readOpenedExternally(app))
+    .toStrictEqual([ELSEWHERE_URL]);
+  await expect
+    .poll(() => readWindows(app))
+    .toStrictEqual([expect.stringMatching(/^meru-app:/u)]);
+});
+
 test("answers Add another account with a new profile, selected, opening no window", async ({
   app,
   shell,

@@ -238,8 +238,9 @@ const showInactiveOnceReady = (window: BrowserWindow) => {
 };
 
 /**
- * A window refused before its first page committed would stay open and
- * blank, so it is closed instead.
+ * A window refused before a page of its own committed would stay open and
+ * blank, so it is closed instead; a kept blank pop-up still shows
+ * `about:blank` while its first load is redirected.
  */
 const guardNavigation = (
   child: BrowserWindow,
@@ -249,7 +250,9 @@ const guardNavigation = (
   const refuse = (event: Electron.Event) => {
     event.preventDefault();
 
-    if (webContents.getURL() === "") {
+    const url = webContents.getURL();
+
+    if (url === "" || url === "about:blank") {
       setImmediate(() => {
         if (!child.isDestroyed()) {
           child.destroy();
