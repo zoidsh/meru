@@ -17,10 +17,12 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import type { SettingsSection } from "#core/settings-pages.ts";
+import { titlebarInsets } from "#core/titlebar.ts";
+import { documentPlatform } from "#shared/platform.ts";
 import { Button } from "#ui/button.tsx";
 
 import { AboutPage } from "./about-page.tsx";
@@ -199,14 +201,22 @@ export const App = () => {
 
   return (
     <div className="flex h-screen flex-col bg-shell text-foreground select-none">
+      {/* Its buttons start after the nav, clear of the traffic lights on
+          macOS and of window controls at the left elsewhere. */}
       <header
         aria-label={t({
           message: "Title bar",
           comment:
             "Accessible name of the strip across the top of the Settings window, read by screen readers",
         })}
-        style={{ height: TITLEBAR_HEIGHT, paddingLeft: NAV_WIDTH }}
-        className="flex shrink-0 items-center gap-1 [app-region:drag]"
+        style={
+          {
+            height: TITLEBAR_HEIGHT,
+            ...titlebarInsets(documentPlatform()),
+            paddingLeft: `max(${NAV_WIDTH}px, var(--titlebar-start))`,
+          } as CSSProperties
+        }
+        className="flex shrink-0 items-center gap-1 pr-(--titlebar-end) [app-region:drag]"
       >
         <Button
           variant="ghost"

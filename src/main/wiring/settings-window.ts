@@ -9,7 +9,7 @@ import {
 import type { BrowsingDataKinds } from "#core/browsing-data.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
-import { windowBackground } from "#core/shell-grey.ts";
+import { windowControlsColors } from "#core/shell-grey.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import type { Clipboard } from "#platform/clipboard.ts";
 import type { ContextMenus } from "#platform/context-menu.ts";
@@ -63,6 +63,7 @@ import {
   releasesSource,
   systemLoginItem,
   systemMailHandler,
+  windowControlsOfRecorder,
 } from "./test-build.ts";
 
 /** As the approved prototype draws it. */
@@ -172,9 +173,14 @@ export const wireSettingsWindow = ({
     log,
   });
 
+  // No profile tints Settings, which is the whole app's.
+  const frameColors = () => windowControlsColors(theme.isDark());
+  const controlsPainted = windowControlsOfRecorder();
+
   const settingsWindow = createSettingsWindow({
-    create: () =>
-      windows.create({
+    create: () => {
+      const colors = frameColors();
+      const window = windows.create({
         ...openingOptions({
           displays,
           saved: undefined,
@@ -182,12 +188,20 @@ export const wireSettingsWindow = ({
           minimumSize: SETTINGS_SIZE,
           title: lifecycle.name,
           isMacOS,
-          backgroundColor: windowBackground(theme.isDark()),
+          backgroundColor: colors.color,
+          overlay: colors,
         }),
         preloadPath: path.join(import.meta.dirname, "preload-settings.cjs"),
         contentUrl: url(),
         isShellDocument: () => false,
-      }),
+      });
+
+      if (!isMacOS) {
+        controlsPainted?.(window.host.hostId, colors);
+      }
+
+      return window;
+    },
     url,
     background,
     register: (webContentsId) =>
@@ -332,9 +346,15 @@ export const wireSettingsWindow = ({
   });
 
   theme.onChange(() => {
-    settingsWindow
-      .current()
-      ?.setBackgroundColor(windowBackground(theme.isDark()));
+    const window = settingsWindow.current();
+    const colors = frameColors();
+
+    window?.setBackgroundColor(colors.color);
+
+    if (window && !isMacOS) {
+      window.setWindowControlsColors(colors);
+      controlsPainted?.(window.host.hostId, colors);
+    }
   });
 
   serveContract({
