@@ -14,7 +14,7 @@ import {
   writeSettings,
   writeState,
 } from "./lib/app.ts";
-import { openSection, openSettings } from "./lib/settings.ts";
+import { openSection, openSettings, pollAll } from "./lib/settings.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 import {
   ANY_SESSION,
@@ -150,10 +150,8 @@ test("notifies mail that arrives after the first poll, in each profile, and a cl
     unreadCount: 2,
     mail: [message("2", MARKUP_SUMMARY), message("1")],
   });
-  // Waking polls every profile, Work's with no page among them.
-  await app.evaluate(({ powerMonitor }) => {
-    powerMonitor.emit("resume");
-  });
+  // Every profile, Work's with no page among them.
+  await pollAll(app);
 
   await expect
     .poll(() => captured(app))
@@ -203,10 +201,7 @@ test("notifies none of the mail already unread in another account the profile's 
   });
 
   const { app } = await launchOn(launchApp, standIn);
-  const poll = () =>
-    app.evaluate(({ powerMonitor }) => {
-      powerMonitor.emit("resume");
-    });
+  const poll = () => pollAll(app);
 
   await signIn(app, standIn, "p0", "first");
   await poll();
@@ -250,9 +245,7 @@ test("Gmail put to sleep still counts and notifies its mail, and a notification'
     unreadCount: 2,
     mail: [message("2", MARKUP_SUMMARY), message("1")],
   });
-  await app.evaluate(({ powerMonitor }) => {
-    powerMonitor.emit("resume");
-  });
+  await pollAll(app);
 
   await expect.poll(() => readUnreadTotal(app)).toBe(2);
   await expect
@@ -346,20 +339,15 @@ test("a notification's action runs on its message in its profile, with no page, 
   standIn.setFeed("persist:p1", listing("1"));
 
   const { app, shell } = await launchOn(launchApp, standIn);
-  const wake = () =>
-    app.evaluate(({ powerMonitor }) => {
-      powerMonitor.emit("resume");
-    });
-
   await signIn(app, standIn, "p1");
-  await wake();
+  await pollAll(app);
   await expect(profileTab(shell, "Work")).toHaveAccessibleName(
     "Work, 1 unread message"
   );
 
   standIn.setFeed("persist:p1", listing("2", "1"));
   standIn.setFeedAfterAction("persist:p1", listing("1"));
-  await wake();
+  await pollAll(app);
 
   await expect
     .poll(() =>

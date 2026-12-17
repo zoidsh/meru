@@ -14,6 +14,7 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
+import { pollAll } from "./lib/settings.ts";
 import { ANY_SESSION, listing, message, messageLink } from "./lib/stand-in.ts";
 
 const profileButton = (shell: Page, name: string) =>
@@ -133,10 +134,8 @@ test("Sleep in a background profile's menu closes its views and renderer and dim
     unreadCount: 2,
     mail: [message("2"), message("1")],
   });
-  // Waking polls every profile, the sleeping one among them.
-  await app.evaluate(({ powerMonitor }) => {
-    powerMonitor.emit("resume");
-  });
+  // Every profile, the sleeping one among them.
+  await pollAll(app);
 
   await expect(work).toHaveAccessibleName("Work, asleep, 2 unread messages");
   await expect.poll(() => notified(app)).toBe(2);

@@ -279,10 +279,13 @@ export const launchWithMail = async (
   return { app, shell };
 };
 
-/** Waking polls every profile at once. */
+/**
+ * Polls every profile at once through the suite's hook. A wake polls them too,
+ * but takes each poll as a launch's first, which notifies nothing.
+ */
 export const pollAll = (app: ElectronApplication) =>
-  app.evaluate(({ powerMonitor }) => {
-    powerMonitor.emit("resume");
+  app.evaluate(() => {
+    (Reflect.get(globalThis, "meruTestPollAll") as () => void)();
   });
 
 export const profileTab = (shell: Page, name: string) =>

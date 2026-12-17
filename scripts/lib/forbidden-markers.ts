@@ -110,6 +110,10 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may capture sounds in place of playing them",
     },
     {
+      marker: "meruTestPollAll",
+      why: "only the end-to-end build may poll every profile on a test's word",
+    },
+    {
       marker: "meruTestBadge",
       why: "only the end-to-end build may capture the unread badge in place of showing it",
     },

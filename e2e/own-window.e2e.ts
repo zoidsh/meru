@@ -36,6 +36,7 @@ import {
 import {
   confirmRemovals,
   openSettings,
+  pollAll,
   removeProfileInSettings,
 } from "./lib/settings.ts";
 import type { StandIn } from "./lib/stand-in.ts";
@@ -1194,9 +1195,7 @@ test("Gmail, unpinned, moves to its own window and goes on counting and notifyin
     unreadCount: 2,
     mail: [message("2"), message("1")],
   });
-  await app.evaluate(({ powerMonitor }) => {
-    powerMonitor.emit("resume");
-  });
+  await pollAll(app);
   await expect.poll(() => readUnreadTotal(app)).toBe(2);
   await expect.poll(() => notified(app)).toContain("Sender 2");
 

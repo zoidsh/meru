@@ -216,6 +216,16 @@ export const soundOutput = (
     ? { quiet: false, play: captureSounds() }
     : createSoundOutput(options);
 
+/**
+ * The suite polls every profile at once through `meruTestPollAll`, since a
+ * wake, which does too, forgets what each profile had seen.
+ */
+export const exposePollAllToSuite = (pollAll: () => void) => {
+  if (MERU_E2E_BUILD) {
+    Reflect.set(globalThis, "meruTestPollAll", pollAll);
+  }
+};
+
 /** The suite switches settings while the app runs, as a settings page will. */
 export const exposeSettingsToSuite = (settings: SettingsStore) => {
   if (MERU_E2E_BUILD) {

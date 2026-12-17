@@ -15,6 +15,7 @@ import { createInboxTypes } from "../inbox-types.ts";
 import { createMailPoller } from "../mail.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
+import { exposePollAllToSuite } from "./test-build.ts";
 
 /**
  * Gmail's feed for each profile, polled as the profiles, the network and
@@ -90,6 +91,7 @@ export const wireMailFeed = ({
   const power = createPower();
 
   power.onResume(mail.pokeAll);
+  exposePollAllToSuite(mail.pokeAll);
   power.onResume(doNotDisturb.resume);
 
   return {
