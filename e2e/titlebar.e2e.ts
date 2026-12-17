@@ -3,7 +3,7 @@ import { delay } from "es-toolkit";
 
 import type { Platform } from "#core/platform.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
-import { titlebarStart } from "#core/titlebar.ts";
+import { mainWindowMinimumSize, titlebarStart } from "#core/titlebar.ts";
 
 import {
   SHELL_URL,
@@ -287,9 +287,10 @@ test("with the sidebar wide the first profile button starts where the page does;
 });
 
 /** The main window's minimum, outer size. */
-const SMALLEST = [576, 375];
+const { width: SMALLEST_WIDTH, height: SMALLEST_HEIGHT } =
+  mainWindowMinimumSize(process.platform as Platform);
 
-const [SMALLEST_WIDTH = 576, SMALLEST_HEIGHT = 375] = SMALLEST;
+const SMALLEST = [SMALLEST_WIDTH, SMALLEST_HEIGHT];
 
 /** How much further the title bar starts on macOS than on Windows and Linux. */
 const START_DIFFERENCE = titlebarStart("darwin") - titlebarStart("linux");
@@ -637,10 +638,16 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
     }
   };
 
-  // At the width that gives macOS the row widths Windows and Linux reach at
-  // 576, 80px among them, where both fades show over a row too narrow to
-  // clear them; then, the apps taken out again, at 576 itself.
-  await addEach(SMALLEST_WIDTH + START_DIFFERENCE);
+  // At 72px past macOS's smallest, where its row reaches 80px among its
+  // widths and both fades show over a row too narrow to clear them, or at
+  // the smallest width where that is less; then, the apps taken out again,
+  // at the smallest itself.
+  await addEach(
+    Math.max(
+      mainWindowMinimumSize("darwin").width + START_DIFFERENCE,
+      SMALLEST_WIDTH
+    )
+  );
 
   for (const [appId] of SIX_APPS) {
     // oxlint-disable-next-line no-await-in-loop -- one app after another

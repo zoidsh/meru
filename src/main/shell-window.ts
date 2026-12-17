@@ -4,6 +4,7 @@ import type { LaunchWindow } from "#core/launch-window.ts";
 import { isShellDocument } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
+import { mainWindowMinimumSize } from "#core/titlebar.ts";
 import { closeHides } from "#core/tray.ts";
 import type { Displays } from "#platform/displays.ts";
 import type { AppWindow, WindowFactory } from "#platform/window.ts";
@@ -30,13 +31,6 @@ export interface ShellWindowDeps {
 }
 
 const DEFAULT_SIZE = { width: 1280, height: 800 };
-
-/**
- * Chrome's height on macOS. A narrower width would leave the titlebar's
- * profile row, with the sidebar hidden and every right-hand button showing,
- * too narrow to show a short-named profile clear of the row's arrows.
- */
-const MINIMUM_SIZE = { width: 576, height: 375 };
 
 /**
  * Opens the shell window and shows it once its page can paint, unless Open in
@@ -67,7 +61,7 @@ export const createShellWindow = ({
       displays,
       saved: undefined,
       defaultSize: DEFAULT_SIZE,
-      minimumSize: MINIMUM_SIZE,
+      minimumSize: mainWindowMinimumSize(platform),
       title,
       isMacOS,
       backgroundColor: first.color,

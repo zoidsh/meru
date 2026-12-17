@@ -4,7 +4,7 @@ import type { Platform } from "#core/platform.ts";
 import { paletteColor } from "#core/profile-color.ts";
 import { windowControlsColors } from "#core/shell-grey.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
-import { titlebarStart } from "#core/titlebar.ts";
+import { mainWindowMinimumSize, titlebarStart } from "#core/titlebar.ts";
 
 import {
   SHELL_URL,
@@ -148,7 +148,7 @@ test("the main window has one title bar: off macOS the window controls sit over 
     ];
   };
 
-  for (const width of [576, 1000]) {
+  for (const width of [mainWindowMinimumSize(platform).width, 1000]) {
     // oxlint-disable-next-line no-await-in-loop -- one width after another
     await resize(app, width);
 

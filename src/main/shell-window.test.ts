@@ -274,6 +274,18 @@ describe(createShellWindow, () => {
     });
   });
 
+  it("keeps the window at least as wide as its titlebar needs on each platform", () => {
+    expect(
+      (["darwin", "win32", "linux"] as const).map(
+        (platform) => open({ platform }).options?.minimumSize
+      )
+    ).toStrictEqual([
+      { width: 576, height: 375 },
+      { width: 678, height: 375 },
+      { width: 653, height: 375 },
+    ]);
+  });
+
   it("opens in the frame's colour and paints the window again only when that changes", () => {
     const shell = open();
 

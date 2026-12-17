@@ -2,6 +2,8 @@ import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
 import { TOAST_DURATION } from "#core/overlay.ts";
+import type { Platform } from "#core/platform.ts";
+import { mainWindowMinimumSize } from "#core/titlebar.ts";
 
 import {
   clickMenuItem,
@@ -577,7 +579,7 @@ const openSmallest = async (
         ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getSize()[0]
       )
     )
-    .toBe(576);
+    .toBe(mainWindowMinimumSize(process.platform as Platform).width);
   await shell.getByRole("button", { name: "Expand sidebar" }).click();
   await openInbox(shell, overlay);
 

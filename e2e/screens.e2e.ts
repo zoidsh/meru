@@ -7,6 +7,8 @@ import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
 import { DAY } from "#core/entitlement.ts";
+import type { Platform } from "#core/platform.ts";
+import { mainWindowMinimumSize } from "#core/titlebar.ts";
 
 import {
   NO_TRIAL,
@@ -1776,7 +1778,9 @@ const shrinkToMinimum = async (app: ElectronApplication, shell: Page) => {
   });
   await expect
     .poll(() => shell.evaluate(() => [window.innerWidth, window.innerHeight]))
-    .toStrictEqual([576, 375]);
+    .toStrictEqual(
+      Object.values(mainWindowMinimumSize(process.platform as Platform))
+    );
 };
 
 test("the smallest window: the sidebar narrow, wide and hidden, with the overlays, the find bar and a toast", async ({
