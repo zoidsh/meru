@@ -10,6 +10,7 @@ import {
   test,
   writeState,
 } from "./lib/app.ts";
+import { POPOUT_PATH } from "./lib/stand-in.ts";
 
 const isMacOS = process.platform === "darwin";
 
@@ -109,7 +110,7 @@ const followKeys = async (page: Page) => {
     page.evaluate(() => Reflect.get(window, "heardKeys") as string[]);
 };
 
-test("off macOS the title bar's last button, Menu, pops up the application menu under itself, as F10 and a bare tap of Alt do from the main window's page, overlay and shell, swallowing the key, while Alt with another key or a click opens none; macOS draws no button and leaves F10 to the page", async ({
+test("off macOS the title bar's last button, Menu, pops up the application menu under itself, as F10 and a bare tap of Alt do from the main window's page, overlay and shell, swallowing the key, while Alt with another key or a click opens none, and a pop-up keeps both keys for its page; macOS draws no button and leaves F10 to the page", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -226,5 +227,16 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
   ]);
   await send(app, gmailPage, F10);
   await expect.poll(() => menuCount(app)).toBe(before + 1);
+  expect(await menuCount(app)).toBe(before + 1);
+
+  // A pop-up has no Menu button, so its page keeps both keys.
+  const popoutUrl = `${standIn.url}${POPOUT_PATH.slice(1)}`;
+
+  await gmail.getByRole("button", { name: "Pop out compose" }).click();
+
+  const popoutKeys = await followKeys(await findPage(app, popoutUrl));
+
+  await send(app, { url: popoutUrl }, [...F10, ...ALT]);
+  await expect.poll(popoutKeys).toStrictEqual(["F10", "Alt"]);
   expect(await menuCount(app)).toBe(before + 1);
 });
