@@ -25,6 +25,22 @@ export const APP_LANDING_PAGES: Readonly<
   ],
 };
 
+/**
+ * An app's own page on a landing origin, which its tab is let through to:
+ * Google sends Voice's home there for an account without Voice, signed in
+ * or not, so sending it to sign-in would only come back to it.
+ */
+export const APP_OWN_LANDING_PAGES: Readonly<
+  Partial<Record<AppId, readonly { origin: string; path: RegExp }[]>>
+> = {
+  voice: [
+    {
+      origin: "https://workspace.google.com",
+      path: /^\/(?:intl\/[\w-]{2,20}\/)?products\/voice\/?$/u,
+    },
+  ],
+};
+
 /** Redirects guarded within the window before one is let through as a loop. */
 export const SIGN_IN_REDIRECT_LIMIT = 3;
 
@@ -57,12 +73,17 @@ export const signInTarget = (
     return;
   }
 
-  const appLanding = (APP_LANDING_PAGES[app.id] ?? []).some(
-    (page) => page.origin === parsed.origin && page.path.test(parsed.pathname)
-  );
+  const isPageOf = (pages: typeof APP_LANDING_PAGES) =>
+    (pages[app.id] ?? []).some(
+      (page) => page.origin === parsed.origin && page.path.test(parsed.pathname)
+    );
+
+  if (isPageOf(APP_OWN_LANDING_PAGES)) {
+    return;
+  }
 
   if (
-    !appLanding &&
+    !isPageOf(APP_LANDING_PAGES) &&
     (!landingOrigins.includes(parsed.origin) ||
       (parsed.origin === ACCOUNTS.origin &&
         parsed.pathname.startsWith(ACCOUNTS.path)))

@@ -146,6 +146,45 @@ describe(signInTarget, () => {
       undefined,
     ]);
   });
+
+  it.each([
+    "https://workspace.google.com/products/voice/",
+    "https://workspace.google.com/products/voice",
+    "https://workspace.google.com/intl/en-US/products/voice/?hl=en",
+  ])(
+    "lets a Voice tab's redirect to Voice's own page %s through, which an account without Voice gets signed in or not",
+    (url) => {
+      expect(signInTarget(url, inTab("voice"))).toBeUndefined();
+    }
+  );
+
+  it("sends that page to sign-in in any other app's tab, and any other landing page in Voice's", () => {
+    const voicePage = "https://workspace.google.com/products/voice/";
+    const toVoiceSignIn =
+      "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com";
+
+    expect([
+      signInTarget(voicePage, google),
+      signInTarget(voicePage, inTab("meet")),
+      signInTarget(
+        "https://workspace.google.com/products/meet/",
+        inTab("voice")
+      ),
+      signInTarget("https://workspace.google.com/", inTab("voice")),
+      signInTarget(
+        "https://workspace.google.com/products/voice/pricing/",
+        inTab("voice")
+      ),
+      signInTarget("https://www.google.com/voice/", inTab("voice")),
+    ]).toStrictEqual([
+      "https://accounts.google.com/ServiceLogin?service=mail",
+      "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com",
+      toVoiceSignIn,
+      toVoiceSignIn,
+      toVoiceSignIn,
+      toVoiceSignIn,
+    ]);
+  });
 });
 
 describe(allowsGuard, () => {
