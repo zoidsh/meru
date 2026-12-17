@@ -63,7 +63,7 @@ export function createNewEmailNotification({
   click?: () => void;
   action?: (index: number) => void;
 }) {
-  if (!Notification.isSupported()) {
+  if (isSuspended() || !Notification.isSupported()) {
     return;
   }
 
@@ -71,9 +71,6 @@ export function createNewEmailNotification({
   const sound = config.get("notifications.sound");
   const playSound =
     config.get("notifications.playSound") &&
-    // A check already under way at suspend may still finish, and a sound
-    // requested then may wait in the audio system until the real wake.
-    !isSuspended() &&
     shouldPlayNewEmailSound(now, lastNewEmailNotificationAt);
 
   lastNewEmailNotificationAt = now;
@@ -108,7 +105,7 @@ export function createNotification({
   click?: () => void;
   action?: (index: number) => void;
 }) {
-  if (!Notification.isSupported()) {
+  if (isSuspended() || !Notification.isSupported()) {
     return;
   }
 
