@@ -1600,7 +1600,7 @@ msgstr "Google app buttons"
 
 #. Accessible name of the list of Google apps, such as Calendar or Drive, in the Always open in your default browser dialog of Settings
 #. Heading of the group of Google's apps in the New tab launcher
-#. Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar and Meet
+#. Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar, Meet, and Chat
 #: src/settings/apps-in-browser-dialog.tsx
 #: src/settings/notifications-page.tsx
 #: src/shell/open-app.tsx
@@ -2435,7 +2435,7 @@ msgstr "Not signed in"
 msgid "Notifications"
 msgstr "Notifications"
 
-#. Label of the switch in Settings that lets Google apps such as Calendar and Meet show notifications
+#. Label of the switch in Settings that lets Google apps such as Calendar, Meet, and Chat show notifications
 #: src/settings/notifications-page.tsx
 msgid "Notifications from Google apps"
 msgstr "Notifications from Google apps"
@@ -3482,8 +3482,8 @@ msgstr "Shows long emails in full instead of Gmail's \"View entire message\" lin
 
 #. Description of the Notifications from Google apps switch in Settings
 #: src/settings/notifications-page.tsx
-msgid "Shows notifications from Google apps such as Calendar and Meet."
-msgstr "Shows notifications from Google apps such as Calendar and Meet."
+msgid "Shows notifications from Google apps such as Calendar, Meet, and Chat."
+msgstr "Shows notifications from Google apps such as Calendar, Meet, and Chat."
 
 #. Description of the Saved searches switch in Settings; the button is in the title bar only while Gmail is the tab in front
 #: src/settings/appearance-page.tsx

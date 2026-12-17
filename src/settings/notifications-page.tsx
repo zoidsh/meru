@@ -787,7 +787,7 @@ export const NotificationsPage = () => {
           title={t({
             message: "Google apps",
             comment:
-              "Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar and Meet",
+              "Title of the group of Settings for notifications from Google apps other than Gmail, such as Calendar, Meet, and Chat",
           })}
         >
           <Rows>
@@ -797,11 +797,11 @@ export const NotificationsPage = () => {
                 t({
                   message: "Notifications from Google apps",
                   comment:
-                    "Label of the switch in Settings that lets Google apps such as Calendar and Meet show notifications",
+                    "Label of the switch in Settings that lets Google apps such as Calendar, Meet, and Chat show notifications",
                 }),
                 t({
                   message:
-                    "Shows notifications from Google apps such as Calendar and Meet.",
+                    "Shows notifications from Google apps such as Calendar, Meet, and Chat.",
                   comment:
                     "Description of the Notifications from Google apps switch in Settings",
                 }),
