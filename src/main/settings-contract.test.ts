@@ -1559,7 +1559,7 @@ describe("the Settings window's Tabs & Google Apps page", () => {
   it("keeps both of two quick toggles and an id this build does not know, applied to the list as stored", async () => {
     const app = setup(stateOf("Work"), {
       version: 1,
-      appsInDefaultBrowser: ["keep", 5],
+      appsInDefaultBrowser: ["wave", 5],
     });
 
     await Promise.all([
@@ -1582,7 +1582,7 @@ describe("the Settings window's Tabs & Google Apps page", () => {
 
     expect(app.saved.at(-1)).toStrictEqual({
       version: 1,
-      appsInDefaultBrowser: ["keep", "meet"],
+      appsInDefaultBrowser: ["wave", "meet"],
     });
     app.dispose();
   });

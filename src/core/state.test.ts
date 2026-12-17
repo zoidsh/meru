@@ -507,14 +507,14 @@ describe("decoding tabs", () => {
   it("selects Gmail when the selected tab is missing or of an app this build does not know", () => {
     expect(decodeTabs([tab("gmail", "gmail")], "gone").selected).toBe("gmail");
     expect(
-      decodeTabs([tab("gmail", "gmail"), tab("t9", "tasks")], "t9")
+      decodeTabs([tab("gmail", "gmail"), tab("t9", "wave")], "t9")
     ).toStrictEqual({ ids: ["gmail", "t9"], selected: "gmail" });
   });
 
   it("keeps a tab of an app this build does not know, but does not show it", () => {
     const profile = {
       ...newProfile("a", "Default"),
-      tabs: [gmailTab(), tab("t9", "tasks"), tab("t1", "meet")],
+      tabs: [gmailTab(), tab("t9", "wave"), tab("t1", "meet")],
     };
 
     expect(knownTabs(profile).map((known) => known.id)).toStrictEqual([

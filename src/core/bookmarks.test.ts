@@ -72,7 +72,7 @@ describe(bookmarks, () => {
       { id: "a", url: WEEK, title: "Week", app: "calendar", later: 1 },
       { id: "a", url: DOC, title: "Repeats a's id", app: "docs" },
       { id: "b", url: DOC, title: "Plan", app: "docs" },
-      { id: "c", url: DOC, title: "An app this build lacks", app: "keep" },
+      { id: "c", url: DOC, title: "An app this build lacks", app: "wave" },
       {
         id: "d",
         url: "data:text/html,page",
@@ -92,7 +92,7 @@ describe(bookmarks, () => {
 
 describe(toggleBookmark, () => {
   it("adds the page at the end, then removes it again, other entries kept where they were", () => {
-    const odd = { id: "x", url: DOC, title: "Odd", app: "keep", more: true };
+    const odd = { id: "x", url: DOC, title: "Odd", app: "wave", more: true };
     const state = stateWith([odd]);
     const added = toggleBookmark(state, PROFILE, week, newId);
     const removed = added && toggleBookmark(added.state, PROFILE, week, newId);
@@ -264,7 +264,7 @@ describe(bookmarkablePage, () => {
       ),
       bookmarkablePage(tab, { live: false, loading: false }, appName),
       bookmarkablePage(tab, { live: true, loading: true }, appName),
-      bookmarkablePage({ ...tab, app: "keep" }, live, appName),
+      bookmarkablePage({ ...tab, app: "wave" }, live, appName),
       bookmarkablePage({ ...tab, url: "about:blank" }, live, appName),
     ]).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
   });

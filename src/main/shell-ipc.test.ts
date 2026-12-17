@@ -551,7 +551,7 @@ describe(serveShellContract, () => {
   it("passes New tab's choice of a registered app and refuses any other", async () => {
     const shell = setup();
     const refusals = await Promise.allSettled(
-      [{}, { appId: "tasks" }, { appId: "https://example.com/" }].map(
+      [{}, { appId: "wave" }, { appId: "https://example.com/" }].map(
         (request) => shell.call(SHELL, "openApp", request)
       )
     );
@@ -577,7 +577,7 @@ describe(serveShellContract, () => {
       [
         { appId: "calendar" },
         { how: "background" },
-        { appId: "tasks", how: "background" },
+        { appId: "wave", how: "background" },
         { appId: "calendar", how: "split" },
       ].map((request) => shell.call(SHELL, "openTitlebarApp", request))
     );

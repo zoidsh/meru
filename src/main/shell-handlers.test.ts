@@ -827,7 +827,7 @@ describe(shellState, () => {
                   title: "Week",
                   opensLinks: true,
                 },
-                { id: "t9", app: "tasks", url: "", title: "Later" },
+                { id: "t9", app: "wave", url: "", title: "Later" },
                 { id: "d1", app: "drive", url: "", title: "" },
               ],
               selectedTabId: "c1",

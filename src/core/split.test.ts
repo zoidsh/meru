@@ -93,7 +93,7 @@ const readBack = (stored: unknown) => {
 };
 
 /** A tab of an app a later build added, which this one keeps but does not show. */
-const later = { ...tab("x"), app: "keep" };
+const later = { ...tab("x"), app: "wave" };
 
 describe(splitTarget, () => {
   it("is the selected tab, in a split or not, and nothing for one not shown", () => {

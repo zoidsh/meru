@@ -22,7 +22,7 @@ const state: State = {
       tabs: [
         gmailTab(),
         tab("a1"),
-        tab("a2", "tasks"),
+        tab("a2", "wave"),
         tab("a3", "drive", asleep),
       ],
       selectedTabId: "a1",

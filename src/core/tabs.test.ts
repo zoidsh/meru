@@ -445,7 +445,7 @@ describe(openTab, () => {
 
 describe(selectTab, () => {
   it("selects a shown tab, and changes nothing for the selected one, a missing one or one not shown", () => {
-    const three = state([tab("c1", "calendar"), tab("t9", "tasks")]);
+    const three = state([tab("c1", "calendar"), tab("t9", "wave")]);
 
     expect(
       ids(selectTab(three, { profileId: "p", tabId: "c1" }))
@@ -505,7 +505,7 @@ describe(closeTab, () => {
   });
 
   it("skips a tab that is not shown when choosing the next", () => {
-    const hidden = state([tab("c1", "calendar"), tab("t9", "tasks")], "c1");
+    const hidden = state([tab("c1", "calendar"), tab("t9", "wave")], "c1");
 
     expect(
       ids(closeTab(hidden, { profileId: "p", tabId: "c1" }))
@@ -534,7 +534,7 @@ describe(setPinned, () => {
   });
 
   it("changes nothing for a tab that already reads so or is not shown", () => {
-    const before = state([tab("c1", "calendar"), tab("t9", "tasks")]);
+    const before = state([tab("c1", "calendar"), tab("t9", "wave")]);
 
     expect([
       setPinned(before, { profileId: "p", tabId: "gmail" }, true),
@@ -560,7 +560,7 @@ describe(moveTab, () => {
           { id: 7 },
           { ...tab("d", "drive"), pinned: true },
           tab("o", "docs"),
-          tab("t", "tasks"),
+          tab("t", "wave"),
           tab("s", "sheets"),
         ],
         selectedTabId: "gmail",

@@ -433,7 +433,7 @@ describe("Tabs & Google Apps' settings", () => {
   it("ignores an app id it does not know", () => {
     const unknown = {
       openAppsInMeru: true,
-      appsInDefaultBrowser: ["keep", "notebooklm"],
+      appsInDefaultBrowser: ["wave", "notebooklm"],
     };
 
     expect([routed(CALENDAR, unknown), routed(DRIVE, unknown)]).toStrictEqual([
