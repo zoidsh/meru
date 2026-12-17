@@ -15,7 +15,6 @@ import type {
 
 import { createDownloadNotifications } from "./download-notifications.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
-import { noHold } from "./sound-hold.fake.ts";
 
 interface Shown extends NotificationContent {
   events: NotificationEvents;
@@ -64,7 +63,6 @@ const setup = ({
           played.push(request);
         },
       },
-      hold: noHold,
       log: silentLog,
     }),
     isMacOS,

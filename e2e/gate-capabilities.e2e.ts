@@ -44,7 +44,6 @@ import {
   BLOCKER_IMAGES,
   BLOCKER_WITHOUT_AD,
   ELSEWHERE_URL,
-  freshListing,
   GMAIL_PARTS,
   LABEL_GREY,
   labelPart,
@@ -90,7 +89,7 @@ const arrive = async (
   extra: Record<string, unknown> = {}
 ) => {
   await expect.poll(() => readUnreadTotal(app)).toBe(1);
-  standIn.setFeed(ANY_SESSION, { ...freshListing("2", "1"), ...extra });
+  standIn.setFeed(ANY_SESSION, { ...listing("2", "1"), ...extra });
   await retitle(gmail, "Inbox (2)");
   await expect.poll(() => readUnreadTotal(app)).toBe(2);
 };

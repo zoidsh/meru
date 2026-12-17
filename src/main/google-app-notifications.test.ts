@@ -24,7 +24,6 @@ import {
 import type { GoogleAppNotificationsDeps } from "./google-app-notifications.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
 import { createSenderRegistry } from "./senders.ts";
-import { noHold } from "./sound-hold.fake.ts";
 
 const CALENDAR = "https://calendar.google.com";
 const MEET = "https://meet.google.com";
@@ -150,7 +149,6 @@ const setup = ({
           played.push(request);
         },
       },
-      hold: noHold,
       log: silentLog,
     }),
     setting,
