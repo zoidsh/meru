@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 
 import type { Platform } from "#core/platform.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
@@ -425,6 +425,29 @@ const span = (locator: Locator) =>
     return { left: Math.round(left), right: Math.round(right) };
   });
 
+/** Gives the main window, not Settings', this outer width at the smallest height. */
+const resizeMain = async (app: ElectronApplication, outerWidth: number) => {
+  await app.evaluate(
+    ({ BrowserWindow }, { next, shellUrl }) => {
+      BrowserWindow.getAllWindows()
+        .find((window) => window.webContents.getURL().startsWith(shellUrl))
+        ?.setSize(next, 1);
+    },
+    { next: outerWidth, shellUrl: SHELL_URL }
+  );
+  await expect
+    .poll(() =>
+      app.evaluate(
+        ({ BrowserWindow }, shellUrl) =>
+          BrowserWindow.getAllWindows()
+            .find((window) => window.webContents.getURL().startsWith(shellUrl))
+            ?.getSize(),
+        SHELL_URL
+      )
+    )
+    .toStrictEqual([outerWidth, SMALLEST_HEIGHT]);
+};
+
 /** Calls Settings' contract as its page would, to edit a profile's list. */
 const callSettings = (
   settings: Page,
@@ -467,30 +490,7 @@ test("at its smallest, with two profiles, the sidebar hidden and Gmail in front,
   const work = row.getByRole("button", { name: /^Work/u, includeHidden: true });
   const newTab = bar.getByRole("button", { name: "New tab", exact: true });
 
-  /** Gives the main window, not Settings', this outer width at the smallest height. */
-  const resize = async (outerWidth: number) => {
-    await app.evaluate(
-      ({ BrowserWindow }, { next, shellUrl }) => {
-        BrowserWindow.getAllWindows()
-          .find((window) => window.webContents.getURL().startsWith(shellUrl))
-          ?.setSize(next, 1);
-      },
-      { next: outerWidth, shellUrl: SHELL_URL }
-    );
-    await expect
-      .poll(() =>
-        app.evaluate(
-          ({ BrowserWindow }, shellUrl) =>
-            BrowserWindow.getAllWindows()
-              .find((window) =>
-                window.webContents.getURL().startsWith(shellUrl)
-              )
-              ?.getSize(),
-          SHELL_URL
-        )
-      )
-      .toStrictEqual([outerWidth, SMALLEST_HEIGHT]);
-  };
+  const resize = (outerWidth: number) => resizeMain(app, outerWidth);
 
   await findPage(app, standIn.url);
   await expect(newTab).toBeVisible();
