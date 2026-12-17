@@ -19,12 +19,25 @@ import {
   POPOUT_PATH,
   POPOUT_SIZE,
   POPOUT_TITLE,
+  SIGN_IN_TITLE,
 } from "./lib/stand-in.ts";
 
 /** The page of each window, the shell's first. */
 const readWindows = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
+      .map((window) => window.webContents.getURL())
+      .toSorted(
+        (a, b) =>
+          Number(b.startsWith("meru-app:")) - Number(a.startsWith("meru-app:"))
+      )
+  );
+
+/** The page of each window shown, the shell's first. */
+const readShownWindows = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((window) => window.isVisible())
       .map((window) => window.webContents.getURL())
       .toSorted(
         (a, b) =>
@@ -93,7 +106,7 @@ test("opens Gmail's pop-out as a window of its own in the profile's session, wit
   await expect.poll(() => readWindows(app)).toHaveLength(1);
 });
 
-test("opens View entire message as a window with no opener, sends a link in mail to the browser unwrapped, and opens nothing for a blank window", async ({
+test("opens View entire message as a window with no opener, sends a link in mail to the browser unwrapped, and never shows a blank window, closing it when nothing sends it anywhere", async ({
   app,
   standIn,
 }) => {
@@ -120,10 +133,49 @@ test("opens View entire message as a window with no opener, sends a link in mail
   await expect
     .poll(() => readOpenedExternally(app))
     .toStrictEqual([ELSEWHERE_URL]);
-  expect(await readWindows(app)).toStrictEqual([
+  expect(await readShownWindows(app)).toStrictEqual([
     expect.stringMatching(/^meru-app:/u),
     expect.stringMatching(/view=lg/u),
   ]);
+  // Held hidden for its first navigation until `BLANK_WINDOW_LIMIT_MS`.
+  await expect
+    .poll(() => readWindows(app))
+    .toStrictEqual([
+      expect.stringMatching(/^meru-app:/u),
+      expect.stringMatching(/view=lg/u),
+    ]);
+});
+
+test("shows a blank pop-up the page sends to sign-in, keeping its opener, and closes one it sends elsewhere, handing the link to the browser", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+
+  await stubSystemBrowser(app);
+  await view
+    .getByRole("button", { name: "Sign in from a blank pop-up" })
+    .click();
+
+  const signIn = await findPage(app, standIn.signInUrl);
+
+  await expect(
+    signIn.getByRole("heading", { name: SIGN_IN_TITLE })
+  ).toBeVisible();
+  expect(await signIn.evaluate(() => window.opener !== null)).toBe(true);
+  await expect
+    .poll(() => readWindow(app, standIn.signInUrl, standIn.url))
+    .toMatchObject({ parent: null, visible: true, sameSession: true });
+
+  await view.getByRole("button", { name: "Leave from a blank pop-up" }).click();
+
+  await expect
+    .poll(() => readOpenedExternally(app))
+    .toStrictEqual([ELSEWHERE_URL]);
+  await expect
+    .poll(() => readWindows(app))
+    .toStrictEqual([expect.stringMatching(/^meru-app:/u), standIn.signInUrl]);
+  expect(await readOpenedExternally(app)).toStrictEqual([ELSEWHERE_URL]);
 });
 
 test("keeps a pop-out on Gmail, handing a link that would leave it to the browser", async ({

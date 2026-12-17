@@ -10,10 +10,12 @@ import {
  * What happens to a window a page in a content view, or a window it opened,
  * asks to open: a window of its own in the same session, a tab of an app in
  * the same profile, a hand-off of `url` to the system browser, a new profile,
- * a download the asking page starts, or nothing.
+ * a download the asking page starts, or nothing. A blank one waits, hidden,
+ * for its first navigation, which is routed as a window opened there would be.
  */
 export type WindowOpenRoute =
   | { kind: "child-window" }
+  | { kind: "blank" }
   | { kind: "download" }
   | { kind: "tab"; app: App }
   | { kind: "system-browser"; url: string }
@@ -24,6 +26,12 @@ export type WindowOpenRoute =
 export const SIGN_IN_ORIGINS: readonly string[] = [
   "https://accounts.google.com",
 ];
+
+/**
+ * How long a blank pop-up may wait for the page to send it somewhere before
+ * it is closed unseen.
+ */
+export const BLANK_WINDOW_LIMIT_MS = 10_000;
 
 export interface WindowOpenContext {
   signInOrigins: readonly string[];
@@ -114,6 +122,11 @@ export const routeWindowOpen = (
   { signInOrigins, apps, openerApp, opening }: WindowOpenContext,
   request: LinkRequest = "plain"
 ): WindowOpenRoute => {
+  // `window.open()` with no URL, or with `about:blank`.
+  if (url === "about:blank" || url === "") {
+    return { kind: "blank" };
+  }
+
   const parsed = parseWebUrl(url);
 
   if (!parsed) {

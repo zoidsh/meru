@@ -3,6 +3,7 @@ import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { OpenHow, TabKey } from "#core/tabs.ts";
 import {
+  BLANK_WINDOW_LIMIT_MS,
   allowsChildNavigation,
   linkRequest,
   routeWindowOpen,
@@ -134,6 +135,45 @@ export const createWindowOpenRouting = ({
     opening: appOpening(tabKeyed.profileId),
   });
 
+  /** Follows the route of a window asked for at `url` and answers the page. */
+  const answer = (
+    tabKeyed: TabKey,
+    url: string,
+    request: LinkRequest
+  ): WindowOpenAnswer => {
+    const route = routeWindowOpen(url, opening(tabKeyed), request);
+
+    if (route.kind === "blank") {
+      return {
+        hold: (close) => {
+          // A page can write into one, which Meru never shows; logged to see
+          // whether any does.
+          const unused = setTimeout(() => {
+            if (close()) {
+              log("blank-window-unused");
+            }
+          }, BLANK_WINDOW_LIMIT_MS);
+
+          return (navigated) => {
+            clearTimeout(unused);
+
+            const decided = answer(tabKeyed, navigated, request);
+
+            return typeof decided === "string" ? decided : "deny";
+          };
+        },
+      };
+    }
+
+    follow(route, url, tabKeyed, request);
+
+    if (route.kind === "child-window") {
+      return "allow";
+    }
+
+    return route.kind === "download" ? "download" : "deny";
+  };
+
   return {
     onWindowOpen: (
       tabKeyed: TabKey,
@@ -151,15 +191,7 @@ export const createWindowOpenRouting = ({
         });
       }
 
-      const route = routeWindowOpen(url, opening(tabKeyed), request);
-
-      follow(route, url, tabKeyed, request);
-
-      if (route.kind === "child-window") {
-        return "allow";
-      }
-
-      return route.kind === "download" ? "download" : "deny";
+      return answer(tabKeyed, url, request);
     },
     onChildNavigation: (tabKeyed: TabKey, url: string) => {
       if (allowsChildNavigation(url, opening(tabKeyed))) {

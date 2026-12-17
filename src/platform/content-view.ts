@@ -62,7 +62,8 @@ export interface ContentViewOptions {
    * asks for in turn. An allowed one opens in the session as a window of its
    * own, never attached to the view's, so hiding that leaves it; it closes
    * with the view. One answered with a download is downloaded by the page
-   * that asked, and opens nothing.
+   * that asked, and opens nothing. A blank one waits hidden, as
+   * `BlankWindowAnswer` says.
    */
   onWindowOpen: (url: string, asked?: WindowOpenAsk) => WindowOpenAnswer;
   /**
@@ -128,7 +129,25 @@ export interface ContentViewOptions {
   onFound: (result: FoundInPage) => void;
 }
 
-export type WindowOpenAnswer = "allow" | "deny" | "download";
+/**
+ * A pop-up the page opened blank, to send somewhere by script. It is made
+ * hidden and takes no focus; `hold` is told of it as it is made, with a way
+ * to close it that answers whether it was still open, and answers its first
+ * navigation as a window asked for at that URL is answered: an allowed one is
+ * shown and kept, anything else closes it, a download downloaded by the page
+ * that opened it.
+ */
+export interface BlankWindowAnswer {
+  hold: (
+    close: () => boolean
+  ) => (url: string) => "allow" | "deny" | "download";
+}
+
+export type WindowOpenAnswer =
+  | "allow"
+  | "deny"
+  | "download"
+  | BlankWindowAnswer;
 
 export interface FindOptions {
   /** Starts a new search; without it, steps to the next or previous match. */
@@ -312,6 +331,52 @@ type WindowOpenOptions = Pick<
   | "onWheelZoom"
 >;
 
+/**
+ * Shows a kept blank pop-up as an allowed one is shown, then guards it as
+ * one; its first navigation, and that navigation's redirects, included.
+ */
+const holdBlank = (
+  child: BrowserWindow,
+  opener: WebContents,
+  { hold }: BlankWindowAnswer,
+  options: WindowOpenOptions
+) => {
+  const close = () => {
+    if (child.isDestroyed()) {
+      return false;
+    }
+
+    child.destroy();
+
+    return true;
+  };
+  const decide = hold(close);
+
+  child.webContents.once("will-navigate", (event) => {
+    const answer = decide(event.url);
+
+    if (answer === "allow") {
+      guardNavigation(child, options.onChildNavigation);
+
+      if (options.background) {
+        child.showInactive();
+      } else {
+        child.show();
+      }
+
+      return;
+    }
+
+    event.preventDefault();
+
+    if (answer === "download") {
+      opener.downloadURL(event.url);
+    }
+
+    setImmediate(close);
+  });
+};
+
 /** Gives a window the page opened what every window of the view's has. */
 const adoptChild = (
   child: BrowserWindow,
@@ -346,6 +411,26 @@ const routeWindowOpens = (
 
     if (answer === "download") {
       webContents.downloadURL(url);
+    }
+
+    if (typeof answer === "object") {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: {
+          show: false,
+          webPreferences: isolatedZoom(options.childZoomFactor(url)),
+        },
+        // Made here rather than in `did-create-window`, which Electron skips
+        // for it, so the answer that holds it stays with it.
+        createWindow: (made) => {
+          const child = new BrowserWindow(made);
+
+          adoptChild(child, url, options, children);
+          holdBlank(child, webContents, answer, options);
+
+          return child.webContents;
+        },
+      };
     }
 
     if (answer !== "allow") {

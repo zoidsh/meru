@@ -225,9 +225,18 @@ describe(routeWindowOpen, () => {
     }
   });
 
+  it("holds a blank pop-up for its first navigation, from any app", () => {
+    expect([
+      route("about:blank"),
+      route(""),
+      route("about:blank", fromCalendar),
+    ]).toStrictEqual(["blank", "blank", "blank"]);
+  });
+
   it("refuses every other scheme, credentials and what is not a URL", () => {
     for (const url of [
-      "about:blank",
+      "about:blank#x",
+      "about:srcdoc",
       "file:///etc/passwd",
       "mailto:someone@example.com",
       "data:text/html,hi",
@@ -238,7 +247,6 @@ describe(routeWindowOpen, () => {
       "https://user@accounts.google.com/AddSession",
       "https://user@mail.google.com/mail/u/0/popout",
       "not a url",
-      "",
     ]) {
       expect(route(url)).toBe("deny");
     }
