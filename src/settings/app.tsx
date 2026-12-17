@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { cn } from "cn";
 import {
   BadgeCheckIcon,
   BellIcon,
@@ -217,7 +218,8 @@ export const App = () => {
   return (
     <div className="flex h-screen flex-col bg-shell text-foreground select-none">
       {/* Its buttons start after the nav, clear of the traffic lights on
-          macOS and of window controls at the left elsewhere. */}
+          macOS and of window controls at the left elsewhere; on macOS nothing
+          sits at its end, so it keeps no end inset. */}
       <header
         aria-label={t({
           message: "Title bar",
@@ -231,7 +233,10 @@ export const App = () => {
             paddingLeft: `max(${NAV_WIDTH}px, var(--titlebar-start))`,
           } as CSSProperties
         }
-        className="flex shrink-0 items-center gap-1 pr-(--titlebar-end) [app-region:drag]"
+        className={cn(
+          "flex shrink-0 items-center gap-1 [app-region:drag]",
+          documentPlatform() !== "darwin" && "pr-(--titlebar-end)"
+        )}
       >
         <Button
           variant="ghost"
