@@ -96,7 +96,7 @@ test("a link from Gmail to My Account opens it as a tab in the profile's own ses
 
   await pressOpenApp(app, standIn.myAccountUrl);
   await expect(overlay.getByRole("dialog", { name: "New tab" })).toBeVisible();
-  await expect(options(overlay)).toHaveCount(22);
+  await expect(options(overlay)).toHaveCount(23);
   await expect(overlay.getByRole("option", { name: "My Account" })).toHaveCount(
     0
   );
@@ -127,6 +127,7 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Analytics",
     "Apps Script",
     "Calendar",
+    "Chat",
     "Classroom",
     "Contacts",
     "Docs",
@@ -198,6 +199,7 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     "Analytics",
     "Apps Script",
     "Calendar",
+    "Chat",
     "Classroom",
     "Contacts",
     "Docs",
@@ -229,7 +231,7 @@ test("Cmd or Ctrl+T opens New tab over the page, listing every app but the profi
     overlay.getByRole("option", { name: "Admin", selected: true })
   ).toBeVisible();
   // Down to Forms, the app after Drive, and back up.
-  for (let step = 0; step < 9; step += 1) {
+  for (let step = 0; step < 10; step += 1) {
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
     await field.press("ArrowDown");
   }
@@ -453,6 +455,7 @@ test("Gmail, unpinned, closes like any tab, leaving No Google apps open, focus i
     "Analytics",
     "Apps Script",
     "Calendar",
+    "Chat",
     "Classroom",
     "Contacts",
     "Docs",

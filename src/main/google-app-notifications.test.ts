@@ -27,12 +27,14 @@ import { createSenderRegistry } from "./senders.ts";
 
 const CALENDAR = "https://calendar.google.com";
 const MEET = "https://meet.google.com";
+const CHAT = "https://chat.google.com";
 
 const CALENDAR_VIEW = 11;
 const MEET_VIEW = 12;
 const GMAIL_VIEW = 13;
 const DRIVE_VIEW = 14;
 const CALENDAR_WINDOW = 15;
+const CHAT_VIEW = 16;
 
 // Tuesday 17 November 2026, 14:00 by the local clock.
 const NOW = new Date(2026, 10, 17, 14);
@@ -51,6 +53,7 @@ const home = (): Profile => ({
     tab("c", "calendar", `${CALENDAR}/calendar/u/0/r`),
     tab("m", "meet", `${MEET}/`),
     tab("d", "drive", "https://drive.google.com/drive/my-drive"),
+    tab("ch", "chat", `${CHAT}/app/home`),
   ],
 });
 
@@ -107,6 +110,11 @@ const setup = ({
     role: "content-view",
     profileId: "p0",
     tabId: "d",
+  });
+  senders.register(CHAT_VIEW, {
+    role: "content-view",
+    profileId: "p0",
+    tabId: "ch",
   });
   senders.register(CALENDAR_WINDOW, {
     role: "child-window",
@@ -368,6 +376,31 @@ describe(serveGoogleAppNotifications, () => {
     expect(
       logs.every((line) => line.startsWith("google-app-notification-refused"))
     ).toBeTruthy();
+  });
+
+  it("shows Chat's from its tab's top frame, named Chat with the page's silence kept, and refuses a frame inside it, Meet's call frame in it and Chat's frame in a Gmail tab", () => {
+    const { send, shown, played, logs } = setup();
+    const message = { title: "Ada", body: "Lunch?", silent: true };
+
+    send(message, CHAT_VIEW, { origin: CHAT, isMainFrame: false });
+    send(message, CHAT_VIEW, { origin: MEET, isMainFrame: false });
+    send(message, GMAIL_VIEW, { origin: CHAT, isMainFrame: false });
+    send(message, CHAT_VIEW, { origin: CHAT });
+
+    expect([
+      shown.map(({ title, body }) => [title, body]),
+      played(),
+      logs.map((line) => line.split(" ", 1)[0]),
+    ]).toStrictEqual([
+      [["Chat", "Ada\nLunch?"]],
+      [],
+      [
+        "google-app-notification-refused",
+        "google-app-notification-refused",
+        "google-app-notification-refused",
+        "google-app-notification-shown",
+      ],
+    ]);
   });
 
   it("refuses a message that is not a notification's", () => {

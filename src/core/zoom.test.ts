@@ -238,6 +238,7 @@ describe("the zoom keys", () => {
       analytics: "analytics",
       appsScript: "appsScript",
       calendar: "calendar",
+      chat: "chat",
       classroom: "classroom",
       contacts: "contacts",
       docs: "docs",

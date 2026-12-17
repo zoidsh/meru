@@ -39,6 +39,7 @@ import { PAGE_MENU_PAGE, PAGE_MENU_PATH } from "./page-menu.ts";
 import {
   CALENDAR_EVENT_PATH,
   CALENDAR_TITLE,
+  CHAT_TITLE,
   DOCS_FILE_PATH,
   DOCS_TITLE,
   DRIVE_TITLE,
@@ -140,6 +141,8 @@ export interface StandIn {
   myAccountUrl: string;
   /** What the app loads in place of Meet, whose Present now shares a screen. */
   meetUrl: string;
+  /** What the app loads in place of Chat. */
+  chatUrl: string;
   /** The Gmail stand-in's page linking to files to download. */
   downloadsUrl: string;
   /** The Gmail stand-in's message with an ad, a tracker and a pixel. */
@@ -505,6 +508,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     }),
     current
   );
+  const chat = await listen(() => ({ "/": page(CHAT_TITLE, "") }), current);
   const signInServer = await listen(
     () => ({
       [POPUP_PATH]: page(POPUP_TITLE, ELSEWHERE_LINK),
@@ -555,6 +559,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     drive: drive.url(),
     myaccount: myAccount.url(),
     meet: meet.url(),
+    chat: chat.url(),
     signIn: signInServer.url(),
     landing: landing.url(),
   };
@@ -565,6 +570,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     driveUrl: drive.url(),
     myAccountUrl: myAccount.url(),
     meetUrl: meet.url(),
+    chatUrl: chat.url(),
     downloadsUrl: `${gmail.url()}${DOWNLOADS_PATH.slice(1)}`,
     blockerUrl: `${gmail.url()}${BLOCKER_PATH.slice(1)}`,
     blockerServed: blockerPage.served,
@@ -654,6 +660,7 @@ export const startStandIn = async (): Promise<StandIn> => {
         drive.stop(),
         myAccount.stop(),
         meet.stop(),
+        chat.stop(),
         docs.stop(),
         signInServer.stop(),
         landing.stop(),

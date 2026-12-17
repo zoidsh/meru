@@ -11,7 +11,7 @@ import {
 import { KEYS, pressInPage } from "./lib/keys.ts";
 import { findTitlebar, readOwnWindows } from "./lib/own-window.ts";
 import type { StandIn } from "./lib/stand-in.ts";
-import { CALENDAR_TITLE, NEXT_WEEK_PATH } from "./lib/stand-in.ts";
+import { CALENDAR_TITLE, CHAT_TITLE, NEXT_WEEK_PATH } from "./lib/stand-in.ts";
 
 interface Captured {
   title: string;
@@ -257,6 +257,93 @@ test("a Google app's notification shows as Meru's own, named by its app, with th
     "true"
   );
   await expect(tab(shell, "Links")).toHaveAttribute("aria-selected", "false");
+});
+
+test("Chat's notifications show as Meru's own, named Chat, sounded unless the page asks for silence, held by Do Not Disturb and the profile's switch, and a click shows the Chat tab", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, shell } = await launch(launchApp, userDataDir, standIn, [
+    { id: "ch", app: "chat", url: standIn.chatUrl, title: "" },
+  ]);
+  const moon = shell
+    .getByRole("banner", { name: "Title bar" })
+    .getByRole("button", { name: "Do Not Disturb" });
+
+  // Not loaded yet, so named by its app.
+  await tab(shell, "Chat").click();
+
+  const chat = await findPage(app, standIn.chatUrl);
+  const notify = (title: string) =>
+    chat.evaluate((text) => {
+      // oxlint-disable-next-line no-new -- the page shows it by constructing it
+      new Notification(text, { body: "Lunch?" });
+    }, title);
+
+  await expect.poll(() => permission(chat)).toBe("granted");
+
+  await chat.evaluate(async () => {
+    const registration = Object.create(
+      ServiceWorkerRegistration.prototype
+    ) as ServiceWorkerRegistration;
+
+    await registration.showNotification("Ada", {
+      body: "Are you there?",
+      silent: true,
+    });
+  });
+  await expect
+    .poll(() => captured(app))
+    .toStrictEqual([
+      { title: "Chat", body: "Ada\nAre you there?", silent: true, shown: true },
+    ]);
+  expect(await soundNames(app)).toStrictEqual([]);
+
+  await notify("Grace");
+  await expect.poll(() => soundNames(app)).toStrictEqual(["nod"]);
+  const sounded = await captured(app);
+
+  expect(sounded.at(-1)).toStrictEqual({
+    title: "Chat",
+    body: "Grace\nLunch?",
+    silent: true,
+    shown: true,
+  });
+
+  await tab(shell, CALENDAR_TITLE).click();
+  await expect(tab(shell, CHAT_TITLE)).toHaveAttribute(
+    "aria-selected",
+    "false"
+  );
+  await clickNotification(app, 1);
+  await expect(tab(shell, CHAT_TITLE)).toHaveAttribute("aria-selected", "true");
+
+  await moon.click();
+  await expect(moon).toHaveAttribute("aria-pressed", "true");
+  await notify("Held");
+  await moon.click();
+  await expect(moon).toHaveAttribute("aria-pressed", "false");
+
+  await setOverride(app, "p0", "googleAppNotifications", false);
+  await expect.poll(() => permission(chat)).toBe("denied");
+  await notify("Off");
+
+  await setOverride(app, "p0", "googleAppNotifications", true);
+  await expect.poll(() => permission(chat)).toBe("granted");
+  await notify("On again");
+
+  await expect
+    .poll(async () => {
+      const all = await captured(app);
+
+      return all.map(({ body }) => body);
+    })
+    .toStrictEqual([
+      "Ada\nAre you there?",
+      "Grace\nLunch?",
+      "On again\nLunch?",
+    ]);
 });
 
 test("Do Not Disturb holds a Google app's notifications, and with the profile's switch off its page reads them denied and shows none, at once and without a restart", async ({

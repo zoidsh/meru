@@ -548,6 +548,63 @@ const ICONS: Record<AppId, Icon> = {
       <ellipse fill="#FFFFFF" cx={16.32} cy={17.9387} rx={1.2512} ry={1.2488} />
     </svg>
   ),
+  chat: (props, instanceId) => (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      {...props}
+    >
+      <path fill="#00AF57" d="M16 3H8a6 6 0 1 0 0 12h8a6 6 0 0 0 0-12Z" />
+      <path
+        fill="#0EBC5F"
+        d="M16.625 5.5a6.375 6.375 0 1 1 0 12.75h-4.547l-4.357 2.883c-.483.318-.724.477-.922.49a.75.75 0 0 1-.701-.378C6 21.073 6 20.784 6 20.206v-2.105A6.375 6.375 0 0 1 7.375 5.5h9.25Z"
+      />
+      <mask
+        id={`a-${instanceId}`}
+        width={22}
+        height={17}
+        x={1}
+        y={5}
+        maskUnits="userSpaceOnUse"
+        style={{
+          maskType: "alpha",
+        }}
+      >
+        <path
+          fill="#0EBC5F"
+          d="M16.625 5.5a6.375 6.375 0 1 1 0 12.75H12.09l-4.928 3.237A.75.75 0 0 1 6 20.86v-2.759A6.375 6.375 0 0 1 7.375 5.5h9.25Z"
+        />
+      </mask>
+      <g mask={`url(#a-${instanceId})`}>
+        <path fill="#0EBC5F" d="M16 3H8a6 6 0 1 0 0 12h8a6 6 0 0 0 0-12Z" />
+        <path
+          fill={`url(#b-${instanceId})`}
+          d="M16 3H8a6 6 0 1 0 0 12h8a6 6 0 0 0 0-12Z"
+        />
+        <path
+          stroke="#fff"
+          strokeLinecap="round"
+          strokeWidth={1.5}
+          d="M7.75 11.25S8.855 13.5 12 13.5s4.25-2.148 4.25-2.148"
+        />
+      </g>
+      <defs>
+        <linearGradient
+          id={`b-${instanceId}`}
+          x1={12}
+          x2={12}
+          y1={3}
+          y2={15}
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset={0.09} stopColor="#94D4FF" />
+          <stop offset={0.28} stopColor="#78C9FF" />
+          <stop offset={0.88} stopColor="#01AE58" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+    </svg>
+  ),
   classroom: (props, instanceId) => (
     <svg
       viewBox="0 0 24 24"

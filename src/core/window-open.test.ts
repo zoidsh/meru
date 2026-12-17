@@ -194,11 +194,20 @@ describe(routeWindowOpen, () => {
     ]) {
       expect(route(url)).toBe("download");
       expect(route(url, fromCalendar)).toBe("download");
+      expect(route(url, { ...fromCalendar, openerApp: "chat" })).toBe(
+        "download"
+      );
     }
 
+    // Any other page of Chat's is Chat's, as in v3.
     for (const url of [
       "https://chat.google.com/u/0/api/get_attachment_urls",
       "https://chat.google.com/api/get_attachment_url",
+    ]) {
+      expect(route(url)).toBe("tab");
+    }
+
+    for (const url of [
       "https://chat.google.com.example.com/u/0/api/get_attachment_url",
       "https://example.com/chat.google.com/u/0/api/get_attachment_url",
     ]) {

@@ -347,6 +347,7 @@ const APP_NAMES = [
   "Analytics",
   "Apps Script",
   "Calendar",
+  "Chat",
   "Classroom",
   "Contacts",
   "Docs",

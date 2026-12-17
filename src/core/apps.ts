@@ -79,6 +79,7 @@ export const APP_IDS = [
   "analytics",
   "appsScript",
   "calendar",
+  "chat",
   "classroom",
   "contacts",
   "docs",
@@ -220,6 +221,15 @@ const APPS_SCRIPT_LINKS: readonly LinkPath[] = [
   ROOT,
   { path: wholePath("/home") },
   { path: wholePath(String.raw`/d/${FILE_ID}/edit`) },
+];
+
+// Only the shapes seen in Chat itself, a conversation's id 11 characters;
+// not `/api/…`, which serves its attachments.
+const CHAT_LINKS: readonly LinkPath[] = [
+  ROOT,
+  { path: wholePath("/app/home") },
+  { path: wholePath(String.raw`/app/chat/[\w-]{11}`) },
+  { path: wholePath(String.raw`/u/\d+/app(?:/home)?`) },
 ];
 
 // Not a class's join code, `cjc`, which joins the class.
@@ -391,6 +401,11 @@ export const APPS: readonly App[] = [
     ),
     permissions: ["notifications"],
     pageMuted: true,
+  },
+  {
+    ...entry("chat", "Chat", googleSubdomain("chat", { links: CHAT_LINKS })),
+    // Its page is never muted, since its huddles play in it.
+    permissions: ["notifications"],
   },
   entry(
     "classroom",

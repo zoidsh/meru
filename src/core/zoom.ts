@@ -63,6 +63,7 @@ export const ZOOM_KEYS: Readonly<Record<AppId, AppId>> = {
   analytics: "analytics",
   appsScript: "appsScript",
   calendar: "calendar",
+  chat: "chat",
   classroom: "classroom",
   contacts: "contacts",
   docs: "docs",

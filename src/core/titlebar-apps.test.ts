@@ -61,6 +61,7 @@ describe(titlebarApps, () => {
       "analytics",
       "appsScript",
       "calendar",
+      "chat",
       "classroom",
       "contacts",
       "docs",

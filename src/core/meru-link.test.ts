@@ -177,7 +177,6 @@ describe(readIncomingLink, () => {
     // Web links Meru does not show.
     ["https://example.com/", "not-google-app"],
     ["https://accounts.google.com/AddSession", "not-google-app"],
-    ["https://chat.google.com/u/0/api/get_attachment_url", "not-google-app"],
     ["http://example.com/calendar.google.com", "not-google-app"],
     // Text no link holds.
     [`meru://ana@example.com/message/${ID}\n`, "malformed"],
@@ -254,6 +253,9 @@ describe("the pages each app lets a link from outside open", () => {
   const notebook = "https://notebook.google.com";
   const notebooklm = "https://notebooklm.google.com";
   const search = "https://search.google.com";
+  const chat = "https://chat.google.com";
+  // A conversation's id, 11 characters as Chat writes it.
+  const ROOM = "AAAA-b_1cDe";
   const NOTEBOOK = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
 
   it.each([
@@ -328,6 +330,12 @@ describe("the pages each app lets a link from outside open", () => {
       `${search}/search-console/performance?resource_id=sc-domain%3Aexample.com`,
       `${search}/search-console/performance`,
     ],
+    // Chat: its home, a conversation and the account index's home, as seen.
+    [`${chat}/`, `${chat}/`],
+    [`${chat}/app/home`, `${chat}/app/home`],
+    [`${chat}/app/chat/${ROOM}?cls=10`, `${chat}/app/chat/${ROOM}`],
+    [`${chat}/u/1/app`, `${chat}/u/1/app`],
+    [`${chat}/u/0/app/home#x`, `${chat}/u/0/app/home`],
     // Apps Script: its home, its projects and one.
     [`${script}/`, `${script}/`],
     [`${script}/home`, `${script}/home`],
@@ -480,6 +488,18 @@ describe("the pages each app lets a link from outside open", () => {
     `${search}/search-console/Performance`,
     `${notebook}/notebook/x`,
     `${notebooklm}/notebook/${NOTEBOOK}/extra`,
+    // Chat's attachments, and the shapes not seen in Chat: a room or a DM
+    // by the old paths, its home's own link, a conversation under an
+    // account, an id of another length.
+    `${chat}/u/0/api/get_attachment_url`,
+    `${chat}/api/${ROOM}?url_type=DOWNLOAD_URL&attachment_token=x`,
+    `${chat}/room/${ROOM}`,
+    `${chat}/dm/${ROOM}`,
+    `${chat}/home`,
+    `${chat}/u/0/app/chat/${ROOM}`,
+    `${chat}/app/chat/${ROOM}x`,
+    `${chat}/app/chat/short`,
+    "https://chat.usercontent.google.com/",
     // A nickname, which can create a meeting no one has opened yet.
     `${M}/lookup/team-standup`,
     `${C}/calendar/render?action=TEMPLATE&text=Lunch`,
@@ -529,7 +549,6 @@ describe("the pages each app lets a link from outside open", () => {
     "https://docs.google.com./document/u/0/",
     "https://meet.google.com:8443/abc-defg-hij",
     "https://ana@meet.google.com/abc-defg-hij",
-    "https://chat.google.com/",
     "https://forms.gle/abc",
     // Search Console's host outside its path.
     "https://search.google.com/",

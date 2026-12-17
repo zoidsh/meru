@@ -45,6 +45,7 @@ const OFFERED = [
   ["analytics", "Analytics"],
   ["appsScript", "Apps Script"],
   ["calendar", "Calendar"],
+  ["chat", "Chat"],
   ["classroom", "Classroom"],
   ["contacts", "Contacts"],
   ["docs", "Docs"],

@@ -126,13 +126,15 @@ describe(allowsPermission, () => {
   });
 });
 
-const notificationsFor = (requestingUrl: string) => ({
+const notificationsFor = (requestingUrl: string, topLevelUrl?: string) => ({
   permission: "notifications",
   requestingUrl,
+  ...(topLevelUrl === undefined ? {} : { topLevelUrl }),
 });
 
 const NOTIFYING_PAGES = [
   "https://calendar.google.com",
+  "https://chat.google.com",
   "https://meet.google.com",
 ];
 
@@ -141,8 +143,8 @@ describe(sessionPermissions, () => {
     app.permissions.includes("notifications")
   ).map((app) => app.id);
 
-  it("is given notifications by Calendar and Meet alone", () => {
-    expect(NOTIFYING).toStrictEqual(["calendar", "meet"]);
+  it("is given notifications by Calendar, Chat and Meet alone", () => {
+    expect(NOTIFYING).toStrictEqual(["calendar", "chat", "meet"]);
   });
 
   it("refuses every request for notifications, switch on or off, so Chromium never shows its own", () => {
@@ -161,7 +163,7 @@ describe(sessionPermissions, () => {
 
     expect(
       NOTIFYING_PAGES.map((page) => answer(notificationsFor(page), false))
-    ).toStrictEqual([true, true]);
+    ).toStrictEqual([true, true, true]);
     expect(
       answer(notificationsFor("https://mail.google.com"), false)
     ).toBeFalsy();
@@ -170,7 +172,27 @@ describe(sessionPermissions, () => {
 
     expect(
       NOTIFYING_PAGES.map((page) => answer(notificationsFor(page), false))
-    ).toStrictEqual([false, false]);
+    ).toStrictEqual([false, false, false]);
+  });
+
+  it("judges a frame by its own origin, as v3 gave every origin: Meet's call frame in Chat and Chat's frame in Gmail read notifications granted, a third party's in Chat does not, and none is granted a request", () => {
+    const answer = sessionPermissions(APPS, () => true);
+    const frames = [
+      notificationsFor(
+        "https://meet.google.com/call",
+        "https://chat.google.com"
+      ),
+      notificationsFor("https://chat.google.com", "https://mail.google.com"),
+      notificationsFor("https://example.com", "https://chat.google.com"),
+    ];
+
+    expect([
+      frames.map((frame) => answer(frame, false)),
+      frames.map((frame) => answer(frame, true)),
+    ]).toStrictEqual([
+      [true, true, false],
+      [false, false, false],
+    ]);
   });
 
   it("answers every other permission as the apps allow it, request or check", () => {
