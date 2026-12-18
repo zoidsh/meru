@@ -491,7 +491,7 @@ msgstr "Always open in your default browser"
 msgid "Always open links to {name} without asking"
 msgstr "Always open links to {name} without asking"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Amber"
 msgstr "Amber"
@@ -652,7 +652,7 @@ msgstr "Block trackers"
 msgid "Bloom"
 msgstr "Bloom"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Blue"
 msgstr "Blue"
@@ -1178,7 +1178,7 @@ msgstr "Current version"
 msgid "Cut"
 msgstr "Cut"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Cyan"
 msgstr "Cyan"
@@ -1428,6 +1428,11 @@ msgstr "Edit"
 msgid "Email links"
 msgstr "Email links"
 
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Emerald"
+msgstr "Emerald"
+
 #. Label of the switch on a profile's page in Settings that turns the profile off or on; off, it leaves the title bar and its mail is not checked
 #: src/settings/profile-page.tsx
 msgid "Enabled"
@@ -1554,6 +1559,11 @@ msgstr "Forward"
 msgid "From"
 msgstr "From"
 
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Fuchsia"
+msgstr "Fuchsia"
+
 #. Name of the Settings section for how Meru starts and where downloads are saved, in its list and as its title
 #: src/settings/app.tsx
 msgid "General"
@@ -1628,7 +1638,7 @@ msgstr "Google apps and bookmarks"
 msgid "Google apps open in your default browser."
 msgstr "Google apps open in your default browser."
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Green"
 msgstr "Green"
@@ -1744,6 +1754,11 @@ msgstr "In split view, maximized"
 msgid "Inbox only"
 msgstr "Inbox only"
 
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Indigo"
+msgstr "Indigo"
+
 #. Item of a page's context menu that opens the developer tools at the element clicked
 #: src/main/page-menu.ts
 msgid "Inspect Element"
@@ -1854,7 +1869,7 @@ msgstr "Licensed"
 msgid "Light"
 msgstr "Light"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Lime"
 msgstr "Lime"
@@ -2731,7 +2746,7 @@ msgstr "Option"
 msgid "Optional"
 msgstr "Optional"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Orange"
 msgstr "Orange"
@@ -2771,7 +2786,7 @@ msgstr "Pin"
 msgid "Pin Tab"
 msgstr "Pin Tab"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Pink"
 msgstr "Pink"
@@ -2841,6 +2856,11 @@ msgstr "Profile {n}"
 #: src/shell/titlebar.tsx
 msgid "Profiles"
 msgstr "Profiles"
+
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Purple"
+msgstr "Purple"
 
 #. Start of the subject of the email to Meru's support that Help > Ask a Question… starts; the person writes the rest after it
 #: src/main/support.ts
@@ -3649,6 +3669,11 @@ msgstr "Sip"
 msgid "Sites you trust when Meru asks show up here."
 msgstr "Sites you trust when Meru asks show up here."
 
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Sky"
+msgstr "Sky"
+
 #. Item of a profile button's context menu that closes every page of the profile until it is woken, its mail still checked
 #. Item of a tab's context menu that frees its page until it is woken, keeping its place
 #. Label of the switch on a profile's page in Settings that puts it to sleep or wakes it
@@ -3842,6 +3867,11 @@ msgstr "Tabs & Google Apps"
 #: src/settings/tabs-apps-page.tsx
 msgid "Tabs you choose"
 msgstr "Tabs you choose"
+
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Teal"
+msgstr "Teal"
 
 #. Label of the row in Settings whose button shows a sample new mail notification
 #: src/settings/notifications-page.tsx
@@ -4294,7 +4324,7 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#. Name of a profile's color
+#. A color a profile can be marked with, in the Color menu on its page in Settings
 #: src/settings/profile-page.tsx
 msgid "Violet"
 msgstr "Violet"
@@ -4401,6 +4431,11 @@ msgstr "Windows"
 #: src/settings/privacy-page.tsx
 msgid "Works on every page in Meru, including Gmail."
 msgstr "Works on every page in Meru, including Gmail."
+
+#. A color a profile can be marked with, in the Color menu on its page in Settings
+#: src/settings/profile-page.tsx
+msgid "Yellow"
+msgstr "Yellow"
 
 #. Line under the Privacy & Security page in Settings, before a button that opens the Profiles section
 #: src/settings/privacy-page.tsx

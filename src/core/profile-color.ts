@@ -1,15 +1,28 @@
 import type { Profile, State } from "./state.ts";
 
-/** The design's eight profile colours by name, in its order, for light and dark alike. */
+/**
+ * The profile colours by name, in the picker's order round the hue circle,
+ * one value for light and dark alike. The names are v3's fifteen account
+ * colours, so an imported one is stored as it is; the eight the design drew
+ * keep their values, and the seven v3 added sit between them, which puts
+ * indigo within about ten degrees of blue and of violet.
+ */
 const PALETTE = {
-  blue: "#2d52d2",
   orange: "#ff6227",
-  green: "oklch(0.72 0.19 150)",
-  pink: "oklch(0.65 0.2 330)",
-  cyan: "oklch(0.7 0.13 200)",
-  lime: "oklch(0.7 0.17 125)",
   amber: "oklch(0.74 0.15 80)",
+  yellow: "oklch(0.82 0.16 100)",
+  lime: "oklch(0.7 0.17 125)",
+  green: "oklch(0.72 0.19 150)",
+  emerald: "oklch(0.7 0.15 165)",
+  teal: "oklch(0.7 0.12 183)",
+  cyan: "oklch(0.7 0.13 200)",
+  sky: "oklch(0.68 0.15 237)",
+  blue: "#2d52d2",
+  indigo: "oklch(0.54 0.2 276)",
   violet: "oklch(0.58 0.2 285)",
+  purple: "oklch(0.6 0.23 304)",
+  fuchsia: "oklch(0.65 0.25 316)",
+  pink: "oklch(0.65 0.2 330)",
 } as const;
 
 export type ProfileColorName = keyof typeof PALETTE;
@@ -21,13 +34,36 @@ export const PROFILE_COLOR_NAMES = Object.keys(PALETTE) as [
 
 export const PROFILE_COLORS = PROFILE_COLOR_NAMES.map((name) => PALETTE[name]);
 
+/**
+ * The design's eight in its order, which a profile with no colour stored
+ * takes by its place: only these eight, since a `state.json` may hold such
+ * profiles whose colour must not change with the palette's size.
+ */
+const BY_PLACE = [
+  "blue",
+  "orange",
+  "green",
+  "pink",
+  "cyan",
+  "lime",
+  "amber",
+  "violet",
+] as const satisfies readonly ProfileColorName[];
+
+/** The order a new profile is given a colour in: the eight, then the rest. */
+const HANDED_OUT: readonly ProfileColorName[] = [
+  ...BY_PLACE,
+  ...PROFILE_COLOR_NAMES.filter(
+    (name) => !(BY_PLACE as readonly string[]).includes(name)
+  ),
+];
+
 export const isProfileColorName = (value: unknown): value is ProfileColorName =>
   typeof value === "string" && Object.hasOwn(PALETTE, value);
 
-/** The colour at a place in the row, round the palette again after the eighth. */
+/** The colour at a place in the row, round the eight again after the eighth. */
 const colorAt = (index: number): ProfileColorName =>
-  PROFILE_COLOR_NAMES[index % PROFILE_COLOR_NAMES.length] ??
-  PROFILE_COLOR_NAMES[0];
+  BY_PLACE[index % BY_PLACE.length] ?? BY_PLACE[0];
 
 /**
  * A profile's colour by name: the one stored, else the one at its place in
@@ -64,8 +100,7 @@ export const firstUnusedColor = (
   );
 
   return (
-    PROFILE_COLOR_NAMES.find((name) => !used.has(name)) ??
-    colorAt(state.profiles.length)
+    HANDED_OUT.find((name) => !used.has(name)) ?? colorAt(state.profiles.length)
   );
 };
 

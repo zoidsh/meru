@@ -95,7 +95,7 @@ describe(decodeState, () => {
       profiles: [
         {
           ...valid.profiles[0],
-          color: "teal",
+          color: "red",
           tabs: [gmailTab(), calendar],
           selectedTabId: "t1",
         },
@@ -269,7 +269,7 @@ describe("decoding profiles", () => {
   });
 
   it("writes each profile that did not parse back in its place, and a new one after it", () => {
-    const broken = { id: "x", name: 7, color: "teal" };
+    const broken = { id: "x", name: 7, color: "red" };
     const state = decodeProfiles([work, broken, home, "last"], "w");
 
     expect(

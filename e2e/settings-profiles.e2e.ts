@@ -3,6 +3,9 @@ import path from "node:path";
 
 import type { ElectronApplication, Page } from "@playwright/test";
 
+import { paletteColor } from "#core/profile-color.ts";
+import { tonalTokens } from "#core/tonal-tint.ts";
+
 import {
   clickMenuItem,
   expect,
@@ -280,6 +283,62 @@ test("a color chosen changes the titlebar's dot, and a restart keeps it", async 
     .toBe("oklch(0.58 0.2 285)");
 });
 
+/** `#rrggbb` as Chromium computes a colour. */
+const rgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
+
+test("the Color menu lists all fifteen colors round the hue circle, and one v3 added colors the dot and tints the frame", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seedProfiles(userDataDir, standIn, ["Home", "Work"], 1);
+
+  const app = await launchApp();
+  const shell = await shellOf(app);
+  const page = await openSettings(app);
+
+  await openProfiles(page);
+  await profileRow(page, "Work").click();
+
+  const color = page.getByRole("combobox", { name: "Color" });
+
+  await color.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Orange",
+    "Amber",
+    "Yellow",
+    "Lime",
+    "Green",
+    "Emerald",
+    "Teal",
+    "Cyan",
+    "Sky",
+    "Blue",
+    "Indigo",
+    "Violet",
+    "Purple",
+    "Fuchsia",
+    "Pink",
+  ]);
+  await page.getByRole("option", { name: "Fuchsia" }).click();
+
+  await expect(color).toContainText("Fuchsia");
+  await expect
+    .poll(() => titlebarDot(shell, "Work"))
+    .toBe(paletteColor("fuchsia"));
+  await expect
+    .poll(() =>
+      shell
+        .getByRole("banner", { name: "Title bar" })
+        .evaluate((element) => getComputedStyle(element).backgroundColor)
+    )
+    .toBe(rgb(tonalTokens(paletteColor("fuchsia"), "light").shell));
+  await expect
+    .poll(() => storedProfiles(userDataDir, "color"))
+    .toStrictEqual([undefined, "fuchsia"]);
+});
+
 test("a color stored that this build does not know shows none chosen, and choosing one writes it", async ({
   launchApp,
   userDataDir,
@@ -290,7 +349,7 @@ test("a color stored that this build does not know shows none chosen, and choosi
       {
         id: "work",
         name: "Work",
-        color: "teal",
+        color: "red",
         tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
         selectedTabId: "gmail",
       },

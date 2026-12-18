@@ -490,7 +490,7 @@ describe("the settings contract", () => {
     ]).toStrictEqual([true, true, false, false]);
   });
 
-  it("takes a profile's new name, one of the eight colours, and a place from 0", () => {
+  it("takes a profile's new name, one of the profile colours, and a place from 0", () => {
     const rename = accepts(SETTINGS_CALLS.renameProfile.request);
     const color = accepts(SETTINGS_CALLS.setProfileColor.request);
     const move = accepts(SETTINGS_CALLS.moveProfile.request);
@@ -500,7 +500,7 @@ describe("the settings contract", () => {
       rename({ profileId: "work", name: "Job" }),
       rename({ profileId: "work" }),
       color({ profileId: "work", color: "violet" }),
-      color({ profileId: "work", color: "teal" }),
+      color({ profileId: "work", color: "red" }),
       color({ profileId: "work", color: "#2d52d2" }),
       move({ profileId: "work", toIndex: 0 }),
       move({ profileId: "work", toIndex: -1 }),

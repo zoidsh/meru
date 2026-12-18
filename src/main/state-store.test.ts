@@ -123,7 +123,7 @@ describe(openState, () => {
     const { file, files } = createFakeFile(
       JSON.stringify({
         version: 1,
-        profiles: [{ id: "kept-id", name: "Work", color: "teal" }],
+        profiles: [{ id: "kept-id", name: "Work", color: "red" }],
         selectedProfileId: "kept-id",
         profilesToClear: ["removed-id"],
         panes: [{ tab: 1 }],
@@ -135,7 +135,7 @@ describe(openState, () => {
 
     expect(JSON.parse(files.get(STATE_PATH) ?? "")).toStrictEqual({
       version: 1,
-      profiles: [{ ...newProfile("kept-id", "Work"), color: "teal" }],
+      profiles: [{ ...newProfile("kept-id", "Work"), color: "red" }],
       selectedProfileId: "kept-id",
       profilesToClear: ["removed-id"],
       panes: [{ tab: 1 }],

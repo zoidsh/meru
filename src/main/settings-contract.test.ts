@@ -824,7 +824,7 @@ describe("the Settings window's profile calls", () => {
 
     const app = setup({
       ...state,
-      profiles: [home, { ...work, color: "teal" }, { ...club, color: "lime" }],
+      profiles: [home, { ...work, color: "red" }, { ...club, color: "lime" }],
     });
     const named = () => app.read().profiles.map(({ colorName }) => colorName);
 

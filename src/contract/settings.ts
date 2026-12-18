@@ -715,7 +715,7 @@ export const SETTINGS_STATE = {
       /** As the shell draws its dot. */
       color: z.string(),
       /**
-       * Which of the eight is stored, else the one its place gives; `null`
+       * Which of the profile colours is stored, else the one its place gives; `null`
        * while what is stored is one this build does not know.
        */
       colorName: z.nullable(z.enum(PROFILE_COLOR_NAMES)),

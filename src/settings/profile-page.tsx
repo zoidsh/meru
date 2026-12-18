@@ -259,14 +259,81 @@ export const ProfilePage = ({
   const { t } = useLingui();
   const calls = settingsCalls();
   const colorNames: Record<ProfileColorName, string> = {
-    blue: t({ message: "Blue", comment: "Name of a profile's color" }),
-    orange: t({ message: "Orange", comment: "Name of a profile's color" }),
-    green: t({ message: "Green", comment: "Name of a profile's color" }),
-    pink: t({ message: "Pink", comment: "Name of a profile's color" }),
-    cyan: t({ message: "Cyan", comment: "Name of a profile's color" }),
-    lime: t({ message: "Lime", comment: "Name of a profile's color" }),
-    amber: t({ message: "Amber", comment: "Name of a profile's color" }),
-    violet: t({ message: "Violet", comment: "Name of a profile's color" }),
+    orange: t({
+      message: "Orange",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    amber: t({
+      message: "Amber",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    yellow: t({
+      message: "Yellow",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    lime: t({
+      message: "Lime",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    green: t({
+      message: "Green",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    emerald: t({
+      message: "Emerald",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    teal: t({
+      message: "Teal",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    cyan: t({
+      message: "Cyan",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    sky: t({
+      message: "Sky",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    blue: t({
+      message: "Blue",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    indigo: t({
+      message: "Indigo",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    violet: t({
+      message: "Violet",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    purple: t({
+      message: "Purple",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    fuchsia: t({
+      message: "Fuchsia",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
+    pink: t({
+      message: "Pink",
+      comment:
+        "A color a profile can be marked with, in the Color menu on its page in Settings",
+    }),
   };
   // Said until the page is left, as v3's toast was shown once.
   const [deleted, setDeleted] = useState(false);

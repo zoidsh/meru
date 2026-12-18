@@ -813,7 +813,7 @@ describe(shellState, () => {
         {
           ...two,
           profiles: [
-            { ...newProfile("a", "Default"), color: "teal" },
+            { ...newProfile("a", "Default"), color: "red" },
             { ...newProfile("b", "Work"), asleep: true },
           ],
         },
