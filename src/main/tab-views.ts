@@ -1396,6 +1396,10 @@ export const createTabViews = ({
       openWith(tabKey(key), url, "foreground", commit),
     /** The URL the tab's next load takes, a link sent to it asleep among them. */
     pendingUrl: (key: TabKey) => pendingUrls.get(tabKey(key)),
+    /** Writes the pages' last URLs and titles now, as the app quits. */
+    writePages: () => {
+      pages.writeNow();
+    },
     /** What the machine has to hear from the tab's controls. */
     retry: (key: TabKey) => {
       dispatch(tabKey(key), { kind: "retry" });

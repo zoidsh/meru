@@ -2479,6 +2479,24 @@ describe(createTabViews, () => {
     expect(window.viewOf("persist:a", 1)?.loaded).toStrictEqual([later]);
   });
 
+  it("writes the pages' last URL and title when asked, before the page writer's second is up", async () => {
+    const window = await setup();
+    const gmail = window.viewOf("persist:a");
+    const later = `${GMAIL}/#sent`;
+
+    window.emit(gmail, { kind: "loaded" });
+    window.emit(gmail, { kind: "navigated", url: `${GMAIL}/#inbox` });
+    window.emit(gmail, { kind: "navigated", url: later });
+    window.emit(gmail, { kind: "titled", title: "Sent" });
+    window.tabs.writePages();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(window.saves.at(-1)?.profiles[0]?.tabs[0]).toMatchObject({
+      url: later,
+      title: "Sent",
+    });
+  });
+
   it("wakes a tab put to sleep while it loaded a link at the link, before its page committed any URL", async () => {
     const window = await setup();
     const link = `${CALENDAR}?day=5`;

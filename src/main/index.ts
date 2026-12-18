@@ -767,6 +767,11 @@ const start = async () => {
     log,
   });
 
+  // The quit waits for the stores' writes, so the pages' last second is
+  // queued ahead of that wait.
+  lifecycle.onBeforeQuit(views.writePages);
+  shell.window.onSessionEnd(views.writePages);
+
   const find = wireFind({ views, overlays, focus, ownWindows, barsAwaited });
 
   wireSwipeNavigation({ shell, ownWindows, views, overlays });
