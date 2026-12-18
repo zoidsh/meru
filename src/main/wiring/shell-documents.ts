@@ -1,3 +1,4 @@
+import type { Log } from "#core/log.ts";
 import { OVERLAY_FRAME_NAME, staysOpenOnBlur } from "#core/overlay.ts";
 import {
   ownWindowCardOfFrame,
@@ -25,6 +26,7 @@ export const wireShellDocuments = ({
   overlays,
   ownWindows,
   handleKey,
+  log,
 }: {
   shell: ReturnType<typeof createShellWindow>;
   senders: SenderRegistry;
@@ -32,6 +34,7 @@ export const wireShellDocuments = ({
   overlays: Overlays;
   ownWindows: OwnWindows;
   handleKey: ReturnType<typeof createApplicationMenu>["handleKey"];
+  log: Log;
 }) => {
   /** Tabs in their own windows whose find bar's view, still to come, takes focus. */
   const barsAwaited = new Set<string>();
@@ -120,7 +123,14 @@ export const wireShellDocuments = ({
     focus.noteFocused({ kind: "shell" });
   });
   shell.window.on("blur", () => {
-    if (!staysOpenOnBlur(overlays.current())) {
+    const open = overlays.current();
+
+    if (open && !staysOpenOnBlur(open)) {
+      // Tells an overlay another app's focus closed from one closed by hand.
+      log("overlay-closed", { overlay: open.kind, reason: "blur" });
+    }
+
+    if (!staysOpenOnBlur(open)) {
       overlays.close();
     }
   });

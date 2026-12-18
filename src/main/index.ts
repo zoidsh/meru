@@ -581,6 +581,7 @@ const start = async () => {
     ownWindows,
     // oxlint-disable-next-line no-use-before-define -- no key reaches a document before the menu exists
     handleKey: (input) => menu.handleKey(input),
+    log,
   });
 
   const {
