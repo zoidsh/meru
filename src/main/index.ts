@@ -627,7 +627,7 @@ const start = async () => {
     "preload-google-app.cjs"
   );
   const docsPreload = path.join(import.meta.dirname, "preload-docs.cjs");
-  const preloads = new Map<string, string>([
+  const preloadsGiven: (readonly [string, string])[] = [
     ["gmail", path.join(import.meta.dirname, "preload-gmail.cjs")],
     ...apps
       .filter((app) => app.permissions.includes("notifications"))
@@ -635,7 +635,13 @@ const start = async () => {
     ...apps
       .filter((app) => app.deprecatedPaste)
       .map((app) => [app.id, docsPreload] as const),
-  ]);
+  ];
+  const preloads = new Map<string, string>(preloadsGiven);
+
+  // A view takes one preload, so an app given two would silently lose one.
+  if (preloads.size !== preloadsGiven.length) {
+    throw new Error("An app is given more than one preload");
+  }
   const { addProfile, addProfileFromPage } = wireAddProfile({
     profiles,
     entitlement,
