@@ -38,10 +38,12 @@ export const isDelegatedRoot = (url: URL) =>
   /^[^/]+\/?$/u.test(url.pathname.slice(DELEGATED_PREFIX.length)) &&
   delegatedIdOf(url.pathname) !== undefined;
 
-/** Another account's delegated mailbox, which says nothing of the owner's. */
-const OTHER_DELEGATED = /^\/mail\/u\/\d+\/d\//u;
-
-const OWNER_MAIL = /^\/(?:mail(?:\/.*)?)?$/u;
+/**
+ * The owner's own mail, known for certain to be no delegated mailbox. Any
+ * other shape, such as `/mail/u/1/`, `/mail/b/<n>/u/0/` or `/mail/mu/`,
+ * could be one Meru has not seen, so it clears nothing.
+ */
+const OWNER_MAIL = /^\/(?:mail\/?|mail\/u\/0(?:\/.*)?)?$/u;
 
 /**
  * What a full load the profile's Gmail tab committed at `url` says of the
@@ -67,7 +69,7 @@ export const landedMailbox = (
   }
 
   return OWNER_MAIL.test(parsed.pathname) &&
-    !OTHER_DELEGATED.test(parsed.pathname)
+    !parsed.pathname.startsWith(DELEGATED_PREFIX)
     ? { delegatedAccountId: undefined }
     : undefined;
 };

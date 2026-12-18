@@ -50,19 +50,31 @@ describe(landedMailbox, () => {
     }
   });
 
-  it("clears it on any other of Gmail's mail pages, which are the owner's", () => {
+  it("clears it on the owner's own mail pages", () => {
     for (const url of [
       `${GMAIL}/`,
       `${GMAIL}/mail`,
       `${GMAIL}/mail/`,
+      `${GMAIL}/mail/u/0`,
       `${GMAIL}/mail/u/0/`,
       `${GMAIL}/mail/u/0/#inbox/123`,
       `${GMAIL}/mail/u/0/?authuser=0`,
-      `${GMAIL}/mail/u/1/#inbox`,
     ]) {
       expect(landedMailbox(url, GMAIL)).toStrictEqual({
         delegatedAccountId: undefined,
       });
+    }
+  });
+
+  it("leaves it on a mail shape not known to be the owner's, which could be a delegated one unseen", () => {
+    for (const url of [
+      `${GMAIL}/mail/u/1/#inbox`,
+      `${GMAIL}/mail/u/12/`,
+      `${GMAIL}/mail/b/123/u/0/#inbox`,
+      `${GMAIL}/mail/mu/mp/1/`,
+      `${GMAIL}/mail/u/01/`,
+    ]) {
+      expect(landedMailbox(url, GMAIL)).toBeUndefined();
     }
   });
 
@@ -77,6 +89,12 @@ describe(landedMailbox, () => {
       "chrome-error://chromewebdata/",
       "not a url",
     ]) {
+      expect(landedMailbox(url, GMAIL)).toBeUndefined();
+    }
+  });
+
+  it("is the owner's own page alone that clears, never one that only starts like it", () => {
+    for (const url of [`${GMAIL}/mail/u/0x/`, `${GMAIL}/mailbox`]) {
       expect(landedMailbox(url, GMAIL)).toBeUndefined();
     }
   });
