@@ -64,6 +64,11 @@ const NEEDS_THE_FOCUS = [
   // Its profile question is a card that takes the focus, which its keys
   // test follows.
   "**/email-links.e2e.ts",
+  // It reads Downloads' card, in the main window and in a tab's own, which
+  // the blur closes.
+  "**/tint.e2e.ts",
+  // It reads the unified inbox's rows, which the blur closes.
+  "**/sender-icons.e2e.ts",
 ];
 const takesTheFocus = process.platform === "win32";
 
