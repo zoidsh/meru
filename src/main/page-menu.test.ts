@@ -2,7 +2,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { describe, expect, it } from "vitest";
 
-import { accessKeyOf, withoutAccessKey } from "#core/access-keys.ts";
+import { accessKeyOf } from "#core/access-keys.ts";
 import { recordInto } from "#core/log.fake.ts";
 import { messageIdOf, messageLink } from "#core/meru-link.ts";
 import { PAGE_MENU_ITEMS } from "#core/page-menu.ts";
@@ -135,9 +135,7 @@ const labelsOf = (items: readonly ContextMenuItem[] | undefined) =>
 /** Clicks the item with this label, as choosing it would. */
 const choose = async (items: readonly ContextMenuItem[], label: string) => {
   const item = items.find(
-    (candidate) =>
-      !("type" in candidate) &&
-      withoutAccessKey(candidate.label, "linux") === label
+    (candidate) => !("type" in candidate) && candidate.label === label
   );
 
   if (!item || "type" in item) {
