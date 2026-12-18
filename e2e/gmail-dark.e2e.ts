@@ -221,7 +221,7 @@ test("darkens each of Gmail's white surfaces while Gmail is Dark, keeping a body
     barEdge: DARK.divider,
   });
   expect(await starFilter(each.star)).toBe("invert(1)");
-  expect(await starFilter(each.starred)).toBe("none");
+  expect(await starFilter(each.starred)).toBe("brightness(1.4)");
   await expect
     .poll(() => lastHooks(app), { timeout: 15_000 })
     .toMatchObject({

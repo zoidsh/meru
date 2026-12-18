@@ -165,9 +165,11 @@ export const DARK_PAINT = {
     // The Show details arrow under each sender.
     sprite: parts(PANE, ['td.ady > div.ajy[role="button"] > img.ajz']),
     // An unstarred message's star, Gmail's dark outline drawn as its
-    // `::before`. A starred one keeps its colour, which a person picks
-    // among several and no one filter keeps readable.
+    // `::before`.
     star: parts(PANE, ['[role="checkbox"][aria-checked="false"] > .T-KT']),
+    // A starred one, in whichever colour its person picked, lightened alike,
+    // so no rule needs to know the colour.
+    starred: parts(PANE, ['[role="checkbox"][aria-checked="true"] > .T-KT']),
   },
   menu: {
     hover: parts(MENU, [".J-N-JT"]),

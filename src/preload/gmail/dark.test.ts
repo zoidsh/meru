@@ -354,7 +354,7 @@ describe("the parts the live pass found light", () => {
     ["darkPaneEdge", 1],
     ["darkAttachmentTile", 3],
     ["darkAttachmentText", 5],
-    ["darkMessagePaint", 2],
+    ["darkMessagePaint", 3],
   ])(
     "%s takes Gmail's own %i, and none of the same classes in a body or a draft",
     (name, count) => {

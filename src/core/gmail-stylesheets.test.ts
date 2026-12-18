@@ -116,8 +116,8 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "6b4b9d365cdd0f877b2f78fe076369d3c8905e0b7286d85d735a00c677299d1f",
-      18_987,
+      "a17eb2d183e03675bef9bed4e450efc66951dcd3c4061b104fd83cb62266353a",
+      19_296,
     ]);
   });
 
@@ -153,7 +153,7 @@ describe(featureStylesheet, () => {
     ).toStrictEqual(["background-color: transparent !important;"]);
   });
 
-  it("inverts an unstarred message header's star outline and leaves a starred one in the colour picked", () => {
+  it("inverts an unstarred message header's star outline and lightens a starred one in whatever colour was picked", () => {
     expect(findHook("darkMessagePaint").scope).toBe("message");
     expect(
       darkRules(
@@ -168,7 +168,7 @@ describe(featureStylesheet, () => {
         '.iY [role="checkbox"][aria-checked="true"] > .T-KT',
         "::before"
       )
-    ).toStrictEqual([]);
+    ).toStrictEqual(["filter: brightness(1.4) !important;"]);
   });
 
   it("clears the light shadow along the sticky reply bar's top, through the leaf's guard", () => {

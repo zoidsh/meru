@@ -4,7 +4,7 @@ import { delay } from "es-toolkit";
 import { contrastRatio } from "#core/tonal-tint.ts";
 
 import { SHELL_URL, expect, findPage, test } from "./lib/app.ts";
-import { paintedGrey } from "./lib/paint.ts";
+import { paintedColour, paintedGrey } from "./lib/paint.ts";
 import { hoverUntil } from "./lib/pointer.ts";
 import { THEMES, onlyWithShots, shootWindow, shotPath } from "./lib/shots.ts";
 import type { Theme } from "./lib/shots.ts";
@@ -16,6 +16,7 @@ import {
   POPOUT_TITLE,
   RICH_MAIL,
   SIGN_IN_TITLE,
+  STAR_BLUE,
   armQuickSettings,
   maximiseCompose,
   openDarkThread,
@@ -687,6 +688,48 @@ test("paints Gmail's loader as Gmail Dark's page from the first capture of a rel
   expect(
     contrastRatio(shownOver(loader?.link ?? "", background), "#111111")
   ).toBeGreaterThanOrEqual(4.5);
+});
+
+/** Gmail Dark's surface under a message's header, where live the stars sit. */
+const SURFACE_HEX = "#2c2c2c";
+
+test("lightens a starred star in whatever colour was picked to at least 3:1 on Gmail Dark's surface, keeping the yellow yellow, and gives Gmail's back with the switch off", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const star = (name: string) =>
+    paintedColour(app, view, view.getByRole("checkbox", { name, exact: true }));
+  const blue = () => star(DARK_PARTS.starred);
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect
+    .poll(async () => contrastRatio(await blue(), SURFACE_HEX))
+    .toBeGreaterThanOrEqual(3);
+
+  const on = {
+    blue: await blue(),
+    yellow: await star(DARK_PARTS.starredYellow),
+  };
+
+  test.info().annotations.push({
+    type: "starred stars on",
+    description: `${on.blue} ${contrastRatio(on.blue, SURFACE_HEX).toFixed(2)}:1, ${on.yellow} ${contrastRatio(on.yellow, SURFACE_HEX).toFixed(2)}:1`,
+  });
+  expect(contrastRatio(on.yellow, SURFACE_HEX)).toBeGreaterThanOrEqual(3);
+  const [red = 0, green = 0, blueChannel = 255] =
+    on.yellow.match(/[\da-f]{2}/gu)?.map((pair) => Number.parseInt(pair, 16)) ??
+    [];
+
+  // Still yellow, red and green high and blue low, as no inversion leaves it.
+  expect(red).toBeGreaterThan(0xf0);
+  expect(green).toBeGreaterThan(0xc0);
+  expect(blueChannel).toBeLessThan(0x40);
+
+  await setDarkTheme(app, false);
+  await expect.poll(blue).toBe(shownOver(STAR_BLUE, "rgb(0, 0, 0)"));
+  expect(contrastRatio(await blue(), SURFACE_HEX)).toBeLessThan(2.5);
 });
 
 test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the window's own page as Gmail draws it", async ({

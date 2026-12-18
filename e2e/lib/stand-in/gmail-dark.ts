@@ -27,6 +27,7 @@ export const DARK_PARTS = {
   mimicAttachment: "Attachment written in mail.pdf",
   star: "Not starred",
   starred: "Starred",
+  starredYellow: "Starred in yellow",
   mimicStar: "Star written in mail",
   subjectField: "Subject",
   mimicComposeHeader: "Compose header written in mail",
@@ -47,6 +48,14 @@ export const pillNames = (where: "reply" | "docked") => ({
   undoButton: `Undo, ${where}`,
   redoButton: `Redo, ${where}`,
 });
+
+/**
+ * A starred star's blue, which read 2.19:1 on Gmail Dark's surface live, and
+ * Google's yellow for the default star, which no live look has measured.
+ */
+export const STAR_BLUE = "rgb(11, 87, 208)";
+
+export const STAR_YELLOW = "rgb(244, 180, 0)";
 
 /** Gmail's dark grey sprites, which the dark theme inverts. */
 const SPRITE_GREY = "rgb(68, 68, 68)";
@@ -122,7 +131,8 @@ const darkPane = (mail: string) => `<style>
       button.eV8l8d:disabled, button.mUIrbf-I:disabled { background-color: rgb(241, 243, 244); color: rgba(60, 64, 67, 0.38); }
       button.eV8l8d:enabled { background-color: rgb(11, 87, 208); color: rgb(255, 255, 255); }
       .T-KT::before { content: ""; display: inline-block; width: 20px; height: 20px; background-color: ${SPRITE_GREY}; opacity: 0.71; }
-      .T-KT.byM::before { background-color: rgb(11, 87, 208); opacity: 1; }
+      .T-KT.byM::before { background-color: ${STAR_BLUE}; opacity: 1; }
+      .T-KT.byM[data-colour="yellow"]::before { background-color: ${STAR_YELLOW}; }
       .aSG { height: 40px; }
       .aYy { background-color: rgb(245, 245, 245); border-top: 1px solid rgb(229, 229, 229); }
       .aV3 { color: rgb(119, 119, 119); }
@@ -136,7 +146,7 @@ const darkPane = (mail: string) => `<style>
       <div role="list"><div role="listitem"><div data-message-id="#msg-a:r9">
         <span class="gD">${DARK_PARTS.sender}</span>
         <table><tr><td class="ady"><div class="ajy" role="button" aria-label="${DARK_PARTS.showDetails}"><img class="ajz" alt="" src="${spriteImage}"></div></td>
-          <td class="gH"><div class="zd" role="checkbox" aria-checked="false" tabindex="0" aria-label="${DARK_PARTS.star}"><span class="T-KT"></span></div><div class="zd" role="checkbox" aria-checked="true" tabindex="0" aria-label="${DARK_PARTS.starred}"><span class="T-KT byM"></span></div></td></tr></table>
+          <td class="gH"><div class="zd" role="checkbox" aria-checked="false" tabindex="0" aria-label="${DARK_PARTS.star}"><span class="T-KT"></span></div><div class="zd" role="checkbox" aria-checked="true" tabindex="0" aria-label="${DARK_PARTS.starred}"><span class="T-KT byM"></span></div><div class="zd" role="checkbox" aria-checked="true" tabindex="0" aria-label="${DARK_PARTS.starredYellow}"><span class="T-KT byM" data-colour="yellow"></span></div></td></tr></table>
         <div class="gs"><div class="ii gt"><div class="a3s">
           <p>${DARK_PARTS.body}</p>
           ${mail}

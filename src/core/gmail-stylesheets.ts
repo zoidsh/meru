@@ -209,6 +209,14 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       ...paint("darkMessagePaint", DARK_PAINT.message.star, SPRITE),
       target: (match) => `${match}::before`,
     },
+    {
+      // Gmail's blue star reads 2.19:1 on the dark pane; this lifts it to
+      // 3.5:1 and leaves a yellow one yellow, where an inversion would not.
+      ...paint("darkMessagePaint", DARK_PAINT.message.starred, {
+        filter: "brightness(1.4)",
+      }),
+      target: (match) => `${match}::before`,
+    },
     paint("darkPaneEdge", undefined, { "box-shadow": "none" }),
     paint("darkAttachmentTile", undefined, {
       "background-color": DARK.raised,

@@ -165,7 +165,7 @@ describe(pageHooks, () => {
 // the live look read it.
 const PANE_EDGE = '<div class="iY"><div class="btDi4d"></div></div>';
 const TILE = `<div class="iY"><div data-message-id="m"><div class="hq gt"><span class="aZo"><a class="aQy"><div class="aSG"></div><div class="aVY"><div class="aZm"></div></div><div class="aYy"><span class="aV3">file.pdf</span><div class="aYp">12 KB</div></div></a></span></div></div></div>`;
-const STAR = `<div class="iY"><div data-message-id="m"><div role="checkbox" aria-checked="false"><span class="T-KT"></span></div></div></div>`;
+const STAR = `<div class="iY"><div data-message-id="m"><div role="checkbox" aria-checked="false"><span class="T-KT"></span></div><div role="checkbox" aria-checked="true"><span class="T-KT"></span></div></div></div>`;
 const LABEL_DIALOG = `<div role="alertdialog"><button class="mUIrbf-I" data-mdc-dialog-action="ok" disabled><span class="mUIrbf-anl">Create</span></button></div>`;
 /** Gmail's compose dialog as it is maximised, out of its dock. */
 const MAXIMISED = `<div class="nH Hd" role="dialog">
