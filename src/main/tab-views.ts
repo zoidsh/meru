@@ -1,7 +1,7 @@
 import { isEqual } from "es-toolkit";
 
 import type { KeyInput } from "#core/accelerator.ts";
-import { appForUrl, findApp, restoreUrl } from "#core/apps.ts";
+import { appForUrl, childPastesAt, findApp, restoreUrl } from "#core/apps.ts";
 import type { App, AppOpening } from "#core/apps.ts";
 import { createClippedFrameGuard } from "#core/clipped-messages.ts";
 import type { FoundInPage } from "#core/find.ts";
@@ -834,6 +834,8 @@ export const createTabViews = ({
       partition,
       muted: registered?.pageMuted === true,
       deprecatedPaste: registered?.deprecatedPaste === true,
+      childPastes: (url: string) =>
+        registered !== undefined && childPastesAt(apps, registered, url),
       zoomFactor: zoomOf(tabKeyed, ""),
       childZoomFactor: (url: string) =>
         windowZoom(apps, state(), tabKeyed.profileId, url),

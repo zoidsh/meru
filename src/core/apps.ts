@@ -579,6 +579,20 @@ export const standInApps = (
       : { ...registered, claims: [] };
   });
 
+/**
+ * Whether a window `app`'s page opens at `url` gets the old paste: a page of
+ * the same app, never one of its user content, which serves uploaded files.
+ */
+export const childPastesAt = (apps: readonly App[], app: App, url: string) => {
+  const origin = URL.parse(url)?.origin;
+
+  return (
+    app.deprecatedPaste &&
+    appForUrl(apps, url)?.id === app.id &&
+    !app.claims.some((claim) => claim.userContent && claim.origin === origin)
+  );
+};
+
 /** Where a restored tab loads first. */
 export const restoreUrl = (apps: readonly App[], app: App, url: string) =>
   app.restoresUrl && appForUrl(apps, url)?.id === app.id ? url : app.home;

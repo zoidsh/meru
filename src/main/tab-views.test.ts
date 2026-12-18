@@ -821,7 +821,7 @@ describe(createTabViews, () => {
     ]);
   });
 
-  it("lets the views of Docs and Sheets paste through the Edit menu, and no other app's", async () => {
+  it("lets the views of Docs and Sheets paste through the Edit menu, and a window one opens on its own app's page, and nothing else", async () => {
     const [profile, other] = initial.profiles;
 
     if (!profile || !other) {
@@ -862,6 +862,22 @@ describe(createTabViews, () => {
     expect(
       window.views.map((view) => view.options.deprecatedPaste)
     ).toStrictEqual([false, false, true, true]);
+
+    const [, calendar, docs] = window.views;
+    const children = [
+      "https://docs.google.com/document/d/2/edit",
+      "https://docs.google.com/spreadsheets/d/2/edit",
+      "https://accounts.google.com/signin",
+      "https://docs.usercontent.google.com/pdf",
+      "https://example.com/",
+    ];
+
+    expect(
+      children.map((url) => docs?.options.childPastes?.(url))
+    ).toStrictEqual([true, false, false, false, false]);
+    expect(
+      children.map((url) => calendar?.options.childPastes?.(url))
+    ).toStrictEqual([false, false, false, false, false]);
   });
 
   it("registers each view's webContents with its profile and tab", async () => {

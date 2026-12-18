@@ -35,11 +35,17 @@ export interface ContentViewOptions {
   /** The page plays no sound, from creation, whatever it loads. */
   muted?: boolean;
   /**
-   * Whether the page, and every window it opens, may paste through
-   * `document.execCommand("paste")`, which the session's check of
-   * `deprecated-sync-clipboard-read` still decides.
+   * Whether the view has Electron's old paste, `document.execCommand("paste")`.
+   * It is on for the whole view: Electron lets any frame in it paste after a
+   * click in that frame without asking, and the session's check of
+   * `deprecated-sync-clipboard-read` decides only a paste with no click.
    */
   deprecatedPaste?: boolean;
+  /**
+   * Whether a window the page, or a window it opened, opens at `url` has the
+   * old paste too, on the same terms as the view.
+   */
+  childPastes?: (url: string) => boolean;
   /** The zoom factor its first page shows at; see `setZoomFactor`. */
   zoomFactor: number;
   /**
@@ -330,6 +336,11 @@ const followZoom = (
 const pasting = (deprecatedPaste: boolean | undefined) =>
   deprecatedPaste === true ? { enableDeprecatedPaste: true } : {};
 
+// Named for every child, since a child inherits the opener's preferences.
+const childPasting = (options: WindowOpenOptions, url: string) => ({
+  enableDeprecatedPaste: options.childPastes?.(url) === true,
+});
+
 type WindowOpenOptions = Pick<
   ContentViewOptions,
   | "onWindowOpen"
@@ -337,7 +348,7 @@ type WindowOpenOptions = Pick<
   | "background"
   | "onWebContents"
   | "childPreload"
-  | "deprecatedPaste"
+  | "childPastes"
   | "childZoomFactor"
   | "onWindowNavigated"
   | "onWindowKey"
@@ -433,7 +444,7 @@ const routeWindowOpens = (
           show: false,
           webPreferences: {
             ...isolatedZoom(options.childZoomFactor(url)),
-            ...pasting(options.deprecatedPaste),
+            ...childPasting(options, url),
           },
         },
         // Made here rather than in `did-create-window`, which Electron skips
@@ -463,7 +474,7 @@ const routeWindowOpens = (
         webPreferences: {
           ...(preload !== undefined && { preload }),
           ...isolatedZoom(options.childZoomFactor(url)),
-          ...pasting(options.deprecatedPaste),
+          ...childPasting(options, url),
         },
       },
     };
