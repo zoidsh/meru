@@ -42,8 +42,9 @@ export interface Sessions {
     allows: (ask: PermissionAsk, request: boolean) => boolean
   ) => void;
   /**
-   * Runs the preload at `filePath` in every frame of the partition's
-   * session, before a view's own preload. Once per session and file.
+   * Runs the preload at `filePath` in the main frame of every page in the
+   * partition's session, before a view's own preload; Electron runs it in
+   * no subframe. Once per session and file.
    */
   addFramePreload: (partition: string, filePath: string) => void;
   /** What answers every guarded session's requests to capture the screen. */

@@ -149,17 +149,17 @@ export const DOCS_PRELOAD = "preload-docs.cjs";
 export const DOCS_PRELOAD_BUDGET = 256;
 
 /**
- * The page's half of the two-finger swipe on macOS, which every frame of a
- * profile's session runs before its view's own preload.
+ * The page's half of the two-finger swipe on macOS, which the main frame of
+ * every page in a profile's session runs before its view's own preload.
  */
 export const SCROLL_EDGE_PRELOAD = "preload-scroll-edge.cjs";
 
 /**
  * What a production build of the scroll-edge preload should stay under,
  * minified, which the build warns about when passed: it runs in every page,
- * beside the page's own preload. It measured 2680 bytes as built: its walk
- * of the page and es-toolkit's throttle, about 900 of them with the
- * debounce it builds on.
+ * beside the page's own preload. Room for its walk of the page and
+ * es-toolkit's throttle, which brings the debounce it builds on, and little
+ * more.
  */
 export const SCROLL_EDGE_PRELOAD_BUDGET = 3072;
 
