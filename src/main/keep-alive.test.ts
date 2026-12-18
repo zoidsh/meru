@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KEEP_ALIVE_TIMING, ROTATION_LIFETIME } from "#core/keep-alive.ts";
+import type { KeepAliveTiming } from "#core/keep-alive.ts";
 import { silentLog } from "#core/log.fake.ts";
 import type { KeepAlivePages } from "#platform/keep-alive.ts";
 
@@ -77,7 +78,12 @@ const rotatedAgo = (ago: number) => START - ago + ROTATION_LIFETIME;
 const setup = ({
   expiries = { "persist:a": rotatedAgo(3 * DAY) },
   ids = ["a"],
-}: { expiries?: Record<string, number>; ids?: string[] } = {}) => {
+  timing = KEEP_ALIVE_TIMING,
+}: {
+  expiries?: Record<string, number>;
+  ids?: string[];
+  timing?: KeepAliveTiming;
+} = {}) => {
   const fake = createFakePages(expiries);
   const world = {
     ids,
@@ -99,7 +105,7 @@ const setup = ({
     },
     url: URL,
     cookie: COOKIE,
-    timing: KEEP_ALIVE_TIMING,
+    timing,
     now: Date.now,
     log: silentLog,
   });
@@ -287,8 +293,9 @@ describe(createKeepAlive, () => {
     expect(run.open()).toStrictEqual(["persist:a"]);
   });
 
-  it("ends the page in flight once the setting is turned off", async () => {
-    const run = setup();
+  it("ends the page in flight once the setting is turned off, not counting it as failed", async () => {
+    // A failed profile would wait out the retry, well past the next check.
+    const run = setup({ timing: { ...KEEP_ALIVE_TIMING, retry: 5 * HOUR } });
 
     await vi.advanceTimersByTimeAsync(MINUTE);
     expect(run.open()).toStrictEqual(["persist:a"]);
@@ -296,8 +303,13 @@ describe(createKeepAlive, () => {
     run.keepAlive.follow();
     expect(run.open()).toStrictEqual([]);
 
-    await vi.advanceTimersByTimeAsync(DAY);
+    await vi.advanceTimersByTimeAsync(HOUR);
     expect(run.opened).toHaveLength(1);
+
+    run.world.enabled = true;
+    run.keepAlive.follow();
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(run.open()).toStrictEqual(["persist:a"]);
   });
 
   it("opens no next profile's page once the setting is off, though the one before rotates", async () => {

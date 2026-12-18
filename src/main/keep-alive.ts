@@ -72,8 +72,6 @@ export const createKeepAlive = ({
 
   const check = () => {
     if (!enabled()) {
-      finish();
-
       return;
     }
 
