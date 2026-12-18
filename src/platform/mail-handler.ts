@@ -9,8 +9,9 @@ import { app, shell } from "electron";
 import { startedExecutable } from "#core/executable.ts";
 import type { Platform } from "#core/platform.ts";
 import {
-  choseMeruForMail,
+  choseMeru,
   defaultAppsUrl,
+  MAILTO_PROG_ID,
   windowsLinkRegistration,
 } from "#core/windows-mail-registry.ts";
 
@@ -21,7 +22,7 @@ const MAILTO = "mailto";
 // The Settings window waits on it as it regains focus.
 const REG_TIMEOUT = 5000;
 
-const CHOICE_KEY = String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto`;
+const CHOICES_KEY = String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations`;
 
 /** Whether the system sends email links to Meru, and where that is changed. */
 export interface MailHandler {
@@ -51,11 +52,11 @@ const reg = (args: string[]) =>
   run(regExe(), args, { timeout: REG_TIMEOUT, windowsHide: true });
 
 /** `reg query` exits non-zero for a key that is not there. */
-const queryChoice = async (subKey: string) => {
+const queryChoice = async (scheme: string, subKey: string) => {
   try {
     const { stdout } = await reg([
       "query",
-      [CHOICE_KEY, subKey].join("\\"),
+      [CHOICES_KEY, scheme, subKey].join("\\"),
       "/s",
     ]);
 
@@ -65,10 +66,24 @@ const queryChoice = async (subKey: string) => {
   }
 };
 
+/**
+ * Whether the person chose Meru's class `progId` for `scheme` in Windows'
+ * Default apps. Only that pick sends links to Meru; Electron's check there
+ * looks at class keys Meru can write itself.
+ */
+export const windowsChoseMeru = async (scheme: string, progId: string) => {
+  const [latest, legacy] = await Promise.all([
+    queryChoice(scheme, "UserChoiceLatest"),
+    queryChoice(scheme, "UserChoice"),
+  ]);
+
+  return choseMeru(progId, latest, legacy);
+};
+
 const executablePath = () => startedExecutable(process.env, process.execPath);
 
 /**
- * Lets Default apps offer this executable for email links. Run at every
+ * Lets Default apps offer this executable for email and web links. Run at every
  * launch rather than once, so the keys follow the executable wherever it now
  * is. `reg import` reads a file with a byte order mark as UTF-16, so a path
  * in any script survives.
@@ -88,25 +103,13 @@ export const registerWindowsMailHandler = async (userDataPath: string) => {
   }
 };
 
-/**
- * A release's. On Windows only the person's own pick in Default apps sends
- * links to Meru, so that pick is what is read; Electron's check there looks
- * at class keys Meru can write itself.
- */
+/** A release's. */
 export const createMailHandler = (platform: Platform): MailHandler => ({
   real: true,
-  isDefault: async () => {
-    if (platform !== "win32") {
-      return app.isDefaultProtocolClient(MAILTO);
-    }
-
-    const [latest, legacy] = await Promise.all([
-      queryChoice("UserChoiceLatest"),
-      queryChoice("UserChoice"),
-    ]);
-
-    return choseMeruForMail(latest, legacy);
-  },
+  isDefault: () =>
+    platform === "win32"
+      ? windowsChoseMeru(MAILTO, MAILTO_PROG_ID)
+      : Promise.resolve(app.isDefaultProtocolClient(MAILTO)),
   set: (on) => {
     if (on) {
       app.setAsDefaultProtocolClient(MAILTO);

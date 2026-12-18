@@ -424,7 +424,7 @@ export const systemMailHandler = (platform: Platform) => {
 };
 
 /**
- * Lets Windows' Default apps offer the installed Meru for email links; no
+ * Lets Windows' Default apps offer the installed Meru for email and web links; no
  * other build writes the registry.
  */
 export const registerMailHandler = async (

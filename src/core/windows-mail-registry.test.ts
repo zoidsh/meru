@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BROWSER_PROG_ID,
   choiceProgIds,
-  choseMeruForMail,
+  choseMeru,
+  MAILTO_PROG_ID,
   defaultAppsUrl,
   windowsLinkRegistration,
 } from "./windows-mail-registry.ts";
@@ -10,7 +12,7 @@ import {
 const INSTALLED = String.raw`C:\Users\Ana\AppData\Local\Programs\Meru\Meru.exe`;
 const PORTABLE = String.raw`D:\Tools\Meru 4.0.0.exe`;
 
-const KEY = String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto`;
+const KEY = String.raw`HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https`;
 
 /** `reg query <key> /s` of a `UserChoice` key, as Windows 10 and 11 print it. */
 const legacy = (progId: string) =>
@@ -35,7 +37,7 @@ const latest = (progId: string) =>
   ].join("\r\n");
 
 describe(windowsLinkRegistration, () => {
-  it("registers the installed executable for mailto and meru links, as Windows text", () => {
+  it("registers the installed executable for mailto, web and meru links, as Windows text", () => {
     expect(windowsLinkRegistration(INSTALLED)).toBe(
       [
         "Windows Registry Editor Version 5.00",
@@ -64,8 +66,40 @@ describe(windowsLinkRegistration, () => {
         String.raw`[HKEY_CURRENT_USER\Software\Clients\Mail\Meru\Capabilities\URLAssociations]`,
         '"mailto"="Meru.mailto"',
         "",
+        String.raw`[HKEY_CURRENT_USER\Software\Classes\Meru.url]`,
+        '@="Meru Web Link"',
+        '"FriendlyTypeName"="Meru Web Link"',
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Classes\Meru.url\DefaultIcon]`,
+        String.raw`@="C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe,0"`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Classes\Meru.url\shell\open\command]`,
+        String.raw`@="\"C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe\" \"%1\""`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Clients\StartMenuInternet\Meru]`,
+        '@="Meru"',
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Clients\StartMenuInternet\Meru\DefaultIcon]`,
+        String.raw`@="C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe,0"`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Clients\StartMenuInternet\Meru\shell\open\command]`,
+        String.raw`@="\"C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe\""`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Clients\StartMenuInternet\Meru\Capabilities]`,
+        '"ApplicationName"="Meru"',
+        '"ApplicationDescription"="The Gmail experience you deserve"',
+        String.raw`"ApplicationIcon"="C:\\Users\\Ana\\AppData\\Local\\Programs\\Meru\\Meru.exe,0"`,
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Clients\StartMenuInternet\Meru\Capabilities\StartMenu]`,
+        '"StartMenuInternet"="Meru"',
+        "",
+        String.raw`[HKEY_CURRENT_USER\Software\Clients\StartMenuInternet\Meru\Capabilities\URLAssociations]`,
+        '"http"="Meru.url"',
+        '"https"="Meru.url"',
+        "",
         String.raw`[HKEY_CURRENT_USER\Software\RegisteredApplications]`,
         String.raw`"Meru"="Software\\Clients\\Mail\\Meru\\Capabilities"`,
+        String.raw`"Meru.url"="Software\\Clients\\StartMenuInternet\\Meru\\Capabilities"`,
         "",
         String.raw`[HKEY_CURRENT_USER\Software\Classes\meru]`,
         '@="URL:Meru Link"',
@@ -93,11 +127,10 @@ describe(windowsLinkRegistration, () => {
     expect(registration).not.toContain(INSTALLED.replaceAll("\\", "\\\\"));
   });
 
-  it("claims no web links and ends every line as Windows does", () => {
-    const registration = windowsLinkRegistration(INSTALLED);
-
-    expect(registration).not.toMatch(/https?"|StartMenuInternet/u);
-    expect(registration.replaceAll("\r\n", "")).not.toContain("\n");
+  it("ends every line as Windows does", () => {
+    expect(
+      windowsLinkRegistration(INSTALLED).replaceAll("\r\n", "")
+    ).not.toContain("\n");
   });
 });
 
@@ -150,23 +183,28 @@ describe(windowsLinkRegistration, () => {
   });
 });
 
-describe(choseMeruForMail, () => {
+describe(choseMeru, () => {
   it("answers from UserChoice where Windows keeps no newer choice", () => {
-    expect(choseMeruForMail("", legacy("Meru.mailto"))).toBeTruthy();
-    expect(choseMeruForMail("", legacy("Outlook.URL.mailto.15"))).toBeFalsy();
+    expect(choseMeru(BROWSER_PROG_ID, "", legacy("Meru.url"))).toBeTruthy();
+    expect(choseMeru(BROWSER_PROG_ID, "", legacy("ChromeHTML"))).toBeFalsy();
   });
 
   it("lets UserChoiceLatest answer over a stale UserChoice", () => {
     expect(
-      choseMeruForMail(latest("Meru.mailto"), legacy("Outlook.URL.mailto.15"))
+      choseMeru(BROWSER_PROG_ID, latest("Meru.url"), legacy("MSEdgeHTM"))
     ).toBeTruthy();
     expect(
-      choseMeruForMail(latest("Outlook.URL.mailto.15"), legacy("Meru.mailto"))
+      choseMeru(BROWSER_PROG_ID, latest("MSEdgeHTM"), legacy("Meru.url"))
     ).toBeFalsy();
   });
 
+  it("takes Meru's class for one scheme as no choice of Meru for another", () => {
+    expect(choseMeru(MAILTO_PROG_ID, "", legacy("Meru.url"))).toBeFalsy();
+    expect(choseMeru(BROWSER_PROG_ID, "", legacy("Meru.mailto"))).toBeFalsy();
+  });
+
   it("answers no where the person chose nothing", () => {
-    expect(choseMeruForMail("", "")).toBeFalsy();
+    expect(choseMeru(BROWSER_PROG_ID, "", "")).toBeFalsy();
   });
 });
 

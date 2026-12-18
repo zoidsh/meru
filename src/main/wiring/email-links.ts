@@ -55,7 +55,7 @@ export const receiveLinks = (
 };
 
 /**
- * On Windows, lets Default apps offer the installed Meru for email links,
+ * On Windows, lets Default apps offer the installed Meru for email and web links,
  * written again at each launch; no other build or system writes anything.
  */
 export const registerAsMailApp = async (
