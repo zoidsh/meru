@@ -131,6 +131,15 @@ const clickTrayItem = (app: ElectronApplication, label: string) =>
     }, 0);
   }, label);
 
+/**
+ * The badge with no count shows, Work being signed out: the plain red mark,
+ * which Linux's launcher cannot show.
+ */
+const SIGN_IN_MARK =
+  process.platform === "linux"
+    ? undefined
+    : expect.objectContaining({ count: 0, text: " " });
+
 const readBadge = (app: ElectronApplication) =>
   app.evaluate(
     () =>
@@ -252,7 +261,7 @@ test("shows the total on the badge and the tray, clears both at zero, and jumps 
   standIn.setFeed("persist:p0", { unreadCount: 0 });
   await retitle(app, standIn, "Inbox");
 
-  await expect.poll(() => readBadge(app)).toBeUndefined();
+  await expect.poll(() => readBadge(app)).toEqual(SIGN_IN_MARK);
   await expect
     .poll(() => readTray(app))
     .toStrictEqual({
@@ -539,7 +548,7 @@ test("the tray's and badge's settings apply while Meru runs, and turning the tra
   await expect.poll(() => readTrayTitle(app)).toBe(isMacOS ? "7" : "");
 
   await setSetting(app, "unreadBadge", false);
-  await expect.poll(() => readBadge(app)).toBeUndefined();
+  await expect.poll(() => readBadge(app)).toEqual(SIGN_IN_MARK);
   await setSetting(app, "unreadBadge", true);
   await expect.poll(() => readBadge(app)).toMatchObject({ text: "7" });
 

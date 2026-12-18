@@ -137,3 +137,46 @@ test("shows the sign-in mark in place of the count once the feed sends the sessi
   await expect(home).toHaveAccessibleName("Home, sign in required");
   await expect(home).toHaveText("Home");
 });
+
+/**
+ * What the Dock or taskbar would show, which the suite's build captures,
+ * after asking every profile's feed again.
+ */
+const readBadgeText = async (app: ElectronApplication) => {
+  await pollAll(app);
+
+  return await app.evaluate(
+    () =>
+      (Reflect.get(globalThis, "meruTestBadge") as { text: string } | undefined)
+        ?.text
+  );
+};
+
+test("marks the app's icon with a plain red badge while a profile needs signing in and no count shows, the count winning", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const mark = process.platform === "linux" ? undefined : " ";
+  const { app } = await launch(launchApp, userDataDir);
+
+  await findPage(app, standIn.url);
+
+  await expect.poll(() => readBadgeText(app)).toBe(mark);
+
+  await signIn(app, standIn, "p0");
+  await signIn(app, standIn, "p1");
+  standIn.setFeed("persist:p0", { unreadCount: 0 });
+  standIn.setFeed("persist:p1", { unreadCount: 0 });
+
+  await expect.poll(() => readBadgeText(app)).toBeUndefined();
+
+  standIn.setFeed("persist:p0", { unreadCount: 3 });
+  standIn.setFeed("persist:p1", { redirect: true });
+
+  await expect.poll(() => readBadgeText(app)).toBe("3");
+
+  standIn.setFeed("persist:p0", { unreadCount: 0 });
+
+  await expect.poll(() => readBadgeText(app)).toBe(mark);
+});

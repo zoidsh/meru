@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { badgeDigits, drawUnreadBadge } from "./badge-image.ts";
+import {
+  badgeDigits,
+  drawSignInBadge,
+  drawUnreadBadge,
+} from "./badge-image.ts";
 import type { Bitmap } from "./badge-image.ts";
 
 const pixel = ({ width, pixels }: Bitmap, x: number, y: number) => {
@@ -83,5 +87,22 @@ describe(drawUnreadBadge, () => {
     expect(whitePixels(drawUnreadBadge(42, 32))).toBeGreaterThan(
       whitePixels(drawUnreadBadge(42, 16))
     );
+  });
+});
+
+describe(drawSignInBadge, () => {
+  it("is the unread badge's red disc at each size, with nothing drawn in it", () => {
+    for (const size of [16, 32]) {
+      const image = drawSignInBadge(size);
+      const center = size / 2;
+
+      expect(image.width).toBe(size);
+      expect(image.height).toBe(size);
+      expect(whitePixels(image)).toBe(0);
+      expect(pixel(image, 0, 0).alpha).toBe(0);
+      expect(pixel(image, center, center)).toStrictEqual(
+        pixel(drawUnreadBadge(1, size), 2, center)
+      );
+    }
   });
 });

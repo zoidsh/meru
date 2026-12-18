@@ -1166,6 +1166,7 @@ const start = async () => {
     settings,
     theme,
     profiles,
+    mail,
     unreadCounts,
     shell,
     showGmail,

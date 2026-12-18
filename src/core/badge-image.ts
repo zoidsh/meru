@@ -67,6 +67,21 @@ export const drawUnreadBadge = (count: number, size: number): Bitmap => {
     );
   };
 
+  return drawDisc(size, isInk);
+};
+
+/**
+ * The red disc alone, with nothing in it, for a profile that needs signing
+ * in while no count shows.
+ */
+export const drawSignInBadge = (size: number): Bitmap =>
+  drawDisc(size, () => false);
+
+/** A red disc `size` pixels across, white wherever `isInk` holds. */
+const drawDisc = (
+  size: number,
+  isInk: (x: number, y: number) => boolean
+): Bitmap => {
   const radius = size / 2;
 
   const coverage = (x: number, y: number) => {

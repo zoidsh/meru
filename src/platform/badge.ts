@@ -5,6 +5,7 @@ import type { Bitmap } from "#core/badge-image.ts";
 import type { AppWindow } from "./window.ts";
 
 export interface BadgeContent {
+  /** `0` for a mark with no count, which Linux's launcher cannot show. */
   count: number;
   /** What the Dock shows. */
   text: string;
@@ -14,7 +15,7 @@ export interface BadgeContent {
   description: string;
 }
 
-/** The unread count on the app's icon: Dock, taskbar or launcher. */
+/** The unread count or a mark on the app's icon: Dock, taskbar or launcher. */
 export interface Badge {
   /** Nothing clears it. */
   show: (content: BadgeContent | undefined) => void;

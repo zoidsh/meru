@@ -1,5 +1,6 @@
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
+import { isDisabled } from "#core/state.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import type { createTheme } from "#platform/theme.ts";
 
@@ -9,6 +10,7 @@ import type { createDoNotDisturb } from "../do-not-disturb.ts";
 import { createDockIcon } from "../dock.ts";
 import type { Entitlement } from "../entitlement.ts";
 import type { Language } from "../language.ts";
+import type { MailPoller } from "../mail.ts";
 import type { Profiles } from "../profiles.ts";
 import type { SettingsStore } from "../settings.ts";
 import { hideOnClose } from "../shell-window.ts";
@@ -38,6 +40,7 @@ export const wireTray = ({
   settings,
   theme,
   profiles,
+  mail,
   unreadCounts,
   shell,
   showGmail,
@@ -56,6 +59,8 @@ export const wireTray = ({
   settings: SettingsStore;
   theme: ReturnType<typeof createTheme>;
   profiles: Profiles;
+  /** A sign-in coming or going marks the badge or takes the mark off. */
+  mail: Pick<MailPoller, "onChange">;
   /** Each profile's count as shown, which the tray and the badge show. */
   unreadCounts: UnreadCounts;
   shell: ReturnType<typeof createShellWindow>;
@@ -108,6 +113,14 @@ export const wireTray = ({
     profiles: () => profiles.get().profiles.map((profile) => profile.id),
     unread,
     counted: (profileId) => settings.get("unreadBadge", profileId),
+    enabled: (profileId) => {
+      const state = profiles.get();
+      const profile = state.profiles.find(({ id }) => id === profileId);
+
+      return profile !== undefined && !isDisabled(state, profile);
+    },
+    signedOut: (profileId) =>
+      unreadCounts.mail(profileId).status === "signedOut",
   });
   if (isMacOS) {
     createDockIcon({
@@ -125,6 +138,7 @@ export const wireTray = ({
 
   // Told of a change of the feed's count, the page's or the preference.
   unreadCounts.onChange(showUnread);
+  mail.onChange(badge.update);
   profiles.onChange(showUnread);
   settings.onChange("unreadBadge", badge.update);
   settings.onChange("trayIconColor", tray.update);
