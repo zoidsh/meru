@@ -1,6 +1,5 @@
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
-import { coversPage } from "#core/overlay.ts";
 import type { SwipeGestures } from "#platform/swipe-gesture.ts";
 import type { ViewHost } from "#platform/view-host.ts";
 
@@ -72,7 +71,7 @@ export const wireTwoFingerSwipe = ({
 
       const bounds = overlays.viewBounds();
 
-      return bounds && !coversPage(overlays.current()) ? [bounds] : [];
+      return bounds ? [bounds] : [];
     },
     views,
     edge: scrollEdges.of,
