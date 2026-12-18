@@ -48,10 +48,12 @@ const MACOS_MINIMUM = { width: 576, height: 375 };
 
 /**
  * The main window's smallest size: on macOS the width that leaves the
- * profile row, with the sidebar hidden and every right-hand button showing,
- * room for a short-named profile clear of its arrows; elsewhere the width
- * that leaves the row as much, the titlebar starting sooner but ending
- * before the menu button and the window controls.
+ * profile row, with the sidebar hidden and every right-hand button that
+ * always shows there, room for a short-named profile clear of its arrows.
+ * The Google app buttons and the out-of-office button take the row's room
+ * rather than widen the window. Elsewhere it is the width that leaves the
+ * row as much, the titlebar starting sooner but ending before the menu
+ * button and the window controls.
  */
 export const mainWindowMinimumSize = (platform: Platform) =>
   platform === "darwin"
