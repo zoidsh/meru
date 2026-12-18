@@ -1322,6 +1322,55 @@ describe(createTabViews, () => {
     expect(gmail?.loaded).toStrictEqual([GMAIL, GMAIL]);
   });
 
+  // Electron emits `did-fail-load` inside `loadURL` for a load it refuses at
+  // once, so the failure reaches the machine before the load's call returns.
+  it("backs off from a failure told inside the load's own call, the first load's and a retry's", async () => {
+    let failing = 2;
+    const window = await setup({
+      whileLoading: (options) => {
+        if (options.partition === "persist:a" && failing > 0) {
+          failing -= 1;
+          options.onEvent(REFUSED);
+        }
+      },
+    });
+    const gmail = window.viewOf("persist:a");
+    const key = { profileId: "a", tabId: "gmail" };
+    const timeline: [string, number, unknown][] = [];
+    const sample = (moment: string) => {
+      const status = window.tabs.status(key);
+
+      timeline.push([
+        moment,
+        gmail?.loaded.length ?? 0,
+        status?.kind === "failed"
+          ? `failed ${status.attempt} ${status.retrying}`
+          : status?.kind,
+      ]);
+    };
+
+    sample("launch");
+    await vi.advanceTimersByTimeAsync(1000);
+    sample("1s");
+    await vi.advanceTimersByTimeAsync(1999);
+    sample("2s less 1ms later");
+    await vi.advanceTimersByTimeAsync(1);
+    sample("2s later");
+    window.emit(gmail, { kind: "loaded" });
+    sample("loaded");
+
+    expect([timeline, gmail?.visible]).toStrictEqual([
+      [
+        ["launch", 1, "failed 0 false"],
+        ["1s", 2, "failed 1 false"],
+        ["2s less 1ms later", 2, "failed 1 false"],
+        ["2s later", 3, "failed 1 true"],
+        ["loaded", 3, "live"],
+      ],
+      true,
+    ]);
+  });
+
   it("tells of a tab's page that failed to load or whose renderer went, and of no page that loaded", async () => {
     const window = await setup();
     const gmail = window.viewOf("persist:a");
