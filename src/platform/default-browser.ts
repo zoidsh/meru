@@ -1,6 +1,9 @@
 import { app, dialog, shell } from "electron";
 
 import type { Platform } from "#core/platform.ts";
+import { BROWSER_PROG_ID } from "#core/windows-mail-registry.ts";
+
+import { windowsChoseMeru } from "./mail-handler.ts";
 
 export type DefaultBrowserChoice = "settings" | "copy" | "cancel";
 
@@ -19,7 +22,7 @@ export type WebScheme = "http" | "https";
 /** Whether the system sends web links to Meru itself, and where that is changed. */
 export interface DefaultBrowser {
   /** Whether the system hands links of the scheme to Meru. */
-  isMeru: (scheme: WebScheme) => boolean;
+  isMeru: (scheme: WebScheme) => Promise<boolean>;
   /** The system's alert, attached to no window, as the link prompt's. */
   alert: (alert: DefaultBrowserAlert) => Promise<DefaultBrowserChoice>;
   /** Where the default browser is chosen, on macOS, the one system with one such place. */
@@ -49,14 +52,15 @@ const showAlert = async ({
 };
 
 /**
- * The installed Meru's. Windows never sends Meru web links, since Meru does
- * not register itself as a browser there, so it is never asked; Linux
- * answers by running xdg-settings, which Electron waits on, but only as a
- * link is about to leave.
+ * The installed Meru's, asked only as a link is about to leave: Linux answers
+ * by running xdg-settings, which Electron waits on, and Windows by reading
+ * the person's pick in Default apps with `reg query`.
  */
 export const createDefaultBrowser = (platform: Platform): DefaultBrowser => ({
   isMeru: (scheme) =>
-    platform !== "win32" && app.isDefaultProtocolClient(scheme),
+    platform === "win32"
+      ? windowsChoseMeru(scheme, BROWSER_PROG_ID)
+      : Promise.resolve(app.isDefaultProtocolClient(scheme)),
   alert: showAlert,
   ...(platform === "darwin"
     ? { openSettings: () => shell.openExternal(MACOS_SETTINGS_URL) }
@@ -91,7 +95,7 @@ export const createCapturedDefaultBrowser = (
   Reflect.set(globalThis, "meruTestDefaultBrowser", captured);
 
   return {
-    isMeru: () => captured.isMeru,
+    isMeru: () => Promise.resolve(captured.isMeru),
     alert: (alert) => {
       captured.asked.push(alert);
 

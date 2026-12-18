@@ -20,7 +20,8 @@ export const fakeDefaultBrowser = ({ withSettings = true } = {}) => {
     settingsOpened: 0,
   };
   const defaultBrowser: DefaultBrowser = {
-    isMeru: (scheme) => fake.isDefault && (fake.onlyFor ?? scheme) === scheme,
+    isMeru: (scheme) =>
+      Promise.resolve(fake.isDefault && (fake.onlyFor ?? scheme) === scheme),
     alert: (alert) => {
       fake.asked.push(alert);
 

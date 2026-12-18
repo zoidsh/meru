@@ -33,7 +33,7 @@ const copyButton = () => ({
   }),
 });
 
-/** With the system's one place to choose a browser, as macOS has, or none, as Linux. */
+/** With the system's one place to choose a browser, as macOS has, or none, as Linux and Windows. */
 const alertFor = (withSettings: boolean): DefaultBrowserAlert => {
   const message = t({
     message: "Meru is your default browser",
@@ -76,7 +76,7 @@ const alertFor = (withSettings: boolean): DefaultBrowserAlert => {
           message:
             "Links can't leave Meru while it's your default browser. Choose another default browser in your system settings to open them.",
           comment:
-            "Detail of the alert saying Meru is the default browser, on Linux",
+            "Detail of the alert saying Meru is the default browser, on Linux and Windows",
         }),
         buttons: [
           copyButton(),
@@ -85,7 +85,7 @@ const alertFor = (withSettings: boolean): DefaultBrowserAlert => {
             label: t({
               message: "OK",
               comment:
-                "Button in the alert saying Meru is the default browser, on Linux, which closes it and opens nothing",
+                "Button in the alert saying Meru is the default browser, on Linux and Windows, which closes it and opens nothing",
             }),
           },
         ],
@@ -112,7 +112,7 @@ export const createDefaultBrowserGuard = ({
   const holds = async (url: string) => {
     const scheme = webScheme(url);
 
-    if (!scheme || !defaultBrowser?.isMeru(scheme)) {
+    if (!scheme || !defaultBrowser || !(await defaultBrowser.isMeru(scheme))) {
       return false;
     }
 

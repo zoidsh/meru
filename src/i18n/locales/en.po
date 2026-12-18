@@ -1854,7 +1854,7 @@ msgstr "Links"
 msgid "Links can't leave Meru while it's your default browser. Choose another default browser in System Settings to open them."
 msgstr "Links can't leave Meru while it's your default browser. Choose another default browser in System Settings to open them."
 
-#. Detail of the alert saying Meru is the default browser, on Linux
+#. Detail of the alert saying Meru is the default browser, on Linux and Windows
 #: src/main/default-browser-guard.ts
 msgid "Links can't leave Meru while it's your default browser. Choose another default browser in your system settings to open them."
 msgstr "Links can't leave Meru while it's your default browser. Choose another default browser in your system settings to open them."
@@ -2467,7 +2467,7 @@ msgstr "Notify when a download finishes"
 msgid "Off"
 msgstr "Off"
 
-#. Button in the alert saying Meru is the default browser, on Linux, which closes it and opens nothing
+#. Button in the alert saying Meru is the default browser, on Linux and Windows, which closes it and opens nothing
 #: src/main/default-browser-guard.ts
 msgid "OK"
 msgstr "OK"
