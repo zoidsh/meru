@@ -4,6 +4,7 @@ import { cn } from "cn";
 import type { ShellState } from "#contract/shell.ts";
 import { viewFrame } from "#core/layout.ts";
 import { sidebarWidth } from "#core/sidebar.ts";
+import { gmailTileUnread, inPageArea } from "#core/unread-count.ts";
 
 import { NothingOpen } from "./nothing-open.tsx";
 import { OverlayLayer } from "./overlay.tsx";
@@ -141,7 +142,15 @@ const MainWindow = ({ pro }: { pro: ShellState["pro"] }) => {
               tabs={tabs}
               state={sidebar}
               showWindows={sidebarSlice?.showWindows ?? true}
-              unreadCount={selected?.mail.unreadCount ?? 0}
+              unreadCount={
+                gmailTileUnread({
+                  choice: sidebarSlice?.gmailUnreadBadge ?? "always",
+                  count: selected?.mail.unreadCount ?? null,
+                  gmailInPageArea: tabs.tabs.some(
+                    (tab) => tab.app === "gmail" && inPageArea(tab.id, tabs)
+                  ),
+                }) ?? 0
+              }
               signedOut={selected?.mail.status === "signedOut"}
             />
           )}

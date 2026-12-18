@@ -319,6 +319,7 @@ export const wireShellContract = ({
               state: sidebar.current(),
               showWindows: settings.get("showWindowsInSidebar"),
               showLinksMark: settings.get("showLinksMark"),
+              gmailUnreadBadge: settings.get("gmailUnreadBadge"),
             },
             appearance: {
               tint: settings.get("profileTint"),
@@ -415,6 +416,7 @@ export const wireShellContract = ({
           "titlebarAppsPlacement",
           "showWindowsInSidebar",
           "showLinksMark",
+          "gmailUnreadBadge",
         ] as const) {
           settings.onChange(key, listener);
         }

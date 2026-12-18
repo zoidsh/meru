@@ -73,6 +73,8 @@ export const GATED_SETTINGS: {
   showWindowsInSidebar: { capability: "workspaceApps" },
   // Nor a tab that opens a Google app's links to mark.
   showLinksMark: { capability: "workspaceApps" },
+  // Nor a sidebar for Gmail's tile to sit in.
+  gmailUnreadBadge: { capability: "workspaceApps" },
   // The free version's one tab is always on screen, so neither does anything.
   sleepIdleTabs: { capability: "workspaceApps" },
   sleepAfter: { capability: "workspaceApps" },

@@ -111,6 +111,7 @@ const APP: PageSettings = {
   openAppsIn: "tabs",
   showWindowsInSidebar: true,
   showLinksMark: true,
+  gmailUnreadBadge: "always",
   sleepIdleTabs: "unpinned",
   sleepAfter: "1h",
   hardwareAcceleration: true,

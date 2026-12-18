@@ -410,6 +410,7 @@ describe("an end no date holds", () => {
               state: "hidden",
               showWindows: true,
               showLinksMark: true,
+              gmailUnreadBadge: "always",
             },
             appearance: {
               tint: true,

@@ -1594,6 +1594,7 @@ describe("the Settings window's Tabs & Google Apps page", () => {
       appsInDefaultBrowser: [],
       showWindowsInSidebar: true,
       showLinksMark: true,
+      gmailUnreadBadge: "always",
       sleepIdleTabs: "unpinned",
       sleepAfter: "1h",
     });

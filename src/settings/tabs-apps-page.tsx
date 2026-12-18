@@ -5,7 +5,13 @@ import { noop } from "es-toolkit";
 import { TABS_APPS_OVERRIDABLE_KEYS } from "#contract/settings.ts";
 import { APPS } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
-import { OPEN_APPS_IN, SLEEP_AFTER, SLEEP_IDLE_TABS } from "#core/settings.ts";
+import {
+  GMAIL_UNREAD_BADGES,
+  OPEN_APPS_IN,
+  SLEEP_AFTER,
+  SLEEP_IDLE_TABS,
+} from "#core/settings.ts";
+import type { GmailUnreadBadge } from "#core/settings.ts";
 import { TITLEBAR_APP_IDS } from "#core/titlebar-apps.ts";
 import type { TitlebarAppId } from "#core/titlebar-apps.ts";
 import {
@@ -26,6 +32,7 @@ import { effectiveSettings, switchValueText } from "./scope.ts";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
 import { Rows, SettingRow } from "./setting-row.tsx";
 import { settingsCalls, useSettingsState } from "./sync.ts";
+import { unreadBadgesOffReason } from "./unread-badges-off.ts";
 
 /**
  * The apps the Google app buttons offer, in the launcher's order: every
@@ -39,7 +46,7 @@ const OFFERED = APPS.filter((app): app is App & { id: TitlebarAppId } =>
  * Whether a link or New tab opens a Google app in Meru, as a tab or in a
  * window of its own, and which always leave for the default browser, each
  * of which a profile may set for itself; whether the sidebar lists windows,
- * and which idle tabs sleep after how long, which only the app sets and a
+ * marks the links tab and counts on Gmail's tab, and which idle tabs sleep after how long, which only the app sets and a
  * profile's scope leaves out.
  */
 export const TabsAppsPage = () => {
@@ -133,6 +140,27 @@ export const TabsAppsPage = () => {
   };
   const showWindowsPro = needsPro.setting("showWindowsInSidebar");
   const showLinksMarkPro = needsPro.setting("showLinksMark");
+  const gmailBadgePro = needsPro.setting("gmailUnreadBadge");
+  const gmailBadgeOff = gmailBadgePro || !settings.unreadBadges;
+  const gmailBadges: Record<GmailUnreadBadge, string> = {
+    always: t({
+      message: "Always",
+      context: "Show Gmail unread badge",
+      comment:
+        "Option of the Show Gmail unread badge setting: when the Gmail tab shows its unread count",
+    }),
+    whenInactive: t({
+      message: "When another tab is active",
+      comment:
+        "Option of the Show Gmail unread badge setting: when the Gmail tab shows its unread count",
+    }),
+    never: t({
+      message: "Never",
+      context: "Show Gmail unread badge",
+      comment:
+        "Option of the Show Gmail unread badge setting: when the Gmail tab shows its unread count",
+    }),
+  };
   const showWindowsLabel = t({
     message: "Show windows in the sidebar",
     comment:
@@ -381,6 +409,60 @@ export const TabsAppsPage = () => {
                         .catch(noop);
                     }}
                   />
+                )}
+              </SettingRow>,
+              <SettingRow
+                key="gmailUnreadBadge"
+                label={t({
+                  message: "Show Gmail unread badge",
+                  comment:
+                    "Label of the menu in Settings choosing when Gmail's tab in the sidebar shows the profile's unread count",
+                })}
+                description={
+                  settings.unreadBadges
+                    ? t({
+                        message:
+                          "Shows the unread count on the Gmail tab. When another tab is active hides it while Gmail is on screen, where the inbox already shows it. Profiles that need you to sign in are still marked whichever you pick.",
+                        comment:
+                          "Description of the Show Gmail unread badge menu in Settings; When another tab is active quotes this setting's option, so it matches that option's wording",
+                      })
+                    : unreadBadgesOffReason()
+                }
+                disabled={gmailBadgeOff}
+                pro={gmailBadgePro}
+              >
+                {(ids) => (
+                  <Select
+                    items={GMAIL_UNREAD_BADGES.map((choice) => ({
+                      value: choice,
+                      label: gmailBadges[choice],
+                    }))}
+                    value={settings.gmailUnreadBadge}
+                    disabled={gmailBadgeOff}
+                    onValueChange={(choice) => {
+                      if (choice !== null) {
+                        calls
+                          .update({ key: "gmailUnreadBadge", value: choice })
+                          .catch(noop);
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-labelledby={ids.label}
+                      aria-describedby={ids.description || undefined}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {GMAIL_UNREAD_BADGES.map((choice) => (
+                          <SelectItem key={choice} value={choice}>
+                            {gmailBadges[choice]}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 )}
               </SettingRow>,
             ]}

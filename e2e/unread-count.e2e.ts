@@ -299,3 +299,76 @@ test("Show unread badges off takes every count off the profile buttons, Gmail's 
   await setSetting(app, "unreadBadges", true);
   await shown();
 });
+
+test("Show Gmail unread badge shows Gmail's tile count always, only while another tab is active, or never, and none while Show unread badges is off", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p0",
+        name: "Home",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "calendar",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: CALENDAR_TITLE,
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p0",
+  });
+  standIn.setFeed("persist:p0", { unreadCount: 2 });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const tabList = shell.getByRole("tablist", { name: "Tabs" });
+  const gmailTile = tabList.getByRole("tab", {
+    name: STAND_IN_TITLE,
+    exact: true,
+  });
+  const calendar = tabList.getByRole("tab", {
+    name: CALENDAR_TITLE,
+    exact: true,
+  });
+
+  await signIn(app, standIn, "p0");
+  await pollAll(app);
+
+  for (const [choice, gmailActive, otherActive] of [
+    ["always", true, true],
+    ["whenInactive", false, true],
+    ["never", false, false],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await setSetting(app, "gmailUnreadBadge", choice);
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await gmailTile.click();
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await expect(gmailTile).toHaveAttribute("aria-selected", "true");
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await expect(gmailTile).toHaveText(
+      gmailActive ? `${STAND_IN_TITLE}2` : STAND_IN_TITLE
+    );
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await calendar.click();
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await expect(calendar).toHaveAttribute("aria-selected", "true");
+    // oxlint-disable-next-line no-await-in-loop -- one choice after another
+    await expect(gmailTile).toHaveText(
+      otherActive ? `${STAND_IN_TITLE}2` : STAND_IN_TITLE
+    );
+  }
+
+  // Unread badges off wins over Always.
+  await setSetting(app, "gmailUnreadBadge", "always");
+  await expect(gmailTile).toHaveText(`${STAND_IN_TITLE}2`);
+  await setSetting(app, "unreadBadges", false);
+  await expect(gmailTile).toHaveText(STAND_IN_TITLE);
+});

@@ -113,6 +113,14 @@ export const UNREAD_COUNT_SECTIONS = ["inbox", "firstSection"] as const;
 
 export type UnreadCountSection = (typeof UNREAD_COUNT_SECTIONS)[number];
 
+/**
+ * When Gmail's tile shows the profile's count, the default first; v3's
+ * `verticalTabs.gmailUnreadBadge` values.
+ */
+export const GMAIL_UNREAD_BADGES = ["always", "whenInactive", "never"] as const;
+
+export type GmailUnreadBadge = (typeof GMAIL_UNREAD_BADGES)[number];
+
 export type VerificationCodeCopyMode =
   (typeof VERIFICATION_CODE_COPY_MODES)[number];
 
@@ -602,6 +610,15 @@ export const SETTINGS = {
   showLinksMark: setting<boolean>({
     schema: z.boolean(),
     default: true,
+  }),
+  /**
+   * Whether Gmail's tile shows the count always, only while Gmail is not in
+   * the page area, or never: v3's `verticalTabs.gmailUnreadBadge`. The
+   * sign-in mark shows whatever it says.
+   */
+  gmailUnreadBadge: setting<GmailUnreadBadge>({
+    schema: z.enum(GMAIL_UNREAD_BADGES),
+    default: "always",
   }),
   /** Which tabs sleep once idle for `sleepAfter`: v3's Hibernate idle tabs. */
   sleepIdleTabs: setting<SleepIdleTabs>({

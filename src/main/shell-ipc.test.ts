@@ -100,7 +100,12 @@ const setup = () => {
     },
     profiles: profilesSlice("a"),
     tabs: TABS,
-    sidebar: { state: "hidden", showWindows: true, showLinksMark: true },
+    sidebar: {
+      state: "hidden",
+      showWindows: true,
+      showLinksMark: true,
+      gmailUnreadBadge: "always",
+    },
     appearance: {
       tint: true,
       buttons: {

@@ -35,6 +35,7 @@ const TURN_ON_FIRST = "Turn on Open Google apps in Meru first.";
 const OPEN_IN = "Open Google apps in";
 const SHOW_WINDOWS = "Show windows in the sidebar";
 const SHOW_LINKS_MARK = "Show the links mark";
+const GMAIL_BADGE = "Show Gmail unread badge";
 
 const SLEEP_IDLE = "Sleep idle tabs";
 const SLEEP_AFTER = "Sleep after";
@@ -504,6 +505,7 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
     openAppsIn: "windows",
     showWindowsInSidebar: false,
     showLinksMark: false,
+    gmailUnreadBadge: "never",
     sleepIdleTabs: "all",
     sleepAfter: "3h",
   };
@@ -521,6 +523,7 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
     IN_BROWSER,
     SHOW_WINDOWS,
     SHOW_LINKS_MARK,
+    GMAIL_BADGE,
     SLEEP_IDLE,
     SLEEP_AFTER,
   ]) {
@@ -550,6 +553,12 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
   await expect(
     page.getByRole("switch", { name: SHOW_LINKS_MARK })
   ).not.toBeChecked();
+  await expect(
+    page.getByRole("combobox", { name: GMAIL_BADGE })
+  ).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: GMAIL_BADGE })).toContainText(
+    "Never"
+  );
   // The Pro state outranks the reason the switch would give.
   await expect(manage(page)).not.toHaveAccessibleDescription(TURN_ON_FIRST);
   await expect(
@@ -559,6 +568,51 @@ test("on the free version every row is a Pro row, disabled, its stored value kep
   await app.close();
 
   expect(await readStored(userDataDir)).toMatchObject(stored);
+});
+
+test("Show Gmail unread badge offers its three choices at Always, writes the one picked, and is disabled saying why while Show unread badges is off", async ({
+  launchApp,
+  userDataDir,
+}) => {
+  await writeSettings(userDataDir, { unreadBadges: false });
+
+  const app = await launchApp();
+  const page = await openSettings(app);
+  const badge = page
+    .getByRole("group", { name: "Sidebar" })
+    .getByRole("combobox", { name: GMAIL_BADGE });
+
+  await openTabsApps(page);
+  await expect(badge).toBeDisabled();
+  await expect(badge).toContainText("Always");
+  await expect(badge).toHaveAccessibleDescription(
+    "Turn on Show unread badges in Appearance first."
+  );
+
+  await openSection(page, "Appearance");
+  await switchNamed(page, "Show unread badges").click();
+  await openTabsApps(page);
+  await expect(badge).toBeEnabled();
+  await expect(badge).toHaveAccessibleDescription(
+    "Shows the unread count on the Gmail tab. When another tab is active hides it while Gmail is on screen, where the inbox already shows it. Profiles that need you to sign in are still marked whichever you pick."
+  );
+  await badge.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Always",
+    "When another tab is active",
+    "Never",
+  ]);
+  await page
+    .getByRole("option", { name: "When another tab is active" })
+    .click();
+  await expect(badge).toContainText("When another tab is active");
+  await expect
+    .poll(async () => {
+      const stored = await readStored(userDataDir);
+
+      return stored.gmailUnreadBadge;
+    })
+    .toBe("whenInactive");
 });
 
 const shoot = async (app: ElectronApplication, page: Page, surface: string) => {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { parseNavCount, shownUnread } from "./unread-count.ts";
+import {
+  gmailTileUnread,
+  inPageArea,
+  parseNavCount,
+  shownUnread,
+} from "./unread-count.ts";
 
 describe(parseNavCount, () => {
   it("reads Gmail's two counts as the first section's and the inbox's, and one as the inbox's", () => {
@@ -96,5 +101,50 @@ describe(shownUnread, () => {
         split: undefined,
       }),
     ]).toStrictEqual([null, null, null]);
+  });
+});
+
+describe(inPageArea, () => {
+  it("is the selected tab while it shows alone, and any pane of the split on screen", () => {
+    expect([
+      inPageArea("gmail", { selectedTabId: "gmail", panes: null }),
+      inPageArea("gmail", { selectedTabId: "calendar", panes: null }),
+      inPageArea("gmail", {
+        selectedTabId: "calendar",
+        panes: [{ tabId: "calendar" }, { tabId: "gmail" }],
+      }),
+      inPageArea("gmail", {
+        selectedTabId: "calendar",
+        panes: [{ tabId: "calendar" }, { tabId: "docs" }],
+      }),
+    ]).toStrictEqual([true, false, true, false]);
+  });
+});
+
+describe(gmailTileUnread, () => {
+  it("shows the count always, while Gmail is out of the page area, or never, as chosen", () => {
+    expect(
+      (["always", "whenInactive", "never"] as const).map((choice) => [
+        gmailTileUnread({ choice, count: 3, gmailInPageArea: true }),
+        gmailTileUnread({ choice, count: 3, gmailInPageArea: false }),
+      ])
+    ).toStrictEqual([
+      [3, 3],
+      [null, 3],
+      [null, null],
+    ]);
+  });
+
+  it("shows none while unread badges are off, whatever the choice", () => {
+    const count = shownUnread({
+      badges: false,
+      section: "inbox",
+      feed: { status: "ok", unreadCount: 3 },
+      split: undefined,
+    });
+
+    expect(
+      gmailTileUnread({ choice: "always", count, gmailInPageArea: false })
+    ).toBeNull();
   });
 });

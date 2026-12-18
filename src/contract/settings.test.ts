@@ -443,6 +443,7 @@ describe("the settings contract", () => {
       openAppsIn: "windows",
       showWindowsInSidebar: false,
       showLinksMark: false,
+      gmailUnreadBadge: "whenInactive",
       sleepIdleTabs: "chosen",
       sleepAfter: "6h",
       hardwareAcceleration: false,

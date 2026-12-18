@@ -481,6 +481,12 @@ msgstr "Already bought Meru Pro? Enter your key to unlock it."
 msgid "Alt"
 msgstr "Alt"
 
+#. Option of the Show Gmail unread badge setting: when the Gmail tab shows its unread count
+#: src/settings/tabs-apps-page.tsx
+msgctxt "Show Gmail unread badge"
+msgid "Always"
+msgstr "Always"
+
 #. Label of the row in Settings for the Google apps whose links always open in the default browser rather than in Meru, and title of the dialog that chooses them
 #: src/settings/tabs-apps-page.tsx
 msgid "Always open in your default browser"
@@ -2298,6 +2304,12 @@ msgstr "Name of {shown}"
 msgid "Navigation"
 msgstr "Navigation"
 
+#. Option of the Show Gmail unread badge setting: when the Gmail tab shows its unread count
+#: src/settings/tabs-apps-page.tsx
+msgctxt "Show Gmail unread badge"
+msgid "Never"
+msgstr "Never"
+
 #. Item of a tab's context menu that opens another tab of the tab's Google app at its home page; {app} is the name of a Google app, such as Calendar or Docs, which is not translated
 #: src/main/tab-menu.ts
 msgid "New {app} Tab"
@@ -3416,6 +3428,11 @@ msgstr "Show files in Finder when done"
 msgid "Show files in the file manager when done"
 msgstr "Show files in the file manager when done"
 
+#. Label of the menu in Settings choosing when Gmail's tab in the sidebar shows the profile's unread count
+#: src/settings/tabs-apps-page.tsx
+msgid "Show Gmail unread badge"
+msgstr "Show Gmail unread badge"
+
 #. Label of the switch in Settings on macOS that shows Meru's icon in the Dock
 #: src/settings/menu-bar-page.tsx
 msgid "Show in Dock"
@@ -3597,6 +3614,11 @@ msgstr "Shows the newest message at the top of a conversation."
 #: src/settings/gmail-page.tsx
 msgid "Shows the quoted text that Gmail hides behind the ••• button."
 msgstr "Shows the quoted text that Gmail hides behind the ••• button."
+
+#. Description of the Show Gmail unread badge menu in Settings; When another tab is active quotes this setting's option, so it matches that option's wording
+#: src/settings/tabs-apps-page.tsx
+msgid "Shows the unread count on the Gmail tab. When another tab is active hides it while Gmail is on screen, where the inbox already shows it. Profiles that need you to sign in are still marked whichever you pick."
+msgstr "Shows the unread count on the Gmail tab. When another tab is active hides it while Gmail is on screen, where the inbox already shows it. Profiles that need you to sign in are still marked whichever you pick."
 
 #. Description of Check mail on a profile's page in Settings
 #: src/settings/profile-page.tsx
@@ -4396,6 +4418,11 @@ msgstr "What notifications show"
 #: src/shell/update-card.tsx
 msgid "What's new"
 msgstr "What's new"
+
+#. Option of the Show Gmail unread badge setting: when the Gmail tab shows its unread count
+#: src/settings/tabs-apps-page.tsx
+msgid "When another tab is active"
+msgstr "When another tab is active"
 
 #. Description of the Unread count preference menu in Settings; Important first is Gmail's inbox type of that name, so it follows Gmail's word for it
 #: src/settings/notifications-page.tsx

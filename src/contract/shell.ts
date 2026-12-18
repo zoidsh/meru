@@ -10,6 +10,7 @@ import { TOAST_MESSAGES } from "#core/overlay.ts";
 import { PANE_DIRECTIONS, PANE_GAP_ENDS } from "#core/pane-tree.ts";
 import { isSenderDomain, isSenderIconUrl } from "#core/sender-icons.ts";
 import {
+  GMAIL_UNREAD_BADGES,
   TITLEBAR_APPS_DISPLAYS,
   TITLEBAR_APPS_PLACEMENTS,
 } from "#core/settings.ts";
@@ -596,6 +597,8 @@ export const SHELL_STATE = {
     showWindows: z.boolean(),
     /** Whether it marks the tab that takes its app's links, as Settings says. */
     showLinksMark: z.boolean(),
+    /** When Gmail's tile shows the profile's count, as Settings says. */
+    gmailUnreadBadge: z.enum(GMAIL_UNREAD_BADGES),
   }),
   /** What the Appearance settings ask of the shell. */
   appearance: z.object({
