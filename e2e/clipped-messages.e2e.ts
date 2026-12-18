@@ -62,10 +62,10 @@ const frames = (gmail: Page) =>
         headerShown: [...(shown?.querySelectorAll("td") ?? [])].some(
           (cell) => !cell.firstElementChild && cell.checkVisibility()
         ),
+        // A frame between documents holds one with no root yet.
         sized:
-          shown !== null &&
           Math.round(frame.getBoundingClientRect().height) ===
-            shown.documentElement.scrollHeight,
+          shown?.documentElement?.scrollHeight,
       };
     })
   );
