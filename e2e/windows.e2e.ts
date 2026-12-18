@@ -26,6 +26,8 @@ import {
 const readWindows = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
+      // A closing pop-out's window is listed a moment after it is destroyed.
+      .filter((window) => !window.isDestroyed())
       .map((window) => window.webContents.getURL())
       .toSorted(
         (a, b) =>

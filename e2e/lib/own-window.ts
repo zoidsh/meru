@@ -15,19 +15,26 @@ import { expect } from "./app.ts";
 export const readOwnWindows = (app: ElectronApplication) =>
   app.evaluate(({ BaseWindow, BrowserWindow }) =>
     BaseWindow.getAllWindows()
-      .filter((window) => !(window instanceof BrowserWindow))
+      .filter(
+        (window) => !(window instanceof BrowserWindow) && !window.isDestroyed()
+      )
       .map((window) => ({
         bounds: window.getBounds(),
         visible: window.isVisible(),
-        views: window.contentView.children.map((view) => {
-          const { webContents } = view as Electron.WebContentsView;
+        // A view can stay in its window a moment after its web contents went.
+        views: window.contentView.children.flatMap((view) => {
+          const { webContents } = view as Partial<Electron.WebContentsView>;
 
-          return {
-            url: webContents.getURL(),
-            name: webContents.mainFrame.name,
-            bounds: view.getBounds(),
-            visible: view.getVisible(),
-          };
+          return webContents && !webContents.isDestroyed()
+            ? [
+                {
+                  url: webContents.getURL(),
+                  name: webContents.mainFrame.name,
+                  bounds: view.getBounds(),
+                  visible: view.getVisible(),
+                },
+              ]
+            : [];
         }),
       }))
   );
