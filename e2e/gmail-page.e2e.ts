@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import type { ElectronApplication, Page } from "@playwright/test";
 import { delay } from "es-toolkit";
 
@@ -59,6 +62,16 @@ const setSetting = (
     },
     [key, value] as const
   );
+
+/** Main's log lines of the pages' health, as written to its file. */
+const hooksChecked = async (userDataDir: string) => {
+  const log = await readFile(
+    path.join(userDataDir, "logs", "main.log"),
+    "utf-8"
+  ).catch(() => "");
+
+  return log.split("\n").filter((line) => line.includes("gmail-hooks-checked"));
+};
 
 /** Each of the stand-in's parts a hide takes, as the page shows it. */
 const parts = (view: Page) => ({
@@ -240,7 +253,17 @@ test("reports a hook broken when the markup it anchors on goes, and absent when 
       replyRow: "absent",
       unreadCount: "absent",
       composeButton: "matched",
+      outOfOffice: "absent",
     });
+  // Main's log names the broken footer, but never the unread count or the
+  // out-of-office banner as absent, which would say what the mailbox holds.
+  await expect
+    .poll(() => hooksChecked(userDataDir))
+    .toContainEqual(expect.stringContaining("broken=footer"));
+  for (const line of await hooksChecked(userDataDir)) {
+    expect(line).not.toMatch(/unreadCount|outOfOffice/u);
+  }
+
   // A broken hook does nothing: the policy link it no longer reaches shows.
   await expect(parts(view).hideInboxFooter).toBeVisible();
   await expectUntouched(view);
