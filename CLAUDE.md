@@ -49,6 +49,7 @@ Compare `MERU_BUILD_MODE` and `MERU_E2E_BUILD` directly, never through a variabl
 - A page that prints or shows an `alert`, `confirm` or `prompt` (Gmail's Print all, a discard in its pop-out) brings the app forward even under the background flag; when driving Gmail live, replace `window.print`, `alert`, `confirm` and `prompt` in each page through `executeJavaScript` before any click. A link that leaves Meru for the default browser shows a native alert first, so a driven dev profile sets `"confirmLinks": false` in its `settings.json` or clicks no such link.
 - `pnpm dev:pro` runs as Meru Pro, licensed with no key or device name, and `pnpm dev:trial` on the trial with 7 days left, whatever the profile's record; either answers every other license call as offline and writes neither `entitlement.json` nor `entitlement-stub.json`. A plain `pnpm dev` follows the profile's own record.
 - Any other flag passes through to Electron. `pnpm dev` serves the shell from Vite on `PORT`, or a free port.
+- `MERU_SWIPE_PREVIEW=left:0.5` (or `right:<0..1>`) draws the two-finger swipe's arrow bubble over the main window's page in a dev run on macOS, for picturing it.
 - On the Mac mini the `v4` worktree's `.meru/signed-in` holds the Google test account: `--profile signed-in` there, one app at a time, never with `--debug-port`, which Google refuses; a second copy of the session gets signed out. `--inspect=0` opens main's inspector alone, enough to watch a view.
 
 ## End-to-end tests
