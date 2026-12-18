@@ -264,7 +264,6 @@ export const swipeGesturesOver = (
               tuning
             );
           } catch (error) {
-            layout.values[0] = 0;
             rethrow(error);
           }
         }
