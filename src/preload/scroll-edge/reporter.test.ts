@@ -102,6 +102,23 @@ describe(reportScrollEdges, () => {
     expect(sent).toStrictEqual([AT_BOTH, RIGHT, AT_BOTH, RIGHT]);
   });
 
+  it("ignores an event the page dispatched with no point, keeping the pointer where it was", () => {
+    const { sent, asked, fire } = page();
+
+    fire("pointermove", { x: 10, y: 20 });
+    vi.advanceTimersByTime(SCROLL_EDGE_INTERVAL);
+    fire("pointerover");
+    fire("wheel", { x: Number.NaN, y: 20 });
+    vi.advanceTimersByTime(SCROLL_EDGE_INTERVAL);
+    fire("scroll");
+
+    expect(asked).toStrictEqual([
+      { x: 10, y: 20 },
+      { x: 10, y: 20 },
+    ]);
+    expect(sent).toStrictEqual([AT_BOTH, RIGHT]);
+  });
+
   it("reads at most once an interval, and always where a burst of scrolling came to rest", () => {
     const { sent, asked, fire, scrollTo } = page();
 

@@ -45,9 +45,14 @@ export const reportScrollEdges = ({
   }, SCROLL_EDGE_INTERVAL);
 
   const moved = (event: Event) => {
-    const { clientX, clientY } = event as MouseEvent;
+    const { clientX, clientY } = event as Partial<MouseEvent>;
 
-    pointer = { x: clientX, y: clientY };
+    // A page can dispatch a bare event of these types, which has no point.
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+      return;
+    }
+
+    pointer = { x: clientX as number, y: clientY as number };
     update();
   };
 
