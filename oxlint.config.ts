@@ -99,6 +99,31 @@ export default defineConfig({
       },
     },
     {
+      // Runs in every page of a session, held to a byte budget of its own.
+      files: ["src/preload/scroll-edge/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "#contract/page.ts",
+                message:
+                  "The scroll-edge preload sends with #contract/page-channels.ts, which carries no zod.",
+              },
+            ],
+            patterns: [
+              {
+                regex: "^zod(/|$)",
+                message: "The scroll-edge preload bundles no zod.",
+              },
+              NO_RELATIVE_CROSSING,
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ["src/core/**"],
       rules: {
         "no-restricted-imports": [

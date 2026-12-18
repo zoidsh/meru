@@ -110,6 +110,7 @@ import { withholdSystemSurfaces } from "#platform/withheld-system.ts";
 
 import type { Entitlement } from "../entitlement.ts";
 import { restorePerformanceGlobal } from "../performance-global.ts";
+import type { ScrollEdges } from "../scroll-edges.ts";
 import type { SettingsStore } from "../settings.ts";
 import { createSoundOutput } from "../sounds.ts";
 import type { SoundOutput } from "../sounds.ts";
@@ -545,6 +546,14 @@ export const displayAwake = (background: boolean, log: Log) => {
   return background ? createWithheldDisplayAwake(log) : createDisplayAwake();
 };
 
+/** Adds to `meruTestSwipe`, which more than one wiring fills. */
+const addToSuiteSwipe = (fields: Record<string, unknown>) => {
+  Reflect.set(globalThis, "meruTestSwipe", {
+    ...(Reflect.get(globalThis, "meruTestSwipe") as object | undefined),
+    ...fields,
+  });
+};
+
 /**
  * The suite reads from `meruTestSwipe` whether the swipe addon loaded and
  * whether it finds a window by the handle Electron gives.
@@ -553,9 +562,16 @@ export const exposeSwipeGesturesToSuite = (
   gestures: Pick<SwipeGestures, "hasWindow"> | undefined
 ) => {
   if (MERU_E2E_BUILD) {
-    Reflect.set(globalThis, "meruTestSwipe", {
+    addToSuiteSwipe({
       loaded: gestures !== undefined,
       hasWindow: (handle: Buffer) => gestures?.hasWindow(handle) ?? false,
     });
+  }
+};
+
+/** The suite reads each page's last scroll edge from `meruTestSwipe.scrollEdge`, by its web contents' id. */
+export const exposeScrollEdgesToSuite = (edges: Pick<ScrollEdges, "of">) => {
+  if (MERU_E2E_BUILD) {
+    addToSuiteSwipe({ scrollEdge: edges.of });
   }
 };

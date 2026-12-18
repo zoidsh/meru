@@ -41,6 +41,11 @@ export interface Sessions {
     partition: string,
     allows: (ask: PermissionAsk, request: boolean) => boolean
   ) => void;
+  /**
+   * Runs the preload at `filePath` in every frame of the partition's
+   * session, before a view's own preload. Once per session and file.
+   */
+  addFramePreload: (partition: string, filePath: string) => void;
   /** What answers every guarded session's requests to capture the screen. */
   handleDisplayMedia: (
     handler: DisplayMediaHandler,
@@ -172,6 +177,8 @@ export const createSessions = (): Sessions => {
   let handler: DisplayMediaHandler | undefined;
   let streams: DisplayMediaStreams | undefined;
   let systemPicker = false;
+  /** Each partition and file registered, since each registration is one more run. */
+  const framePreloads = new Set<string>();
 
   const setDisplayMedia = (partition: string, guarding: Electron.Session) => {
     guarded.set(partition, guarding);
@@ -251,6 +258,18 @@ export const createSessions = (): Sessions => {
           )
       );
       setDisplayMedia(partition, guarding);
+    },
+    addFramePreload: (partition, filePath) => {
+      const key = `${partition}\n${filePath}`;
+
+      if (framePreloads.has(key)) {
+        return;
+      }
+
+      framePreloads.add(key);
+      session
+        .fromPartition(partition)
+        .registerPreloadScript({ type: "frame", filePath });
     },
     handleDisplayMedia: (next, nextStreams) => {
       handler = next;

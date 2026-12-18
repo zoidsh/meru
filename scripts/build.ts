@@ -12,6 +12,8 @@ import {
   DOCS_PRELOAD_BUDGET,
   GOOGLE_APP_PRELOAD,
   GOOGLE_APP_PRELOAD_BUDGET,
+  SCROLL_EDGE_PRELOAD,
+  SCROLL_EDGE_PRELOAD_BUDGET,
   SETTINGS_ONLY,
   appBundles,
   cleanOutDir,
@@ -112,14 +114,19 @@ const MAIN_ONLY_IN_GMAIL_PRELOAD = [
 const gmail = checkPreload(GMAIL_PRELOAD, GMAIL_PRELOAD_BUDGET);
 const googleApp = checkPreload(GOOGLE_APP_PRELOAD, GOOGLE_APP_PRELOAD_BUDGET);
 const docs = checkPreload(DOCS_PRELOAD, DOCS_PRELOAD_BUDGET);
+const scrollEdge = checkPreload(
+  SCROLL_EDGE_PRELOAD,
+  SCROLL_EDGE_PRELOAD_BUDGET
+);
 const preloadProblems = [
   ...gmail.problems,
   ...googleApp.problems,
   ...docs.problems,
-  // Gmail's preload exposes nothing to the page's world.
-  ...(gmail.preload?.contents.includes("contextBridge")
-    ? [`${GMAIL_PRELOAD} reaches contextBridge`]
-    : []),
+  ...scrollEdge.problems,
+  // Neither exposes anything to the page's world.
+  ...[gmail, scrollEdge]
+    .filter(({ preload }) => preload?.contents.includes("contextBridge"))
+    .map(({ preload }) => `${preload?.path} reaches contextBridge`),
   ...MAIN_ONLY_IN_GMAIL_PRELOAD.filter(({ marker }) =>
     gmail.preload?.contents.includes(marker)
   ).map(({ holds }) => `${GMAIL_PRELOAD} holds ${holds}, which main sends`),
@@ -167,7 +174,7 @@ if (hits.length > 0 || problems.length > 0) {
   process.exit(1);
 }
 
-for (const preload of [gmail, googleApp, docs]) {
+for (const preload of [gmail, googleApp, docs, scrollEdge]) {
   console.log(preload.size);
 
   if (preload.warning) {
@@ -176,5 +183,5 @@ for (const preload of [gmail, googleApp, docs]) {
 }
 
 console.log(
-  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold, for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder} and ${GMAIL_PRELOAD} for contextBridge and ${MAIN_ONLY_IN_GMAIL_PRELOAD.map(({ holds }) => holds).join(" and ")}`
+  `Built ${identityFor(target).productName} ${manifest.version} into ${label}; checked ${files.length} files for markers it must not hold, for ${SETTINGS_ONLY.library} outside ${SETTINGS_ONLY.folder}, ${GMAIL_PRELOAD} and ${SCROLL_EDGE_PRELOAD} for contextBridge and ${MAIN_ONLY_IN_GMAIL_PRELOAD.map(({ holds }) => holds).join(" and ")}`
 );

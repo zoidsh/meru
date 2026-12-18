@@ -96,6 +96,7 @@ import { wireNotifications } from "./wiring/notifications.ts";
 import { wireOwnWindows } from "./wiring/own-windows.ts";
 import { wirePageMenu } from "./wiring/page-menu.ts";
 import { wireScreenPicker } from "./wiring/screen-picker.ts";
+import { wireScrollEdges } from "./wiring/scroll-edges.ts";
 import { wireSettingsWindow } from "./wiring/settings-window.ts";
 import { wireShellContract } from "./wiring/shell-contract.ts";
 import { wireShellDocuments } from "./wiring/shell-documents.ts";
@@ -616,6 +617,7 @@ const start = async () => {
   wireHoveredLink({ senders, theme });
 
   const contentBlocker = wireContentBlocker({ settings, signInOrigins });
+  const scrollEdges = wireScrollEdges({ ipc, senders, sessions, isMacOS, log });
   // macOS checks spelling with its own, whatever a session is given.
   const spellcheck = isMacOS
     ? undefined
@@ -668,6 +670,7 @@ const start = async () => {
     sessions.guard(partition, allowsInSession(partition));
     contentBlocker.prepare(partition);
     spellcheck?.prepare(partition);
+    scrollEdges.prepare(partition);
     watchDownloads(partition, (webContentsId) => {
       // oxlint-disable-next-line no-use-before-define -- no download starts before a view exists
       views.closeIfOnlyDownloading(webContentsId);

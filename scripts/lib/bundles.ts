@@ -149,6 +149,21 @@ export const DOCS_PRELOAD = "preload-docs.cjs";
 export const DOCS_PRELOAD_BUDGET = 256;
 
 /**
+ * The page's half of the two-finger swipe on macOS, which every frame of a
+ * profile's session runs before its view's own preload.
+ */
+export const SCROLL_EDGE_PRELOAD = "preload-scroll-edge.cjs";
+
+/**
+ * What a production build of the scroll-edge preload should stay under,
+ * minified, which the build warns about when passed: it runs in every page,
+ * beside the page's own preload. It measured 2680 bytes as built: its walk
+ * of the page and es-toolkit's throttle, about 900 of them with the
+ * debounce it builds on.
+ */
+export const SCROLL_EDGE_PRELOAD_BUDGET = 3072;
+
+/**
  * What's new's Markdown renderer belongs to the Settings window alone. Its
  * bundle is told by the name of one of its options, which survives
  * minification; a build missing it there fails too, so a renamed option
@@ -264,6 +279,24 @@ export const appBundles = (target: BuildTarget): BuildOptions[] => {
         file: path.join(outDir(target), DOCS_PRELOAD),
         format: "cjs",
         // As the Google apps' preload: it hands the page a function as source.
+        minify: mode === "prod",
+        sourcemap: mode === "dev",
+      },
+    },
+    {
+      input: path.join(
+        repositoryRoot,
+        "src",
+        "preload",
+        "scroll-edge",
+        "index.ts"
+      ),
+      platform: "browser",
+      external: ["electron"],
+      output: {
+        file: path.join(outDir(target), SCROLL_EDGE_PRELOAD),
+        format: "cjs",
+        // Its names would count against the budget, and it logs no stack.
         minify: mode === "prod",
         sourcemap: mode === "dev",
       },
