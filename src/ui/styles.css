@@ -63,6 +63,87 @@
   }
 }
 
+/*
+ * Ours as well: under a Windows contrast theme Chromium paints every
+ * background Canvas and drops box shadows, so a switch reads the same on and
+ * off, a checked radio, a pressed toggle, the active tab and the current
+ * Settings section look like the rest, a slider loses its track and the focus
+ * ring (a shadow under `outline-none`) disappears. These give each state a
+ * system colour. A selected item opts out of forcing, or Chromium draws a
+ * Canvas backplate under its HighlightText.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  [data-slot="switch"] {
+    border-color: CanvasText;
+  }
+
+  [data-slot="switch-thumb"] {
+    background-color: CanvasText;
+  }
+
+  [data-slot="switch"][data-checked] {
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  [data-slot="switch"][data-checked] > [data-slot="switch-thumb"] {
+    background-color: HighlightText;
+  }
+
+  [data-slot="switch"][data-disabled] {
+    border-color: GrayText;
+  }
+
+  [data-slot="switch"][data-disabled] > [data-slot="switch-thumb"] {
+    background-color: GrayText;
+  }
+
+  [data-slot="switch"][data-checked][data-disabled] {
+    background-color: GrayText;
+  }
+
+  [data-slot="switch"][data-checked][data-disabled]
+    > [data-slot="switch-thumb"] {
+    background-color: Canvas;
+  }
+
+  [data-slot="radio-group-item"][data-checked] {
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  [data-slot="radio-group-indicator"] > span {
+    background-color: HighlightText;
+  }
+
+  [data-slot="button"][aria-current="page"],
+  [data-slot="tabs-trigger"][data-active],
+  [data-slot="toggle"][aria-pressed="true"],
+  [data-slot="toggle-group-item"][aria-pressed="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  [data-slot="slider-track"] {
+    background-color: GrayText;
+  }
+
+  [data-slot="slider-range"] {
+    background-color: Highlight;
+  }
+
+  [data-slot="slider-thumb"] {
+    background-color: CanvasText;
+  }
+}
+
 @layer base {
   html,
   body,

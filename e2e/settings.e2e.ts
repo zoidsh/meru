@@ -285,6 +285,49 @@ test("a value set elsewhere shows in the open window", async ({ app }) => {
   await expect(sender).not.toBeChecked();
 });
 
+/** A switch's track's and thumb's backgrounds. */
+const switchPaint = (control: Locator) =>
+  control.evaluate((element) => [
+    getComputedStyle(element).backgroundColor,
+    getComputedStyle(element.firstElementChild ?? element).backgroundColor,
+  ]);
+
+const background = (control: Locator) =>
+  control.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+test("under a contrast theme a switch on and a switch off are painted apart, and so is the current section", async ({
+  app,
+}) => {
+  const page = await openSettings(app);
+  const on = page.getByRole("switch", { name: "Allow notifications" });
+  const off = page.getByRole("switch", { name: "Only important mail" });
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+
+  await expect(on).toBeChecked();
+  await expect(off).not.toBeChecked();
+
+  await page.emulateMedia({ forcedColors: "active" });
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => matchMedia("(forced-colors: active)").matches)
+    )
+    .toBe(true);
+
+  // Without our rules the forced palette paints both Canvas in either state.
+  const [onTrack, onThumb] = await switchPaint(on);
+  const [offTrack, offThumb] = await switchPaint(off);
+
+  expect(onTrack).not.toBe(offTrack);
+  expect(onThumb).not.toBe(offThumb);
+  // Every other section is clear, over the window's Canvas.
+  expect(
+    await background(sections.getByRole("button", { name: "Notifications" }))
+  ).not.toBe(
+    await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  );
+});
+
 test("Do Not Disturb from the titlebar turns the row on and pauses the rows it outranks, whose switch turns it off", async ({
   app,
   shell,
