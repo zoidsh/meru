@@ -313,6 +313,20 @@ test("under a contrast theme a switch on and a switch off are painted apart, and
       page.evaluate(() => matchMedia("(forced-colors: active)").matches)
     )
     .toBe(true);
+  // The palette's change starts the track's colour transition, which reads
+  // Canvas at its start whatever the state; a timeline that never advances,
+  // as in a window that draws no frames, fails here rather than below.
+  await expect
+    .poll(() =>
+      Promise.all(
+        [on, off, sections].map((control) =>
+          control.evaluate(
+            (element) => element.getAnimations({ subtree: true }).length
+          )
+        )
+      )
+    )
+    .toStrictEqual([0, 0, 0]);
 
   // Without our rules the forced palette paints both Canvas in either state.
   const [onTrack, onThumb] = await switchPaint(on);
