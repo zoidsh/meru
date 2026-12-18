@@ -25,6 +25,7 @@ export const DARK_PARTS = {
   mimicReplyBar: "Reply bar written in mail",
   attachment: "Stand-in attachment.pdf",
   mimicAttachment: "Attachment written in mail.pdf",
+  corner: "Folded corner",
   star: "Not starred",
   starred: "Starred",
   starredYellow: "Starred in yellow",
@@ -60,6 +61,12 @@ export const STAR_YELLOW = "rgb(244, 180, 0)";
 /** Gmail's hint in the Subject field, which read 3.08:1 on the dark window live. */
 export const SUBJECT_HINT = "rgb(117, 117, 117)";
 
+/**
+ * The grey of the fold in an attachment tile's corner, beside the sprite's
+ * white, which a live look recorded alone.
+ */
+const CORNER_FOLD = "rgb(218, 220, 224)";
+
 /** Gmail's dark grey sprites, which the dark theme inverts. */
 const SPRITE_GREY = "rgb(68, 68, 68)";
 
@@ -84,7 +91,7 @@ const pills = (where: "reply" | "docked") => {
  * and size, framed by a light 1 px border.
  */
 const attachmentTile = (name: string) =>
-  `<div class="hq gt"><div class="aQH"><span class="aZo"><a class="aQy e" role="link" tabindex="0" href="#attachment"><div><div class="aSG"></div><div class="aVY aZn"><div class="aZm"></div></div><div class="aSH"><div class="aYy"><div class="aYz"><div class="a12"><div class="aQA"><span class="aV3">${name}</span></div><div class="aYp"><span>12 KB</span></div></div></div></div></div></div></a></span></div></div>`;
+  `<div class="hq gt"><div class="aQH"><span class="aZo"><a class="aQy e" role="link" tabindex="0" href="#attachment"><div><div class="aSG"></div><div class="aSI" role="img" aria-label="${DARK_PARTS.corner}, ${name}"></div><div class="aVY aZn"><div class="aZm"></div></div><div class="aSH"><div class="aYy"><div class="aYz"><div class="a12"><div class="aQA"><span class="aV3">${name}</span></div><div class="aYp"><span>12 KB</span></div></div></div></div></div></div></a></span></div></div>`;
 
 /** Gmail's light shadow along the top of its sticky Reply and Forward bar. */
 export const REPLY_BAR_SHADOW = "rgb(232, 234, 237) 0px -3px 2px -2px";
@@ -138,6 +145,9 @@ const darkPane = (mail: string) => `<style>
       .T-KT.byM::before { background-color: ${STAR_BLUE}; opacity: 1; }
       .T-KT.byM[data-colour="yellow"]::before { background-color: ${STAR_YELLOW}; }
       .aSG { height: 40px; }
+      .aQy { position: relative; }
+      .aSI { position: absolute; top: 0; right: 0; width: 16px; height: 16px; }
+      .aSI::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(to bottom left, rgb(255, 255, 255) 50%, ${CORNER_FOLD} 50%); }
       .aYy { background-color: rgb(245, 245, 245); border-top: 1px solid rgb(229, 229, 229); }
       .aV3 { color: rgb(119, 119, 119); }
       .aYp { color: rgb(170, 170, 170); }

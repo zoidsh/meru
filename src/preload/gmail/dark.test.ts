@@ -40,7 +40,7 @@ const gmail = (mail: string, pane = "nH a98 iY", docked = "AD") => `
       <span class="hb"><span class="g2">to</span></span>
       <div class="gs"><div><div class="ii gt"><div class="a3s">${mail}</div></div>
         <div class="hq gt"><span class="aVW">One attachment</span><span class="mUIrbf-anl">Add to Drive</span>
-          <div class="aQH"><span class="aZo"><a class="aQy" role="link"><div><div class="aSG"></div><div class="aVY aZn"><div class="aZm"></div></div><div class="aSH"><div class="aYy"><div class="aYz"><div class="a12"><div class="aQA"><span class="aV3">file.pdf</span></div><div class="aYp"><span>12 KB</span></div></div></div></div></div></div></a></span></div>
+          <div class="aQH"><span class="aZo"><a class="aQy" role="link"><div><div class="aSG"></div><div class="aSI"></div><div class="aVY aZn"><div class="aZm"></div></div><div class="aSH"><div class="aYy"><div class="aYz"><div class="a12"><div class="aQA"><span class="aV3">file.pdf</span></div><div class="aYp"><span>12 KB</span></div></div></div></div></div></div></a></span></div>
         </div>
       </div></div>
     </div></div></div>
@@ -354,7 +354,7 @@ describe("the parts the live pass found light", () => {
     ["darkPaneEdge", 1],
     ["darkAttachmentTile", 3],
     ["darkAttachmentText", 5],
-    ["darkMessagePaint", 3],
+    ["darkMessagePaint", 4],
   ])(
     "%s takes Gmail's own %i, and none of the same classes in a body or a draft",
     (name, count) => {

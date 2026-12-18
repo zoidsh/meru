@@ -172,6 +172,8 @@ export const DARK_PAINT = {
     // A starred one, in whichever colour its person picked, lightened alike,
     // so no rule needs to know the colour.
     starred: parts(PANE, ['[role="checkbox"][aria-checked="true"] > .T-KT']),
+    // An attachment tile's folded corner, a white sprite as its `::after`.
+    corner: parts(TILE, [".aSI"]),
   },
   menu: {
     hover: parts(MENU, [".J-N-JT"]),

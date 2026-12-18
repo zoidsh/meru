@@ -762,6 +762,43 @@ test("gives the Subject field's hint in compose at least 4.5:1 on the dark windo
   await expect.poll(hint).toBe(SUBJECT_HINT);
 });
 
+test("darkens an attachment tile's folded corner to the tile's own grey, leaving a copy in mail as written, and gives Gmail's white back with the switch off", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const corner = view.getByRole("img", {
+    name: `${DARK_PARTS.corner}, ${DARK_PARTS.attachment}`,
+  });
+  // The sprite's white, above its fold.
+  const white = () =>
+    paintedColour(app, view, corner, { across: 0.85, down: 0.15 });
+  const raisedHex = `#${RAISED.toString(16).repeat(3)}`;
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect.poll(white).toBe(raisedHex);
+
+  const copies = await view
+    .getByRole("img", {
+      name: `${DARK_PARTS.corner}, ${DARK_PARTS.mimicAttachment}`,
+    })
+    .all();
+
+  expect(copies).toHaveLength(2);
+  for (const copy of copies) {
+    expect(
+      // oxlint-disable-next-line no-await-in-loop -- one copy after the other
+      await copy.evaluate(
+        (element) => getComputedStyle(element, "::after").filter
+      )
+    ).toBe("none");
+  }
+
+  await setDarkTheme(app, false);
+  await expect.poll(white).toBe("#ffffff");
+});
+
 test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the window's own page as Gmail draws it", async ({
   app,
   standIn,

@@ -116,8 +116,8 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "2fdb9d2a8d7cabdfd096f0b76d6acf1b3789f90a022ed07aa7b303964886e4f4",
-      19_473,
+      "d8bd448fe109be9ee8e3f49fb1a150a22c47301c89e0545dd66df34e781a963b",
+      19_743,
     ]);
   });
 
@@ -179,6 +179,12 @@ describe(featureStylesheet, () => {
         "::before"
       )
     ).toStrictEqual(["filter: brightness(1.4) !important;"]);
+  });
+
+  it("darkens an attachment tile's folded corner to the tile's own grey, through the message's guard", () => {
+    expect(
+      darkRules("darkMessagePaint", ".hq.gt .aZo .aSI", "::after")
+    ).toStrictEqual(["filter: invert(0.8) !important;"]);
   });
 
   it("clears the light shadow along the sticky reply bar's top, through the leaf's guard", () => {

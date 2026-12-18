@@ -217,6 +217,14 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
       }),
       target: (match) => `${match}::before`,
     },
+    {
+      // Takes the sprite's white to the tile's `DARK.raised` exactly, 255 ×
+      // 0.2 = 51, and its grey fold darker with it.
+      ...paint("darkMessagePaint", DARK_PAINT.message.corner, {
+        filter: "invert(0.8)",
+      }),
+      target: (match) => `${match}::after`,
+    },
     paint("darkPaneEdge", undefined, { "box-shadow": "none" }),
     paint("darkAttachmentTile", undefined, {
       "background-color": DARK.raised,
