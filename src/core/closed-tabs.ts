@@ -15,7 +15,8 @@ export interface ClosedTab {
   title: string;
   /** Its index in the profile's stored `tabs` the moment it was removed. */
   index: number;
-  sleepWhenIdle?: true;
+  /** Its Sleep When Idle mark, either way, absent where it had none. */
+  sleepWhenIdle?: boolean;
   openAtLaunch?: true;
 }
 
@@ -34,7 +35,9 @@ export const closedTab = (
   url,
   title: tab.title,
   index,
-  ...(tab.sleepWhenIdle === true && { sleepWhenIdle: true }),
+  ...(typeof tab.sleepWhenIdle === "boolean" && {
+    sleepWhenIdle: tab.sleepWhenIdle,
+  }),
   ...(tab.openAtLaunch === true && { openAtLaunch: true }),
 });
 
@@ -134,7 +137,9 @@ export const reopenClosedTab = (
     title: entry.title,
     // Gmail with no pinned key reads as pinned, as it was before pinning.
     ...(entry.app === "gmail" && { pinned: false }),
-    ...(entry.sleepWhenIdle && { sleepWhenIdle: true }),
+    ...(entry.sleepWhenIdle !== undefined && {
+      sleepWhenIdle: entry.sleepWhenIdle,
+    }),
     ...(entry.openAtLaunch && { openAtLaunch: true }),
   };
 

@@ -4,7 +4,7 @@ import { findApp } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
 import { menuItem, menuPointInside } from "#core/context-menu.ts";
 import type { MenuEntry } from "#core/context-menu.ts";
-import { marksSleepWhenIdle } from "#core/idle-sleep.ts";
+import { coveredByIdleSleep } from "#core/idle-sleep.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { PaneDirection } from "#core/pane-tree.ts";
@@ -131,7 +131,7 @@ const LABELS: Record<TabMenuItemId, (app: string) => string> = {
     t({
       message: "Sleep When Idle",
       comment:
-        "Checkbox item of a tab's context menu, shown while Settings' Sleep idle tabs is Tabs you choose, that has this tab sleep by itself once it has gone unused for the time Settings sets",
+        "Checkbox item of a tab's context menu, checked while the tab will sleep by itself once it has gone unused for the time Settings sets; choosing it makes this tab do the opposite from then on, whatever Settings' Sleep idle tabs says",
     }),
   reload: MENU_LABELS.reload,
   duplicate: () =>
@@ -257,7 +257,10 @@ export const createTabMenu = ({
         return profiles.setOpenAtLaunch(key, tab.openAtLaunch !== true);
       }
       case "sleepWhenIdle": {
-        return profiles.setSleepWhenIdle(key, !marksSleepWhenIdle(tab));
+        return profiles.setSleepWhenIdle(
+          key,
+          !coveredByIdleSleep(tab, sleepIdleTabs())
+        );
       }
       case "opensLinks": {
         const profile = state().profiles.find(({ id }) => id === key.profileId);

@@ -117,10 +117,10 @@ describe(tabMenu, () => {
     }).toStrictEqual({
       calendar: ["newAppTab", "|"],
       inWindows: ["newAppWindow", "|"],
-      gmail: ["sleep", "|"],
-      gmailInWindows: ["sleep", "|"],
-      unlisted: ["sleep", "|"],
-      singleInstance: ["sleep", "|"],
+      gmail: ["sleep", "sleepWhenIdle off unchecked"],
+      gmailInWindows: ["sleep", "sleepWhenIdle off unchecked"],
+      unlisted: ["sleep", "sleepWhenIdle on"],
+      singleInstance: ["sleep", "sleepWhenIdle on"],
     });
   });
 
@@ -129,6 +129,7 @@ describe(tabMenu, () => {
       offered(state([]), "gmail", { loaded: true, bookmarked: undefined })
     ).toStrictEqual([
       "sleep",
+      "sleepWhenIdle off unchecked",
       "|",
       "reload",
       "duplicate off",
@@ -160,6 +161,7 @@ describe(tabMenu, () => {
       "newAppTab",
       "|",
       "wake",
+      "sleepWhenIdle on",
       "|",
       "reload",
       "duplicate",
@@ -215,39 +217,74 @@ describe(tabMenu, () => {
     });
   });
 
-  it("offers Sleep When Idle after Sleep or Wake only under Tabs you choose, checked by the tab's mark, never for Gmail's tab or one in its own window", () => {
+  it("offers Sleep When Idle after Sleep or Wake in every mode, checked while the tab will sleep by itself under its mark, else the setting", () => {
     const current = state([
       tab("c", "calendar"),
-      { ...tab("m", "drive", true), sleepWhenIdle: true },
-      { ...tab("w", "docs"), ownWindow: true },
+      tab("p", "drive", true),
+      { ...tab("t", "drive", true), sleepWhenIdle: true },
+      { ...tab("f", "docs"), sleepWhenIdle: false },
+      { ...tab("y", "sheets"), sleepWhenIdle: "yes" },
     ]);
-    // After New <app> Tab's group, which any tab but Gmail's leads with.
-    const first = (
-      tabId: string,
-      sleepIdleTabs: SleepIdleTabs,
-      loaded = true
-    ) =>
-      offered(current, tabId, { loaded, bookmarked: false }, sleepIdleTabs)
-        ?.slice(tabId === "gmail" ? 0 : 2)
-        .slice(0, 3);
+    const check = (tabId: string) =>
+      (["unpinned", "chosen", "all"] as const).map(
+        (mode) =>
+          offered(
+            current,
+            tabId,
+            { loaded: true, bookmarked: false },
+            mode
+          )?.[3]
+      );
 
     expect({
-      unpinned: first("c", "unpinned"),
-      all: first("c", "all"),
-      chosen: first("c", "chosen"),
-      asleep: first("c", "chosen", false),
-      marked: first("m", "chosen"),
-      gmail: first("gmail", "chosen"),
-      ownWindow: first("w", "chosen"),
+      unpinned: check("c"),
+      pinned: check("p"),
+      markedOn: check("t"),
+      markedOff: check("f"),
+      odd: check("y"),
+      asleep: offered(
+        current,
+        "c",
+        { loaded: false, bookmarked: false },
+        "chosen"
+      )?.slice(2, 5),
     }).toStrictEqual({
-      unpinned: ["sleep", "|", "reload"],
-      all: ["sleep", "|", "reload"],
-      chosen: ["sleep", "sleepWhenIdle unchecked", "|"],
+      unpinned: [
+        "sleepWhenIdle on",
+        "sleepWhenIdle unchecked",
+        "sleepWhenIdle on",
+      ],
+      pinned: [
+        "sleepWhenIdle unchecked",
+        "sleepWhenIdle unchecked",
+        "sleepWhenIdle on",
+      ],
+      markedOn: ["sleepWhenIdle on", "sleepWhenIdle on", "sleepWhenIdle on"],
+      markedOff: [
+        "sleepWhenIdle unchecked",
+        "sleepWhenIdle unchecked",
+        "sleepWhenIdle unchecked",
+      ],
+      odd: ["sleepWhenIdle on", "sleepWhenIdle unchecked", "sleepWhenIdle on"],
       asleep: ["wake", "sleepWhenIdle unchecked", "|"],
-      marked: ["sleep", "sleepWhenIdle on", "|"],
-      gmail: ["sleep", "|", "reload"],
-      ownWindow: ["reload", "duplicate", "copyUrl"],
     });
+  });
+
+  it("shows Sleep When Idle unchecked and disabled on Gmail's tab and one in its own window, which never sleep by themselves whatever the mark", () => {
+    const current = state([
+      { ...tab("w", "docs"), ownWindow: true, sleepWhenIdle: true },
+      { ...tab("v", "drive", true), ownWindow: true },
+    ]);
+    const item = (tabId: string) =>
+      offered(current, tabId, { loaded: true, bookmarked: false }, "all")?.find(
+        (each) => each.startsWith("sleepWhenIdle")
+      );
+
+    expect([item("gmail"), item("w"), item("v")]).toStrictEqual([
+      "sleepWhenIdle off unchecked",
+      "sleepWhenIdle off unchecked",
+      "sleepWhenIdle off unchecked",
+    ]);
   });
 
   it("offers Bookmark tab for a page not bookmarked, Remove bookmark for one that is, and neither while it cannot be", () => {
@@ -309,6 +346,8 @@ describe(tabMenu, () => {
     expect(offered(current, "c")).toStrictEqual([
       "newAppTab",
       "|",
+      "sleepWhenIdle off unchecked",
+      "|",
       "reload",
       "duplicate",
       "copyUrl",
@@ -346,6 +385,8 @@ describe(tabMenu, () => {
       open: [
         "newAppTab",
         "|",
+        "sleepWhenIdle off unchecked",
+        "|",
         "reload",
         "duplicate",
         "copyUrl",
@@ -366,7 +407,7 @@ describe(tabMenu, () => {
         "closeOthers",
         "closeBelow",
       ],
-      asleep: ["newAppTab", "|", "wake", "|"],
+      asleep: ["newAppTab", "|", "wake", "sleepWhenIdle off unchecked"],
     });
   });
 

@@ -231,22 +231,42 @@ test("opens from the sidebar after Gmail with no scopes, Open Google apps in sec
   ]);
 });
 
-const calendarTab = (shell: Page) =>
-  shell
-    .getByRole("tablist", { name: "Tabs" })
-    .getByRole("tab", { name: CALENDAR_TITLE, exact: true });
+/** The tab of that title in the sidebar, pinned or not. */
+const sidebarTab = (shell: Page, title: string) =>
+  shell.getByRole("tab", { name: title, exact: true });
 
-/** The Calendar tab's context menu, as its labels. */
-const calendarMenu = async (app: ElectronApplication) => {
+/** The context menu of the tab of that title, as its labels. */
+const tabMenuOf = async (app: ElectronApplication, title: string) => {
   const shell = await findPage(app, SHELL_URL);
   const menu = await openContextMenu(app, () =>
-    calendarTab(shell).click({ button: "right" })
+    sidebarTab(shell, title).click({ button: "right" })
   );
 
   return menu.items;
 };
 
-test("Tabs you choose brings Sleep When Idle to a tab's menu after Sleep, whose check is written to the tab and kept across a relaunch", async ({
+/** Each tab's stored Sleep When Idle mark, by its id. */
+const storedMarks = async (userDataDir: string) => {
+  const state = await readState<{
+    profiles: { tabs: { id: string; sleepWhenIdle?: unknown }[] }[];
+  }>(userDataDir);
+
+  return Object.fromEntries(
+    (state.profiles[0]?.tabs ?? []).map(({ id, sleepWhenIdle }) => [
+      id,
+      sleepWhenIdle,
+    ])
+  );
+};
+
+/** The tab's stored Sleep When Idle mark. */
+const storedMark = async (userDataDir: string, tabId: string) => {
+  const marks = await storedMarks(userDataDir);
+
+  return marks[tabId];
+};
+
+test("Sleep When Idle follows Sleep or Wake in every mode, checked while the tab will sleep by itself; choosing it writes the opposite as the tab's mark, kept across a relaunch", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -258,6 +278,13 @@ test("Tabs you choose brings Sleep When Idle to a tab's menu after Sleep, whose 
         name: "Default",
         tabs: [
           { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "d",
+            app: "drive",
+            url: standIn.driveUrl,
+            title: DRIVE_TITLE,
+            pinned: true,
+          },
           {
             id: "c",
             app: "calendar",
@@ -274,11 +301,22 @@ test("Tabs you choose brings Sleep When Idle to a tab's menu after Sleep, whose 
   const app = await launchApp();
 
   await findPage(app, standIn.url);
-  const unpinned = await calendarMenu(app);
 
-  expect(
-    unpinned.filter((item) => item.startsWith(SLEEP_WHEN_IDLE))
-  ).toStrictEqual([]);
+  // Unpinned tabs, the default, covers Calendar but not the pinned Drive.
+  const unpinned = await tabMenuOf(app, CALENDAR_TITLE);
+
+  expect(unpinned.slice(0, 5)).toStrictEqual([
+    "New Calendar Tab",
+    "—",
+    "Wake",
+    `${SLEEP_WHEN_IDLE} [x]`,
+    "—",
+  ]);
+  await chooseContextMenuItem(app, SLEEP_WHEN_IDLE);
+  await expect.poll(() => storedMark(userDataDir, "c")).toBe(false);
+  expect(await tabMenuOf(app, CALENDAR_TITLE)).toContain(
+    `${SLEEP_WHEN_IDLE} [ ]`
+  );
 
   const page = await openSettings(app);
 
@@ -293,33 +331,25 @@ test("Tabs you choose brings Sleep When Idle to a tab's menu after Sleep, whose 
     })
     .toBe("chosen");
 
-  const chosen = await calendarMenu(app);
-
-  expect(chosen.slice(0, 5)).toStrictEqual([
-    "New Calendar Tab",
-    "—",
-    "Wake",
-    `${SLEEP_WHEN_IDLE} [ ]`,
-    "—",
-  ]);
+  expect(await tabMenuOf(app, DRIVE_TITLE)).toContain(`${SLEEP_WHEN_IDLE} [ ]`);
   await chooseContextMenuItem(app, SLEEP_WHEN_IDLE);
-
-  const marked = async () => {
-    const state = await readState<{
-      profiles: { tabs: { id: string; sleepWhenIdle?: unknown }[] }[];
-    }>(userDataDir);
-
-    return state.profiles[0]?.tabs.find((each) => each.id === "c")
-      ?.sleepWhenIdle;
-  };
-
-  await expect.poll(marked).toBe(true);
+  await expect.poll(() => storedMark(userDataDir, "d")).toBe(true);
   await app.close();
 
   const again = await launchApp();
 
   await findPage(again, standIn.url);
-  expect(await calendarMenu(again)).toContain(`${SLEEP_WHEN_IDLE} [x]`);
+  expect(await tabMenuOf(again, CALENDAR_TITLE)).toContain(
+    `${SLEEP_WHEN_IDLE} [ ]`
+  );
+  expect(await tabMenuOf(again, DRIVE_TITLE)).toContain(
+    `${SLEEP_WHEN_IDLE} [x]`
+  );
+  expect(await storedMarks(userDataDir)).toStrictEqual({
+    gmail: undefined,
+    d: true,
+    c: false,
+  });
 });
 
 test("turning the switch off sends Gmail's Calendar link to the default browser and disables Open Google apps in and Manage… saying why, Manage…'s value kept, Show windows in the sidebar staying enabled", async ({

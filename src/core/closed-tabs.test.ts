@@ -65,7 +65,7 @@ const app = (id: string) => {
 };
 
 describe(closedTab, () => {
-  it("keeps the app, the page's URL, the title, the index and only the Sleep When Idle and Open at Launch that were on", () => {
+  it("keeps the app, the page's URL, the title, the index, a Sleep When Idle mark either way and only an Open at Launch that was on", () => {
     expect([
       closedTab(
         {
@@ -100,7 +100,13 @@ describe(closedTab, () => {
         sleepWhenIdle: true,
         openAtLaunch: true,
       },
-      { app: "drive", url: "https://drive.google.com/d", title: "d", index: 0 },
+      {
+        app: "drive",
+        url: "https://drive.google.com/d",
+        title: "d",
+        index: 0,
+        sleepWhenIdle: false,
+      },
     ]);
   });
 });
@@ -209,6 +215,17 @@ describe(reopenClosedTab, () => {
         sleepWhenIdle: true,
       },
     ]);
+  });
+
+  it("puts back a tab recorded as never sleeping by itself with that mark", () => {
+    const next = reopenClosedTab(
+      state([gmailTab()]),
+      "p",
+      { ...entry("drive", 1), sleepWhenIdle: false },
+      "new"
+    );
+
+    expect(profileOf(next)?.tabs[1]).toMatchObject({ sleepWhenIdle: false });
   });
 
   it("gives Gmail its own id and an unpinned key, so it is not read as pinned", () => {

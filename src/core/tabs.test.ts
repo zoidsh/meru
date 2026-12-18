@@ -649,7 +649,7 @@ describe(setOpenAtLaunch, () => {
 });
 
 describe(setSleepWhenIdle, () => {
-  it("marks any tab, pinned or not, takes the mark away leaving no key, and keeps it through a move to its own window and back", () => {
+  it("marks any tab true or false, pinned or not, is nothing for the mark already stored, and keeps it through a move to its own window and back", () => {
     const before = state([tab("c1", "calendar")]);
     const c1 = { profileId: "p", tabId: "c1" };
     const marked = setSleepWhenIdle(before, c1, true);
@@ -663,13 +663,19 @@ describe(setSleepWhenIdle, () => {
       tabsOf(marked)?.tabs[1],
       tabsOf(moved)?.tabs[1]?.sleepWhenIdle,
       marked && tabsOf(setSleepWhenIdle(marked, c1, false))?.tabs[1],
-      setSleepWhenIdle(before, c1, false),
+      tabsOf(setSleepWhenIdle(before, c1, false))?.tabs[1],
       marked && setSleepWhenIdle(marked, c1, true),
+      setSleepWhenIdle(
+        setSleepWhenIdle(before, c1, false) ?? before,
+        c1,
+        false
+      ),
     ]).toStrictEqual([
       { ...gmailTab(), sleepWhenIdle: true },
       { ...tab("c1", "calendar"), sleepWhenIdle: true },
       true,
-      tab("c1", "calendar"),
+      { ...tab("c1", "calendar"), sleepWhenIdle: false },
+      { ...tab("c1", "calendar"), sleepWhenIdle: false },
       undefined,
       undefined,
     ]);

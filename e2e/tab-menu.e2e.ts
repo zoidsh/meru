@@ -157,6 +157,7 @@ test("a right-click on a tab pops up its native menu at the pointer in the main 
     "New Calendar Tab",
     "—",
     "Sleep",
+    "Sleep When Idle [x]",
     "—",
     `Reload ${ACCELERATORS.reload}`,
     "Duplicate",
@@ -179,7 +180,8 @@ test("a right-click on a tab pops up its native menu at the pointer in the main 
     "Close Tabs Below",
   ]);
 
-  // Drive has no page yet, and Gmail is pinned and cannot be bookmarked.
+  // Drive has no page yet, and Gmail is pinned, never sleeps by itself and
+  // cannot be bookmarked.
   const drive = await openContextMenu(app, () =>
     tab(shell, DRIVE_TITLE).click({ button: "right" })
   );
@@ -187,11 +189,15 @@ test("a right-click on a tab pops up its native menu at the pointer in the main 
     tab(shell, STAND_IN_TITLE).click({ button: "right" })
   );
 
-  expect([drive.items.slice(0, 4), drive.items.slice(8, 10)]).toStrictEqual([
-    ["New Drive Tab", "—", "Wake", "—"],
+  expect([drive.items.slice(0, 5), drive.items.slice(9, 11)]).toStrictEqual([
+    ["New Drive Tab", "—", "Wake", "Sleep When Idle [x]", "—"],
     ["—", "Pin"],
   ]);
-  expect(gmail.items.slice(6, 10)).toStrictEqual([
+  expect(gmail.items.slice(0, 2)).toStrictEqual([
+    "Sleep",
+    "Sleep When Idle (off) [ ]",
+  ]);
+  expect(gmail.items.slice(7, 11)).toStrictEqual([
     "—",
     "Unpin",
     "Open at Launch [x]",

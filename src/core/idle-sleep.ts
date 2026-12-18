@@ -21,9 +21,6 @@ export const SLEEP_AFTER_MS: Record<SleepAfter, number> = {
  */
 export const SOUND_RECHECK_MS = MINUTE;
 
-/** Whether the tab carries Sleep When Idle; anything but `true` reads as not. */
-export const marksSleepWhenIdle = (tab: Tab) => tab.sleepWhenIdle === true;
-
 /** Meet's pages that hold no call. */
 const MEET_PAGES_WITHOUT_CALL = new Set(["/", "/landing"]);
 
@@ -56,8 +53,17 @@ export const inMeetCall = (tab: Pick<Tab, "app" | "url">) => {
  */
 export const canMarkSleepWhenIdle = (tab: Tab) => tab.app !== "gmail";
 
-/** Whether the setting puts the tab to sleep once it is idle. */
+/**
+ * Whether the tab sleeps by itself once it is idle, under its mark and the
+ * setting: `sleepWhenIdle: true` whatever `which` says, `false` never,
+ * and anything else, absent included, as `which` has it. The exclusions
+ * that do not depend on the setting are `idleSleepPlan`'s.
+ */
 export const coveredByIdleSleep = (tab: Tab, which: SleepIdleTabs) => {
+  if (tab.sleepWhenIdle === true || tab.sleepWhenIdle === false) {
+    return tab.sleepWhenIdle;
+  }
+
   switch (which) {
     case "all": {
       return true;
@@ -66,7 +72,7 @@ export const coveredByIdleSleep = (tab: Tab, which: SleepIdleTabs) => {
       return !isPinned(tab);
     }
     default: {
-      return marksSleepWhenIdle(tab);
+      return false;
     }
   }
 };

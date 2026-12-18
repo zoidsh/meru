@@ -9,6 +9,7 @@ import {
 } from "./idle-sleep.ts";
 import type { IdleSleepInput } from "./idle-sleep.ts";
 import type { Split } from "./pane-tree.ts";
+import type { SleepIdleTabs } from "./settings.ts";
 import { gmailTab, newProfile } from "./state.ts";
 import type { State, Tab } from "./state.ts";
 import { tabKey } from "./tabs.ts";
@@ -183,29 +184,73 @@ describe(idleSleepPlan, () => {
     ]);
   });
 
-  it("under Unpinned tabs takes those not pinned, marked or not", () => {
+  it("under Unpinned tabs takes those not pinned, and a pinned one marked true", () => {
     expect(ids(plan({ state: three, which: "unpinned" }).due)).toStrictEqual([
       "p/unpinned",
       "p/marked",
+      "p/markedPinned",
       "q/q1",
     ]);
   });
 
-  it("under Tabs you choose takes the marked ones alone, pinned or not; a mark that is not true is none", () => {
+  it("takes a tab marked true and never one marked false whatever the mode, and one with any other mark as the mode has it", () => {
+    const marks = { on: true, off: false, odd: "yes" } as const;
+    const current = state(
+      Object.entries(marks).flatMap(([name, mark]) => [
+        tab(name, { sleepWhenIdle: mark }),
+        tab(`${name}Pinned`, { pinned: true, sleepWhenIdle: mark }),
+      ])
+    );
+    const due = (which: SleepIdleTabs) =>
+      ids(plan({ state: current, which }).due).filter((key) =>
+        key.startsWith("p/")
+      );
+
+    expect({
+      all: due("all"),
+      unpinned: due("unpinned"),
+      chosen: due("chosen"),
+    }).toStrictEqual({
+      all: ["p/on", "p/onPinned", "p/odd", "p/oddPinned"],
+      unpinned: ["p/on", "p/onPinned", "p/odd"],
+      chosen: ["p/on", "p/onPinned"],
+    });
+  });
+
+  it("never takes a tab marked true that is on screen, in its own window, in a Meet call, playing sound, Gmail's or without a page", () => {
+    const on = { sleepWhenIdle: true };
+    const current = state(
+      [
+        tab("shown", on),
+        tab("own", { ...on, ownWindow: true }),
+        tab("call", {
+          ...on,
+          app: "meet",
+          url: "https://meet.google.com/abc-defg-hij",
+        }),
+        tab("sound", on),
+        tab("asleep", on),
+        tab("free", on),
+      ],
+      { selectedTabId: "shown" }
+    );
+    const [profile] = current.profiles;
+
+    if (profile) {
+      profile.tabs[0] = { ...gmailTab(), ...on };
+    }
+
     expect(
       ids(
         plan({
-          state: state([
-            pinned,
-            unpinned,
-            marked,
-            markedPinned,
-            tab("odd", { sleepWhenIdle: "yes" }),
-          ]),
+          state: current,
           which: "chosen",
+          idleSince: followIdle(new Map(), current, 0),
+          hasPage: (key) => key.tabId !== "asleep",
+          audible: (key) => key.tabId === "sound",
         }).due
       )
-    ).toStrictEqual(["p/marked", "p/markedPinned"]);
+    ).toStrictEqual(["p/free"]);
   });
 
   it("never takes a Meet tab in a call, sounding or not, while one at Meet's home sleeps", () => {

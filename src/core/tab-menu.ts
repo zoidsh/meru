@@ -5,7 +5,7 @@ import { menuOfGroups, menuPointInside } from "./context-menu.ts";
 import type { MenuEntry, MenuItemEntry, MenuPoint } from "./context-menu.ts";
 import { drawnTabs, listedTabs } from "./drawn-tabs.ts";
 import { isWebUrl } from "./google-redirect.ts";
-import { canMarkSleepWhenIdle, marksSleepWhenIdle } from "./idle-sleep.ts";
+import { canMarkSleepWhenIdle, coveredByIdleSleep } from "./idle-sleep.ts";
 import { openableApps } from "./open-app.ts";
 import type { OpenAppsIn, SleepIdleTabs } from "./settings.ts";
 import { isInSplit, isMaximized, splitPanes } from "./split.ts";
@@ -148,33 +148,39 @@ const newAppItems = (
     : [];
 
 /**
- * Sleep, or Wake without a page, then Sleep When Idle while `sleepIdleTabs`
- * is "chosen", for any tab but Gmail's. A tab in its own window never
- * sleeps there, so has Wake alone, while pinned and asleep, its window closed.
+ * Sleep, or Wake without a page, then Sleep When Idle, a checkbox, in every
+ * mode of `sleepIdleTabs`, checked while the tab will sleep by itself under
+ * its mark and the setting. A tab in its own window never sleeps there, so
+ * has Wake alone, while pinned and asleep, its window closed. On Gmail's tab
+ * and one in its own window, neither of which ever sleeps by itself whatever
+ * its mark, Sleep When Idle shows unchecked and disabled.
  */
 const sleepItems = (
   tab: Tab,
   page: TabPage,
   sleepIdleTabs: SleepIdleTabs
 ): Item[] => {
-  if (inOwnWindow(tab)) {
-    return isPinned(tab) && !page.loaded ? [item("wake", true)] : [];
+  const own = inOwnWindow(tab);
+  const marks = canMarkSleepWhenIdle(tab) && !own;
+  const sleepWhenIdle = item("sleepWhenIdle", marks, {
+    checked: marks && coveredByIdleSleep(tab, sleepIdleTabs),
+  });
+
+  if (own) {
+    return [
+      ...(isPinned(tab) && !page.loaded ? [item("wake", true)] : []),
+      sleepWhenIdle,
+    ];
   }
 
-  return [
-    item(page.loaded ? "sleep" : "wake", true),
-    ...(sleepIdleTabs === "chosen" && canMarkSleepWhenIdle(tab)
-      ? [item("sleepWhenIdle", true, { checked: marksSleepWhenIdle(tab) })]
-      : []),
-  ];
+  return [item(page.loaded ? "sleep" : "wake", true), sleepWhenIdle];
 };
 
 /**
  * The tab's context menu, in the design's groups; nothing for a tab that is
  * not shown. New <app> Tab comes first, as `newAppItems` has it, for a
- * sleeping tab and one in its own window too. A tab with a page offers Sleep, one without, asleep, Wake;
- * while `sleepIdleTabs` is "chosen", Sleep When Idle follows, a checkbox,
- * for any tab but Gmail's. Reload wakes one asleep. Duplicate needs an app that can have more than
+ * sleeping tab and one in its own window too. Sleep or Wake and Sleep When
+ * Idle follow, as `sleepItems` has them. Reload wakes one asleep. Duplicate needs an app that can have more than
  * one tab; a pinned tab has Unpin, Open at Launch and no Close tab. Open
  * <app> Links Here, a checkbox, is there for any app but Gmail, in the main
  * window or its own. Bookmark

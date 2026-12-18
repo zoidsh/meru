@@ -3761,7 +3761,7 @@ msgstr "Sleep Profile"
 msgid "Sleep Tab"
 msgstr "Sleep Tab"
 
-#. Checkbox item of a tab's context menu, shown while Settings' Sleep idle tabs is Tabs you choose, that has this tab sleep by itself once it has gone unused for the time Settings sets
+#. Checkbox item of a tab's context menu, checked while the tab will sleep by itself once it has gone unused for the time Settings sets; choosing it makes this tab do the opposite from then on, whatever Settings' Sleep idle tabs says
 #: src/main/tab-menu.ts
 msgid "Sleep When Idle"
 msgstr "Sleep When Idle"

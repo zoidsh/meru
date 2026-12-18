@@ -412,19 +412,14 @@ export const setOpenAtLaunch = (state: State, key: TabKey, on: boolean) =>
   );
 
 /**
- * Marks the tab Sleep When Idle, or takes the mark away, leaving no key.
- * Nothing for a tab not shown, or one that already reads so.
+ * Marks the tab to sleep by itself once idle, or never to, whatever Sleep
+ * idle tabs says; nothing writes the key away again. Nothing for a tab not
+ * shown, or one whose stored mark is already `on`.
  */
 export const setSleepWhenIdle = (state: State, key: TabKey, on: boolean) =>
-  updateTab(state, key, (tab) => {
-    const { sleepWhenIdle: _sleepWhenIdle, ...rest } = tab;
-
-    if ((tab.sleepWhenIdle === true) === on) {
-      return;
-    }
-
-    return on ? { ...rest, sleepWhenIdle: true } : rest;
-  });
+  updateTab(state, key, (tab) =>
+    tab.sleepWhenIdle === on ? undefined : { ...tab, sleepWhenIdle: on }
+  );
 
 /**
  * Makes the tab its profile's links tab for its app, or no tab that. Either

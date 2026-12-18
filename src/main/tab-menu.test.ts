@@ -194,6 +194,39 @@ const setup = ({
   return { menu, done, popups, click, choose, setState };
 };
 
+/** The tabs, Calendar's marked `mark`. */
+const marked = (mark: boolean): State => ({
+  ...initial,
+  profiles: initial.profiles.map((profile) => ({
+    ...profile,
+    tabs: profile.tabs.map((entry) =>
+      "id" in entry && entry.id === "c"
+        ? { ...entry, sleepWhenIdle: mark }
+        : entry
+    ),
+  })),
+});
+/** Calendar's Sleep When Idle under `sleepIdleTabs`, and what choosing it writes. */
+const sleepWhenIdleUnder = async (
+  sleepIdleTabs: SleepIdleTabs,
+  state = initial
+) => {
+  const { menu, popups, choose } = setup({ sleepIdleTabs, state });
+
+  menu.open(at("c"));
+
+  return [
+    labels(popups.at(-1))?.slice(2, 5),
+    await choose("c", "Sleep When Idle"),
+  ];
+};
+/** The Sleep group as labels, Sleep When Idle checked or not. */
+const sleepGroup = (checked: boolean) => [
+  "Sleep",
+  `Sleep When Idle ${checked ? "[x]" : "[ ]"}`,
+  "—",
+];
+
 describe(createTabMenu, () => {
   it("pops up a shown tab's menu in the main window at the point asked for, and refuses any other", () => {
     const { menu, done, popups } = setup();
@@ -213,6 +246,7 @@ describe(createTabMenu, () => {
       "New Calendar Tab",
       "—",
       "Sleep",
+      "Sleep When Idle [x]",
       "—",
       "Reload F5",
       "Duplicate",
@@ -266,7 +300,7 @@ describe(createTabMenu, () => {
 
     menu.open(at("gmail"));
 
-    expect(labels(popups[0])?.slice(6, 9)).toStrictEqual([
+    expect(labels(popups[0])?.slice(7, 10)).toStrictEqual([
       "—",
       "Unpin",
       "Open at Launch [x]",
@@ -274,38 +308,33 @@ describe(createTabMenu, () => {
     expect(labels(popups[0])).not.toContain("Bookmark Tab");
   });
 
-  it("offers Sleep When Idle under Tabs you choose, checked by the tab's mark, which choosing it turns the other way", async () => {
-    const { menu, popups, choose, setState } = setup({
-      sleepIdleTabs: "chosen",
+  it("checks Sleep When Idle while the tab will sleep by itself, under its mark or else the setting, and choosing it writes the opposite as the mark", async () => {
+    expect({
+      unpinned: await sleepWhenIdleUnder("unpinned"),
+      chosen: await sleepWhenIdleUnder("chosen"),
+      all: await sleepWhenIdleUnder("all"),
+      markedOff: await sleepWhenIdleUnder("all", marked(false)),
+      markedOn: await sleepWhenIdleUnder("chosen", marked(true)),
+    }).toStrictEqual({
+      unpinned: [sleepGroup(true), [["sleepWhenIdle", "p/c", false]]],
+      chosen: [sleepGroup(false), [["sleepWhenIdle", "p/c", true]]],
+      all: [sleepGroup(true), [["sleepWhenIdle", "p/c", false]]],
+      markedOff: [sleepGroup(false), [["sleepWhenIdle", "p/c", true]]],
+      markedOn: [sleepGroup(true), [["sleepWhenIdle", "p/c", false]]],
     });
+  });
 
-    menu.open(at("c"));
+  it("shows Sleep When Idle disabled and unchecked on Gmail's tab, and choosing it there does nothing", async () => {
+    const { menu, popups, choose } = setup({ sleepIdleTabs: "all" });
 
-    expect(labels(popups.at(-1))?.slice(2, 5)).toStrictEqual([
-      "Sleep",
-      "Sleep When Idle [ ]",
-      "—",
-    ]);
-    await expect(choose("c", "Sleep When Idle")).resolves.toStrictEqual([
-      ["sleepWhenIdle", "p/c", true],
-    ]);
+    menu.open(at("gmail"));
 
-    setState({
-      ...initial,
-      profiles: initial.profiles.map((profile) => ({
-        ...profile,
-        tabs: profile.tabs.map((entry) =>
-          "id" in entry && entry.id === "c"
-            ? { ...entry, sleepWhenIdle: true }
-            : entry
-        ),
-      })),
-    });
-    menu.open(at("c"));
-
-    expect(labels(popups.at(-1))?.[3]).toBe("Sleep When Idle [x]");
-    await expect(choose("c", "Sleep When Idle")).resolves.toStrictEqual([
-      ["sleepWhenIdle", "p/c", false],
+    expect([
+      labels(popups.at(-1))?.[1],
+      await choose("gmail", "Sleep When Idle"),
+    ]).toStrictEqual([
+      "Sleep When Idle (off) [ ]",
+      ["log tab-menu-refused item=sleepWhenIdle"],
     ]);
   });
 
