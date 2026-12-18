@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { PAGE_AT_BOTH_EDGES } from "./scroll-edge.ts";
 import {
   decideSwipeStart,
+  parseSwipePreview,
   recognizeSwipe,
   SWIPE_START,
+  SWIPE_TUNING,
+  swipeBubbleLayout,
 } from "./swipe-gesture.ts";
 import type {
   SwipeAccumulator,
@@ -197,5 +200,83 @@ describe(decideSwipeStart, () => {
       page: PAGE,
     });
     expect(asked).toStrictEqual([PAGE.id]);
+  });
+});
+
+const PAGE_SIZE = { width: 800, height: 600 };
+
+const placed = (progress: number, direction: "left" | "right") => {
+  const { centerX, centerY, opacity } = swipeBubbleLayout(
+    progress,
+    PAGE_SIZE,
+    direction
+  );
+
+  return [centerX, centerY, Math.round(opacity * 1000) / 1000];
+};
+
+describe(swipeBubbleLayout, () => {
+  it("starts the circle just outside the edge it goes towards, faint, and has it arrive with the gap to spare, opaque", () => {
+    expect([
+      placed(0, "left"),
+      placed(0.075, "left"),
+      placed(0.15, "left"),
+      placed(0.3, "left"),
+      placed(1, "left"),
+      placed(0.3, "right"),
+    ]).toStrictEqual([
+      [-22, 300, 0],
+      [-9, 300, 0.313],
+      [4, 300, 0.75],
+      [30, 300, 1],
+      [30, 300, 1],
+      [770, 300, 1],
+    ]);
+  });
+
+  it("sizes the chevron from the diameter, its line never under two points", () => {
+    const small = { ...SWIPE_TUNING, overlayDiameter: 20 };
+
+    expect([
+      swipeBubbleLayout(0.5, PAGE_SIZE, "left"),
+      swipeBubbleLayout(0.5, PAGE_SIZE, "left", small).lineWidth,
+    ]).toStrictEqual([
+      {
+        centerX: 30,
+        centerY: 300,
+        diameter: 44,
+        opacity: 1,
+        chevronHalfHeight: 0.17 * 44,
+        chevronHalfWidth: 0.11 * 44,
+        lineWidth: 0.07 * 44,
+      },
+      2,
+    ]);
+  });
+});
+
+describe(parseSwipePreview, () => {
+  it("reads a direction and a progress, and nothing else", () => {
+    expect(
+      [
+        "left:0.15",
+        "right:1",
+        "left:0",
+        "up:0.5",
+        "left:2",
+        "left:",
+        "left",
+        undefined,
+      ].map(parseSwipePreview)
+    ).toStrictEqual([
+      { direction: "left", progress: 0.15 },
+      { direction: "right", progress: 1 },
+      { direction: "left", progress: 0 },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
