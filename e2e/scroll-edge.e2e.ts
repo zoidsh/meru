@@ -42,7 +42,42 @@ const pointAt = async (page: Page, id: string) => {
   }, id);
 
   await page.mouse.move(x, y);
+
+  return { x, y };
 };
+
+/**
+ * What main answers a two-finger swipe's start at `point` in the page at
+ * `url`, its view's place in the main window added, as the addon would hand
+ * it over.
+ */
+const beginSwipe = (
+  app: ElectronApplication,
+  url: string,
+  point: { x: number; y: number },
+  direction: "left" | "right"
+) =>
+  app.evaluate(
+    ({ BrowserWindow }, wanted) => {
+      const [window] = BrowserWindow.getAllWindows();
+      const view = window?.contentView.children
+        .map((child) => child as Electron.WebContentsView)
+        .find((child) => child.webContents.getURL().startsWith(wanted.url));
+      const bounds = view?.getBounds() ?? { x: 0, y: 0 };
+      const swipe = Reflect.get(globalThis, "meruTestSwipe") as {
+        begin: (start: object) => unknown;
+      };
+      const answer = swipe.begin({
+        window: window?.getNativeWindowHandle(),
+        x: bounds.x + wanted.point.x,
+        y: bounds.y + wanted.point.y,
+        direction: wanted.direction,
+      });
+
+      return typeof answer === "object" ? "track" : answer;
+    },
+    { url, point, direction }
+  );
 
 const scrollTo = (page: Page, id: string, scrollLeft: number) =>
   page.evaluate(
@@ -69,7 +104,7 @@ const edgeOf = (app: ElectronApplication, url: string) =>
     return page && swipe.scrollEdge(page.id);
   }, url);
 
-test("main follows where the page under the pointer can still scroll sideways, and forgets it with the document", async ({
+test("main follows where the page under the pointer can still scroll sideways, leaves a swipe that way to the page, and forgets it with the document", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -115,6 +150,24 @@ test("main follows where the page under the pointer can still scroll sideways, a
   await expect
     .poll(edge)
     .toStrictEqual({ canScrollLeft: false, canScrollRight: true });
+
+  // History both ways, so only the page's edge can refuse.
+  await drive.evaluate(() => {
+    history.pushState(null, "", "#earlier");
+    history.pushState(null, "", "#later");
+    history.back();
+  });
+  await expect(drive).toHaveURL(`${standIn.driveUrl}#earlier`);
+
+  const atEnd = await pointAt(drive, "wide");
+
+  await expect
+    .poll(edge)
+    .toStrictEqual({ canScrollLeft: true, canScrollRight: false });
+  // Back waits for the table, scrolled to its right end, to reach its left;
+  // Forward has the page's.
+  expect(await beginSwipe(app, standIn.driveUrl, atEnd, "left")).toBe("refuse");
+  expect(await beginSwipe(app, standIn.driveUrl, atEnd, "right")).toBe("track");
 
   await pointAt(drive, "contained");
   await expect

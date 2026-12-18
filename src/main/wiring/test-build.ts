@@ -95,7 +95,11 @@ import {
   createCapturedScreenSources,
   createScreenSources,
 } from "#platform/screen-sources.ts";
-import type { SwipeGestures } from "#platform/swipe-gesture.ts";
+import type {
+  SwipeAnswer,
+  SwipeGestures,
+  SwipeHandlers,
+} from "#platform/swipe-gesture.ts";
 import {
   createCapturedSystemBrowser,
   createSystemBrowser,
@@ -574,4 +578,76 @@ export const exposeScrollEdgesToSuite = (edges: Pick<ScrollEdges, "of">) => {
   if (MERU_E2E_BUILD) {
     addToSuiteSwipe({ scrollEdge: edges.of });
   }
+};
+
+/**
+ * The suite's build also swipes through `meruTestSwipe`, on every platform:
+ * `begin` hands the handlers the addon would a sideways scroll over that
+ * window at that point and answers what main said, and `end` releases the
+ * swipe it tracked, committed or not. The addon, where it loaded, still
+ * gets the same handlers.
+ */
+export const suiteSwipeGestures = (
+  gestures: SwipeGestures | undefined
+): SwipeGestures | undefined => {
+  if (!MERU_E2E_BUILD) {
+    return gestures;
+  }
+
+  let handlers: SwipeHandlers | undefined;
+  let serial = 0;
+  let answered: SwipeAnswer | undefined;
+
+  addToSuiteSwipe({
+    begin: ({
+      window,
+      x,
+      y,
+      direction,
+    }: {
+      window: Buffer;
+      x: number;
+      y: number;
+      direction: "left" | "right";
+    }) => {
+      serial += 1;
+      answered = handlers?.onCandidate({
+        // Apart from the addon's serials, which count up from 1.
+        gesture: -serial,
+        deltaX: direction === "left" ? 10 : -10,
+        deltaY: 0,
+        window,
+        x,
+        y,
+        afterSettling: false,
+      });
+
+      return answered;
+    },
+    end: (committed: boolean) => {
+      if (typeof answered === "object") {
+        handlers?.onEnd(
+          answered.id,
+          answered.direction,
+          committed,
+          committed ? 1 : 0.5
+        );
+      }
+
+      answered = undefined;
+    },
+  });
+
+  return {
+    isTrackingEnabled: () => gestures?.isTrackingEnabled() ?? true,
+    start: (next) => {
+      handlers = next;
+      gestures?.start(next);
+    },
+    stop: () => {
+      handlers = undefined;
+      gestures?.stop();
+    },
+    hasWindow: (handle) => gestures?.hasWindow(handle) ?? false,
+  };
 };

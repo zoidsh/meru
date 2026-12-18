@@ -183,6 +183,9 @@ export const createOverlays = ({
       }
     },
     current: () => open,
+    /** Where the overlay's view sits in the window, while one is open in it. */
+    viewBounds: (): Rectangle | undefined =>
+      open && view ? bounds(open) : undefined,
     /** Whether the shell's overlay document is there to open one in. */
     hasView: () => view !== undefined,
     /** What focuses the overlay, while one is open. */

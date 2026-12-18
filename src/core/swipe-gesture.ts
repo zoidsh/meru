@@ -1,3 +1,7 @@
+import type { ScrollEdge } from "./scroll-edge.ts";
+import { containsPoint } from "./window-bounds.ts";
+import type { Rectangle } from "./window-bounds.ts";
+
 /**
  * The two-finger swipe's numbers, all of them: the native side holds none and
  * is handed what it needs at start. The recognition values are v3's measured
@@ -93,4 +97,88 @@ export const recognizeSwipe = (
     state: next,
     recognition: { direction: next.deltaX > 0 ? "left" : "right" },
   };
+};
+
+/** Why a recognized swipe is left to the page. */
+export type SwipeRefusal =
+  | "noView"
+  | "pointerOutsideView"
+  | "covered"
+  | "pointerOverOverlay"
+  | "noHistoryEntry"
+  | "pageCanStillScroll";
+
+/** A tab's page shown under the pointer: its web contents' id and its view's bounds in the window. */
+export interface SwipePage<Key> {
+  key: Key;
+  id: number;
+  bounds: Rectangle;
+}
+
+export interface SwipeStart<Key> {
+  direction: SwipeGestureDirection;
+  /** Whether the window is the main window or a tab's own, the only ones a swipe acts in. */
+  takesSwipes: boolean;
+  /** The shown page under the pointer in that window, if any. */
+  page: SwipePage<Key> | undefined;
+  pointer: { x: number; y: number };
+  /** Whether a card or menu lies over the window's page. */
+  covered: boolean;
+  /** The views of Meru's own drawn over the page that leave the rest of it free: a toast, the find bar. */
+  overlays: readonly Rectangle[];
+  navigation: (
+    key: Key
+  ) => { canGoBack: boolean; canGoForward: boolean } | null;
+  edge: (id: number) => ScrollEdge;
+}
+
+/**
+ * Whether a recognized swipe goes back or forward on the page under the
+ * pointer, or why not: only over a page of the main window or a tab's own,
+ * not under a card, a menu or one of Meru's views over the page, with
+ * history that way, and once the page itself can scroll no further that
+ * way, since it comes first.
+ */
+export const decideSwipeStart = <Key>({
+  direction,
+  takesSwipes,
+  page,
+  pointer,
+  covered,
+  overlays,
+  navigation,
+  edge,
+}: SwipeStart<Key>):
+  | { action: "back" | "forward"; page: SwipePage<Key> }
+  | { refusal: SwipeRefusal } => {
+  if (!takesSwipes) {
+    return { refusal: "noView" };
+  }
+
+  if (covered) {
+    return { refusal: "covered" };
+  }
+
+  if (!page) {
+    return { refusal: "pointerOutsideView" };
+  }
+
+  if (overlays.some((bounds) => containsPoint(bounds, pointer))) {
+    return { refusal: "pointerOverOverlay" };
+  }
+
+  const action = SWIPE_DIRECTION_ACTIONS[direction];
+  const history = navigation(page.key);
+
+  if (!(action === "back" ? history?.canGoBack : history?.canGoForward)) {
+    return { refusal: "noHistoryEntry" };
+  }
+
+  const { canScrollLeft, canScrollRight } = edge(page.id);
+
+  if (direction === "left" ? canScrollLeft : canScrollRight) {
+    return { refusal: "pageCanStillScroll" };
+  }
+
+  return { action, page };
 };

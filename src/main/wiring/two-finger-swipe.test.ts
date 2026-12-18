@@ -3,20 +3,89 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { recordedLog } from "#core/log.fake.ts";
+import type { Overlay } from "#core/overlay.ts";
+import { PAGE_AT_BOTH_EDGES } from "#core/scroll-edge.ts";
 import { SWIPE_TUNING } from "#core/swipe-gesture.ts";
 import { createFakeSwipeGestures } from "#platform/swipe-gesture.fake.ts";
+import type { SwipeGestures } from "#platform/swipe-gesture.ts";
 import { createSwipeGestures } from "#platform/swipe-gesture.ts";
 
 import { wireTwoFingerSwipe } from "./two-finger-swipe.ts";
 
-const wire = () => {
+const MAIN = 1;
+const OWN = 2;
+const OWN_TAB = { profileId: "p", tabId: "c" };
+const AREA = { x: 0, y: 40, width: 1000, height: 700 };
+
+/**
+ * The main window, whose page fills its page area, and a tab's own window,
+ * as the wiring reads them; each window's handle is its id in its first
+ * byte.
+ */
+const wire = (load?: () => SwipeGestures | undefined) => {
   const fake = createFakeSwipeGestures();
   const { log, lines } = recordedLog();
+  const world: {
+    overlay: Overlay | undefined;
+    overlayBounds: typeof AREA | undefined;
+    card: boolean;
+    find: typeof AREA | undefined;
+  } = {
+    overlay: undefined,
+    overlayBounds: undefined,
+    card: false,
+    find: undefined,
+  };
 
-  wireTwoFingerSwipe({ log, load: () => fake.gestures });
+  wireTwoFingerSwipe({
+    log,
+    load: load ?? (() => fake.gestures),
+    windowIdOf: (handle) => handle[0],
+    shell: { window: { host: { hostId: MAIN } } },
+    ownWindows: {
+      tabOfWindow: (windowId) => (windowId === OWN ? OWN_TAB : undefined),
+      findBounds: () => world.find,
+      cardContentsId: () => (world.card ? 9 : undefined),
+    },
+    views: {
+      navigation: () => ({
+        canGoBack: true,
+        canGoForward: true,
+        loading: false,
+      }),
+      goBack: () => {},
+      goForward: () => {},
+      pageAt: (windowId) =>
+        windowId === MAIN
+          ? { key: { profileId: "p", tabId: "a" }, id: 11, bounds: AREA }
+          : { key: OWN_TAB, id: 13, bounds: AREA },
+      tabOfPage: () => {},
+    },
+    overlays: {
+      current: () => world.overlay,
+      viewBounds: () => world.overlayBounds,
+    },
+    scrollEdges: { of: () => PAGE_AT_BOTH_EDGES },
+  });
 
-  return { fake, lines };
+  let gesture = 0;
+  const swipe = (windowId: number, x: number, y: number) => {
+    gesture += 1;
+
+    return fake.candidate({
+      gesture,
+      deltaX: 5,
+      deltaY: 0,
+      window: Buffer.from([windowId, 0, 0, 0, 0, 0, 0, 0]),
+      x,
+      y,
+    });
+  };
+
+  return { fake, lines, world, swipe };
 };
+
+const TRACKED = { id: 11, bounds: AREA, direction: "left" };
 
 describe(wireTwoFingerSwipe, () => {
   it("starts the addon with the tuning it needs and says it is ready", () => {
@@ -29,59 +98,57 @@ describe(wireTwoFingerSwipe, () => {
 
   it("starts nothing where the platform has no two-finger swipe", () => {
     for (const platform of ["win32", "linux"] as const) {
-      const { log, lines } = recordedLog();
-
-      wireTwoFingerSwipe({ log, load: () => createSwipeGestures(platform) });
+      const { lines } = wire(() => createSwipeGestures(platform));
 
       expect(lines).toStrictEqual([]);
     }
   });
 
   it("goes on without the gesture when the addon does not load", () => {
-    const { log, lines } = recordedLog();
-
-    wireTwoFingerSwipe({
-      log,
-      load: () =>
-        createSwipeGestures("darwin", path.join(import.meta.dirname, "none")),
-    });
+    const { lines } = wire(() =>
+      createSwipeGestures("darwin", path.join(import.meta.dirname, "none"))
+    );
 
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^swipe-gestures-unavailable error=/u);
   });
 
-  it("refuses a recognized swipe and logs the direction it would have asked about", () => {
-    const { fake, lines } = wire();
+  it("leaves the main window's page alone under a card, and beside a toast only over the toast", () => {
+    const { world, swipe } = wire();
 
-    expect(fake.candidate({ deltaX: 2, deltaY: 0 })).toBe("pending");
-    expect(fake.candidate({ deltaX: 2, deltaY: 0 })).toBe("refuse");
-    expect(fake.candidate({ gesture: 2, deltaX: -5, deltaY: 0 })).toBe(
-      "refuse"
-    );
-    expect(lines.slice(1)).toStrictEqual([
-      "swipe-gesture-recognized direction=left reason=inert",
-      "swipe-gesture-recognized direction=right reason=inert",
-    ]);
+    expect(swipe(MAIN, 500, 400)).toStrictEqual(TRACKED);
+
+    world.overlay = { kind: "inbox" };
+    world.overlayBounds = AREA;
+
+    expect(swipe(MAIN, 500, 400)).toBe("refuse");
+
+    world.overlay = { kind: "toast", message: "message-sent" };
+    world.overlayBounds = { x: 584, y: 644, width: 416, height: 96 };
+
+    expect(swipe(MAIN, 700, 700)).toBe("refuse");
+    expect(swipe(MAIN, 500, 400)).toStrictEqual(TRACKED);
   });
 
-  it("forgets the last gesture's deltas at a new one, and logs nothing of a scroll", () => {
-    const { fake, lines } = wire();
+  it("leaves a tab's own window's page alone under its card, and over its find bar alone", () => {
+    const { world, swipe } = wire();
 
-    expect(fake.candidate({ deltaX: 2, deltaY: 30 })).toBe("refuse");
-    expect(fake.candidate({ deltaX: 9, deltaY: 0 })).toBe("refuse");
-    expect(fake.candidate({ gesture: 2, deltaX: 2, deltaY: 0 })).toBe(
-      "pending"
-    );
-    expect(lines.slice(1)).toStrictEqual([]);
+    expect(swipe(OWN, 500, 400)).toStrictEqual({ ...TRACKED, id: 13 });
+
+    world.card = true;
+
+    expect(swipe(OWN, 500, 400)).toBe("refuse");
+
+    world.card = false;
+    world.find = { x: 600, y: 40, width: 400, height: 60 };
+
+    expect(swipe(OWN, 700, 60)).toBe("refuse");
+    expect(swipe(OWN, 500, 400)).toStrictEqual({ ...TRACKED, id: 13 });
   });
 
-  it("notes a swipe that began while the last was settling", () => {
-    const { fake, lines } = wire();
+  it("refuses a window that is neither the main window nor a tab's own", () => {
+    const { swipe } = wire();
 
-    fake.candidate({ deltaX: 5, deltaY: 0, afterSettling: true });
-
-    expect(lines.at(-1)).toBe(
-      "swipe-gesture-recognized direction=left reason=inert afterSettling=true"
-    );
+    expect(swipe(3, 500, 400)).toBe("refuse");
   });
 });

@@ -20,6 +20,16 @@ export const hostWindow = ({ hostId }: ViewHost): BaseWindow | undefined => {
   return window && !window.isDestroyed() ? window : undefined;
 };
 
+/**
+ * The id of the window whose content view `handle` names, as
+ * `getNativeWindowHandle()` gives it; none for a window not Meru's.
+ */
+export const windowIdOfHandle = (handle: Buffer) =>
+  BaseWindow.getAllWindows().find(
+    (window) =>
+      !window.isDestroyed() && window.getNativeWindowHandle().equals(handle)
+  )?.id;
+
 /** The window a web contents shows in: its own, or the one its view is put in. */
 export const windowOf = (contents: WebContents) =>
   BrowserWindow.fromWebContents(contents) ??

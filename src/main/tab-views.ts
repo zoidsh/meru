@@ -26,12 +26,14 @@ import {
   profilePartition,
 } from "#core/state.ts";
 import type { State } from "#core/state.ts";
+import type { SwipePage } from "#core/swipe-gesture.ts";
 import { showsView, transition } from "#core/tab-machine.ts";
 import type { TabEffect, TabEvent, TabStatus } from "#core/tab-machine.ts";
 import { findTab, newTabId, tabKey } from "#core/tabs.ts";
 import type { OpenedTab, OpenHow, PageUpdate, TabKey } from "#core/tabs.ts";
 import { placeShown, planViews } from "#core/views.ts";
 import type { ViewPlan } from "#core/views.ts";
+import { containsPoint } from "#core/window-bounds.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 import { profileZoom, windowZoom, zoomAppFor } from "#core/zoom.ts";
 import type { ZoomTarget } from "#core/zoom.ts";
@@ -302,6 +304,8 @@ export const createTabViews = ({
   const inWindows = new Map<string, OwnWindowPlace & { key: TabKey }>();
   /** Each tab's own page, by its webContents' id. */
   const pageViews = new Map<number, string>();
+  /** Where each tab's view was last placed in its window. */
+  const placed = new Map<string, Rectangle>();
   /** A tab a page's link opened, and the tab of that page. */
   const openedFrom = new Map<string, TabKey>();
   /**
@@ -334,9 +338,13 @@ export const createTabViews = ({
    */
   const place = (key: string, view: ContentView) => {
     const own = inWindows.get(key);
+    const setBounds = (bounds: Rectangle) => {
+      placed.set(key, bounds);
+      view.setBounds(bounds);
+    };
 
     if (own) {
-      view.setBounds(own.pageBounds());
+      setBounds(own.pageBounds());
       view.setBorderRadius(OWN_WINDOW_RADIUS);
 
       return;
@@ -359,7 +367,7 @@ export const createTabViews = ({
     if (pane) {
       const { x, y, width, height } = pane.bounds;
 
-      view.setBounds({
+      setBounds({
         x: x + FOCUS_RING,
         y: y + FOCUS_RING,
         width: Math.max(0, width - 2 * FOCUS_RING),
@@ -367,7 +375,7 @@ export const createTabViews = ({
       });
       view.setBorderRadius(radius - FOCUS_RING);
     } else {
-      view.setBounds(area);
+      setBounds(area);
       view.setBorderRadius(radius);
     }
   };
@@ -939,6 +947,7 @@ export const createTabViews = ({
 
   const close = (key: string, tab: TabView) => {
     tabs.delete(key);
+    placed.delete(key);
     launch.settle(key);
     forget(key);
     clearTimeout(tab.retry);
@@ -1498,6 +1507,37 @@ export const createTabViews = ({
       const tab = live(keyed);
 
       return tab !== undefined && shows(keyed, tab);
+    },
+    /**
+     * The tab's page shown at `point` in the content of the window of that
+     * id, with its web contents' id and where its view sits; none over the
+     * titlebar, a gap between panes or a tab with no page shown.
+     */
+    pageAt: (
+      windowId: number,
+      point: { x: number; y: number }
+    ): SwipePage<TabKey> | undefined => {
+      for (const [id, key] of pageViews) {
+        const tab = live(key);
+        const bounds = placed.get(key);
+        const { hostId } = inWindows.get(key)?.host ?? window.host;
+
+        if (
+          tab &&
+          bounds &&
+          hostId === windowId &&
+          shows(key, tab) &&
+          containsPoint(bounds, point)
+        ) {
+          return { key: tab.key, id, bounds };
+        }
+      }
+    },
+    /** The tab whose page is that web contents, while it is. */
+    tabOfPage: (id: number): TabKey | undefined => {
+      const key = pageViews.get(id);
+
+      return key === undefined ? undefined : live(key)?.key;
     },
     /** Whether the tab has a page, shown or hidden; one closed or asleep has none. */
     hasPage: (key: TabKey) => tabs.has(tabKey(key)),

@@ -1,85 +1,82 @@
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
+import { coversPage } from "#core/overlay.ts";
+import type { SwipeGestures } from "#platform/swipe-gesture.ts";
+import type { ViewHost } from "#platform/view-host.ts";
+
+import type { Overlays } from "../overlay.ts";
+import type { OwnWindows } from "../own-windows.ts";
+import type { ScrollEdges } from "../scroll-edges.ts";
+import type { createTabViews } from "../tab-views.ts";
+import { createTwoFingerSwipe } from "../two-finger-swipe.ts";
+import { pageCovered } from "./page-covered.ts";
 import {
-  recognizeSwipe,
-  SWIPE_START,
-  SWIPE_TUNING,
-} from "#core/swipe-gesture.ts";
-import type {
-  SwipeAnswer,
-  SwipeCandidate,
-  SwipeGestures,
-} from "#platform/swipe-gesture.ts";
+  exposeSwipeGesturesToSuite,
+  suiteSwipeGestures,
+} from "./test-build.ts";
 
-import { exposeSwipeGesturesToSuite } from "./test-build.ts";
-
-/**
- * The two-finger swipe on macOS, recognized and refused: until main's rule
- * at a swipe's start is built, every recognized swipe is logged and left to
- * the page.
- */
+/** Back and Forward on macOS's two-finger swipe over a page of the main window or a tab's own. */
 export const wireTwoFingerSwipe = ({
   log,
   load,
+  windowIdOf,
+  shell,
+  ownWindows,
+  views,
+  overlays,
+  scrollEdges,
 }: {
   log: Log;
   /** The addon, or none where the platform has no two-finger swipe. */
   load: () => SwipeGestures | undefined;
+  windowIdOf: (handle: Buffer) => number | undefined;
+  shell: { window: { host: ViewHost } };
+  ownWindows: Pick<OwnWindows, "tabOfWindow" | "findBounds" | "cardContentsId">;
+  views: Pick<
+    ReturnType<typeof createTabViews>,
+    "navigation" | "goBack" | "goForward" | "pageAt" | "tabOfPage"
+  >;
+  overlays: Pick<Overlays, "current" | "viewBounds">;
+  scrollEdges: Pick<ScrollEdges, "of">;
 }) => {
-  let gestures: SwipeGestures | undefined;
+  let loaded: SwipeGestures | undefined;
 
   try {
-    gestures = load();
+    loaded = load();
   } catch (error) {
     log("swipe-gestures-unavailable", { error: scrub.error(error) });
   }
 
-  exposeSwipeGesturesToSuite(gestures);
+  exposeSwipeGesturesToSuite(loaded);
+
+  const gestures = suiteSwipeGestures(loaded);
 
   if (!gestures) {
     return;
   }
 
-  let gesture: number | undefined;
-  let accumulator = SWIPE_START;
+  createTwoFingerSwipe({
+    gestures,
+    windowIdOf,
+    mainWindowId: () => shell.window.host.hostId,
+    ownWindowTab: ownWindows.tabOfWindow,
+    pageAt: views.pageAt,
+    tabOfPage: views.tabOfPage,
+    covered: pageCovered({ overlays, ownWindows }),
+    overlays: (key) => {
+      if (key !== undefined) {
+        const find = ownWindows.findBounds(key);
 
-  const answer = (candidate: SwipeCandidate): SwipeAnswer => {
-    if (candidate.gesture !== gesture) {
-      ({ gesture } = candidate);
-      accumulator = SWIPE_START;
-    }
-
-    const { state, recognition } = recognizeSwipe(accumulator, candidate);
-
-    accumulator = state;
-
-    if (typeof recognition === "string") {
-      return recognition;
-    }
-
-    log("swipe-gesture-recognized", {
-      direction: recognition.direction,
-      reason: "inert",
-      ...(candidate.afterSettling && { afterSettling: true }),
-    });
-
-    return "refuse";
-  };
-
-  gestures.start({
-    tuning: SWIPE_TUNING,
-    onCandidate: (candidate) => {
-      try {
-        return answer(candidate);
-      } catch (error) {
-        log("swipe-gesture-failed", { error: scrub.stack(error) });
-
-        return "refuse";
+        return find ? [find] : [];
       }
+
+      const bounds = overlays.viewBounds();
+
+      return bounds && !coversPage(overlays.current()) ? [bounds] : [];
     },
-    onEnd: (_id, direction, committed, maxProgress) => {
-      log("swipe-gesture-ended", { direction, committed, maxProgress });
-    },
+    views,
+    edge: scrollEdges.of,
+    log,
   });
 
   log("swipe-gestures-ready", {

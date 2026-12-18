@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { recognizeSwipe, SWIPE_START } from "./swipe-gesture.ts";
-import type { SwipeAccumulator, SwipeRecognition } from "./swipe-gesture.ts";
+import { PAGE_AT_BOTH_EDGES } from "./scroll-edge.ts";
+import {
+  decideSwipeStart,
+  recognizeSwipe,
+  SWIPE_START,
+} from "./swipe-gesture.ts";
+import type {
+  SwipeAccumulator,
+  SwipeRecognition,
+  SwipeStart,
+} from "./swipe-gesture.ts";
 
 /** What each event of a gesture, from its Began, is recognized as. */
 const run = (events: readonly [number, number][]) => {
@@ -80,5 +89,113 @@ describe(recognizeSwipe, () => {
     ).toStrictEqual({
       direction: "left",
     });
+  });
+});
+
+const noBack = () => ({ canGoBack: false, canGoForward: true });
+
+const right = () => ({ canScrollLeft: false, canScrollRight: true });
+
+const PAGE = {
+  key: "a",
+  id: 7,
+  bounds: { x: 100, y: 50, width: 800, height: 600 },
+};
+
+/** A swipe back over a page with history both ways that cannot scroll sideways. */
+const start = (
+  changes: Partial<SwipeStart<string>> = {}
+): SwipeStart<string> => ({
+  direction: "left",
+  takesSwipes: true,
+  page: PAGE,
+  pointer: { x: 400, y: 300 },
+  covered: false,
+  overlays: [],
+  navigation: () => ({ canGoBack: true, canGoForward: true }),
+  edge: () => PAGE_AT_BOTH_EDGES,
+  ...changes,
+});
+
+describe(decideSwipeStart, () => {
+  it("takes the page under the pointer back for a swipe left and forward for one right", () => {
+    expect(decideSwipeStart(start())).toStrictEqual({
+      action: "back",
+      page: PAGE,
+    });
+    expect(decideSwipeStart(start({ direction: "right" }))).toStrictEqual({
+      action: "forward",
+      page: PAGE,
+    });
+  });
+
+  it("refuses a window that is neither the main window nor a tab's own", () => {
+    expect(decideSwipeStart(start({ takesSwipes: false }))).toStrictEqual({
+      refusal: "noView",
+    });
+  });
+
+  it("refuses with the pointer over no shown page", () => {
+    expect(decideSwipeStart(start({ page: undefined }))).toStrictEqual({
+      refusal: "pointerOutsideView",
+    });
+  });
+
+  it("refuses anywhere while a card or menu covers the page", () => {
+    expect(decideSwipeStart(start({ covered: true }))).toStrictEqual({
+      refusal: "covered",
+    });
+    expect(
+      decideSwipeStart(start({ covered: true, page: undefined }))
+    ).toStrictEqual({ refusal: "covered" });
+  });
+
+  it("refuses over a view of Meru's own on the page, and takes the page beside it", () => {
+    const toast = { x: 484, y: 554, width: 416, height: 96 };
+
+    expect(
+      decideSwipeStart(
+        start({ overlays: [toast], pointer: { x: 500, y: 600 } })
+      )
+    ).toStrictEqual({ refusal: "pointerOverOverlay" });
+    expect(
+      decideSwipeStart(
+        start({ overlays: [toast], pointer: { x: 400, y: 600 } })
+      )
+    ).toStrictEqual({ action: "back", page: PAGE });
+  });
+
+  it("refuses with no history that way, or no page to ask", () => {
+    expect(decideSwipeStart(start({ navigation: noBack }))).toStrictEqual({
+      refusal: "noHistoryEntry",
+    });
+    expect(
+      decideSwipeStart(start({ navigation: noBack, direction: "right" }))
+    ).toStrictEqual({ action: "forward", page: PAGE });
+    expect(decideSwipeStart(start({ navigation: () => null }))).toStrictEqual({
+      refusal: "noHistoryEntry",
+    });
+  });
+
+  it("leaves the swipe to a page that can still scroll that way, by its own report", () => {
+    const asked: number[] = [];
+
+    expect(
+      decideSwipeStart(
+        start({
+          direction: "right",
+          edge: (id) => {
+            asked.push(id);
+
+            return right();
+          },
+        })
+      )
+    ).toStrictEqual({ refusal: "pageCanStillScroll" });
+    expect(decideSwipeStart(start({ edge: right }))).toStrictEqual({
+      action: "back",
+      page: PAGE,
+    });
+    expect(asked).toStrictEqual([PAGE.id]);
   });
 });

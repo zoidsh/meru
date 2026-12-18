@@ -32,6 +32,7 @@ import { createSystemQuiet } from "#platform/system-quiet.ts";
 import { createTextFile } from "#platform/text-file.ts";
 import { createTheme } from "#platform/theme.ts";
 import { nodeUserDataFiles } from "#platform/user-data-files.ts";
+import { windowIdOfHandle } from "#platform/view-host.ts";
 import { createWindowFactory } from "#platform/window.ts";
 
 import { buildLaunchMenuTemplate } from "./application-menu.ts";
@@ -769,6 +770,12 @@ const start = async () => {
   wireTwoFingerSwipe({
     log,
     load: () => createSwipeGestures(process.platform as Platform),
+    windowIdOf: windowIdOfHandle,
+    shell,
+    ownWindows,
+    views,
+    overlays,
+    scrollEdges,
   });
 
   const { screenPicker, hasWindowCard } = wireScreenPicker({

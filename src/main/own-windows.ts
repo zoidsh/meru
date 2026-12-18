@@ -375,6 +375,22 @@ export const createOwnWindows = ({
     /** The web contents of the tab's window's card, while one is there. */
     cardContentsId: (key: TabKey) =>
       entries.get(tabKey(key))?.card?.webContentsId,
+    /** The tab whose own window has that id, while it is open. */
+    tabOfWindow: (windowId: number): TabKey | undefined =>
+      [...entries.values()].find(
+        ({ window }) => window.host.hostId === windowId
+      )?.key,
+    /** Where the tab's window's find bar sits, while it is open. */
+    findBounds: (key: TabKey): Rectangle | undefined => {
+      const entry = entries.get(tabKey(key));
+
+      return entry?.find
+        ? findRectangle(
+            ownWindowPageBounds(entry.window.getContentAreaSize()),
+            undefined
+          )
+        : undefined;
+    },
     /** Whether the window of that id is a tab's own window, open. */
     isOwnWindow: (windowId: number) =>
       [...entries.values()].some(
