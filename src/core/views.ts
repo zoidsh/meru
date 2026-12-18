@@ -144,10 +144,13 @@ export const planViews = (
     !hasNoPages(state, candidate) &&
     (launched.has(candidate.id) || opensNow.has(candidate.id))
       ? knownTabs(candidate)
-          .filter(inOwnWindow)
-          .map((tab) => ({ profileId: candidate.id, tabId: tab.id, tab }))
-          .filter(({ tab, ...key }) => !isPinned(tab) || awake.has(tabKey(key)))
-          .map(({ tab: _tab, ...key }) => key)
+          .filter(
+            (tab) =>
+              inOwnWindow(tab) &&
+              (!isPinned(tab) ||
+                awake.has(tabKey({ profileId: candidate.id, tabId: tab.id })))
+          )
+          .map((tab) => ({ profileId: candidate.id, tabId: tab.id }))
       : []
   );
   const kept = new Set([...awake, ...windows.map(tabKey)]);
