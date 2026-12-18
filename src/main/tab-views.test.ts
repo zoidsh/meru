@@ -821,6 +821,49 @@ describe(createTabViews, () => {
     ]);
   });
 
+  it("lets the views of Docs and Sheets paste through the Edit menu, and no other app's", async () => {
+    const [profile, other] = initial.profiles;
+
+    if (!profile || !other) {
+      throw new Error("The state has no profiles");
+    }
+
+    const window = await setup({
+      state: {
+        ...initial,
+        profiles: [
+          {
+            ...profile,
+            tabs: [
+              ...profile.tabs,
+              {
+                id: "d1",
+                app: "docs",
+                url: "https://docs.google.com/document/d/1/edit",
+                title: "Notes",
+              },
+              {
+                id: "s1",
+                app: "sheets",
+                url: "https://docs.google.com/spreadsheets/d/1/edit",
+                title: "Budget",
+              },
+            ],
+          },
+          other,
+        ],
+      },
+    });
+
+    await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+    await window.profiles.selectTab({ profileId: "a", tabId: "d1" });
+    await window.profiles.selectTab({ profileId: "a", tabId: "s1" });
+
+    expect(
+      window.views.map((view) => view.options.deprecatedPaste)
+    ).toStrictEqual([false, false, true, true]);
+  });
+
   it("registers each view's webContents with its profile and tab", async () => {
     const window = await setup();
 

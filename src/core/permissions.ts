@@ -69,11 +69,19 @@ export const allowsPermission = (
  * for them, so it is always refused: a Google app's page shows them through
  * Meru instead. A check, which is what the page reads as its permission,
  * grants them to an app that has them while `notifications` reads on, read at
- * each check so the page sees a change at its next look.
+ * each check so the page sees a change at its next look. The old paste is
+ * only ever checked, synchronously, so a request for it is refused.
  */
 export const sessionPermissions =
   (apps: readonly App[], notifications: () => boolean) =>
-  (ask: PermissionAsk, request: boolean) =>
-    ask.permission === "notifications"
-      ? !request && allowsPermission(apps, ask) && notifications()
-      : allowsPermission(apps, ask);
+  (ask: PermissionAsk, request: boolean) => {
+    if (ask.permission === "notifications") {
+      return !request && allowsPermission(apps, ask) && notifications();
+    }
+
+    if (ask.permission === "deprecated-sync-clipboard-read") {
+      return !request && allowsPermission(apps, ask);
+    }
+
+    return allowsPermission(apps, ask);
+  };

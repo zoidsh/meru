@@ -34,6 +34,12 @@ export interface ContentViewOptions {
   preload?: string;
   /** The page plays no sound, from creation, whatever it loads. */
   muted?: boolean;
+  /**
+   * Whether the page, and every window it opens, may paste through
+   * `document.execCommand("paste")`, which the session's check of
+   * `deprecated-sync-clipboard-read` still decides.
+   */
+  deprecatedPaste?: boolean;
   /** The zoom factor its first page shows at; see `setZoomFactor`. */
   zoomFactor: number;
   /**
@@ -321,6 +327,9 @@ const followZoom = (
   });
 };
 
+const pasting = (deprecatedPaste: boolean | undefined) =>
+  deprecatedPaste === true ? { enableDeprecatedPaste: true } : {};
+
 type WindowOpenOptions = Pick<
   ContentViewOptions,
   | "onWindowOpen"
@@ -328,6 +337,7 @@ type WindowOpenOptions = Pick<
   | "background"
   | "onWebContents"
   | "childPreload"
+  | "deprecatedPaste"
   | "childZoomFactor"
   | "onWindowNavigated"
   | "onWindowKey"
@@ -421,7 +431,10 @@ const routeWindowOpens = (
         action: "allow",
         overrideBrowserWindowOptions: {
           show: false,
-          webPreferences: isolatedZoom(options.childZoomFactor(url)),
+          webPreferences: {
+            ...isolatedZoom(options.childZoomFactor(url)),
+            ...pasting(options.deprecatedPaste),
+          },
         },
         // Made here rather than in `did-create-window`, which Electron skips
         // for it, so the answer that holds it stays with it.
@@ -450,6 +463,7 @@ const routeWindowOpens = (
         webPreferences: {
           ...(preload !== undefined && { preload }),
           ...isolatedZoom(options.childZoomFactor(url)),
+          ...pasting(options.deprecatedPaste),
         },
       },
     };
@@ -680,6 +694,7 @@ export const addContentView = (
       partition,
       ...(preload !== undefined && { preload }),
       ...isolatedZoom(options.zoomFactor),
+      ...pasting(options.deprecatedPaste),
       backgroundThrottling,
       sandbox: true,
       contextIsolation: true,

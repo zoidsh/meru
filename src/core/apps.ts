@@ -30,6 +30,13 @@ export interface App {
    */
   pageMuted: boolean;
   /**
+   * Whether its pages may paste through `document.execCommand("paste")`,
+   * which Docs' Edit menu uses, as v3 let them. Electron 47 removes that
+   * paste and its `deprecated-sync-clipboard-read` permission, after which
+   * Edit > Paste shows Docs' own message about the keyboard shortcut instead.
+   */
+  deprecatedPaste: boolean;
+  /**
    * Whether New tab, the Google app buttons and the Always open in your
    * default browser dialog offer it; an unlisted app opens only from a link.
    */
@@ -334,7 +341,18 @@ const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({
   restoresUrl: true,
   permissions: [],
   pageMuted: false,
+  deprecatedPaste: false,
   listed: true,
+});
+
+/**
+ * An editor on `docs.google.com`, whose Edit menu reads the clipboard
+ * unasked, as v3 let it.
+ */
+const editor = (app: App): App => ({
+  ...app,
+  permissions: ["clipboard-read", "deprecated-sync-clipboard-read"],
+  deprecatedPaste: true,
 });
 
 /**
@@ -424,21 +442,25 @@ export const APPS: readonly App[] = [
     "Contacts",
     googleSubdomain("contacts", { links: CONTACTS_LINKS })
   ),
-  entry("docs", "Docs", [
-    ...googleSubdomain("docs", { links: [ROOT] }),
-    ...googleSubdomain("docs", {
-      paths: ["document"],
-      links: editorLinks("document", {
-        query: { tab: /^t\.[\w-]{1,100}$/u },
-        hash: hashOf(String.raw`#heading=h\.[\w-]{1,100}`),
+  editor(
+    entry("docs", "Docs", [
+      ...googleSubdomain("docs", { links: [ROOT] }),
+      ...googleSubdomain("docs", {
+        paths: ["document"],
+        links: editorLinks("document", {
+          query: { tab: /^t\.[\w-]{1,100}$/u },
+          hash: hashOf(String.raw`#heading=h\.[\w-]{1,100}`),
+        }),
       }),
-    }),
-  ]),
+    ])
+  ),
   entry("drive", "Drive", googleSubdomain("drive", { links: DRIVE_LINKS })),
-  entry("forms", "Forms", [
-    ...googleSubdomain("forms", { links: [ROOT] }),
-    ...googleSubdomain("docs", { paths: ["forms"], links: FORMS_LINKS }),
-  ]),
+  editor(
+    entry("forms", "Forms", [
+      ...googleSubdomain("forms", { links: [ROOT] }),
+      ...googleSubdomain("docs", { paths: ["forms"], links: FORMS_LINKS }),
+    ])
+  ),
   entry("gemini", "Gemini", googleSubdomain("gemini", { links: GEMINI_LINKS })),
   // Its legacy host, which redirects to the current one, is claimed too, so
   // a link written before the move still opens the app.
@@ -473,36 +495,42 @@ export const APPS: readonly App[] = [
     ),
     home: "https://search.google.com/search-console",
   },
-  entry("sheets", "Sheets", [
-    ...googleSubdomain("sheets", { links: [ROOT] }),
-    ...googleSubdomain("docs", {
-      paths: ["spreadsheets"],
-      links: editorLinks("spreadsheets", {
-        query: { gid: /^\d{1,12}$/u },
-        hash: hashOf(
-          String.raw`#gid=\d{1,12}(?:&range=[A-Z]{1,3}\d{0,7}(?::[A-Z]{1,3}\d{0,7})?)?`
-        ),
+  editor(
+    entry("sheets", "Sheets", [
+      ...googleSubdomain("sheets", { links: [ROOT] }),
+      ...googleSubdomain("docs", {
+        paths: ["spreadsheets"],
+        links: editorLinks("spreadsheets", {
+          query: { gid: /^\d{1,12}$/u },
+          hash: hashOf(
+            String.raw`#gid=\d{1,12}(?:&range=[A-Z]{1,3}\d{0,7}(?::[A-Z]{1,3}\d{0,7})?)?`
+          ),
+        }),
       }),
-    }),
-  ]),
+    ])
+  ),
   entry("sites", "Sites", googleSubdomain("sites", { links: SITES_LINKS })),
-  entry("slides", "Slides", [
-    ...googleSubdomain("slides", { links: [ROOT] }),
-    ...googleSubdomain("docs", {
-      paths: ["presentation"],
-      links: editorLinks("presentation", {
-        hash: hashOf(String.raw`#slide=id\.[\w-]{1,100}`),
+  editor(
+    entry("slides", "Slides", [
+      ...googleSubdomain("slides", { links: [ROOT] }),
+      ...googleSubdomain("docs", {
+        paths: ["presentation"],
+        links: editorLinks("presentation", {
+          hash: hashOf(String.raw`#slide=id\.[\w-]{1,100}`),
+        }),
       }),
-    }),
-  ]),
+    ])
+  ),
   entry("tasks", "Tasks", googleSubdomain("tasks", { links: TASKS_LINKS })),
-  entry("vids", "Vids", [
-    ...googleSubdomain("vids", { links: [ROOT] }),
-    ...googleSubdomain("docs", {
-      paths: ["videos"],
-      links: editorLinks("videos", {}),
-    }),
-  ]),
+  editor(
+    entry("vids", "Vids", [
+      ...googleSubdomain("vids", { links: [ROOT] }),
+      ...googleSubdomain("docs", {
+        paths: ["videos"],
+        links: editorLinks("videos", {}),
+      }),
+    ])
+  ),
   {
     ...entry(
       "voice",

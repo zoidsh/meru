@@ -833,6 +833,7 @@ export const createTabViews = ({
     const view = window.addContentView({
       partition,
       muted: registered?.pageMuted === true,
+      deprecatedPaste: registered?.deprecatedPaste === true,
       zoomFactor: zoomOf(tabKeyed, ""),
       childZoomFactor: (url: string) =>
         windowZoom(apps, state(), tabKeyed.profileId, url),

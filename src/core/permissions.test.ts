@@ -37,7 +37,8 @@ describe(allowsPermission, () => {
     ["notifications", "https://mail.google.com/mail/u/0/"],
     ["media", "https://mail.google.com"],
     ["media", "https://calendar.google.com"],
-    ["clipboard-read", "https://docs.google.com"],
+    ["clipboard-read", "https://mail.google.com"],
+    ["clipboard-read", "https://calendar.google.com"],
     ["geolocation", "https://meet.google.com"],
     ["openExternal", "https://mail.google.com"],
   ])("refuses %s to %s, which its app does not need", (permission, url) => {
@@ -229,5 +230,68 @@ describe(sessionPermissions, () => {
         )
       ).toBeTruthy();
     }
+  });
+});
+
+describe("reading the clipboard", () => {
+  const answer = sessionPermissions(APPS, () => true);
+  const ask = (permission: string, requestingUrl: string, request: boolean) =>
+    answer({ permission, requestingUrl }, request);
+  const EDITORS = [
+    "https://docs.google.com/document/d/1/edit",
+    "https://docs.google.com/spreadsheets/d/1/edit",
+    "https://docs.google.com/presentation/d/1/edit",
+    "https://docs.google.com/forms/d/1/edit",
+    "https://docs.google.com/videos/d/1/edit",
+  ];
+
+  it("is given unasked to Docs, Sheets, Slides, Forms and Vids alone, which paste from their Edit menu", () => {
+    expect(
+      APPS.filter((app) => app.deprecatedPaste).map((app) => app.id)
+    ).toStrictEqual(["docs", "forms", "sheets", "slides", "vids"]);
+    expect(
+      APPS.filter((app) => app.permissions.includes("clipboard-read")).map(
+        (app) => app.id
+      )
+    ).toStrictEqual(["docs", "forms", "sheets", "slides", "vids"]);
+  });
+
+  it("grants the editors' pages the clipboard on request and check, and the old paste on check alone, which is all Electron asks of it", () => {
+    for (const page of EDITORS) {
+      expect([
+        ask("clipboard-read", page, true),
+        ask("clipboard-read", page, false),
+        ask("deprecated-sync-clipboard-read", page, false),
+        ask("deprecated-sync-clipboard-read", page, true),
+      ]).toStrictEqual([true, true, true, false]);
+    }
+  });
+
+  it.each([
+    "https://mail.google.com/mail/u/0/",
+    "https://calendar.google.com",
+    "https://drive.google.com",
+    "https://www.youtube.com/embed/abc",
+    "https://docs.google.com.example.com/document/d/1",
+    "about:blank",
+  ])("refuses both to %s, request or check", (page) => {
+    expect([
+      ask("clipboard-read", page, true),
+      ask("clipboard-read", page, false),
+      ask("deprecated-sync-clipboard-read", page, false),
+    ]).toStrictEqual([false, false, false]);
+  });
+
+  it("judges by the frame that asks, so a third-party frame inside Docs is refused", () => {
+    expect(
+      answer(
+        {
+          permission: "clipboard-read",
+          requestingUrl: "https://www.youtube.com/embed/abc",
+          topLevelUrl: "https://docs.google.com/document/d/1/edit",
+        },
+        true
+      )
+    ).toBeFalsy();
   });
 });
