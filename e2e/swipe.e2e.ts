@@ -2,6 +2,7 @@ import type { ElectronApplication } from "@playwright/test";
 
 import { expect, findPage, test, writeState } from "./lib/app.ts";
 import { findTitlebar } from "./lib/own-window.ts";
+import { NEXT_WEEK_PATH } from "./lib/stand-in.ts";
 
 /**
  * AppKit's navigation swipe as Electron reports it, emitted on the window,
@@ -54,6 +55,9 @@ test("a swipe left over the main window takes its front page back, and a swipe r
   const calendar = await findPage(app, standIn.calendarUrl);
 
   await calendar.getByRole("link", { name: "Next week" }).click();
+  await expect(calendar).toHaveURL(
+    new URL(NEXT_WEEK_PATH, standIn.calendarUrl).href
+  );
   await expect(back).toBeEnabled();
 
   await swipe(app, "main", "left");
@@ -104,6 +108,9 @@ test("a swipe over a tab's own window takes that tab's page back and forward", a
   const forward = bar.getByRole("button", { name: "Forward" });
 
   await calendar.getByRole("link", { name: "Next week" }).click();
+  await expect(calendar).toHaveURL(
+    new URL(NEXT_WEEK_PATH, standIn.calendarUrl).href
+  );
   await expect(back).toBeEnabled();
 
   await swipe(app, "own", "left");
