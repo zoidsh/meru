@@ -2,7 +2,8 @@ import type { App } from "#core/apps.ts";
 import type { Log } from "#core/log.ts";
 import { coversPage } from "#core/overlay.ts";
 import type { Platform } from "#core/platform.ts";
-import { tabKey } from "#core/tabs.ts";
+import { inOwnWindow } from "#core/state.ts";
+import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import { i18n } from "#i18n/index.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
@@ -274,9 +275,12 @@ export const wireMenu = ({
       },
       moveToOwnWindow,
       moveToMainWindow,
-      // A pinned tab's shortcut brings its own window forward, as its click does.
+      // A pinned tab's shortcut brings its own window forward, as its click
+      // does, waking it there if it sleeps.
       selectTab: async (key) => {
-        if (views.windowTabs().some((each) => tabKey(each) === tabKey(key))) {
+        const tab = findTab(profiles.get(), key);
+
+        if (tab && inOwnWindow(tab)) {
           showOwnWindow(key);
 
           return;

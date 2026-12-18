@@ -494,7 +494,7 @@ export const SHELL_STATE = {
         title: z.string(),
         /** Drawn in the pinned area, with no close button. */
         pinned: z.boolean(),
-        /** Moved to a window of its own, its page there. */
+        /** Shown in a window of its own now, its page there. */
         ownWindow: z.boolean(),
         /** Takes the links to its app, its profile's mark for that app. */
         opensLinks: z.boolean(),

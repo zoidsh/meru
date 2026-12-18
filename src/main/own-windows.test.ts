@@ -20,7 +20,7 @@ const CALENDAR = { profileId: "p", tabId: "c1" };
 
 const SAVED = { x: 100, y: 80, width: 900, height: 600 };
 
-const stateWith = (ownWindow: boolean): State => ({
+const stateWith = (ownWindow: boolean, pinned = false): State => ({
   version: 1,
   profiles: [
     {
@@ -34,6 +34,7 @@ const stateWith = (ownWindow: boolean): State => ({
           title: "Week",
           windowBounds: SAVED,
           ...(ownWindow && { ownWindow: true }),
+          ...(pinned && { pinned: true }),
         },
       ],
     },
@@ -62,8 +63,10 @@ const setup = ({
   holdSaves = false,
   platform = "darwin" as Platform,
   windowControls = true,
+  pinned = false,
 } = {}) => {
-  let state = stateWith(true);
+  let state = stateWith(true, pinned);
+  const slept: string[] = [];
   const heldSaves: (() => void)[] = [];
   let colors = { color: "#eeeeee", symbolColor: "#0a0a0a" };
   const painted: [number, string][] = [];
@@ -175,6 +178,9 @@ const setup = ({
 
       return Promise.resolve();
     },
+    sleepTab: (key) => {
+      slept.push(tabKey(key));
+    },
     saveBounds: (key, bounds) => {
       saved.push([tabKey(key), bounds]);
 
@@ -198,6 +204,7 @@ const setup = ({
     windows,
     created,
     closedTabs,
+    slept,
     saved,
     focused,
     resized,
@@ -326,6 +333,33 @@ describe(createOwnWindows, () => {
       window?.destroyed,
       windows.isOpen(CALENDAR),
     ]).toStrictEqual([true, ["p/c1"], true, false]);
+  });
+
+  it("puts a pinned tab to sleep when its window is closed by its control, closing the window and never the tab, and while quitting does neither", async () => {
+    const closing = setup({ pinned: true });
+    const quitting = setup({ pinned: true });
+
+    closing.windows.open(CALENDAR);
+    quitting.windows.open(CALENDAR);
+    quitting.windows.markQuitting();
+
+    const kept = [closing.created[0]?.close(), quitting.created[0]?.close()];
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect({
+      kept,
+      slept: [closing.slept, quitting.slept],
+      closed: [closing.closedTabs, quitting.closedTabs],
+      open: closing.windows.isOpen(CALENDAR),
+      destroyed: closing.created[0]?.destroyed,
+    }).toStrictEqual({
+      kept: [true, false],
+      slept: [["p/c1"], []],
+      closed: [[], []],
+      open: false,
+      destroyed: true,
+    });
   });
 
   it("closes a window whose tab closing left it open, once the tab has closed", async () => {

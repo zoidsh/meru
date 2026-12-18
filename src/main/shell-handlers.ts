@@ -313,6 +313,11 @@ export const shellState = (
   page: {
     /** Whether the selected tab was put to sleep, and so has no page. */
     selectedAsleep: boolean;
+    /**
+     * Whether the tab's page is in its own window now, which a pinned tab
+     * living there is only while awake; none is without it.
+     */
+    inWindow?: (key: TabKey) => boolean;
     panes: ShellState["tabs"]["panes"];
     handles: ShellState["tabs"]["handles"];
     /** The find bar, while it is open over a page. */
@@ -372,7 +377,13 @@ export const shellState = (
         app: tab.app,
         title: tab.title,
         pinned: isPinned(tab),
-        ownWindow: inOwnWindow(tab),
+        // Shown in its own window now: a pinned tab asleep there is drawn
+        // as any sleeping pinned tab.
+        ownWindow:
+          inOwnWindow(tab) &&
+          (!isPinned(tab) ||
+            (page.inWindow?.({ profileId: profile.id, tabId: tab.id }) ??
+              false)),
         opensLinks: opensLinks(profile, tab),
         status: shellTabStatus(
           status({ profileId: profile.id, tabId: tab.id })

@@ -965,7 +965,56 @@ describe(shellState, () => {
       [],
     ]);
   });
+
+  it("draws an unpinned tab in its own window as there, and a pinned one only while its page is in its window", () => {
+    expect([ownWindowMarks(["gmail", "d1"]), ownWindowMarks([])]).toStrictEqual(
+      [
+        [
+          ["gmail", true],
+          ["c1", false],
+          ["d1", true],
+        ],
+        [
+          ["gmail", false],
+          ["c1", false],
+          ["d1", true],
+        ],
+      ]
+    );
+  });
 });
+
+/** Each tab's id and whether the shell draws it in its own window. */
+const ownWindowMarks = (inWindow: readonly string[]) =>
+  shellState(
+    {
+      ...two,
+      profiles: [
+        {
+          ...newProfile("a", "Default"),
+          tabs: [
+            { ...gmailTab(), ownWindow: true },
+            { id: "c1", app: "calendar", url: "", title: "", pinned: true },
+            { id: "d1", app: "docs", url: "", title: "", ownWindow: true },
+          ],
+        },
+        newProfile("b", "Work"),
+      ],
+    },
+    () => ({ kind: "unloaded" }),
+    {
+      selectedAsleep: false,
+      panes: null,
+      handles: [],
+      inWindow: ({ tabId }) => inWindow.includes(tabId),
+    },
+    undefined,
+    () => NO_MAIL,
+    undefined,
+    CLOSED_INBOX,
+    CHROME,
+    APPS
+  ).tabs.tabs.map(({ id, ownWindow }) => [id, ownWindow]);
 
 const overlaySlice = (open: Overlay | undefined) =>
   shellState(

@@ -1171,6 +1171,87 @@ describe(createTabViews, () => {
     ]).toStrictEqual([null, null, undefined, false, undefined, undefined]);
   });
 
+  it("puts a pinned tab in its own window to sleep with its window closed, and wakes it there at the page it kept", async () => {
+    const window = await setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+    const elsewhere = `${CALENDAR}?day=2`;
+
+    await window.profiles.setPinned(calendar, true);
+    await window.profiles.moveToOwnWindow(calendar);
+    // Never opened, it has no page to move until shown, as Move to New Window does.
+    const moved = window.tabs.inWindow(calendar);
+
+    window.tabs.wakeInWindow(calendar);
+    const view = window.viewOf("persist:a", 1);
+
+    window.emit(view, { kind: "navigated", url: elsewhere });
+    window.tabs.sleep(calendar);
+    const asleep = [
+      view?.closed,
+      window.tabs.windowTabs(),
+      window.tabs.inWindow(calendar),
+      window.tabs.hasPage(calendar),
+    ];
+
+    window.tabs.reconcile(window.profiles.get());
+    const stillAsleep = window.tabs.hasPage(calendar);
+
+    window.tabs.wakeInWindow(calendar);
+    const woken = window.viewOf("persist:a", 1);
+    const stored = window.profiles
+      .get()
+      .profiles[0]?.tabs.find((each) => "id" in each && each.id === "c1");
+
+    expect({
+      moved,
+      first: view?.loaded,
+      asleep,
+      stillAsleep,
+      woken: [woken?.host, woken?.loaded, window.tabs.inWindow(calendar)],
+      events: window.windowEvents,
+      stored: [
+        stored && "pinned" in stored && stored.pinned,
+        stored && "ownWindow" in stored && stored.ownWindow,
+      ],
+      selected: window.profiles.get().profiles[0]?.selectedTabId,
+    }).toStrictEqual({
+      moved: false,
+      first: [CALENDAR],
+      asleep: [true, [], false, false],
+      stillAsleep: false,
+      woken: [3, [elsewhere], true],
+      events: [
+        "open a/c1",
+        "moved a/c1",
+        "close a/c1",
+        "open a/c1",
+        "moved a/c1",
+      ],
+      stored: [true, true],
+      selected: "gmail",
+    });
+  });
+
+  it("never puts an unpinned tab in its own window to sleep, and wakes no tab into a window but a pinned one there", async () => {
+    const window = await setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+    const gmail = { profileId: "a", tabId: "gmail" };
+
+    await window.profiles.moveToOwnWindow(calendar);
+    const view = window.viewOf("persist:a", 1);
+
+    window.tabs.sleep(calendar);
+    window.tabs.sleep(gmail);
+    window.tabs.wakeInWindow(gmail);
+
+    expect([
+      view?.closed,
+      window.tabs.inWindow(calendar),
+      window.tabs.hasPage(gmail),
+      window.windowEvents,
+    ]).toStrictEqual([false, true, false, ["open a/c1", "moved a/c1"]]);
+  });
+
   it("closes a sleeping profile's own windows, the tab back in the main window with its view closed", async () => {
     const window = await setup();
     const calendar = { profileId: "a", tabId: "c1" };

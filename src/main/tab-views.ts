@@ -22,6 +22,7 @@ import {
 import {
   appHome,
   inOwnWindow,
+  isPinned,
   hasNoPages,
   knownTabs,
   linksTab,
@@ -1066,9 +1067,12 @@ export const createTabViews = ({
       }
     }
 
-    // A tab in its own window never sleeps, so one moved out wakes.
+    // An unpinned tab in its own window never sleeps, so one moved out
+    // wakes; a pinned one sleeps there with its window closed.
     for (const profile of current.profiles) {
-      for (const tab of knownTabs(profile).filter(inOwnWindow)) {
+      for (const tab of knownTabs(profile).filter(
+        (each) => inOwnWindow(each) && !isPinned(each)
+      )) {
         sleeping.delete(tabKey({ profileId: profile.id, tabId: tab.id }));
       }
     }
@@ -1301,21 +1305,51 @@ export const createTabViews = ({
 
   /**
    * Frees the tab's page, keeping where it was for when it is selected
-   * again or woken; the front tab stays the front, with no page.
+   * again or woken; the front tab stays the front, with no page. A pinned
+   * tab in its own window sleeps with its window closed; an unpinned one
+   * never sleeps.
    */
   const sleep = (key: TabKey) => {
     const keyed = tabKey(key);
+    const tab = findTab(state(), key);
+    const windowed = inWindows.has(keyed);
 
-    // A tab in its own window never sleeps.
-    if (!tabs.has(keyed) || inWindows.has(keyed)) {
+    if (!tabs.has(keyed) || (windowed && !(tab && isPinned(tab)))) {
       return;
     }
 
     sleeping.add(keyed);
     dispatch(keyed, { kind: "sleep" });
 
+    if (windowed) {
+      reconcile(state());
+    }
+
     if (keyed === front) {
       onFront();
+    }
+  };
+
+  /**
+   * Gives a pinned tab in its own window that has no page one there, at
+   * the place it kept, its window opened without focus; nothing for any
+   * other tab, or one with a page.
+   */
+  const wakeInWindow = (key: TabKey) => {
+    const keyed = tabKey(key);
+    const tab = findTab(state(), key);
+
+    if (!tab || !inOwnWindow(tab) || !isPinned(tab) || tabs.has(keyed)) {
+      return;
+    }
+
+    sleeping.delete(keyed);
+    behind.add(keyed);
+
+    try {
+      reconcile(state());
+    } finally {
+      behind.delete(keyed);
     }
   };
 
@@ -1430,6 +1464,7 @@ export const createTabViews = ({
       }
     },
     select,
+    wakeInWindow,
     /** Whether the front tab was put to sleep, and so has no page. */
     frontAsleep: () => front !== undefined && !tabs.has(front),
     sleep,
@@ -1442,7 +1477,10 @@ export const createTabViews = ({
       const current = state();
 
       for (const key of pagesOf(profileId)) {
-        if (findTab(current, key)?.app !== "gmail") {
+        if (
+          findTab(current, key)?.app !== "gmail" &&
+          !inWindows.has(tabKey(key))
+        ) {
           sleep(key);
         }
       }
@@ -1517,6 +1555,8 @@ export const createTabViews = ({
       windowZoom(apps, state(), profileId, url),
     /** The tabs whose views are in their own windows. */
     windowTabs: (): TabKey[] => [...inWindows.values()].map(({ key }) => key),
+    /** Whether the tab's view is in its own window. */
+    inWindow: (key: TabKey) => inWindows.has(tabKey(key)),
     /** Whether the tab's page is in its own window and shows there. */
     showsInWindow: (key: TabKey) => {
       const keyed = tabKey(key);

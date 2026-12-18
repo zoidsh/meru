@@ -47,6 +47,8 @@ export const wireOwnWindows = ({
   profiles,
   storesSettled,
   focus,
+  sleepTab,
+  wakeInWindow,
   log,
 }: {
   apps: readonly App[];
@@ -66,6 +68,10 @@ export const wireOwnWindows = ({
   profiles: Profiles;
   storesSettled: () => Promise<unknown>;
   focus: Focus;
+  /** Puts a tab to sleep, as closing a pinned tab's own window does. */
+  sleepTab: (key: TabKey) => void;
+  /** Gives a sleeping pinned tab its page in its own window, which opens. */
+  wakeInWindow: (key: TabKey) => void;
   log: Log;
 }) => {
   const ownWindows = createOwnWindows({
@@ -79,6 +85,7 @@ export const wireOwnWindows = ({
     windowControls,
     onControlsPainted: windowControlsOfRecorder(),
     closeTab: profiles.closeTab,
+    sleepTab,
     saveBounds: profiles.setOwnWindowBounds,
     // Keys go to its find bar while that is open, else its page, as in the
     // main window, so typing after switching back never reaches the page's
@@ -103,10 +110,12 @@ export const wireOwnWindows = ({
 
   /**
    * Brings a tab's own window forward with keys going to its page, as Move
-   * to New Window and a click on its tab do. Focusing a page activates the
-   * app, so only where it is in front or can never be activated.
+   * to New Window and a click on its tab do, a pinned tab asleep woken
+   * into it first. Focusing a page activates the app, so only where it is
+   * in front or can never be activated.
    */
   const showOwnWindow = (key: TabKey) => {
+    wakeInWindow(key);
     ownWindows.reveal(key);
 
     if (!background || isTestBackground) {

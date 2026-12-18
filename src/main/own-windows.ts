@@ -7,7 +7,7 @@ import type { Log } from "#core/log.ts";
 import { ownWindowPageBounds } from "#core/own-window.ts";
 import type { Platform } from "#core/platform.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
-import { inOwnWindow, ownWindowBounds } from "#core/state.ts";
+import { inOwnWindow, isPinned, ownWindowBounds } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { shownTabTitle } from "#core/tab-title.ts";
 import { findTab, tabKey } from "#core/tabs.ts";
@@ -42,8 +42,13 @@ export interface OwnWindowsDeps {
   onControlsPainted?:
     | ((windowId: number, colors: WindowControlsColors) => void)
     | undefined;
-  /** Closes the tab, as closing its window does, as Close Tab would. */
+  /** Closes the tab, as closing an unpinned tab's window does, as Close Tab would. */
   closeTab: (key: TabKey) => Promise<unknown>;
+  /**
+   * Puts the tab to sleep as Sleep does, as closing a pinned tab's window
+   * does, keeping it pinned and in its own window.
+   */
+  sleepTab: (key: TabKey) => void;
   saveBounds: (key: TabKey, bounds: Rectangle) => Promise<unknown>;
   /** Told when a tab's own window becomes the one keys go to. */
   onFocus: (key: TabKey) => void;
@@ -75,8 +80,10 @@ interface Entry {
  * The windows of the tabs moved to windows of their own, one each, which
  * the tabs' views are put in: opened where the tab's window last was,
  * without focus, kept where it is moved, and closed once the tab is back in
- * the main window. Closing one by its control closes its tab, as Close Tab
- * does; only Move to Main Window puts a tab back;
+ * the main window. Closing one by its control closes an unpinned tab, as
+ * Close Tab does, and puts a pinned one to sleep, still pinned and in its
+ * own window, which opens again as it is shown; only Move to Main Window
+ * puts a tab back;
  * quitting, or the session ending, closes them and keeps the tabs where they
  * are, to open again at the next launch. Each window's titlebar is a
  * document of the shell's, put behind the page.
@@ -92,6 +99,7 @@ export const createOwnWindows = ({
   windowControls,
   onControlsPainted,
   closeTab,
+  sleepTab,
   saveBounds,
   onFocus,
   log,
@@ -205,6 +213,15 @@ export const createOwnWindows = ({
   };
 
   const closeWithTab = async (key: TabKey) => {
+    const tab = findTab(state(), key);
+
+    if (tab && isPinned(tab)) {
+      sleepTab(key);
+      close(key);
+
+      return;
+    }
+
     try {
       await closeTab(key);
     } catch (error) {

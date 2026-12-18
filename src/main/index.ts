@@ -527,6 +527,10 @@ const start = async () => {
     profiles,
     storesSettled,
     focus,
+    // oxlint-disable-next-line no-use-before-define -- no window closes before the views exist
+    sleepTab: (key) => views.sleep(key),
+    // oxlint-disable-next-line no-use-before-define -- no tab is shown before the views exist
+    wakeInWindow: (key) => views.wakeInWindow(key),
   });
 
   // One for every kind, so the suite's build captures them in one list, and

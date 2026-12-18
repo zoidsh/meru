@@ -82,7 +82,7 @@ export interface TabMenuDeps {
   /** Loads the tab's page again, or wakes and selects it where it sleeps. */
   reload: (key: TabKey) => Promise<unknown>;
   sleep: (key: TabKey) => void;
-  /** Wakes the tab and selects it. */
+  /** Wakes the tab and selects it, or shows it in its own window. */
   wake: (key: TabKey) => Promise<unknown>;
   /** Opens the app's home for the profile as New tab's pick of it does. */
   openHome: (profileId: string, app: App) => Promise<unknown>;
@@ -125,7 +125,7 @@ const LABELS: Record<TabMenuItemId, (app: string) => string> = {
     t({
       message: "Wake",
       comment:
-        "Item of a sleeping tab's context menu, in place of Sleep, that loads its page again and selects it",
+        "Item of a sleeping tab's context menu, in place of Sleep, that loads its page again and selects it, or, for a pinned tab kept in a window of its own, opens that window again",
     }),
   sleepWhenIdle: () =>
     t({

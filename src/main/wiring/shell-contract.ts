@@ -5,6 +5,7 @@ import { contentViewBounds } from "#core/layout.ts";
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
 import type { PickerCard } from "#core/screen-picker.ts";
+import { inOwnWindow } from "#core/state.ts";
 import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import { titlebarApps } from "#core/titlebar-apps.ts";
@@ -196,6 +197,11 @@ export const wireShellContract = ({
   });
   shell.window.onPageGone(paneResize.cancel);
 
+  const livesInOwnWindow = (key: TabKey) => {
+    const tab = findTab(profiles.get(), key);
+
+    return tab !== undefined && inOwnWindow(tab);
+  };
   const tabMenu = createTabMenu({
     state: profiles.get,
     apps,
@@ -212,9 +218,22 @@ export const wireShellContract = ({
     showWindows: () => settings.get("showWindowsInSidebar"),
     openAppsIn: openAppsInOf(settings),
     pageUrl: livePageUrl,
-    reload: views.reload,
+    // A tab in its own window wakes there, its window brought forward.
+    reload: async (key) => {
+      if (!views.hasPage(key) && livesInOwnWindow(key)) {
+        showOwnWindow(key);
+      } else {
+        await views.reload(key);
+      }
+    },
     sleep: views.sleep,
-    wake: views.select,
+    wake: async (key) => {
+      if (livesInOwnWindow(key)) {
+        showOwnWindow(key);
+      } else {
+        await views.select(key);
+      }
+    },
     openHome: (profileId, app) =>
       openApp.openHome(profileId, app, "foreground"),
     openTab: views.open,
@@ -299,6 +318,7 @@ export const wireShellContract = ({
           views.status,
           {
             selectedAsleep: views.frontAsleep(),
+            inWindow: views.inWindow,
             panes: views.panes(),
             handles: views.handles(),
             find: find.current(),
