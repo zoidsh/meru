@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 
+import { withAccessKeys } from "#core/access-keys.ts";
 import { menuItem } from "#core/context-menu.ts";
 import type { Capability } from "#core/entitlement.ts";
 import { scrub } from "#core/log.ts";
@@ -19,6 +20,7 @@ import type {
 } from "#core/page-menu.ts";
 import type { Platform } from "#core/platform.ts";
 import type { TabKey } from "#core/tabs.ts";
+import { menuText } from "#core/tray.ts";
 import type { Clipboard } from "#platform/clipboard.ts";
 import type { PageMenuTarget } from "#platform/page-menu.ts";
 import type { SystemBrowser } from "#platform/system-browser.ts";
@@ -127,15 +129,16 @@ const LABELS: Record<FixedId, () => string> = {
 };
 
 /**
- * An item's label: a suggestion as Chromium gives it, Look Up with the
+ * An item's label: a suggestion as Chromium gives it, read as text, Look Up with the
  * selection, Copy Message Link marked for the Meru Pro it needs.
  */
 export const pageMenuLabel =
-  (click: PageClick, host?: PageHost) => (id: PageMenuItemId) => {
+  (click: PageClick, platform: Platform, host?: PageHost) =>
+  (id: PageMenuItemId) => {
     const suggestion = suggestionOf(click, id);
 
     if (suggestion !== undefined) {
-      return suggestion;
+      return menuText(suggestion, platform);
     }
 
     const fixed = LABELS[id as FixedId]();
@@ -371,7 +374,13 @@ export const createPageMenu = ({
       };
 
       target.popup(
-        nativeMenu(entries, { label: pageMenuLabel(click, host), choose })
+        withAccessKeys(
+          nativeMenu(entries, {
+            label: pageMenuLabel(click, platform, host),
+            choose,
+          }),
+          platform
+        )
       );
     },
   };

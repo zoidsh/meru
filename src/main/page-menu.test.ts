@@ -2,6 +2,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { describe, expect, it } from "vitest";
 
+import { accessKeyOf, withoutAccessKey } from "#core/access-keys.ts";
 import { recordInto } from "#core/log.fake.ts";
 import { messageIdOf, messageLink } from "#core/meru-link.ts";
 import { PAGE_MENU_ITEMS } from "#core/page-menu.ts";
@@ -133,7 +134,9 @@ const labelsOf = (items: readonly ContextMenuItem[] | undefined) =>
 /** Clicks the item with this label, as choosing it would. */
 const choose = async (items: readonly ContextMenuItem[], label: string) => {
   const item = items.find(
-    (candidate) => !("type" in candidate) && candidate.label === label
+    (candidate) =>
+      !("type" in candidate) &&
+      withoutAccessKey(candidate.label, "linux") === label
   );
 
   if (!item || "type" in item) {
@@ -435,9 +438,44 @@ describe("choosing an item", () => {
   });
 });
 
+/** Each item of a misspelt word's menu in a field, its label and access key. */
+const keysOf = (platform: Platform) => {
+  const page = fakeTarget();
+
+  setup(platform).menu.open(
+    CALENDAR,
+    click({
+      editable: true,
+      selection: "R&D",
+      misspelledWord: "R&D",
+      suggestions: ["R&D", "RD"],
+      edit: { canCut: true, canCopy: true, canPaste: true, canSelectAll: true },
+    }),
+    page.target
+  );
+
+  return (page.popups[0] ?? []).flatMap((item) =>
+    "type" in item ? [] : [[item.label, accessKeyOf(item.label, platform)]]
+  );
+};
+
 describe("the labels", () => {
+  it("each take a key of their own off macOS, a suggestion's ampersand kept literal, and none on macOS", () => {
+    const linux = keysOf("linux");
+    const keys = linux.map(([, key]) => key);
+
+    expect(linux[0]).toStrictEqual(["&R&&D", "r"]);
+    expect(keys).not.toContain(undefined);
+    expect(new Set(keys).size).toBe(keys.length);
+
+    const darwin = keysOf("darwin");
+
+    expect(darwin[0]).toStrictEqual(["R&D", undefined]);
+    expect(darwin.filter(([, key]) => key !== undefined)).toStrictEqual([]);
+  });
+
   it("name every item", () => {
-    const label = pageMenuLabel(click({ selection: "standup" }));
+    const label = pageMenuLabel(click({ selection: "standup" }), "darwin");
 
     expect(
       PAGE_MENU_ITEMS.filter((id) => label(id).trim() === "")

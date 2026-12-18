@@ -5,7 +5,9 @@ import type {
   WebFrameMain,
 } from "electron";
 
+import { accessKeyOf, withoutAccessKey } from "#core/access-keys.ts";
 import type { MenuPoint } from "#core/context-menu.ts";
+import type { Platform } from "#core/platform.ts";
 
 /** An item of a native menu, its label already in the person's language. */
 export type ContextMenuItem =
@@ -74,6 +76,8 @@ const template = (item: PopupItem): MenuItemConstructorOptions[] => {
   ];
 };
 
+const platform = process.platform as Platform;
+
 /** Native menus, as the system draws them. */
 export const createContextMenus = (): ContextMenus => {
   let open: Menu | undefined;
@@ -119,7 +123,10 @@ interface CapturedContextMenu {
   at: MenuPoint | null;
   items: (
     | {
+        /** Without its access key's mark, as a test names the item. */
         label: string;
+        /** The letter the item's access key is, lower case, if it has one. */
+        accessKey: string | null;
         enabled: boolean;
         checked: boolean | null;
         accelerator: string | null;
@@ -133,7 +140,8 @@ interface CapturedContextMenu {
 /** The application menu's top-level menus, as a captured menu lists them. */
 const applicationMenuItems = () =>
   (Menu.getApplicationMenu()?.items ?? []).map((item) => ({
-    label: item.label,
+    label: withoutAccessKey(item.label, platform),
+    accessKey: accessKeyOf(item.label, platform) ?? null,
     enabled: item.enabled,
     checked: null,
     accelerator: null,
@@ -158,7 +166,8 @@ export const createCapturedContextMenus = (): ContextMenus => {
           if (!("type" in item)) {
             return [
               {
-                label: item.label,
+                label: withoutAccessKey(item.label, platform),
+                accessKey: accessKeyOf(item.label, platform) ?? null,
                 enabled: item.enabled,
                 checked: item.checked ?? null,
                 accelerator: item.accelerator ?? null,
@@ -172,7 +181,9 @@ export const createCapturedContextMenus = (): ContextMenus => {
         }),
         choose: (label) => {
           const item = items.find(
-            (candidate) => !("type" in candidate) && candidate.label === label
+            (candidate) =>
+              !("type" in candidate) &&
+              withoutAccessKey(candidate.label, platform) === label
           );
 
           if (!item || "type" in item || !item.enabled) {
