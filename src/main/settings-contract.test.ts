@@ -150,6 +150,7 @@ const setup = (
     newId: () => "new",
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: Date.now,
     log: silentLog,
     can: entitlement.can,

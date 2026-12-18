@@ -36,6 +36,7 @@ const setup = (initial: State = one) => {
     newId: () => "new",
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: Date.now,
     log: silentLog,
   });

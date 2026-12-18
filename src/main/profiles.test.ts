@@ -5,7 +5,7 @@ import { CAPABILITIES } from "#core/entitlement.ts";
 import type { Capability } from "#core/entitlement.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { createInitialSettings } from "#core/settings.ts";
-import { decodeState, newProfile } from "#core/state.ts";
+import { createInitialState, decodeState, newProfile } from "#core/state.ts";
 import type { State, Tab } from "#core/state.ts";
 
 import { createProfiles } from "./profiles.ts";
@@ -29,6 +29,7 @@ const setup = ({
   failSave = false,
   failView = false,
   failClear = [],
+  folders = {},
   now = 0,
 }: {
   initial?: State;
@@ -38,6 +39,8 @@ const setup = ({
   failView?: boolean;
   /** Partitions whose clear fails. */
   failClear?: string[];
+  /** What deleting each folder under `Partitions` comes to; `deleted` when absent. */
+  folders?: Record<string, "deleted" | "missing" | "refused" | "fails">;
 } = {}) => {
   const steps: string[] = [];
   const logs: string[] = [];
@@ -66,6 +69,15 @@ const setup = ({
       return failClear.includes(partition)
         ? Promise.reject(new Error("locked"))
         : Promise.resolve();
+    },
+    removePartitionFolder: (name) => {
+      steps.push(`delete ${name}`);
+
+      const outcome = folders[name] ?? "deleted";
+
+      return outcome === "fails"
+        ? Promise.reject(Object.assign(new Error("busy"), { code: "EBUSY" }))
+        : Promise.resolve(outcome);
     },
     now: () => now,
     log: recordInto(logs, {
@@ -163,7 +175,7 @@ describe(createProfiles, () => {
     expect(saved[0]?.profiles[0]).toMatchObject({ tabbedInbox: true });
   });
 
-  it("removes a profile by saving it onto the list to clear, closing its view, clearing its data, then taking it off the list", async () => {
+  it("removes a profile by saving it onto the list, closing its view and clearing its data, keeping it listed for its folder to go at the next launch", async () => {
     const { profiles, steps, logs } = setup();
 
     await expect(profiles.remove("b")).resolves.toBeTruthy();
@@ -172,16 +184,33 @@ describe(createProfiles, () => {
       ...two,
       profiles: [newProfile("a", "Default")],
       selectedProfileId: "a",
-      profilesToClear: [],
+      profilesToClear: ["b"],
     });
     expect(steps).toStrictEqual([
       "save a to clear [b]",
       "views a",
       "clear persist:b",
+    ]);
+    expect(logs).toStrictEqual(["profile-removed place=2 profiles=1"]);
+  });
+
+  it("takes a removed profile whose id names no folder Meru may delete off the list once its data is cleared", async () => {
+    const { profiles, steps } = setup({
+      initial: {
+        ...two,
+        profiles: [newProfile("a", "Default"), newProfile("B/c", "Odd")],
+      },
+    });
+
+    await profiles.remove("B/c");
+
+    expect(steps).toStrictEqual([
+      "save a to clear [B/c]",
+      "views a",
+      "clear persist:B/c",
       "save a to clear []",
       "views a",
     ]);
-    expect(logs).toStrictEqual(["profile-removed place=2 profiles=1"]);
   });
 
   it("never clears the data of an id an unreadable entry still holds when a readable profile of that id is removed", async () => {
@@ -237,7 +266,6 @@ describe(createProfiles, () => {
     await expect(profiles.remove("b")).resolves.toBeTruthy();
 
     expect(steps).toContain("clear persist:b");
-    expect(profiles.get().profilesToClear).toStrictEqual([]);
     expect(logs).toContain('profiles-listener-failed error="view gone wrong"');
   });
 
@@ -268,27 +296,89 @@ describe(createProfiles, () => {
       "save a,b,new-1 to clear []",
       "save a,new-1 to clear [b]",
       "clear persist:b",
-      "save a,new-1 to clear []",
     ]);
     expect(profiles.get().selectedProfileId).toBe("a");
   });
 });
 
-/** Two profiles, with removals whose data a quit left uncleared. */
+/** Two profiles, with removals whose leftovers are still to go. */
 const leftOver = (profilesToClear: string[]): State => ({
   ...two,
   profilesToClear,
 });
 
-describe("finishing clears at startup", () => {
-  it("clears each removed profile on the list and empties it", async () => {
+describe("finishing removals at launch", () => {
+  it("deletes each removed profile's folder and empties the list, creating no session of theirs", async () => {
     const { profiles, steps } = setup({ initial: leftOver(["x", "y"]) });
 
-    await profiles.finishClears();
+    await profiles.finishRemovals();
 
     expect(steps).toStrictEqual([
+      "delete x",
+      "delete y",
+      "save a,b to clear []",
+      "views a,b",
+    ]);
+  });
+
+  it("counts a folder that is not there as gone", async () => {
+    const { profiles, steps } = setup({
+      initial: leftOver(["x"]),
+      folders: { x: "missing" },
+    });
+
+    await profiles.finishRemovals();
+
+    expect(steps).not.toContain("clear persist:x");
+    expect(profiles.get().profilesToClear).toStrictEqual([]);
+  });
+
+  it("clears the session of a profile whose folder will not go, after every delete, keeps it for the next launch, and logs it without a path", async () => {
+    const { profiles, steps, logs } = setup({
+      initial: leftOver(["x", "y"]),
+      folders: { x: "fails" },
+    });
+
+    await profiles.finishRemovals();
+
+    expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
+      "delete x",
+      "delete y",
+      "save a,b to clear [x]",
       "clear persist:x",
-      "clear persist:y",
+    ]);
+    expect(profiles.get().profilesToClear).toStrictEqual(["x"]);
+    expect(logs).toStrictEqual([
+      'profile-folder-delete-failed profile="a removed profile" code=EBUSY',
+    ]);
+  });
+
+  it("clears the session of a profile whose folder is refused, as one that leaves Partitions through a link, and then takes it off the list", async () => {
+    const { profiles, steps, logs } = setup({
+      initial: leftOver(["x"]),
+      folders: { x: "refused" },
+    });
+
+    await profiles.finishRemovals();
+
+    expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
+      "delete x",
+      "clear persist:x",
+      "save a,b to clear []",
+    ]);
+    expect(logs).toStrictEqual([
+      'profile-folder-refused profile="a removed profile"',
+    ]);
+  });
+
+  it("deletes no folder for an id of a shape no partition folder of Meru's has, and clears its session as before", async () => {
+    const { profiles, steps } = setup({ initial: leftOver(["../x", "Y"]) });
+
+    await profiles.finishRemovals();
+
+    expect(steps).toStrictEqual([
+      "clear persist:../x",
+      "clear persist:Y",
       "save a,b to clear []",
       "views a,b",
     ]);
@@ -296,31 +386,88 @@ describe("finishing clears at startup", () => {
 
   it("keeps on the list, and logs, a profile whose clear fails again", async () => {
     const { profiles, logs } = setup({
-      initial: leftOver(["x", "y"]),
-      failClear: ["persist:y"],
+      initial: leftOver(["../x", "../y"]),
+      failClear: ["persist:../y"],
     });
 
-    await profiles.finishClears();
+    await profiles.finishRemovals();
 
-    expect(profiles.get().profilesToClear).toStrictEqual(["y"]);
+    expect(profiles.get().profilesToClear).toStrictEqual(["../y"]);
     expect(logs).toStrictEqual(["profile-data-clear-failed error=locked"]);
   });
 
-  it("never clears an id that is still listed as a profile, and drops it from the list with a log line", async () => {
-    const { profiles, steps, logs } = setup({ initial: leftOver(["b", "x"]) });
+  it("never deletes or clears an id that is still listed as a profile, in any case, and drops it from the list with a log line", async () => {
+    const { profiles, steps, logs } = setup({
+      initial: leftOver(["b", "B", "x"]),
+    });
 
-    await profiles.finishClears();
+    await profiles.finishRemovals();
 
-    expect(steps).not.toContain("clear persist:b");
-    expect(steps).toContain("clear persist:x");
+    expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
+      "save a,b to clear [x]",
+      "delete x",
+      "save a,b to clear []",
+    ]);
     expect(profiles.get().profilesToClear).toStrictEqual([]);
-    expect(logs).toStrictEqual(['profile-data-kept profile="profile 2"']);
+    expect(logs).toStrictEqual([
+      'profile-data-kept profile="profile 2"',
+      'profile-data-kept profile="a removed profile"',
+    ]);
   });
 
-  it("does nothing when nothing is left to clear", async () => {
+  it("never deletes the folder of an id an unreadable entry holds", async () => {
+    const decoded = decodeState({
+      ...leftOver(["x", "y"]),
+      profiles: [...two.profiles, { id: "x", name: 5 }],
+    });
+
+    if (decoded.kind !== "read") {
+      throw new Error(decoded.kind);
+    }
+
+    const { profiles, steps } = setup({ initial: decoded.value });
+
+    await profiles.finishRemovals();
+
+    expect(steps).not.toContain("delete x");
+    expect(steps).not.toContain("clear persist:x");
+    expect(steps).toContain("delete y");
+  });
+
+  it("deletes no folder while an unreadable entry has no id to read, which could be any of theirs, and keeps the ids for a later launch", async () => {
+    const decoded = decodeState({
+      ...leftOver(["x"]),
+      profiles: [...two.profiles, { name: "No id" }],
+    });
+
+    if (decoded.kind !== "read") {
+      throw new Error(decoded.kind);
+    }
+
+    const { profiles, steps } = setup({ initial: decoded.value });
+
+    await profiles.finishRemovals();
+
+    expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
+      "clear persist:x",
+    ]);
+    expect(profiles.get().profilesToClear).toStrictEqual(["x"]);
+  });
+
+  it("deletes nothing from a state file that was set aside, which starts with no list", async () => {
+    const { profiles, steps } = setup({
+      initial: createInitialState(() => "fresh"),
+    });
+
+    await profiles.finishRemovals();
+
+    expect(steps).toStrictEqual([]);
+  });
+
+  it("does nothing when nothing is left to go", async () => {
     const { profiles, steps } = setup();
 
-    await profiles.finishClears();
+    await profiles.finishRemovals();
 
     expect(steps).toStrictEqual([]);
   });
@@ -386,6 +533,7 @@ const setupGated = (
     newId: () => "new",
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: () => 2000,
     log: silentLog,
     can: (capability) =>
@@ -787,6 +935,7 @@ describe("moving saved searches and bookmarks", () => {
       newId: () => "new",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: recordInto(logs),
       can: (capability) =>
@@ -1006,6 +1155,11 @@ const setupFree = (initial: State = two) => {
 
       return Promise.resolve();
     },
+    removePartitionFolder: (name) => {
+      cleared.push(`folder ${name}`);
+
+      return Promise.resolve("deleted");
+    },
     now: () => 0,
     log: silentLog,
     can: (capability) => (capability === "profiles" ? multiple : true),
@@ -1111,9 +1265,9 @@ describe("one profile alone, on the free version", () => {
       profilesToClear: ["b", "c"],
     });
 
-    await profiles.finishClears();
+    await profiles.finishRemovals();
 
-    expect(cleared).toStrictEqual(["persist:c"]);
+    expect(cleared).toStrictEqual(["folder c"]);
     expect(saved.at(-1)?.profilesToClear).toStrictEqual([]);
     expect(saved.at(-1)?.profiles.map(({ id }) => id)).toStrictEqual([
       "a",
@@ -1135,6 +1289,7 @@ describe("opening a tab under Open Google apps in", () => {
       newId: () => "unused",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: silentLog,
       openAppsIn: () => "tabs",
@@ -1194,6 +1349,7 @@ describe("opening a tab under Open Google apps in", () => {
       newId: () => "unused",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: silentLog,
       openAppsIn: (profileId) => {
@@ -1262,6 +1418,7 @@ describe("opening a tab under Open Google apps in", () => {
       newId: () => "unused",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: silentLog,
       openAppsIn: openAppsInOf(settings),

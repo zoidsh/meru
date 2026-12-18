@@ -547,6 +547,7 @@ describe(followRemovedProfiles, () => {
       newId: () => "c",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: silentLog,
     });
@@ -579,6 +580,7 @@ describe(followRemovedProfiles, () => {
       newId: () => "c",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: silentLog,
       can: (capability) => (capability === "profiles" ? multiple : true),

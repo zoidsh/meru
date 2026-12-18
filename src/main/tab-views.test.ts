@@ -167,6 +167,7 @@ const setup = async ({
     newId: () => "unused",
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: () => 0,
     ...(openAppsIn && { openAppsIn }),
     log: recordInto(logs, {

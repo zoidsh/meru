@@ -103,6 +103,22 @@ describe(openState, () => {
     ]);
   });
 
+  it.each([
+    ["a version no Meru wrote", { version: 0 }],
+    ["profiles that are not a list", { version: 1, profiles: "x" }],
+  ])(
+    "carries no removed profile out of a file set aside for %s, so no launch deletes a folder from it",
+    async (_kind, top) => {
+      const { file } = createFakeFile(
+        JSON.stringify({ profiles: [], ...top, profilesToClear: ["gone"] })
+      );
+
+      const state = await load(file).state;
+
+      expect(state.profilesToClear).toBeUndefined();
+    }
+  );
+
   it("keeps the list to clear, and keys it does not know at the top and in a profile, when it rewrites the file", async () => {
     const { file, files } = createFakeFile(
       JSON.stringify({

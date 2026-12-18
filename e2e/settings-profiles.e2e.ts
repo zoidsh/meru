@@ -1,3 +1,6 @@
+import { readdir } from "node:fs/promises";
+import path from "node:path";
+
 import type { ElectronApplication, Page } from "@playwright/test";
 
 import {
@@ -25,7 +28,31 @@ import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
 
 interface SavedState {
   profiles: { id: string; name: string; color?: string }[];
+  profilesToClear?: string[];
 }
+
+const HOUR = 60 * 60;
+
+/** A cookie that outlives the run, written to the profile's session on disk. */
+const keepCookie = (app: ElectronApplication, profileId: string, url: string) =>
+  app.evaluate(
+    async ({ session }, { partition, address, expires }) => {
+      const { cookies } = session.fromPartition(partition);
+
+      await cookies.set({
+        url: address,
+        name: "kept",
+        value: partition,
+        expirationDate: expires,
+      });
+      await cookies.flushStore();
+    },
+    {
+      partition: `persist:${profileId}`,
+      address: url,
+      expires: Date.now() / 1000 + HOUR,
+    }
+  );
 
 const sections = (page: Page) =>
   page.getByRole("navigation", { name: "Settings sections" });
@@ -367,6 +394,54 @@ test("Remove profile asks; Cancel keeps the profile, and confirming removes it a
   await expect(profileRow(page, "Travel")).toBeFocused();
   await expect(titlebarProfiles(shell)).toHaveText(["Home", "Travel"]);
   await expect(forward(page)).toBeDisabled();
+});
+
+test("a removed profile's Partitions folder stays while the run that removed it lasts and is gone at the next launch, the other profile's folder and cookie whole", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const partitions = path.join(userDataDir, "Partitions");
+
+  await seedProfiles(userDataDir, standIn, ["Home", "Work"]);
+
+  const first = await launchApp();
+  const page = await openSettings(first);
+
+  await keepCookie(first, "home", standIn.url);
+  await keepCookie(first, "work", standIn.url);
+  await expect.poll(() => readdir(partitions)).toContain("work");
+
+  await openProfiles(page);
+  await profileRow(page, "Work").click();
+  await confirmRemovals(first, true);
+  await page.getByRole("button", { name: "Remove…" }).click();
+  await expect(settingsTitle(page)).toHaveText("Profiles");
+  await expect
+    .poll(() => readState<SavedState>(userDataDir))
+    .toMatchObject({ profilesToClear: ["work"] });
+  expect(await readdir(partitions)).toContain("work");
+
+  await first.close();
+
+  const second = await launchApp();
+
+  await shellOf(second);
+  await expect
+    .poll(() => readState<SavedState>(userDataDir))
+    .toMatchObject({ profilesToClear: [] });
+  await expect(readdir(partitions)).resolves.toStrictEqual(["home"]);
+  await expect
+    .poll(() =>
+      second.evaluate(async ({ session }) => {
+        const cookies = await session
+          .fromPartition("persist:home")
+          .cookies.get({});
+
+        return cookies.map(({ name }) => name);
+      })
+    )
+    .toContain("kept");
 });
 
 test("the last profile's Remove profile is disabled, saying why", async ({

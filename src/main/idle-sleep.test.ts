@@ -57,6 +57,7 @@ const setup = ({ which = "unpinned" as SleepIdleTabs } = {}) => {
     newId: () => "new",
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: Date.now,
     log: silentLog,
   });

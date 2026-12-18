@@ -4,6 +4,7 @@ import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import type { Clipboard } from "#platform/clipboard.ts";
+import { createPartitionFolders } from "#platform/partition-folders.ts";
 import { createSessions } from "#platform/sessions.ts";
 import { createTextFile } from "#platform/text-file.ts";
 
@@ -80,6 +81,8 @@ export const wireStores = async ({
     newId,
     profileName: automaticProfileName,
     clearSession: sessions.clear,
+    removePartitionFolder: createPartitionFolders(lifecycle.userDataPath)
+      .remove,
     now: Date.now,
     log,
     can: entitlement.can,
@@ -117,9 +120,9 @@ export const wireStores = async ({
 
   followRemovedProfiles({ settings, profiles, log });
 
-  // Not awaited: the window must not wait on a clear that hangs, and no view
-  // can hold these sessions, whose profiles are no longer listed.
-  profiles.finishClears();
+  // Not awaited: the window must not wait on a delete or a clear that hangs,
+  // and no view can hold these sessions, whose profiles are no longer listed.
+  profiles.finishRemovals();
 
   return {
     platform,

@@ -26,6 +26,7 @@ import type { LabelColorChange } from "#core/label-colors.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { PaneDirection, Split } from "#core/pane-tree.ts";
+import { partitionFolderName } from "#core/partition-folders.ts";
 import { firstUnusedColor } from "#core/profile-color.ts";
 import type { ProfileColorName } from "#core/profile-color.ts";
 import {
@@ -91,6 +92,7 @@ import {
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 import { stepZoom } from "#core/zoom.ts";
 import type { ZoomChange } from "#core/zoom.ts";
+import type { PartitionFolderRemoval } from "#platform/partition-folders.ts";
 
 export interface ProfilesDeps {
   initial: State;
@@ -100,6 +102,8 @@ export interface ProfilesDeps {
   profileName: (n: number) => string;
   /** Deletes everything the session holds on disk. */
   clearSession: (partition: string) => Promise<void>;
+  /** Deletes a folder under `Partitions`, as `PartitionFolders.remove` does. */
+  removePartitionFolder: (name: string) => Promise<PartitionFolderRemoval>;
   /** Milliseconds since the epoch, by which a write drops an ended Do Not Disturb. */
   now: () => number;
   log: Log;
@@ -128,6 +132,7 @@ export const createProfiles = ({
   newId,
   profileName,
   clearSession,
+  removePartitionFolder,
   now,
   log,
   can = () => true,
@@ -213,40 +218,55 @@ export const createProfiles = ({
     return true;
   };
 
-  /** Within `exclusive`. A failure is logged and the id kept for next time. */
-  const clearAndForget = async (profileIds: readonly string[]) => {
-    const results = await Promise.allSettled(
-      profileIds.map((profileId) => clearSession(profilePartition(profileId)))
-    );
-    const cleared = profileIds.filter((profileId, index) => {
-      const result = results[index];
-
-      if (result?.status === "rejected") {
-        log("profile-data-clear-failed", { error: scrub.error(result.reason) });
-      }
-
-      return result?.status === "fulfilled";
-    });
-
+  /** Within `exclusive`: takes ids off the list, a failed write logged. */
+  const forget = async (profileIds: readonly string[]) => {
     try {
-      await commit(forgetProfilesToClear(state, cleared));
+      await commit(forgetProfilesToClear(state, profileIds));
     } catch (error) {
       log("profiles-to-clear-save-failed", {
-        cleared: cleared.length,
+        cleared: profileIds.length,
         error: scrub.error(error),
       });
     }
   };
 
   /**
-   * Within `exclusive`: deletes the data of each of `profileIds` on the list
-   * to clear, but never of an id an entry still holds, readable or not, as a
-   * hand-edited file can; that one is only dropped from the list.
+   * Within `exclusive`: clears each session, and takes off the list each id
+   * whose data is then all gone: one with no folder Meru may delete, or one
+   * of `folderRefused`. A failure is logged and the id kept for next time.
    */
-  const settleClears = async (profileIds: readonly string[]) => {
-    // The stored state, so a profile this run does not use counts as listed.
+  const clearAndForget = async (
+    profileIds: readonly string[],
+    folderRefused: readonly string[] = []
+  ) => {
+    const results = await Promise.allSettled(
+      profileIds.map((profileId) => clearSession(profilePartition(profileId)))
+    );
+    const done = profileIds.filter((profileId, index) => {
+      const result = results[index];
+
+      if (result?.status === "rejected") {
+        log("profile-data-clear-failed", { error: scrub.error(result.reason) });
+      }
+
+      return (
+        result?.status === "fulfilled" &&
+        (partitionFolderName(profileId) === undefined ||
+          folderRefused.includes(profileId))
+      );
+    });
+
+    await forget(done);
+  };
+
+  /**
+   * Within `exclusive`: drops from the list each of `profileIds` an entry
+   * still holds, readable or not, as a hand-edited file can, never deleting
+   * its data, and answers the rest. Read from the stored state, so a profile
+   * this run does not use counts as listed.
+   */
+  const unlisted = async (profileIds: readonly string[]) => {
     const sorted = sortProfilesToClear(stored);
-    const clear = sorted.clear.filter((id) => profileIds.includes(id));
     const stillListed = sorted.stillListed.filter((id) =>
       profileIds.includes(id)
     );
@@ -263,7 +283,52 @@ export const createProfiles = ({
       );
     }
 
-    await clearAndForget(clear);
+    return {
+      ids: sorted.clear.filter((id) => profileIds.includes(id)),
+      foldersMayGo: sorted.foldersMayGo,
+    };
+  };
+
+  /**
+   * Within `exclusive`, at launch before any session of these profiles
+   * exists: deletes the folder of each one Meru may delete, taking it off
+   * the list once gone, and clears the session of the rest and of any whose
+   * folder would not go, which stays on the list for the next launch.
+   */
+  const finishRemovals = async () => {
+    const { ids, foldersMayGo } = await unlisted(stored.profilesToClear ?? []);
+    const withFolder = foldersMayGo
+      ? ids.filter((id) => partitionFolderName(id) !== undefined)
+      : [];
+    const results = await Promise.allSettled(
+      withFolder.map((id) => removePartitionFolder(id))
+    );
+    const gone: string[] = [];
+    const refused: string[] = [];
+
+    for (const [index, profileId] of withFolder.entries()) {
+      const result = results[index];
+
+      if (result?.status === "rejected") {
+        log("profile-folder-delete-failed", {
+          profile: scrub.profile(profileId),
+          code: scrub.code(result.reason),
+        });
+      } else if (result?.value === "refused") {
+        refused.push(profileId);
+        log("profile-folder-refused", { profile: scrub.profile(profileId) });
+      } else if (result) {
+        gone.push(profileId);
+      }
+    }
+
+    await forget(gone);
+    // Only once the deletes are done, since a session made for a profile
+    // brings its folder back.
+    await clearAndForget(
+      ids.filter((id) => !gone.includes(id)),
+      refused
+    );
   };
 
   /**
@@ -609,7 +674,9 @@ export const createProfiles = ({
 
         log("profile-removed", { place, profiles: state.profiles.length });
 
-        await settleClears([profileId]);
+        const { ids } = await unlisted([profileId]);
+
+        await clearAndForget(ids);
 
         return true;
       }),
@@ -754,11 +821,10 @@ export const createProfiles = ({
           : Promise.reject(new Error("Do Not Disturb needs Meru Pro"))
       ),
     /**
-     * Run once at startup, before any view exists: deletes the data of each
-     * profile a removal did not finish clearing.
+     * Run once at startup, before any view exists: deletes what each
+     * removal left, the folder its session kept or else the session's data.
      */
-    finishClears: () =>
-      exclusive(() => settleClears(stored.profilesToClear ?? [])),
+    finishRemovals: () => exclusive(finishRemovals),
   };
 };
 

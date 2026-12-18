@@ -174,8 +174,9 @@ export interface State {
   profiles: Profile[];
   selectedProfileId: string;
   /**
-   * Removed profiles whose session data is still to be deleted, so a quit
-   * between the removal and the clear is finished at the next launch.
+   * Removed profiles whose data is still to go: their session's, cleared in
+   * the run that removed them or the next, and their `Partitions` folder,
+   * which Chromium holds open until that run ends, deleted at a launch.
    */
   profilesToClear?: string[];
   /** Absent while off; one that has ended still reads as off. */
@@ -498,16 +499,20 @@ export const encodeState = (state: State): unknown => {
   };
 };
 
-/** The ids of profiles that do not parse, where an id can be read. */
-const unreadProfileIds = (state: State) =>
-  (state[UNREAD_PROFILES] ?? []).flatMap(({ raw }) =>
-    typeof raw === "object" &&
-    raw !== null &&
-    "id" in raw &&
-    typeof raw.id === "string"
-      ? [raw.id]
-      : []
+/**
+ * The ids of profiles that do not parse, where an id can be read, and whether
+ * any holds an id that cannot be, which could be any profile's.
+ */
+const unreadProfileIds = (state: State) => {
+  const raws = (state[UNREAD_PROFILES] ?? []).map(({ raw }) =>
+    typeof raw === "object" && raw !== null && "id" in raw ? raw.id : undefined
   );
+
+  return {
+    ids: raws.filter((id) => typeof id === "string"),
+    unknown: raws.some((id) => typeof id !== "string"),
+  };
+};
 
 /**
  * The profile with `next` in place of `previous`, one of its splits; with no
@@ -959,18 +964,25 @@ export const forgetProfilesToClear = (
 /**
  * The ids on the list to clear, split into those whose data may be deleted
  * and those that are still listed as profiles, readable or not, as in a
- * hand-edited file, whose data must never be.
+ * hand-edited file, whose data must never be. Ids are compared without case,
+ * since Electron lowercases a partition's name for its folder, so `Work` and
+ * `work` share one. `foldersMayGo` is false while an entry that does not
+ * parse has no id to read, since its folder could be any of theirs.
  */
 export const sortProfilesToClear = (state: State) => {
-  const listed = new Set([
-    ...state.profiles.map((profile) => profile.id),
-    ...unreadProfileIds(state),
-  ]);
+  const unread = unreadProfileIds(state);
+  const listed = new Set(
+    [...state.profiles.map((profile) => profile.id), ...unread.ids].map((id) =>
+      id.toLowerCase()
+    )
+  );
   const ids = state.profilesToClear ?? [];
+  const isListed = (id: string) => listed.has(id.toLowerCase());
 
   return {
-    clear: ids.filter((id) => !listed.has(id)),
-    stillListed: ids.filter((id) => listed.has(id)),
+    clear: ids.filter((id) => !isListed(id)),
+    stillListed: ids.filter(isListed),
+    foldersMayGo: !unread.unknown,
   };
 };
 

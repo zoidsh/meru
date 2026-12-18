@@ -60,6 +60,7 @@ const setup = (initial: State = twoProfiles) => {
     newId: () => "new",
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: () => 0,
     log: silentLog,
   });

@@ -261,6 +261,7 @@ describe("decoding profiles", () => {
     expect(sortProfilesToClear(decoded.value)).toStrictEqual({
       clear: ["gone"],
       stillListed: ["x", "w"],
+      foldersMayGo: true,
     });
   });
 
@@ -852,8 +853,35 @@ describe(sortProfilesToClear, () => {
   it("never offers to clear an id that is still listed as a profile", () => {
     expect(
       sortProfilesToClear({ ...three, profilesToClear: ["x", "b"] })
-    ).toStrictEqual({ clear: ["x"], stillListed: ["b"] });
+    ).toStrictEqual({ clear: ["x"], stillListed: ["b"], foldersMayGo: true });
   });
+
+  it("counts an id as listed whatever its case, since Electron gives `Work` and `work` one folder", () => {
+    expect(
+      sortProfilesToClear({ ...three, profilesToClear: ["B", "x"] })
+    ).toMatchObject({ clear: ["x"], stillListed: ["B"] });
+  });
+
+  it.each([{ name: "No id" }, { id: 7, name: "Number" }, "profile", null])(
+    "lets no folder go while %j, an entry that does not parse, has no id to read",
+    (entry) => {
+      const decoded = decodeState({
+        version: 1,
+        profiles: [{ id: "a", name: "A" }, entry],
+        profilesToClear: ["x"],
+      });
+
+      if (decoded.kind !== "read") {
+        throw new Error(decoded.kind);
+      }
+
+      expect(sortProfilesToClear(decoded.value)).toStrictEqual({
+        clear: ["x"],
+        stillListed: [],
+        foldersMayGo: false,
+      });
+    }
+  );
 });
 
 describe(forgetProfilesToClear, () => {

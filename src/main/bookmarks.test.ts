@@ -49,6 +49,7 @@ const setup = (state: State = initial, overlay?: Overlay) => {
     },
     profileName: (n) => `Profile ${n}`,
     clearSession: () => Promise.resolve(),
+    removePartitionFolder: () => Promise.resolve("missing"),
     now: () => 0,
     log: silentLog,
   });

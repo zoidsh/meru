@@ -580,6 +580,7 @@ describe("opening an app's home as asked", () => {
       newId: () => "unused",
       profileName: (n) => `Profile ${n}`,
       clearSession: () => Promise.resolve(),
+      removePartitionFolder: () => Promise.resolve("missing"),
       now: () => 0,
       log: silentLog,
       can,
