@@ -435,6 +435,8 @@ export const createShellHandlers = ({
 }: ShellHandlersDeps): Omit<ShellHandlers, keyof LaunchHandlers> => {
   const inset = () =>
     viewFrame({ sidebar: sidebar.current(), trialFooter: trialFooter() }).inset;
+  /** Every aim of every drag, so a drop can tell a later drag began. */
+  let aims = 0;
 
   return {
     // Each that selects closes the unified inbox, even when what it asks for
@@ -479,6 +481,7 @@ export const createShellHandlers = ({
     // From a drag's first aim to its end, so the drop overlay closing between
     // two zones lets no update card in.
     aimTab: ({ profileId, tabId, point }) => {
+      aims += 1;
       updateCard.hold(true);
 
       const state = profiles.get();
@@ -505,6 +508,8 @@ export const createShellHandlers = ({
       return Promise.resolve();
     },
     dropTab: async ({ profileId, tabId, x, y }) => {
+      const aimsAtDrop = aims;
+
       if (overlays.current()?.kind === "drop") {
         overlays.close();
       }
@@ -526,7 +531,10 @@ export const createShellHandlers = ({
           });
         }
       } finally {
-        updateCard.hold(false);
+        // An aim since is the next drag's, which its own end lets go.
+        if (aims === aimsAtDrop) {
+          updateCard.hold(false);
+        }
       }
     },
     endTabDrag: () => {

@@ -34,6 +34,7 @@ const setup = ({
   overlay = undefined as Overlay | undefined,
   sidebar = "narrow" as SidebarState,
   pageSize = { width: 1000, height: 600 },
+  dropped = Promise.resolve(true),
 } = {}) => {
   let open = overlay;
   const overlays: (Overlay | "closed")[] = [];
@@ -105,7 +106,7 @@ const setup = ({
       dropInView: (key, size, point) => {
         calls.push(["dropInView", key, size, point]);
 
-        return Promise.resolve(true);
+        return dropped;
       },
     },
     pageSize: () => pageSize,
@@ -544,6 +545,43 @@ describe(createShellHandlers, () => {
       "between",
       "let go",
       "held",
+      "let go",
+    ]);
+  });
+
+  it("keeps holding the update card for a drag that aims while the drop before it is still placing its tab", async () => {
+    const placing = Promise.withResolvers<boolean>();
+    const shell = setup({
+      state: {
+        ...two,
+        profiles: [
+          {
+            ...newProfile("a", "Default"),
+            tabs: [
+              gmailTab(),
+              { id: "t1", app: "calendar", url: "https://c.test/", title: "" },
+            ],
+          },
+        ],
+      },
+      dropped: placing.promise,
+    });
+    const key = { profileId: "a", tabId: "t1" };
+
+    await shell.handlers.aimTab({ ...key, point: { x: 900, y: 300 } });
+
+    const first = shell.handlers.dropTab({ ...key, x: 900, y: 300 });
+
+    await shell.handlers.aimTab({ ...key, point: null });
+    placing.resolve(true);
+    await first;
+    shell.holds.push("first placed");
+    await shell.handlers.endTabDrag({});
+
+    expect(shell.holds).toStrictEqual([
+      "held",
+      "held",
+      "first placed",
       "let go",
     ]);
   });
