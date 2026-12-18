@@ -503,6 +503,18 @@ test("the tray's and badge's settings apply while Meru runs, and turning the tra
 
   await expect.poll(() => readBadge(app)).toMatchObject({ text: "7" });
   await expect.poll(() => readTrayTitle(app)).toBe(isMacOS ? "7" : "");
+  // The title's save, a change of the profiles, redraws the badge too, so it
+  // lands before the badge is turned off, which only the setting's own
+  // listener may then clear.
+  await expect
+    .poll(async () => {
+      const { profiles } = await readState<{
+        profiles: { id: string; tabs?: { title: string }[] }[];
+      }>(userDataDir);
+
+      return profiles.find(({ id }) => id === "p0")?.tabs?.[0]?.title;
+    })
+    .toBe("Inbox (7)");
 
   // macOS's menu bar image is a template the system colors, whatever the
   // setting; elsewhere each color has an image of its own.
