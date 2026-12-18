@@ -50,6 +50,7 @@ import {
   FRAME_PATH,
   ELSEWHERE_LINK,
   ELSEWHERE_URL,
+  DELEGATED_PATH,
   FULL_MESSAGE_PATH,
   GMAIL_APP_PATH,
   FULL_MESSAGE_TITLE,
@@ -444,6 +445,7 @@ export const startStandIn = async (): Promise<StandIn> => {
       return {
         "/": inbox,
         [GMAIL_APP_PATH]: inbox,
+        [DELEGATED_PATH]: inbox,
         [POPOUT_PATH]: page(
           POPOUT_TITLE,
           `${OPENER_LINE}
