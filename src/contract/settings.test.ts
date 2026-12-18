@@ -412,6 +412,7 @@ describe("the settings contract", () => {
       language: "system",
       spellcheckLanguages: ["de"],
       openInBackground: true,
+      swipeNavigation: true,
       downloadsSaveAs: true,
       downloadsShowInFolder: false,
       downloadsNotification: false,

@@ -15,6 +15,7 @@ import type {
   SwipeAnswer,
   SwipeCandidate,
   SwipeGestures,
+  SwipeHandlers,
 } from "#platform/swipe-gesture.ts";
 
 export interface TwoFingerSwipeDeps {
@@ -52,7 +53,8 @@ export interface TwoFingerSwipeDeps {
  * it is a sideways swipe or a scroll; a swipe is answered at once with the
  * page under the pointer, which AppKit then tracks, or refused and left to
  * the page. A swipe released past AppKit's commit point takes that page back
- * or forward as the titlebar's buttons do, if it is still there.
+ * or forward as the titlebar's buttons do, if it is still there. Nothing
+ * is watched until it is enabled.
  */
 export const createTwoFingerSwipe = ({
   gestures,
@@ -151,7 +153,7 @@ export const createTwoFingerSwipe = ({
     }
   };
 
-  gestures.start({
+  const handlers: SwipeHandlers = {
     tuning: SWIPE_TUNING,
     onCandidate: (candidate) => {
       try {
@@ -169,5 +171,29 @@ export const createTwoFingerSwipe = ({
         log("swipe-gesture-failed", { error: scrub.stack(error) });
       }
     },
-  });
+  };
+  let started = false;
+
+  return {
+    /**
+     * Starts watching for the gesture, or stops at once, forgetting a swipe
+     * under way without going anywhere; nothing when already so.
+     */
+    setEnabled: (on: boolean) => {
+      if (on === started) {
+        return;
+      }
+
+      started = on;
+      gesture = undefined;
+      accumulator = SWIPE_START;
+      tracked = undefined;
+
+      if (on) {
+        gestures.start(handlers);
+      } else {
+        gestures.stop();
+      }
+    },
+  };
 };

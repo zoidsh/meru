@@ -624,6 +624,7 @@ export const suiteSwipeGestures = (
 
       return answered;
     },
+    started: () => handlers !== undefined,
     end: (committed: boolean) => {
       if (typeof answered === "object") {
         handlers?.onEnd(

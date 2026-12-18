@@ -52,6 +52,7 @@ export const GENERAL_PAGE_KEYS = [
   "language",
   "spellcheckLanguages",
   "openInBackground",
+  "swipeNavigation",
   "downloadsSaveAs",
   "downloadsShowInFolder",
   "downloadsNotification",

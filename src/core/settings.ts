@@ -256,6 +256,15 @@ export const SETTINGS = {
     default: false,
   }),
   /**
+   * macOS's two-finger swipe between pages, which System Settings' Swipe
+   * between pages must also allow; the three-finger swipe and mouse
+   * buttons take no setting.
+   */
+  swipeNavigation: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
+  /**
    * The folder downloads are saved to, as the folder picker gave it; `null`
    * for the system's Downloads folder. Only Change… writes it; a relative
    * path, which only a hand edit makes, reads as none chosen.

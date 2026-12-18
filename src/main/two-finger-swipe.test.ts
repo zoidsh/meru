@@ -57,7 +57,7 @@ const setup = () => {
   const went: string[] = [];
   const all = [LEFT_PANE, RIGHT_PANE, OWN_PAGE];
 
-  createTwoFingerSwipe({
+  const swipeFeature = createTwoFingerSwipe({
     gestures: fake.gestures,
     windowIdOf: (bytes) => bytes[0],
     mainWindowId: () => MAIN,
@@ -92,6 +92,8 @@ const setup = () => {
     log,
   });
 
+  swipeFeature.setEnabled(true);
+
   let gesture = 0;
 
   /** A gesture's first event, far enough sideways to name its direction. */
@@ -113,7 +115,7 @@ const setup = () => {
     });
   };
 
-  return { fake, world, went, lines, swipe };
+  return { fake, world, went, lines, swipe, swipeFeature };
 };
 
 describe(createTwoFingerSwipe, () => {
@@ -245,6 +247,25 @@ describe(createTwoFingerSwipe, () => {
     expect(lines.slice(before)).toStrictEqual([]);
   });
 
+  it("stops at once when disabled, forgetting a swipe it was tracking, and answers again once enabled", () => {
+    const { fake, went, swipe, swipeFeature } = setup();
+    swipe(MAIN, 200, 300);
+    swipeFeature.setEnabled(false);
+    const startedOff = fake.started();
+    const answeredOff = swipe(MAIN, 200, 300);
+
+    swipeFeature.setEnabled(true);
+    fake.end(LEFT_PANE.id, "left", true, 1);
+    const answeredOn = swipe(MAIN, 200, 300);
+
+    expect([startedOff, answeredOff, went, answeredOn]).toStrictEqual([
+      false,
+      undefined,
+      [],
+      { id: LEFT_PANE.id, bounds: LEFT_PANE.bounds, direction: "left" },
+    ]);
+  });
+
   it("notes a swipe that began while the last was settling in its end's line", () => {
     const { fake, lines } = setup();
 
@@ -285,7 +306,7 @@ describe(createTwoFingerSwipe, () => {
       },
       edge: () => PAGE_AT_BOTH_EDGES,
       log,
-    });
+    }).setEnabled(true);
 
     expect(fake.candidate({ deltaX: 5, deltaY: 0 })).toBe("refuse");
     expect(lines[0]).toMatch(/^swipe-gesture-failed error=/u);

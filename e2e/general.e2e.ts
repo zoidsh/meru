@@ -25,6 +25,7 @@ import {
 import { THEMES, emulateTheme, onlyWithShots, shotPath } from "./lib/shots.ts";
 import type { StandIn } from "./lib/stand-in.ts";
 import { DOWNLOAD_FILES, DOWNLOAD_LINKS } from "./lib/stand-in.ts";
+import { beginSwipe, endSwipe } from "./lib/swipe.ts";
 
 /**
  * A path in one spelling, as main and the test may name it apart: past the
@@ -336,6 +337,14 @@ const folderPickerAsked = (app: ElectronApplication) =>
         .asked
   );
 
+/** Whether the two-finger swipe is watched for, as the suite's build reports it. */
+const swipeStarted = (app: ElectronApplication) =>
+  app.evaluate(() =>
+    (
+      Reflect.get(globalThis, "meruTestSwipe") as { started: () => boolean }
+    ).started()
+  );
+
 const changeFolder = (page: Page) =>
   page.getByRole("button", {
     name: "Change where downloads are saved",
@@ -362,6 +371,52 @@ test.describe("the General page", () => {
     await expect(switchNamed(page, "Open at login")).toHaveCount(
       process.platform === "linux" ? 0 : 1
     );
+  });
+
+  test("Swipe between pages shows on macOS alone, on by default, and off leaves a two-finger swipe to the page until it is on again", async ({
+    app,
+    standIn,
+  }) => {
+    const page = await openGeneral(app);
+    const swipes = switchNamed(page, "Swipe between pages");
+
+    if (process.platform !== "darwin") {
+      await expect(page.getByRole("group", { name: "Navigation" })).toHaveCount(
+        0
+      );
+      await expect(swipes).toHaveCount(0);
+
+      return;
+    }
+
+    const gmail = await findPage(app, standIn.url);
+    const earlier = gmail.url();
+
+    await expect(
+      page.getByRole("group", { name: "Navigation" }).getByRole("switch")
+    ).toHaveCount(1);
+    await expect(swipes).toBeChecked();
+    await expect(swipes).toHaveAccessibleDescription(
+      "Swipe left or right with two fingers on a trackpad to go back or forward. Swipe between pages must also be on in System Settings."
+    );
+    await gmail.evaluate(() => {
+      history.pushState(null, "", "#later");
+    });
+
+    await swipes.click();
+    await expect(swipes).not.toBeChecked();
+    await expect.poll(() => swipeStarted(app)).toBe(false);
+    expect(await beginSwipe(app, standIn.url, "left")).toBeUndefined();
+    await endSwipe(app, true);
+    await expect(gmail).toHaveURL(`${earlier.split("#")[0]}#later`);
+
+    await swipes.click();
+    await expect.poll(() => swipeStarted(app)).toBe(true);
+    expect(await beginSwipe(app, standIn.url, "left")).toMatchObject({
+      direction: "left",
+    });
+    await endSwipe(app, true);
+    await expect(gmail).toHaveURL(earlier);
   });
 
   test("Open at login sets the login item, which a development build only pretends to, and never writes a setting", async ({

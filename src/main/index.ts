@@ -776,6 +776,7 @@ const start = async () => {
     views,
     overlays,
     scrollEdges,
+    settings,
   });
 
   const { screenPicker, hasWindowCard } = wireScreenPicker({

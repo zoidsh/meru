@@ -967,6 +967,7 @@ describe("the Settings window's General page", () => {
     );
 
     await app.handlers.update({ key: "openInBackground", value: true });
+    await app.handlers.update({ key: "swipeNavigation", value: false });
     await app.handlers.update({ key: "downloadsSaveAs", value: true });
     await app.handlers.update({ key: "downloadsShowInFolder", value: true });
     await app.handlers.update({ key: "downloadsNotification", value: false });
@@ -980,6 +981,7 @@ describe("the Settings window's General page", () => {
         language: "system",
         spellcheckLanguages: [],
         openInBackground: false,
+        swipeNavigation: true,
         downloadsSaveAs: false,
         downloadsShowInFolder: false,
         downloadsNotification: true,
@@ -988,6 +990,7 @@ describe("the Settings window's General page", () => {
       {
         version: 1,
         openInBackground: true,
+        swipeNavigation: false,
         downloadsSaveAs: true,
         downloadsShowInFolder: true,
         downloadsNotification: false,

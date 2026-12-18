@@ -26,6 +26,7 @@ import { settingsCalls, useSettingsState } from "./sync.ts";
 
 type SwitchKey =
   | "openInBackground"
+  | "swipeNavigation"
   | "downloadsSaveAs"
   | "downloadsShowInFolder"
   | "downloadsNotification";
@@ -34,7 +35,8 @@ const platform = () => document.documentElement.dataset.platform;
 
 /**
  * Meru's language and spelling, how it starts, whether email links open in
- * it and where downloads go. Only the downloads folder may be a profile's
+ * it, on macOS whether two fingers swipe between pages, and where downloads
+ * go. Only the downloads folder may be a profile's
  * own, so a profile's scope shows that row alone; the spelling languages,
  * the login item, the mail handler and the folder are main's to set, through
  * calls of their own.
@@ -404,6 +406,34 @@ export const GeneralPage = () => {
       >
         <Rows>{[emailLinksRowElement]}</Rows>
       </SettingGroup>
+      {platform() === "darwin" && (
+        <SettingGroup
+          title={t({
+            message: "Navigation",
+            comment:
+              "Heading of the group of Settings on macOS about going back and forward between pages",
+          })}
+        >
+          <Rows>
+            {[
+              switchRow({
+                key: "swipeNavigation",
+                label: t({
+                  message: "Swipe between pages",
+                  comment:
+                    "Label of the switch in Settings on macOS that lets a two-finger swipe on a trackpad go back or forward",
+                }),
+                description: t({
+                  message:
+                    "Swipe left or right with two fingers on a trackpad to go back or forward. Swipe between pages must also be on in System Settings.",
+                  comment:
+                    "Description of the Swipe between pages switch in Settings on macOS. The second Swipe between pages names the macOS setting under System Settings, Trackpad, More Gestures, in Apple's wording, and System Settings is macOS's own name",
+                }),
+              }),
+            ]}
+          </Rows>
+        </SettingGroup>
+      )}
       <SettingGroup title={downloadsTitle}>
         <Rows>
           {[

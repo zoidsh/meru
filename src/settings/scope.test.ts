@@ -81,6 +81,7 @@ const APP: PageSettings = {
   language: "system",
   spellcheckLanguages: [],
   openInBackground: false,
+  swipeNavigation: true,
   downloadsSaveAs: false,
   downloadsShowInFolder: false,
   downloadsNotification: true,

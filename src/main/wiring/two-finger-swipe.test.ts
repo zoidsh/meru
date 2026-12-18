@@ -22,8 +22,13 @@ const AREA = { x: 0, y: 40, width: 1000, height: 700 };
  * as the wiring reads them; each window's handle is its id in its first
  * byte.
  */
-const wire = (load?: () => SwipeGestures | undefined) => {
+const wire = (
+  load?: () => SwipeGestures | undefined,
+  { swipeNavigation = true } = {}
+) => {
   const fake = createFakeSwipeGestures();
+  let on = swipeNavigation;
+  let changed: (() => void) | undefined;
   const { log, lines } = recordedLog();
   const world: {
     overlay: Overlay | undefined;
@@ -66,6 +71,12 @@ const wire = (load?: () => SwipeGestures | undefined) => {
       viewBounds: () => world.overlayBounds,
     },
     scrollEdges: { of: () => PAGE_AT_BOTH_EDGES },
+    settings: {
+      get: () => on,
+      onChange: (_key, listener) => {
+        changed = listener;
+      },
+    },
   });
 
   let gesture = 0;
@@ -82,7 +93,12 @@ const wire = (load?: () => SwipeGestures | undefined) => {
     });
   };
 
-  return { fake, lines, world, swipe };
+  const turn = (next: boolean) => {
+    on = next;
+    changed?.();
+  };
+
+  return { fake, lines, world, swipe, turn };
 };
 
 const TRACKED = { id: 11, bounds: AREA, direction: "left" };
@@ -94,6 +110,22 @@ describe(wireTwoFingerSwipe, () => {
     expect(fake.started()).toBeTruthy();
     expect(fake.tuning()).toStrictEqual(SWIPE_TUNING);
     expect(lines).toStrictEqual(["swipe-gestures-ready trackingEnabled=true"]);
+  });
+
+  it("starts the addon only while Swipe between pages is on, stopping and starting it again as it changes", () => {
+    const { fake, turn } = wire(undefined, { swipeNavigation: false });
+    const atLaunch = fake.started();
+
+    turn(true);
+    const turnedOn = fake.started();
+
+    turn(false);
+
+    expect([atLaunch, turnedOn, fake.started()]).toStrictEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it("starts nothing where the platform has no two-finger swipe", () => {

@@ -2263,6 +2263,11 @@ msgstr "Name"
 msgid "Name of {shown}"
 msgstr "Name of {shown}"
 
+#. Heading of the group of Settings on macOS about going back and forward between pages
+#: src/settings/general-page.tsx
+msgid "Navigation"
+msgstr "Navigation"
+
 #. Item of a tab's context menu that opens another tab of the tab's Google app at its home page; {app} is the name of a Google app, such as Calendar or Docs, which is not translated
 #: src/main/tab-menu.ts
 msgid "New {app} Tab"
@@ -3750,6 +3755,16 @@ msgstr "Stops scripts that follow you from site to site."
 #: src/settings/notifications-page.tsx
 msgid "Sunrise"
 msgstr "Sunrise"
+
+#. Label of the switch in Settings on macOS that lets a two-finger swipe on a trackpad go back or forward
+#: src/settings/general-page.tsx
+msgid "Swipe between pages"
+msgstr "Swipe between pages"
+
+#. Description of the Swipe between pages switch in Settings on macOS. The second Swipe between pages names the macOS setting under System Settings, Trackpad, More Gestures, in Apple's wording, and System Settings is macOS's own name
+#: src/settings/general-page.tsx
+msgid "Swipe left or right with two fingers on a trackpad to go back or forward. Swipe between pages must also be on in System Settings."
+msgstr "Swipe left or right with two fingers on a trackpad to go back or forward. Swipe between pages must also be on in System Settings."
 
 #. Choice of a sound menu in Settings: the system's own notification sound
 #. Choice of the Icon color menu in Settings: the tray icon follows the system's light or dark mode
