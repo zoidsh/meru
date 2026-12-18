@@ -95,6 +95,7 @@ import {
   createCapturedScreenSources,
   createScreenSources,
 } from "#platform/screen-sources.ts";
+import type { SwipeGestures } from "#platform/swipe-gesture.ts";
 import {
   createCapturedSystemBrowser,
   createSystemBrowser,
@@ -542,4 +543,19 @@ export const displayAwake = (background: boolean, log: Log) => {
   }
 
   return background ? createWithheldDisplayAwake(log) : createDisplayAwake();
+};
+
+/**
+ * The suite reads from `meruTestSwipe` whether the swipe addon loaded and
+ * whether it finds a window by the handle Electron gives.
+ */
+export const exposeSwipeGesturesToSuite = (
+  gestures: Pick<SwipeGestures, "hasWindow"> | undefined
+) => {
+  if (MERU_E2E_BUILD) {
+    Reflect.set(globalThis, "meruTestSwipe", {
+      loaded: gestures !== undefined,
+      hasWindow: (handle: Buffer) => gestures?.hasWindow(handle) ?? false,
+    });
+  }
 };

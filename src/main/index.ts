@@ -26,6 +26,7 @@ import { watchMenuKeys } from "#platform/menu-key.ts";
 import { setApplicationMenu } from "#platform/menu.ts";
 import { createAppProtocol } from "#platform/protocol.ts";
 import { createSpellChecker } from "#platform/spellcheck.ts";
+import { createSwipeGestures } from "#platform/swipe-gesture.ts";
 import { createSystemInfo } from "#platform/system-info.ts";
 import { createSystemQuiet } from "#platform/system-quiet.ts";
 import { createTextFile } from "#platform/text-file.ts";
@@ -114,6 +115,7 @@ import {
   windowControlsRecorder,
 } from "./wiring/test-build.ts";
 import { wireTray } from "./wiring/tray.ts";
+import { wireTwoFingerSwipe } from "./wiring/two-finger-swipe.ts";
 import { wireUnreadCount } from "./wiring/unread-count.ts";
 import { wireUpdateCard } from "./wiring/update-card.ts";
 import { wireUpdates } from "./wiring/updates.ts";
@@ -761,6 +763,10 @@ const start = async () => {
   const find = wireFind({ views, overlays, focus, ownWindows, barsAwaited });
 
   wireSwipeNavigation({ shell, ownWindows, views, overlays });
+  wireTwoFingerSwipe({
+    log,
+    load: () => createSwipeGestures(process.platform as Platform),
+  });
 
   const { screenPicker, hasWindowCard } = wireScreenPicker({
     log,
