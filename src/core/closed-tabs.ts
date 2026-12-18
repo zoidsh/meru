@@ -1,3 +1,5 @@
+import { clamp } from "es-toolkit";
+
 import type { App } from "./apps.ts";
 import { splitBoxes } from "./split.ts";
 import { isTab, knownTabs } from "./state.ts";
@@ -83,7 +85,7 @@ export const reopenIndex = (
   profile: Pick<Profile, "tabs" | "splits">,
   index: number
 ) => {
-  const at = Math.min(Math.max(0, index), profile.tabs.length);
+  const at = clamp(index, 0, profile.tabs.length);
   const before = entryId(profile.tabs[at - 1]);
   const here = entryId(profile.tabs[at]);
   const box = splitBoxes(profile).find(

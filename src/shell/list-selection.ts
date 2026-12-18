@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { flushSync } from "react-dom";
@@ -74,7 +75,7 @@ export const useListSelection = (keys: readonly string[]) => {
 
   /** Selects the row at `index`, kept within the list, and focuses it. */
   const move = (index: number) => {
-    const next = Math.max(0, Math.min(index, keys.length - 1));
+    const next = clamp(index, 0, keys.length - 1);
     const key = keys[next];
 
     if (key !== undefined) {

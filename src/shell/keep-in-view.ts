@@ -1,10 +1,12 @@
+import { clamp } from "es-toolkit";
+
 /**
  * Along either axis, `margin` or as much of it as the room beside the tab
  * leaves on each side, so a tab the margins would not fit beside still
  * shows whole, or fills a scroller narrower than itself.
  */
 const roomFor = (margin: number, room: number, size: number) =>
-  Math.min(margin, Math.max(0, (room - size) / 2));
+  clamp((room - size) / 2, 0, margin);
 
 /**
  * Scrolls just far enough to show the tab whole and `margin` clear of each
