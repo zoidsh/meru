@@ -1189,6 +1189,30 @@ describe(createApplicationMenu, () => {
     ]);
   });
 
+  it("logs a command's key that runs nothing for the command being unavailable, once for a held key, and nothing for a key it runs", () => {
+    const app = setup();
+    const press = (isAutoRepeat: boolean) =>
+      app.menu.handleKey({
+        type: "keyDown",
+        key: "t",
+        code: "KeyT",
+        control: false,
+        shift: true,
+        alt: false,
+        meta: true,
+        isAutoRepeat,
+      });
+
+    press(false);
+    press(true);
+    app.setCanReopen(true);
+    press(false);
+
+    expect(app.logs).toStrictEqual([
+      "command-key-unavailable command=tab.reopen settingsFocused=false ownWindow=false needsPro=false",
+    ]);
+  });
+
   it("runs from a window a page opened only the zoom keys and Reopen Closed Tab's, leaving every other command's key to the page", async () => {
     const app = setup();
 

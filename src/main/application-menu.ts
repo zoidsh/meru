@@ -859,19 +859,33 @@ export const createApplicationMenu = ({
     allowed: (command: Command) => boolean
   ) => {
     const current = context();
-    const command = commands().find((candidate) => {
+    const matched = commands().filter((candidate) => {
       const shortcut = candidate.shortcut?.[platform];
 
       return (
         allowed(candidate) &&
         shortcut !== undefined &&
-        matchesAccelerator(shortcut, input, platform === "darwin") &&
-        isCommandAvailable(candidate, current)
+        matchesAccelerator(shortcut, input, platform === "darwin")
       );
     });
+    const command = matched.find((candidate) =>
+      isCommandAvailable(candidate, current)
+    );
 
     if (command && !(input.isAutoRepeat && command.once)) {
       run(command);
+    }
+
+    const [refused] = matched;
+
+    // A key that runs nothing leaves no other trace of why.
+    if (!command && refused && !input.isAutoRepeat) {
+      log("command-key-unavailable", {
+        command: scrub.token(refused.id),
+        settingsFocused: current.settingsFocused,
+        ownWindow: current.ownWindow !== undefined,
+        needsPro: needsPro(refused, current),
+      });
     }
 
     const zoomed =
