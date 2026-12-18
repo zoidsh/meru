@@ -175,4 +175,16 @@ describe(restoreUrl, () => {
         restoreUrl(APPS, gmail, "https://mail.google.com/mail/u/0/#inbox/abc")
     ).toBe("https://mail.google.com/mail/u/0");
   });
+
+  it("reopens Gmail at the home it is given, the delegated mailbox's while one is stored", () => {
+    expect(
+      gmail &&
+        restoreUrl(
+          APPS,
+          gmail,
+          "https://mail.google.com/mail/u/0/d/abc/#inbox/abc",
+          "https://mail.google.com/mail/u/0/d/abc"
+        )
+    ).toBe("https://mail.google.com/mail/u/0/d/abc");
+  });
 });

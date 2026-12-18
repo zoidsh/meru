@@ -2,6 +2,8 @@ import { isEqual } from "es-toolkit";
 import { z } from "zod/mini";
 
 import { APPS, isAppId } from "./apps.ts";
+import type { App } from "./apps.ts";
+import { isDelegatedAccountId, mailboxHome } from "./delegated-mailbox.ts";
 import { paneTabs, readSplit } from "./pane-tree.ts";
 import type { Split } from "./pane-tree.ts";
 import { isFolderName } from "./partition-folders.ts";
@@ -140,6 +142,11 @@ export interface Profile {
   checkMail?: unknown;
   /** `true` while the profile is turned off in Settings; read through `isDisabled`. */
   disabled?: unknown;
+  /**
+   * The mailbox delegated to the account that its Gmail tab last switched
+   * to; read through `delegatedAccountId`.
+   */
+  delegatedAccountId?: unknown;
   /**
    * The profile's splits, each holding tabs no other does, repaired as
    * read; set through `withSplit`.
@@ -1084,6 +1091,65 @@ export const setTabbedInbox = (
         ),
       }
     : undefined;
+
+/**
+ * The delegated mailbox the profile's Gmail shows, if any. A value of no
+ * known shape reads as none and stays as found until the tab switches.
+ */
+export const delegatedAccountId = (
+  profile: Pick<Profile, "delegatedAccountId">
+): string | undefined =>
+  isDelegatedAccountId(profile.delegatedAccountId)
+    ? profile.delegatedAccountId
+    : undefined;
+
+/**
+ * Stores the delegated mailbox the profile's Gmail switched to, or drops the
+ * key for the owner's. Nothing when there is no such profile, the id is of
+ * no known shape, or it already reads so.
+ */
+export const setDelegatedAccountId = (
+  state: State,
+  profileId: string,
+  id: string | undefined
+): State | undefined => {
+  const profile = state.profiles.find(
+    (candidate) => candidate.id === profileId
+  );
+
+  if (
+    !profile ||
+    (id !== undefined && !isDelegatedAccountId(id)) ||
+    delegatedAccountId(profile) === id
+  ) {
+    return;
+  }
+
+  const { delegatedAccountId: _dropped, ...rest } = profile;
+  const next: Profile =
+    id === undefined ? rest : { ...profile, delegatedAccountId: id };
+
+  return {
+    ...state,
+    profiles: state.profiles.map((candidate) =>
+      candidate.id === profileId ? next : candidate
+    ),
+  };
+};
+
+/**
+ * Where a tab of `app` in the profile opens at its home: Gmail's is the
+ * delegated mailbox while one is stored.
+ */
+export const appHome = (state: State, profileId: string, app: App) => {
+  const profile = state.profiles.find(
+    (candidate) => candidate.id === profileId
+  );
+
+  return app.id === "gmail" && profile
+    ? mailboxHome(app.home, delegatedAccountId(profile))
+    : app.home;
+};
 
 /**
  * Whether the profile's mail is checked. Only `false` turns it off; anything

@@ -1,5 +1,6 @@
 import { appForUrl, opensInMeru } from "./apps.ts";
 import type { App, AppOpening } from "./apps.ts";
+import { mailboxSwitch } from "./delegated-mailbox.ts";
 import {
   isGoogleRedirect,
   isWebUrl,
@@ -10,14 +11,17 @@ import {
  * What happens to a window a page in a content view, or a window it opened,
  * asks to open: a window of its own in the same session, a tab of an app in
  * the same profile, a hand-off of `url` to the system browser, a new profile,
- * a download the asking page starts, or nothing. A blank one waits, hidden,
- * for its first navigation, which is routed as a window opened there would be.
+ * a download the asking page starts, a switch of Gmail's tab to a delegated
+ * mailbox or back to the owner's, which loads `url` there, or nothing. A
+ * blank one waits, hidden, for its first navigation, which is routed as a
+ * window opened there would be.
  */
 export type WindowOpenRoute =
   | { kind: "child-window" }
   | { kind: "blank" }
   | { kind: "download" }
   | { kind: "tab"; app: App }
+  | { kind: "mailbox"; app: App; delegatedAccountId: string | undefined }
   | { kind: "system-browser"; url: string }
   | { kind: "add-profile" }
   | { kind: "deny" };
@@ -117,6 +121,25 @@ export const linkRequest = ({
   return disposition === "new-window" && features === "" ? "window" : "plain";
 };
 
+/**
+ * Gmail's account menu opens a delegated mailbox, and the way back, as a
+ * window, which v3 loads in Gmail's tab instead. A tab behind the page is
+ * left as asked.
+ */
+const mailboxRoute = (
+  url: URL,
+  app: App,
+  openerApp: string,
+  request: LinkRequest
+): WindowOpenRoute | undefined => {
+  const mailbox =
+    app.id === "gmail" && openerApp === "gmail" && request !== "background"
+      ? mailboxSwitch(url)
+      : undefined;
+
+  return mailbox && { kind: "mailbox", app, ...mailbox };
+};
+
 export const routeWindowOpen = (
   url: string,
   { signInOrigins, apps, openerApp, opening }: WindowOpenContext,
@@ -159,6 +182,12 @@ export const routeWindowOpen = (
 
   if (!app) {
     return { kind: "system-browser", url };
+  }
+
+  const mailbox = mailboxRoute(parsed, app, openerApp, request);
+
+  if (mailbox) {
+    return mailbox;
   }
 
   // A single-instance app's own pop-outs, such as Gmail's compose, message,

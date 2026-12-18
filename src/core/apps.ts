@@ -598,9 +598,13 @@ export const childPastesAt = (apps: readonly App[], app: App, url: string) => {
   );
 };
 
-/** Where a restored tab loads first. */
-export const restoreUrl = (apps: readonly App[], app: App, url: string) =>
-  app.restoresUrl && appForUrl(apps, url)?.id === app.id ? url : app.home;
+/** Where a restored tab loads first: its page, or `home`, its app's by default. */
+export const restoreUrl = (
+  apps: readonly App[],
+  app: App,
+  url: string,
+  home = app.home
+) => (app.restoresUrl && appForUrl(apps, url)?.id === app.id ? url : home);
 
 /**
  * The first path segment, after the `/u/<n>` or `/a/<domain>` a signed-in

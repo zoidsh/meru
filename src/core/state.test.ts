@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { APPS, findApp } from "./apps.ts";
 import {
   addProfile,
+  appHome,
+  delegatedAccountId,
+  setDelegatedAccountId,
   adjacentProfile,
   canDisableProfile,
   canRemoveProfile,
@@ -1485,6 +1488,78 @@ describe(setCheckMail, () => {
       off && setCheckMail(off, workId, false),
       setCheckMail(decodedWith(false), "gone", true),
     ]).toStrictEqual([false, false, undefined, undefined]);
+  });
+});
+
+const storedDelegated = (state: State | undefined) =>
+  (
+    (state && encodeState(state)) as {
+      profiles: { delegatedAccountId?: unknown }[];
+    }
+  ).profiles[0]?.delegatedAccountId;
+
+describe(setDelegatedAccountId, () => {
+  const decodedWith = (delegated: unknown) => {
+    const decoded = decodeState({
+      ...valid,
+      profiles: valid.profiles.map((profile, index) =>
+        index === 0 ? { ...profile, delegatedAccountId: delegated } : profile
+      ),
+    });
+
+    if (decoded.kind !== "read") {
+      throw new Error(decoded.kind);
+    }
+
+    return decoded.value;
+  };
+  const workId = valid.profiles[0]?.id ?? "";
+  const gmail = findApp(APPS, "gmail");
+
+  it("reads an id of a known shape, and writes one of none back as found", () => {
+    const odd = decodedWith("../x");
+    const [work] = odd.profiles;
+    const [known] = decodedWith("abc").profiles;
+
+    expect([
+      work && delegatedAccountId(work),
+      storedDelegated(odd),
+      setDelegatedAccountId(odd, workId, undefined),
+      known && delegatedAccountId(known),
+    ]).toStrictEqual([undefined, "../x", undefined, "abc"]);
+  });
+
+  it("stores the mailbox switched to and drops the key on the way back, refusing an id of no known shape", () => {
+    const delegated = setDelegatedAccountId(decodedWith(42), workId, "abc");
+    const owner =
+      delegated && setDelegatedAccountId(delegated, workId, undefined);
+
+    expect([
+      storedDelegated(delegated),
+      owner && Object.hasOwn(owner.profiles[0] ?? {}, "delegatedAccountId"),
+      delegated && setDelegatedAccountId(delegated, workId, "abc"),
+      setDelegatedAccountId(decodedWith(42), workId, "a/b"),
+      setDelegatedAccountId(decodedWith(42), "gone", "abc"),
+    ]).toStrictEqual(["abc", false, undefined, undefined, undefined]);
+  });
+
+  it("makes the delegated mailbox Gmail's home while it is stored, and no other app's", () => {
+    const delegated = setDelegatedAccountId(decodedWith(42), workId, "abc");
+    const calendar = findApp(APPS, "calendar");
+
+    expect(
+      delegated &&
+        gmail &&
+        calendar && [
+          appHome(delegated, workId, gmail),
+          appHome(decodedWith(42), workId, gmail),
+          appHome(delegated, workId, calendar),
+        ]
+    ).toStrictEqual([
+      "https://mail.google.com/mail/u/0/d/abc",
+      "https://mail.google.com/mail/u/0",
+      calendar?.home,
+    ]);
   });
 });
 

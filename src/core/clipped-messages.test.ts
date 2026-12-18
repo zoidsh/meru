@@ -27,6 +27,13 @@ describe(printViewUrl, () => {
         "#msg-f:9"
       )
     ).toBeDefined();
+    expect(
+      printViewUrl(
+        LINK.replace("/mail/u/0/", "/mail/u/0/d/AEIkF2wX-abc/"),
+        ORIGIN,
+        "#msg-a:r123"
+      )
+    ).toBeDefined();
     // Main, which knows no message, checks the rest.
     expect(printViewUrl(LINK, ORIGIN)).toBe(LINK);
   });
@@ -48,6 +55,8 @@ describe(printViewUrl, () => {
       LINK.replace("https://", "https://user@"),
       LINK.replace("/mail/u/0/", "/mail/u/0/popout"),
       LINK.replace("/mail/u/0/", "/"),
+      LINK.replace("/mail/u/0/", "/mail/u/0/d/a%2Fb/"),
+      LINK.replace("/mail/u/0/", "/mail/u/0/d/abc/popout"),
       LINK.replace("/mail/u/0/", "/mail/u/0/../../x/"),
       LINK.replace("view=lg", "view=pt"),
       LINK.replace("view=lg", "view=lg&view=pt"),

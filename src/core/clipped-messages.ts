@@ -1,3 +1,5 @@
+import { DELEGATED_ID } from "./delegated-mailbox.ts";
+
 /** The start of the name of each frame Meru adds for a clipped message. */
 export const CLIPPED_FRAME_NAME = "meru-clipped-";
 
@@ -30,7 +32,11 @@ export const PRINT_VIEW_MESSAGE = ".maincontent>.message";
  */
 export const PRINT_VIEW_CSS = `.bodycontainer>:not(.maincontent),.maincontent>:not(.message),${PRINT_VIEW_MESSAGE}>tbody>tr:not(:last-child){display:none!important}body{margin:0!important}html,body{background:transparent!important}`;
 
-const PRINT_VIEW_PATH = /^\/mail\/u\/\d{1,2}\/$/u;
+// A delegated mailbox's is assumed to sit under its own path, unprobed.
+const PRINT_VIEW_PATH = new RegExp(
+  String.raw`^/mail/u/\d{1,2}/(?:d/${DELEGATED_ID}/)?$`,
+  "u"
+);
 
 /**
  * Gmail's print view of one message, as a URL to frame, when `href` is on

@@ -65,16 +65,48 @@ describe(routeWindowOpen, () => {
       `${GMAIL}/?ui=2&ik=1&view=lg&permmsgid=msg-a:r1`,
       `${GMAIL}/?ik=1&view=pt&search=all&permthid=thread-a:r1&simpl=msg-a:r1`,
       `${GMAIL}/?ui=2&ik=1&attid=0.1&permmsgid=msg-a:r1&th=1&view=att&disp=inline&realattid=f_1&zw`,
-      `${GMAIL}/d/delegated`,
+      `${GMAIL}/d/a%2Fb`,
+      `${GMAIL}/d/abc/popout?ver=1#cmid%253D1`,
+      `${GMAIL}/d/abc/?ui=2&ik=1&view=lg&permmsgid=msg-a:r1`,
+      "https://mail.google.com/mail/u/1/d/delegated",
       "https://mail.google.com/mail/u/1/popout?ver=1",
     ]) {
       expect(route(url)).toBe("child-window");
     }
   });
 
+  it("switches Gmail's tab to a delegated mailbox Gmail opens, and back to the owner's", () => {
+    expect(routeWindowOpen(`${GMAIL}/d/AEIkF2wX-abc`, fromGmail)).toMatchObject(
+      {
+        kind: "mailbox",
+        app: { id: "gmail" },
+        delegatedAccountId: "AEIkF2wX-abc",
+      }
+    );
+    expect(
+      routeWindowOpen(`${GMAIL}/d/AEIkF2wX-abc/#inbox`, fromGmail, "window")
+    ).toMatchObject({ kind: "mailbox", delegatedAccountId: "AEIkF2wX-abc" });
+    expect(routeWindowOpen(`${GMAIL}/`, fromGmail)).toStrictEqual({
+      kind: "mailbox",
+      app: expect.objectContaining({ id: "gmail" }),
+      delegatedAccountId: undefined,
+    });
+  });
+
+  it("switches no mailbox for a tab behind the page or another app's link", () => {
+    expect(route(`${GMAIL}/d/AEIkF2wX-abc`, fromGmail)).toBe("mailbox");
+    expect(
+      routeWindowOpen(`${GMAIL}/d/AEIkF2wX-abc`, fromGmail, "background").kind
+    ).toBe("child-window");
+    expect(routeWindowOpen(`${GMAIL}/`, fromGmail, "background").kind).toBe(
+      "tab"
+    );
+    expect(route(`${GMAIL}/d/AEIkF2wX-abc`, fromCalendar)).toBe("tab");
+    expect(route(`${GMAIL}/`, fromCalendar)).toBe("tab");
+  });
+
   it("loads Gmail's inbox in Gmail's tab, from Gmail or another app", () => {
     for (const url of [
-      `${GMAIL}/`,
       GMAIL,
       `${GMAIL}/#inbox/abc`,
       "https://mail.google.com/",
@@ -293,7 +325,7 @@ describe(routeWindowOpen, () => {
       CHAT_ATTACHMENT,
       "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F",
       `${GMAIL}/popout?ver=1`,
-      `${GMAIL}/`,
+      GMAIL,
       "https://calendar.google.com/calendar/r",
       "https://example.com/",
       "not a url",
