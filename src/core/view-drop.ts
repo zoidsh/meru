@@ -12,6 +12,7 @@ import {
 } from "./split.ts";
 import { knownTabs } from "./state.ts";
 import type { Profile } from "./state.ts";
+import { containsPoint } from "./window-bounds.ts";
 import type { Rectangle, Size } from "./window-bounds.ts";
 
 /** How near the page area's outer edge a tab dragged into it goes along that edge. */
@@ -42,12 +43,6 @@ const isFirst = (side: ViewSide) => side === "left" || side === "top";
 /** The side whose distance is least, the earlier in `VIEW_SIDES` on a tie. */
 const nearest = (distances: Record<ViewSide, number>): ViewSide =>
   minBy([...VIEW_SIDES], (side) => distances[side]) ?? "left";
-
-const contains = (
-  { x, y, width, height }: Rectangle,
-  point: { x: number; y: number }
-) =>
-  point.x >= x && point.x < x + width && point.y >= y && point.y < y + height;
 
 /** The half of `bounds` on `side`. */
 const half = (bounds: Rectangle, side: ViewSide): Rectangle => {
@@ -163,7 +158,7 @@ export const viewDrop = (
   }
 
   const pane = onScreen(profile, area).find(({ bounds }) =>
-    contains(bounds, point)
+    containsPoint(bounds, point)
   );
 
   if (!pane || pane.tabId === tabId) {

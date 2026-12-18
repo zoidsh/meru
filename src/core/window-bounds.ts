@@ -24,6 +24,13 @@ export interface WindowBoundsInput {
   minimumSize: Size;
 }
 
+/** Whether the point is within the rectangle, its right and bottom edges excluded. */
+export const containsPoint = (
+  { x, y, width, height }: Rectangle,
+  point: { x: number; y: number }
+) =>
+  point.x >= x && point.x < x + width && point.y >= y && point.y < y + height;
+
 const isFiniteRectangle = (rectangle: Rectangle) =>
   [rectangle.x, rectangle.y, rectangle.width, rectangle.height].every((value) =>
     Number.isFinite(value)
