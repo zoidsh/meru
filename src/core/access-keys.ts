@@ -22,8 +22,7 @@ const isKeyable = (character: string) =>
   character.toLowerCase() !== character.toUpperCase() ||
   /^[0-9]$/u.test(character);
 
-const isWordCharacter = (character: string) =>
-  isKeyable(character) || /\p{L}|\p{N}/u.test(character);
+const isWordCharacter = (character: string) => /\p{L}|\p{N}/u.test(character);
 
 /**
  * The label read as Electron does: `&&` a literal ampersand, `&` before a
