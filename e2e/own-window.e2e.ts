@@ -10,11 +10,15 @@ import {
   OWN_WINDOW_CARD_FRAME_PREFIX,
   OWN_WINDOW_FIND_FRAME_PREFIX,
   OWN_WINDOW_FRAME_PREFIX,
+  ownWindowFrameName,
 } from "#core/own-window.ts";
 
 import {
+  chooseContextMenuItem,
   clickMenuItem,
+  openContextMenu,
   readMenuItem,
+  shownLabel,
   expect,
   findOverlayDocument,
   findPage,
@@ -59,6 +63,7 @@ const isMacOS = process.platform === "darwin";
 
 interface StoredTab {
   id: string;
+  pinned?: unknown;
   ownWindow?: unknown;
   windowBounds?: unknown;
 }
@@ -1499,4 +1504,230 @@ test("a links tab in a window of its own takes the link there, the main window's
   expect(profiles.map(({ selectedTabId }) => selectedTabId)).toStrictEqual([
     "gmail",
   ]);
+});
+
+/** The titlebar document of the window of the tab `tabId` of profile `p`, once Playwright has it. */
+const titlebarOf = async (app: ElectronApplication, tabId: string) => {
+  const name = ownWindowFrameName({ profileId: "p", tabId });
+  let found: Page | undefined;
+
+  await expect
+    .poll(async () => {
+      const blank = app
+        .windows()
+        .filter((page) => !page.isClosed() && page.url() === "about:blank");
+      const names = await Promise.all(
+        blank.map((page) => page.evaluate(() => window.name).catch(() => ""))
+      );
+
+      found = blank[names.indexOf(name)];
+
+      return found !== undefined;
+    })
+    .toBe(true);
+
+  return found as Page;
+};
+
+/** The URLs of the pages in the own windows open now, in no order. */
+const ownWindowPages = async (app: ElectronApplication) => {
+  const windows = await readOwnWindows(app);
+
+  return windows
+    .flatMap(({ views }) => views.filter((view) => view.name === ""))
+    .map(({ url }) => url)
+    .toSorted();
+};
+
+const selectedTabId = async (userDataDir: string) => {
+  const { profiles } = await readState<{
+    profiles: { selectedTabId: string }[];
+  }>(userDataDir);
+
+  return profiles[0]?.selectedTabId;
+};
+
+const pinnedInOwnWindow = async (userDataDir: string, tabId: string) => {
+  const stored = await storedTab(userDataDir, tabId);
+
+  return stored && [stored.pinned, stored.ownWindow];
+};
+
+test("a pinned tab kept in its own window opens there at launch with Open at Launch, sleeps pinned and listed as the window closes, and opens there again from its tile or its pinned shortcut, the main window's selection unchanged", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          {
+            id: "gmail",
+            app: "gmail",
+            url: standIn.url,
+            title: "",
+            pinned: true,
+            openAtLaunch: true,
+          },
+          {
+            id: "c",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: CALENDAR_TITLE,
+            pinned: true,
+            openAtLaunch: true,
+            ownWindow: true,
+          },
+          {
+            id: "d",
+            app: "drive",
+            url: standIn.driveUrl,
+            title: DRIVE_TITLE,
+            pinned: true,
+            ownWindow: true,
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+  // Show windows in the sidebar off still lists every pinned tab.
+  await writeSettings(userDataDir, { showWindowsInSidebar: false });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const calendarTile = tab(shell, CALENDAR_TITLE);
+  const driveTile = tab(shell, DRIVE_TITLE);
+
+  await titlebarOf(app, "c");
+  await expect
+    .poll(() => ownWindowPages(app))
+    .toStrictEqual([standIn.calendarUrl]);
+  await expect(calendarTile).toHaveAttribute(
+    "title",
+    `${CALENDAR_TITLE} · in its own window`
+  );
+  await expect(driveTile).toHaveAttribute("title", `${DRIVE_TITLE} · asleep`);
+
+  await closeWindow(app, "own");
+  await expect.poll(() => ownWindowCount(app)).toBe(0);
+  await expect(calendarTile).toHaveAttribute(
+    "title",
+    `${CALENDAR_TITLE} · asleep`
+  );
+  await expect.poll(() => pageOpen(app, standIn.calendarUrl)).toBeFalsy();
+  expect(await pinnedInOwnWindow(userDataDir, "c")).toStrictEqual([true, true]);
+  expect(await selectedTabId(userDataDir)).toBe("gmail");
+
+  await calendarTile.click();
+  await titlebarOf(app, "c");
+  await expect
+    .poll(() => ownWindowPages(app))
+    .toStrictEqual([standIn.calendarUrl]);
+  await expect(calendarTile).toHaveAttribute(
+    "title",
+    `${CALENDAR_TITLE} · in its own window`
+  );
+
+  // Gmail, Calendar and Drive are the pinned tabs 1, 2 and 3.
+  await clickMenuItem(app, "tab.pinned.3");
+  await titlebarOf(app, "d");
+  await expect
+    .poll(() => ownWindowPages(app))
+    .toStrictEqual([standIn.calendarUrl, standIn.driveUrl].toSorted());
+  expect(await selectedTabId(userDataDir)).toBe("gmail");
+  await expect(
+    shell.getByRole("tab", { name: STAND_IN_TITLE, exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await app.close();
+
+  const again = await launchApp();
+
+  await titlebarOf(again, "c");
+  await expect
+    .poll(() => ownWindowPages(again))
+    .toStrictEqual([standIn.calendarUrl]);
+  expect(await pageOpen(again, standIn.driveUrl)).toBeFalsy();
+});
+
+test("Gmail, pinned, moves to its own window from its menu, its tile marked; closed, it sleeps there and a notification's click wakes it there; Move to Main Window puts it back in the pinned area, selected, unmarked", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seed(userDataDir, standIn, { selectedTabId: "c" });
+  standIn.setFeed(ANY_SESSION, listing("1"));
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const gmail = await findPage(app, standIn.url);
+  const gmailTile = shell.getByRole("tab", {
+    name: STAND_IN_TITLE,
+    exact: true,
+  });
+
+  await expect.poll(() => readUnreadTotal(app)).toBe(1);
+
+  const menu = await openContextMenu(app, () =>
+    gmailTile.click({ button: "right" })
+  );
+
+  expect(
+    menu.items.filter((item) =>
+      shownLabel(item)?.startsWith("Move to New Window")
+    )
+  ).toHaveLength(1);
+  await chooseContextMenuItem(app, "Move to New Window");
+  await titlebarOf(app, "gmail");
+  await expect.poll(() => ownWindowPages(app)).toStrictEqual([gmail.url()]);
+  await expect(gmailTile).toHaveAttribute(
+    "title",
+    `${STAND_IN_TITLE} · in its own window`
+  );
+  expect(await pinnedInOwnWindow(userDataDir, "gmail")).toStrictEqual([
+    true,
+    true,
+  ]);
+
+  await closeWindow(app, "own");
+  await expect.poll(() => ownWindowCount(app)).toBe(0);
+  await expect(gmailTile).toHaveAttribute(
+    "title",
+    `${STAND_IN_TITLE} · asleep`
+  );
+
+  standIn.setFeed(ANY_SESSION, {
+    unreadCount: 2,
+    mail: [message("2"), message("1")],
+  });
+  await pollAll(app);
+  await expect.poll(() => notified(app)).toContain("Sender 2");
+  await app.evaluate((_electron, title) => {
+    (
+      Reflect.get(globalThis, "meruTestNotifications") as {
+        title: string;
+        click: () => void;
+      }[]
+    )
+      .find((notification) => notification.title === title)
+      ?.click();
+  }, "Sender 2");
+
+  await titlebarOf(app, "gmail");
+  const woken = await findPage(app, messageLink(standIn.url, "2"));
+
+  await expect.poll(() => ownWindowPages(app)).toStrictEqual([woken.url()]);
+  expect(await selectedTabId(userDataDir)).toBe("c");
+
+  await clickMenuItem(app, "tab.moveToMainWindow", standIn.url);
+  await expect.poll(() => ownWindowCount(app)).toBe(0);
+  await expect(gmailTile).toHaveAttribute("aria-selected", "true");
+  await expect(gmailTile).not.toHaveAttribute("title", /in its own window/u);
+  await expect
+    .poll(() => pinnedInOwnWindow(userDataDir, "gmail"))
+    .toStrictEqual([true, undefined]);
 });

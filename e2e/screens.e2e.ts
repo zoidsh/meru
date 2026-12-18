@@ -1477,6 +1477,65 @@ test("a tab in its own window with one profile and with two, and its mark in the
   await shootOwnWindowEachWay(two.app, two.shell, "own-window-two");
 });
 
+test("a pinned tab kept in its own window, its tile marked beside its window, narrow and wide, then asleep once its window closed", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "c",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: "",
+            pinned: true,
+            openAtLaunch: true,
+            ownWindow: true,
+            windowBounds: { x: 120, y: 120, width: 900, height: 600 },
+          },
+          { id: "d", app: "drive", url: standIn.driveUrl, title: "" },
+        ],
+        selectedTabId: "d",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const { app, shell } = await launch(launchApp, userDataDir);
+  const titlebar = await ownWindowDrawn(app);
+  const calendar = shell.getByRole("tab", {
+    name: CALENDAR_TITLE,
+    exact: true,
+  });
+
+  await titlebar.mouse.move(600, 300);
+  await shootOwnWindowEachWay(app, shell, "pinned-own-window");
+  await rest(shell);
+  await shootEachWay(app, shell, "pinned-own-window-mark-narrow");
+  await shell.getByRole("button", { name: "Expand sidebar" }).click();
+  await rest(shell);
+  await shootEachWay(app, shell, "pinned-own-window-mark-wide");
+
+  await app.evaluate(({ BaseWindow, BrowserWindow }) => {
+    setTimeout(() => {
+      BaseWindow.getAllWindows()
+        .find((window) => !(window instanceof BrowserWindow))
+        ?.close();
+    }, 0);
+  });
+  await expect(calendar).toHaveAttribute("title", `${CALENDAR_TITLE} · asleep`);
+  await shootEachWay(app, shell, "pinned-own-window-asleep-wide");
+  await shell.getByRole("button", { name: "Collapse sidebar" }).click();
+  await rest(shell);
+  await shootEachWay(app, shell, "pinned-own-window-asleep-narrow");
+});
+
 test("the links mark on a tile and on a row, narrow and wide", async ({
   launchApp,
   userDataDir,

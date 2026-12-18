@@ -115,9 +115,9 @@ const TabStatusIcon = ({ status }: { status: ShellTab["status"] }) => {
 
 /**
  * A tile's title, then whose links it opens, "in its own window", "asleep"
- * and "sign in required" as they apply; a tab in its own window never
- * sleeps, and a pinned tile, which Gmail's with its sign-in is, is never in
- * one. Gmail's tab never opens another app's links.
+ * and "sign in required" as they apply; a tab shown in its own window is
+ * never asleep, a pinned one there drawn asleep once its window closes.
+ * Gmail's tab never opens another app's links.
  */
 const useTooltip = (
   title: string,
@@ -439,7 +439,7 @@ const LinksMark = ({ shown, tile }: { shown: boolean; tile: boolean }) => {
   );
 };
 
-/** Not loaded, so drawn asleep; a tab in its own window never sleeps. */
+/** Not loaded, so drawn asleep; a tab shown in its own window never sleeps. */
 const isAsleepTab = (tab: ShellTab) =>
   !tab.ownWindow && tab.status.kind === "unloaded";
 
