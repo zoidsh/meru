@@ -1,13 +1,13 @@
-import { readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-
-import type { ElectronApplication, Locator, Page } from "@playwright/test";
-
 // The free version's gates after the profiles': what each Pro capability
 // leaves undone with no license, what Settings shows of it, and that a
 // license activated while running brings it back with nothing stored lost.
 // Each entitlement is reached through its stored file and the stand-in
 // server the suite's build holds in place of the entitlement API.
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
+
 import { DAY } from "#core/entitlement.ts";
 
 import {
