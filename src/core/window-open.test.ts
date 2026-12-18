@@ -75,50 +75,43 @@ describe(routeWindowOpen, () => {
     }
   });
 
-  it("switches Gmail's tab to a delegated mailbox Gmail opens, and back to the owner's", () => {
-    expect(routeWindowOpen(`${GMAIL}/d/AEIkF2wX-abc`, fromGmail)).toMatchObject(
-      {
-        kind: "mailbox",
-        app: { id: "gmail" },
-        delegatedAccountId: "AEIkF2wX-abc",
+  it("loads a delegated mailbox Gmail opens, and Gmail's inbox, in Gmail's tab, for any request but a tab behind the page", () => {
+    for (const url of [
+      `${GMAIL}/d/AEIkF2wX-abc`,
+      `${GMAIL}/d/AEIkF2wX-abc/#inbox`,
+      GMAIL,
+      `${GMAIL}/`,
+      `${GMAIL}/#inbox/abc`,
+      `${GMAIL}/?authuser=0`,
+      `${GMAIL}/?ui=2&pli=1#inbox`,
+      "https://mail.google.com/",
+      "https://mail.google.com/mail/u/2/",
+    ]) {
+      for (const request of ["plain", "window"] as const) {
+        expect(routeWindowOpen(url, fromGmail, request)).toStrictEqual({
+          kind: "mailbox",
+          app: expect.objectContaining({ id: "gmail" }),
+        });
       }
-    );
-    expect(
-      routeWindowOpen(`${GMAIL}/d/AEIkF2wX-abc/#inbox`, fromGmail, "window")
-    ).toMatchObject({ kind: "mailbox", delegatedAccountId: "AEIkF2wX-abc" });
-    expect(routeWindowOpen(`${GMAIL}/`, fromGmail)).toStrictEqual({
-      kind: "mailbox",
-      app: expect.objectContaining({ id: "gmail" }),
-      delegatedAccountId: undefined,
-    });
+    }
   });
 
-  it("switches no mailbox for a tab behind the page or another app's link", () => {
-    expect(route(`${GMAIL}/d/AEIkF2wX-abc`, fromGmail)).toBe("mailbox");
+  it("opens a delegated mailbox Gmail asks for behind the page as its pop-out, and Gmail's inbox as a tab", () => {
     expect(
       routeWindowOpen(`${GMAIL}/d/AEIkF2wX-abc`, fromGmail, "background").kind
     ).toBe("child-window");
     expect(routeWindowOpen(`${GMAIL}/`, fromGmail, "background").kind).toBe(
       "tab"
     );
-    expect(route(`${GMAIL}/d/AEIkF2wX-abc`, fromCalendar)).toBe("tab");
-    expect(route(`${GMAIL}/`, fromCalendar)).toBe("tab");
   });
 
-  it("loads Gmail's inbox in Gmail's tab, from Gmail or another app", () => {
+  it("loads a delegated mailbox or Gmail's inbox another app links to as Gmail's tab", () => {
     for (const url of [
-      GMAIL,
+      `${GMAIL}/d/AEIkF2wX-abc`,
+      `${GMAIL}/`,
       `${GMAIL}/#inbox/abc`,
-      "https://mail.google.com/",
-      "https://mail.google.com/mail/u/2/",
+      `${GMAIL}/popout?ver=1`,
     ]) {
-      expect(routeWindowOpen(url, fromGmail)).toMatchObject({
-        kind: "tab",
-        app: { id: "gmail" },
-      });
-    }
-
-    for (const url of [`${GMAIL}/#inbox/abc`, `${GMAIL}/popout?ver=1`]) {
       expect(routeWindowOpen(url, fromCalendar)).toMatchObject({
         kind: "tab",
         app: { id: "gmail" },
@@ -315,7 +308,7 @@ describe(routeWindowOpen, () => {
     expect(route("http://127.0.0.1:1000/mail/u/0/popout?ver=1", context)).toBe(
       "child-window"
     );
-    expect(route("http://127.0.0.1:1000/", context)).toBe("tab");
+    expect(route("http://127.0.0.1:1000/", context)).toBe("mailbox");
   });
 
   it("routes every request alike but a tab behind the page to the PDF viewer", () => {
@@ -325,7 +318,6 @@ describe(routeWindowOpen, () => {
       CHAT_ATTACHMENT,
       "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F",
       `${GMAIL}/popout?ver=1`,
-      GMAIL,
       "https://calendar.google.com/calendar/r",
       "https://example.com/",
       "not a url",

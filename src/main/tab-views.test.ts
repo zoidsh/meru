@@ -131,6 +131,8 @@ const setup = async ({
   const opened: string[] = [];
   const saves: State[] = [];
   const logs: string[] = [];
+  /** Each mailbox stored, by profile. */
+  const mailboxes: [string, string | undefined][] = [];
   /** Each session readied, with how many views existed then. */
   const prepared: [string, number][] = [];
   const senders = createSenderRegistry();
@@ -341,7 +343,11 @@ const setup = async ({
 
       return `new-${ids}`;
     },
-    storeMailbox: () => Promise.resolve(),
+    storeMailbox: (profileId, delegatedAccountId) => {
+      mailboxes.push([profileId, delegatedAccountId]);
+
+      return Promise.resolve();
+    },
     addProfile: () => {
       profilesAdded += 1;
 
@@ -415,6 +421,7 @@ const setup = async ({
     opened,
     saves,
     logs,
+    mailboxes,
     prepared,
     senders,
     viewOf,
@@ -666,6 +673,37 @@ describe(createTabViews, () => {
 
     expect(gmail?.moves).toStrictEqual(["back", "forward", "stop"]);
     expect(window.viewOf("persist:a", 1)?.moves).toStrictEqual(["back"]);
+  });
+
+  it("keeps the mailbox the Gmail tab's page lands on in a new document, and no other tab's or a move within the page", async () => {
+    const window = await setup();
+    const gmail = window.viewOf("persist:a");
+    const delegated = "https://mail.google.com/mail/u/0/d/abc";
+
+    window.emit(gmail, { kind: "navigated", url: `${delegated}/#inbox` });
+    window.emit(gmail, {
+      kind: "navigated",
+      url: "https://mail.google.com/mail/u/0/#inbox",
+      inPage: true,
+    });
+    window.emit(gmail, {
+      kind: "navigated",
+      url: "https://accounts.google.com/ServiceLogin",
+    });
+    window.emit(gmail, {
+      kind: "navigated",
+      url: "https://mail.google.com/mail/u/0/#inbox/abc",
+    });
+    await window.profiles.selectTab({ profileId: "a", tabId: "c1" });
+    window.emit(window.viewOf("persist:a", 1), {
+      kind: "navigated",
+      url: delegated,
+    });
+
+    expect(window.mailboxes).toStrictEqual([
+      ["a", "abc"],
+      ["a", undefined],
+    ]);
   });
 
   it("opens each view at its app's factor in its profile, sets it again at each new document from the app its URL belongs to, and names the front page's app and profile as what zooms", async () => {

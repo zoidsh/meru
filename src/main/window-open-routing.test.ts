@@ -17,7 +17,6 @@ const setup = () => {
   const opened: string[] = [];
   const tabs: string[] = [];
   const logged: string[] = [];
-  const stored: (string | undefined)[] = [];
   const routing = createWindowOpenRouting({
     apps: () => APPS,
     appOpening: () => ({ openAppsInMeru: true, appsInDefaultBrowser: [] }),
@@ -37,15 +36,10 @@ const setup = () => {
     },
     takeLink: () => false,
     addProfile: () => Promise.resolve(),
-    storeMailbox: (_profileId, delegatedAccountId) => {
-      stored.push(delegatedAccountId);
-
-      return Promise.resolve();
-    },
     log: recordInto(logged),
   });
 
-  return { routing, opened, tabs, logged, stored };
+  return { routing, opened, tabs, logged };
 };
 
 /** Opens a blank pop-up and holds it; `closed` counts the times main closed it. */
@@ -152,10 +146,10 @@ describe("a blank pop-up", () => {
 
 describe("a delegated mailbox", () => {
   const DELEGATED = "https://mail.google.com/mail/u/0/d/AEIkF2wX-abc";
-  const OWNER = "https://mail.google.com/mail/u/0/";
+  const OWNER = "https://mail.google.com/mail/u/0/?authuser=0";
 
-  it("opens no window for the mailbox Gmail's account menu switches to, loading it in Gmail's tab and keeping its id", () => {
-    const { routing, tabs, stored } = setup();
+  it("opens no window for the mailbox Gmail's account menu opens or the way back, loading each in Gmail's tab", () => {
+    const { routing, tabs } = setup();
 
     expect(routing.onWindowOpen(FROM, DELEGATED, SCRIPTED)).toBe("deny");
     expect(routing.onWindowOpen(FROM, OWNER, SCRIPTED)).toBe("deny");
@@ -164,25 +158,21 @@ describe("a delegated mailbox", () => {
       `gmail ${DELEGATED} foreground`,
       `gmail ${OWNER} foreground`,
     ]);
-    expect(stored).toStrictEqual(["AEIkF2wX-abc", undefined]);
   });
 
-  it("switches from a blank pop-up the page sends there", () => {
+  it("loads one a blank pop-up is sent to in Gmail's tab", () => {
     vi.useFakeTimers();
 
-    const { routing, tabs, stored } = setup();
+    const { routing, tabs } = setup();
     const { navigate } = openBlank(routing);
 
     expect(navigate(DELEGATED)).toBe("deny");
-    expect([tabs, stored]).toStrictEqual([
-      [`gmail ${DELEGATED} foreground`],
-      ["AEIkF2wX-abc"],
-    ]);
+    expect(tabs).toStrictEqual([`gmail ${DELEGATED} foreground`]);
     vi.useRealTimers();
   });
 
-  it("routes a middle click on it as any pop-out's, storing nothing", () => {
-    const { routing, tabs, stored } = setup();
+  it("routes a middle click on it as any pop-out's", () => {
+    const { routing, tabs } = setup();
 
     expect(
       routing.onWindowOpen(FROM, DELEGATED, {
@@ -190,6 +180,6 @@ describe("a delegated mailbox", () => {
         features: "",
       })
     ).toBe("allow");
-    expect([tabs, stored]).toStrictEqual([[], []]);
+    expect(tabs).toStrictEqual([]);
   });
 });

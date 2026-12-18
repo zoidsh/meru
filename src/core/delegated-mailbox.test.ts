@@ -2,60 +2,95 @@ import { describe, expect, it } from "vitest";
 
 import {
   isDelegatedAccountId,
+  isDelegatedRoot,
+  landedMailbox,
   mailboxHome,
-  mailboxSwitch,
 } from "./delegated-mailbox.ts";
 
-const at = (url: string) => mailboxSwitch(new URL(url));
+const GMAIL = "https://mail.google.com";
 
-describe(mailboxSwitch, () => {
-  it("reads the delegated mailbox's id from its path, with or without more after it", () => {
+describe(isDelegatedRoot, () => {
+  it("takes the delegated mailbox's root, with a query or a hash", () => {
     for (const url of [
-      "https://mail.google.com/mail/u/0/d/AEIkF2wX-abc",
-      "https://mail.google.com/mail/u/0/d/AEIkF2wX-abc/",
-      "https://mail.google.com/mail/u/0/d/AEIkF2wX-abc/#inbox",
-      "https://mail.google.com/mail/u/0/d/AEIkF2wX-abc?pli=1",
+      `${GMAIL}/mail/u/0/d/AEIkF2wX-abc`,
+      `${GMAIL}/mail/u/0/d/AEIkF2wX-abc/`,
+      `${GMAIL}/mail/u/0/d/AEIkF2wX-abc/#inbox`,
+      `${GMAIL}/mail/u/0/d/AEIkF2wX-abc?pli=1`,
     ]) {
-      expect(at(url)).toStrictEqual({ delegatedAccountId: "AEIkF2wX-abc" });
+      expect(isDelegatedRoot(new URL(url))).toBeTruthy();
     }
   });
 
-  it("reads exactly the owner's root as the way back", () => {
-    expect(at("https://mail.google.com/mail/u/0/")).toStrictEqual({
-      delegatedAccountId: undefined,
-    });
-
+  it("leaves its pop-outs, another account's, an id of no known shape and the owner's to other rules", () => {
     for (const url of [
-      "https://mail.google.com/mail/u/0",
-      "https://mail.google.com/mail/u/0/#inbox",
-      "https://mail.google.com/mail/u/0/?view=lg&permmsgid=1",
-      "https://mail.google.com/mail/u/1/",
-      "https://mail.google.com/mail/u/0/popout",
+      `${GMAIL}/mail/u/0/d/abc/popout?ver=1#cmid%253D1`,
+      `${GMAIL}/mail/u/0/d/abc/?ui=2&ik=1&view=lg&permmsgid=msg-a:r1`,
+      `${GMAIL}/mail/u/0/d/abc/?ik=1&view=pt&search=all`,
+      `${GMAIL}/mail/u/1/d/abc`,
+      `${GMAIL}/mail/u/0/d/`,
+      `${GMAIL}/mail/u/0/d/a%2F..`,
+      `${GMAIL}/mail/u/0/d/${"a".repeat(257)}`,
+      `${GMAIL}/mail/u/0/`,
     ]) {
-      expect(at(url)).toBeUndefined();
+      expect(isDelegatedRoot(new URL(url))).toBeFalsy();
+    }
+  });
+});
+
+describe(landedMailbox, () => {
+  it("keeps the delegated mailbox the tab landed in, at its root or anywhere under it", () => {
+    for (const url of [
+      `${GMAIL}/mail/u/0/d/abc`,
+      `${GMAIL}/mail/u/0/d/abc/#inbox/123`,
+      `${GMAIL}/mail/u/0/d/abc/?view=lg&permmsgid=1`,
+    ]) {
+      expect(landedMailbox(url, GMAIL)).toStrictEqual({
+        delegatedAccountId: "abc",
+      });
     }
   });
 
-  it("reads no id of an unknown shape, which could reach outside its segment", () => {
+  it("clears it on any other of Gmail's mail pages, which are the owner's", () => {
     for (const url of [
-      "https://mail.google.com/mail/u/0/d/",
-      "https://mail.google.com/mail/u/0/d/a%2F..",
-      "https://mail.google.com/mail/u/0/d/a%3Fb",
-      `https://mail.google.com/mail/u/0/d/${"a".repeat(257)}`,
-      "https://mail.google.com/mail/u/1/d/abc",
+      `${GMAIL}/`,
+      `${GMAIL}/mail`,
+      `${GMAIL}/mail/`,
+      `${GMAIL}/mail/u/0/`,
+      `${GMAIL}/mail/u/0/#inbox/123`,
+      `${GMAIL}/mail/u/0/?authuser=0`,
+      `${GMAIL}/mail/u/1/#inbox`,
     ]) {
-      expect(at(url)).toBeUndefined();
+      expect(landedMailbox(url, GMAIL)).toStrictEqual({
+        delegatedAccountId: undefined,
+      });
     }
   });
 
-  it("leaves the delegated mailbox's own pop-outs alone", () => {
+  it("says nothing of a page off Gmail's mail: sign-in, another site or origin, another account's delegated mailbox, an id of no known shape", () => {
     for (const url of [
-      "https://mail.google.com/mail/u/0/d/abc/popout?ver=1#cmid%253D1",
-      "https://mail.google.com/mail/u/0/d/abc/?ui=2&ik=1&view=lg&permmsgid=msg-a:r1",
-      "https://mail.google.com/mail/u/0/d/abc/?ik=1&view=pt&search=all",
+      "https://accounts.google.com/ServiceLogin?service=mail",
+      "https://www.google.com/gmail/about/",
+      "http://mail.google.com/mail/u/0/",
+      `${GMAIL}/intl/en/mail/help/about.html`,
+      `${GMAIL}/mail/u/1/d/abc`,
+      `${GMAIL}/mail/u/0/d/a%3Fb`,
+      "chrome-error://chromewebdata/",
+      "not a url",
     ]) {
-      expect(at(url)).toBeUndefined();
+      expect(landedMailbox(url, GMAIL)).toBeUndefined();
     }
+  });
+
+  it("reads the origin it is given, as the suite's stand-in serves Gmail", () => {
+    expect(
+      landedMailbox(
+        "http://127.0.0.1:4321/mail/u/0/d/abc",
+        "http://127.0.0.1:4321"
+      )
+    ).toStrictEqual({ delegatedAccountId: "abc" });
+    expect(
+      landedMailbox(`${GMAIL}/mail/u/0/d/abc`, "http://127.0.0.1:4321")
+    ).toBeUndefined();
   });
 });
 

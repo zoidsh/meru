@@ -4,6 +4,7 @@ import type { KeyInput } from "#core/accelerator.ts";
 import { appForUrl, childPastesAt, findApp, restoreUrl } from "#core/apps.ts";
 import type { App, AppOpening } from "#core/apps.ts";
 import { createClippedFrameGuard } from "#core/clipped-messages.ts";
+import { landedMailbox } from "#core/delegated-mailbox.ts";
 import type { FoundInPage } from "#core/find.ts";
 import { contentViewBounds, viewFrame } from "#core/layout.ts";
 import type { ShellFrame } from "#core/layout.ts";
@@ -652,6 +653,8 @@ export const createTabViews = ({
         if (navigatedTab && !event.inPage) {
           navigatedTab.title = "";
           navigatedTab.view.setZoomFactor(zoomOf(tabKeyed, event.url));
+          // oxlint-disable-next-line no-use-before-define -- a tab navigates only once the views exist
+          void keepMailbox(tabKeyed, event.url);
         }
 
         onNavigated(tabKeyed, event.inPage ?? false);
@@ -786,6 +789,28 @@ export const createTabViews = ({
     return true;
   };
 
+  /**
+   * Keeps the mailbox the profile's Gmail tab landed on, so its home is
+   * where it last was and never a mailbox Gmail sent it away from.
+   */
+  const keepMailbox = async (key: TabKey, url: string) => {
+    const app = findApp(apps, findTab(state(), key)?.app ?? "");
+    const landed =
+      app?.id === "gmail"
+        ? landedMailbox(url, new URL(app.home).origin)
+        : undefined;
+
+    if (!landed) {
+      return;
+    }
+
+    try {
+      await storeMailbox(key.profileId, landed.delegatedAccountId);
+    } catch (error) {
+      log("mailbox-store-failed", { error: scrub.error(error) });
+    }
+  };
+
   const routing = createWindowOpenRouting({
     apps: tabApps,
     appOpening,
@@ -805,7 +830,6 @@ export const createTabViews = ({
     },
     takeLink,
     addProfile,
-    storeMailbox,
     log,
   });
 

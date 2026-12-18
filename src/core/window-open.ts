@@ -1,6 +1,6 @@
 import { appForUrl, opensInMeru } from "./apps.ts";
 import type { App, AppOpening } from "./apps.ts";
-import { mailboxSwitch } from "./delegated-mailbox.ts";
+import { isDelegatedRoot } from "./delegated-mailbox.ts";
 import {
   isGoogleRedirect,
   isWebUrl,
@@ -11,17 +11,16 @@ import {
  * What happens to a window a page in a content view, or a window it opened,
  * asks to open: a window of its own in the same session, a tab of an app in
  * the same profile, a hand-off of `url` to the system browser, a new profile,
- * a download the asking page starts, a switch of Gmail's tab to a delegated
- * mailbox or back to the owner's, which loads `url` there, or nothing. A
- * blank one waits, hidden, for its first navigation, which is routed as a
- * window opened there would be.
+ * a download the asking page starts, a mailbox Gmail's tab loads `url` of,
+ * or nothing. A blank one waits, hidden, for its first navigation, which is
+ * routed as a window opened there would be.
  */
 export type WindowOpenRoute =
   | { kind: "child-window" }
   | { kind: "blank" }
   | { kind: "download" }
   | { kind: "tab"; app: App }
-  | { kind: "mailbox"; app: App; delegatedAccountId: string | undefined }
+  | { kind: "mailbox"; app: App }
   | { kind: "system-browser"; url: string }
   | { kind: "add-profile" }
   | { kind: "deny" };
@@ -82,9 +81,19 @@ const isSecurePdfViewer = (url: URL) =>
   url.hostname.endsWith("-apps-viewer.googleusercontent.com") &&
   /^\/viewer\/secure\/pdf(?:\/|$)/u.test(url.pathname);
 
-/** Gmail's inbox at `/`, `/mail/u/<n>` or `/mail/u/<n>/`, with no query. */
+/**
+ * Parameters Gmail's inbox may carry that ask for nothing but the inbox;
+ * anything else, such as `view` or `ik`, is one of its pop-outs.
+ */
+const INBOX_PARAMETERS = new Set(["authuser", "ui", "pli"]);
+
+/**
+ * Gmail's inbox at `/`, `/mail/u/<n>` or `/mail/u/<n>/`, with no query but
+ * `INBOX_PARAMETERS`.
+ */
 const isInboxRoot = (url: URL) =>
-  !url.search && /^\/(?:mail\/u\/\d+\/?)?$/u.test(url.pathname);
+  [...url.searchParams.keys()].every((name) => INBOX_PARAMETERS.has(name)) &&
+  /^\/(?:mail\/u\/\d+\/?)?$/u.test(url.pathname);
 
 /** How Chromium says a page asked for a window, as Electron reports it. */
 export interface WindowOpenAsk {
@@ -122,23 +131,22 @@ export const linkRequest = ({
 };
 
 /**
- * Gmail's account menu opens a delegated mailbox, and the way back, as a
- * window, which v3 loads in Gmail's tab instead. A tab behind the page is
- * left as asked.
+ * Gmail's account menu opens a delegated mailbox, and the way back to the
+ * owner's inbox, as a window, which v3 loads in Gmail's tab instead, for
+ * any request but a tab behind the page.
  */
 const mailboxRoute = (
   url: URL,
   app: App,
   openerApp: string,
   request: LinkRequest
-): WindowOpenRoute | undefined => {
-  const mailbox =
-    app.id === "gmail" && openerApp === "gmail" && request !== "background"
-      ? mailboxSwitch(url)
-      : undefined;
-
-  return mailbox && { kind: "mailbox", app, ...mailbox };
-};
+): WindowOpenRoute | undefined =>
+  app.id === "gmail" &&
+  openerApp === "gmail" &&
+  request !== "background" &&
+  (isDelegatedRoot(url) || isInboxRoot(url))
+    ? { kind: "mailbox", app }
+    : undefined;
 
 export const routeWindowOpen = (
   url: string,
