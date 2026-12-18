@@ -35,4 +35,17 @@ describe(windowControlsColors, () => {
 
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it("under a contrast theme, is the theme's window and text colours whatever the theme and tint", () => {
+    const [blue = ""] = PROFILE_COLORS;
+    const contrast = { window: "#000000", windowText: "#ffffff" };
+
+    expect([
+      windowControlsColors(false, undefined, contrast),
+      windowControlsColors(true, blue, contrast),
+    ]).toStrictEqual([
+      { color: "#000000", symbolColor: "#ffffff" },
+      { color: "#000000", symbolColor: "#ffffff" },
+    ]);
+  });
 });

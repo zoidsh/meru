@@ -14,7 +14,8 @@ import type { TrialChoice } from "../shell-pro.ts";
  * first frame and a resize's edge show nothing else: the selected profile's
  * tonal shell for the main window, a tab's profile's for its own window, the
  * grey with the tint off and on the trial-ended screen, which no profile
- * tints.
+ * tints; under a contrast theme, the theme's colours, which the page is
+ * painted in whatever Meru's own.
  */
 export const wireFrameColors = ({
   theme,
@@ -22,7 +23,7 @@ export const wireFrameColors = ({
   profiles,
   trialChoice,
 }: {
-  theme: Pick<Theme, "isDark" | "onChange">;
+  theme: Pick<Theme, "isDark" | "contrastColors" | "onChange">;
   settings: Pick<SettingsStore, "get" | "onChange">;
   profiles: Pick<Profiles, "get" | "onChange">;
   trialChoice: Pick<TrialChoice, "waiting" | "chosen">;
@@ -39,11 +40,16 @@ export const wireFrameColors = ({
         theme.isDark(),
         trialChoice.waiting()
           ? undefined
-          : tintOf(profiles.get().selectedProfileId)
+          : tintOf(profiles.get().selectedProfileId),
+        theme.contrastColors()
       ),
     /** A tab's own window's, its tab's profile's, and its controls'. */
     ownWindow: (key: TabKey) =>
-      windowControlsColors(theme.isDark(), tintOf(key.profileId)),
+      windowControlsColors(
+        theme.isDark(),
+        tintOf(key.profileId),
+        theme.contrastColors()
+      ),
     /** Told whenever a colour may have changed; the windows set only what did. */
     onChange: (listener: () => void) => {
       theme.onChange(listener);

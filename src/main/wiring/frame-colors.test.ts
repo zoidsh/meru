@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { paletteColor } from "#core/profile-color.ts";
 import { SHELL_GREY } from "#core/shell-grey.ts";
+import type { ContrastColors } from "#core/shell-grey.ts";
 import { createInitialState } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { tonalTokens } from "#core/tonal-tint.ts";
@@ -34,6 +35,7 @@ const shell = (color: Parameters<typeof paletteColor>[0], dark = false) =>
 const wire = ({ waits = false } = {}) => {
   let isDark = false;
   let tint = true;
+  let contrast: ContrastColors | undefined;
   let state = STATE;
   let waiting = waits;
   const choice = Promise.withResolvers<undefined>();
@@ -41,6 +43,7 @@ const wire = ({ waits = false } = {}) => {
   const frame = wireFrameColors({
     theme: {
       isDark: () => isDark,
+      contrastColors: () => contrast,
       onChange: (listener) => {
         listeners.push(listener);
       },
@@ -74,8 +77,15 @@ const wire = ({ waits = false } = {}) => {
   return {
     frame,
     told: () => told,
-    change: (next: { dark?: boolean; tint?: boolean; selected?: string }) => {
+    change: (next: {
+      dark?: boolean;
+      tint?: boolean;
+      selected?: string;
+      contrast?: ContrastColors | null;
+    }) => {
       isDark = next.dark ?? isDark;
+      contrast =
+        next.contrast === null ? undefined : (next.contrast ?? contrast);
       tint = next.tint ?? tint;
       state = {
         ...state,
@@ -150,5 +160,24 @@ describe(wireFrameColors, () => {
       shell("blue"),
       1,
     ]);
+  });
+
+  it("paints every window in a contrast theme's colours while one is on, and in the profile's again once it is off", () => {
+    const { frame, change } = wire();
+    const desert = { window: "#fffaef", windowText: "#3d3d3d" };
+
+    change({ contrast: desert });
+
+    expect([
+      frame.mainWindow(),
+      frame.ownWindow({ profileId: "work", tabId: "t" }),
+    ]).toStrictEqual([
+      { color: "#fffaef", symbolColor: "#3d3d3d" },
+      { color: "#fffaef", symbolColor: "#3d3d3d" },
+    ]);
+
+    change({ contrast: null });
+
+    expect(frame.mainWindow().color).toBe(shell("blue"));
   });
 });

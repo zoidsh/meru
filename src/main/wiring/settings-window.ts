@@ -182,7 +182,8 @@ export const wireSettingsWindow = ({
   });
 
   // No profile tints Settings, which is the whole app's.
-  const frameColors = () => windowControlsColors(theme.isDark());
+  const frameColors = () =>
+    windowControlsColors(theme.isDark(), undefined, theme.contrastColors());
   const controlsPainted = windowControlsOfRecorder();
 
   const settingsWindow = createSettingsWindow({

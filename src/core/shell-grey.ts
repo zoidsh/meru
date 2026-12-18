@@ -35,14 +35,34 @@ export interface WindowControlsColors {
   symbolColor: string;
 }
 
-/** The overlay's colours over the frame `windowBackground` gives. */
+/**
+ * The window and text colours of the contrast theme in force, which Chromium
+ * paints every page in, the frame included, in place of Meru's own.
+ */
+export interface ContrastColors {
+  window: string;
+  windowText: string;
+}
+
+/**
+ * The overlay's colours over the frame `windowBackground` gives, or over the
+ * contrast theme's window colour while one is on, since the overlay is not a
+ * page and keeps whatever it is given.
+ */
 export const windowControlsColors = (
   isDark: boolean,
-  tint?: string
-): WindowControlsColors => ({
-  color: windowBackground(isDark, tint),
-  symbolColor:
-    tint === undefined
-      ? SHELL_FOREGROUND[isDark ? "dark" : "light"]
-      : tonalTokens(tint, isDark ? "dark" : "light").foreground,
-});
+  tint?: string,
+  contrast?: ContrastColors
+): WindowControlsColors => {
+  if (contrast) {
+    return { color: contrast.window, symbolColor: contrast.windowText };
+  }
+
+  return {
+    color: windowBackground(isDark, tint),
+    symbolColor:
+      tint === undefined
+        ? SHELL_FOREGROUND[isDark ? "dark" : "light"]
+        : tonalTokens(tint, isDark ? "dark" : "light").foreground,
+  };
+};
