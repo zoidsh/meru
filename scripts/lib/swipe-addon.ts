@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -19,16 +19,6 @@ export const SWIPE_ADDON_SOURCE = path.join(
 export const SWIPE_ADDON_ARCHES = ["arm64", "x86_64"] as const;
 
 const run = promisify(execFile);
-
-const modifiedAt = async (file: string) => {
-  try {
-    const { mtimeMs } = await stat(file);
-
-    return mtimeMs;
-  } catch {
-    return 0;
-  }
-};
 
 /**
  * The running Node's own Node-API headers; `NAPI_VERSION` keeps the addon to
@@ -51,16 +41,16 @@ export const buildSwipeAddon = async (
   }
 
   const output = path.join(outDir(target), SWIPE_ADDON_FILE);
-  if ((await modifiedAt(output)) > (await modifiedAt(SWIPE_ADDON_SOURCE))) {
-    return;
-  }
-
-  const written = `${output}.tmp`;
+  // Linked under its own name, which the linker's ad hoc signature takes as
+  // its identifier, then moved into place: a file rewritten in place may be
+  // killed at its next load for the signature macOS cached from the last.
+  const folder = await mkdtemp(path.join(outDir(target), ".swipe-addon-"));
+  const written = path.join(folder, SWIPE_ADDON_FILE);
 
   try {
     // `--sdk macosx` names Xcode's SDK; without it xcrun may look for a
     // Command Line Tools SDK that is not installed.
-    await run("xcrun", [
+    const { stderr } = await run("xcrun", [
       "--sdk",
       "macosx",
       "clang++",
@@ -73,7 +63,7 @@ export const buildSwipeAddon = async (
       "-std=c++20",
       "-O2",
       "-Wall",
-      "-Werror",
+      "-Wextra",
       "-DNAPI_VERSION=8",
       "-I",
       nodeHeaders(),
@@ -83,12 +73,13 @@ export const buildSwipeAddon = async (
       "-o",
       written,
     ]);
-    // A new file rather than one rewritten in place, whose signature macOS
-    // may still hold cached from a run that loaded it, and kill the next.
+
+    if (stderr.trim() !== "") {
+      console.warn(stderr.trimEnd());
+    }
+
     await rename(written, output);
   } catch (error) {
-    await rm(written, { force: true });
-
     const stderr = (error as { stderr?: string }).stderr ?? String(error);
 
     if (required) {
@@ -100,64 +91,40 @@ export const buildSwipeAddon = async (
     console.warn(
       `Couldn't compile the swipe addon; running without two-finger swipe.\n${stderr}`
     );
+  } finally {
+    await rm(folder, { recursive: true, force: true });
   }
 };
 
 /**
- * What is wrong with the addon in each app packed under `folder`: missing
+ * What is wrong with the addon in a packed macOS app, if anything: missing
  * from the unpacked files, which a config that drops `asarUnpack` causes, or
  * lacking an architecture, so an installer would ship without the gesture.
  */
-export const checkPackedSwipeAddon = async (folder: string) => {
-  // electron-builder packs each architecture into a folder of its own,
-  // `mac` or `mac-arm64`.
-  const names = await readdir(folder);
-  const folders = names.filter((name) => name.startsWith("mac"));
-  const contents = await Promise.all(
-    folders.map((name) => readdir(path.join(folder, name)))
+export const packedSwipeAddonProblem = async (appBundle: string) => {
+  const addon = path.join(
+    appBundle,
+    "Contents",
+    "Resources",
+    "app.asar.unpacked",
+    SWIPE_ADDON_FILE
   );
-  const apps = folders.flatMap((name, index) =>
-    (contents[index] ?? [])
-      .filter((entry) => entry.endsWith(".app"))
-      .map((entry) => path.join(name, entry))
-  );
+  const shown = path.relative(repositoryRoot, addon);
+  let archs: string[];
 
-  if (apps.length === 0) {
-    return [`No app packed in ${path.relative(repositoryRoot, folder)}`];
+  try {
+    const { stdout } = await run("lipo", ["-archs", addon]);
+
+    archs = stdout.trim().split(/\s+/u);
+  } catch {
+    return `${shown} is missing or not a Mach-O file`;
   }
 
-  return Promise.all(
-    apps.map(async (app) => {
-      const addon = path.join(
-        folder,
-        app,
-        "Contents",
-        "Resources",
-        "app.asar.unpacked",
-        SWIPE_ADDON_FILE
-      );
-      const shown = path.relative(repositoryRoot, addon);
-      let archs: string[];
+  const missing = SWIPE_ADDON_ARCHES.filter((arch) => !archs.includes(arch));
 
-      try {
-        const { stdout } = await run("lipo", ["-archs", addon]);
+  if (missing.length > 0) {
+    return `${shown} lacks ${missing.join(" and ")}`;
+  }
 
-        archs = stdout.trim().split(/\s+/u);
-      } catch {
-        return [`${shown} is missing or not a Mach-O file`];
-      }
-
-      const missing = SWIPE_ADDON_ARCHES.filter(
-        (arch) => !archs.includes(arch)
-      );
-
-      if (missing.length > 0) {
-        return [`${shown} lacks ${missing.join(" and ")}`];
-      }
-
-      console.log(`${shown}: ${archs.join(" ")}`);
-
-      return [];
-    })
-  ).then((problems) => problems.flat());
+  console.log(`${shown}: ${archs.join(" ")}`);
 };

@@ -211,9 +211,17 @@ setup = (async () => {
   if (process.platform === "darwin") {
     // An editor may save by replacing the file, which a watch of the file
     // itself would lose; a save also fires more than once.
+    // One compile at a time, so a slow one never finishes after a later one.
+    const addonLock = new Mutex();
     const rebuildAddon = debounce(async () => {
-      await buildSwipeAddon("dev", { required: false });
-      queueRestart(devServerUrl);
+      await addonLock.acquire();
+
+      try {
+        await buildSwipeAddon("dev", { required: false });
+        queueRestart(devServerUrl);
+      } finally {
+        addonLock.release();
+      }
     }, 100);
 
     addonWatcher = watchFile(

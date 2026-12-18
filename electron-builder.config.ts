@@ -6,6 +6,7 @@ import type { Configuration } from "electron-builder";
 import { appIdentity } from "#core/app-identity.ts";
 
 import manifest from "./package.json" with { type: "json" };
+import { packedSwipeAddonProblem } from "./scripts/lib/swipe-addon.ts";
 
 /**
  * `release` is what users install. `e2e` is the end-to-end suite's build: the
@@ -22,10 +23,12 @@ const ARCHES: ("x64" | "arm64")[] = ["x64", "arm64"];
 const root = import.meta.dirname;
 
 /**
- * macOS 26 draws the icon from the compiled asset catalog that
- * `CFBundleIconName` names; `icon.icns` stays for older systems.
+ * Each macOS app as it is packed, before any installer is made from it: the
+ * asset catalog copied in, since macOS 26 draws the icon from the catalog
+ * `CFBundleIconName` names (`icon.icns` stays for older systems), and the
+ * swipe addon checked.
  */
-const copyAssetCatalog: Configuration["afterPack"] = async (context) => {
+const finishMacApp: Configuration["afterPack"] = async (context) => {
   if (context.electronPlatformName !== "darwin") {
     return;
   }
@@ -41,6 +44,14 @@ const copyAssetCatalog: Configuration["afterPack"] = async (context) => {
     path.join(root, "build", "Assets.car"),
     path.join(context.appOutDir, bundle, "Contents", "Resources", "Assets.car")
   );
+
+  const problem = await packedSwipeAddonProblem(
+    path.join(context.appOutDir, bundle)
+  );
+
+  if (problem) {
+    throw new Error(problem);
+  }
 };
 
 export const packOutputDir = (variant: PackageVariant) =>
@@ -97,7 +108,7 @@ export const createConfig = (variant: PackageVariant): Configuration => {
     // Signing, notarisation and publishing are not configured yet, so every
     // build is unsigned whatever identities the keychain or environment holds.
     publish: null,
-    afterPack: copyAssetCatalog,
+    afterPack: finishMacApp,
     mac: {
       identity: null,
       category: "public.app-category.productivity",
