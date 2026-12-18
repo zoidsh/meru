@@ -69,6 +69,8 @@ export const buildSwipeAddon = async (
       nodeHeaders(),
       "-framework",
       "AppKit",
+      "-framework",
+      "QuartzCore",
       SWIPE_ADDON_SOURCE,
       "-o",
       written,

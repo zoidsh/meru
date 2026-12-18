@@ -6,7 +6,7 @@ test.skip(
   "Only macOS has the two-finger swipe's addon"
 );
 
-test("the packed app loads the swipe addon, which finds the main window and a tab's own by Electron's handles", async ({
+test("the packed app loads the swipe addon, which finds the main window and a tab's own by Electron's handles and draws the bubble in each", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -41,6 +41,13 @@ test("the packed app loads the swipe addon, which finds the main window and a ta
     const swipe = Reflect.get(globalThis, "meruTestSwipe") as {
       loaded: boolean;
       hasWindow: (handle: Buffer) => boolean;
+      previewBubble: (
+        handle: Buffer,
+        bounds: { x: number; y: number; width: number; height: number },
+        direction: "left" | "right",
+        progress: number
+      ) => boolean;
+      hideBubble: () => void;
     };
     const windows = BaseWindow.getAllWindows();
     const handleOf = (main: boolean) =>
@@ -48,11 +55,21 @@ test("the packed app loads the swipe addon, which finds the main window and a ta
         .find((window) => window instanceof BrowserWindow === main)
         ?.getNativeWindowHandle() ?? Buffer.alloc(8);
 
+    const page = { x: 0, y: 0, width: 400, height: 300 };
+    const drawn = {
+      main: swipe.previewBubble(handleOf(true), page, "left", 0.5),
+      own: swipe.previewBubble(handleOf(false), page, "right", 1),
+      none: swipe.previewBubble(Buffer.alloc(8), page, "left", 0.5),
+    };
+
+    swipe.hideBubble();
+
     return {
       loaded: swipe.loaded,
       main: swipe.hasWindow(handleOf(true)),
       own: swipe.hasWindow(handleOf(false)),
       none: swipe.hasWindow(Buffer.alloc(8)),
+      drawn,
     };
   });
 
@@ -61,5 +78,6 @@ test("the packed app loads the swipe addon, which finds the main window and a ta
     main: true,
     own: true,
     none: false,
+    drawn: { main: true, own: true, none: false },
   });
 });

@@ -1,6 +1,8 @@
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
+import { parseSwipePreview } from "#core/swipe-gesture.ts";
 import type { SwipeGestures } from "#platform/swipe-gesture.ts";
+import { hostWindow } from "#platform/view-host.ts";
 import type { ViewHost } from "#platform/view-host.ts";
 
 import type { Overlays } from "../overlay.ts";
@@ -13,6 +15,49 @@ import {
   exposeSwipeGesturesToSuite,
   suiteSwipeGestures,
 } from "./test-build.ts";
+
+/**
+ * Keeps the arrow bubble drawn over the main window's front page, as
+ * `MERU_SWIPE_PREVIEW` (`left:0.5`) says, for a picture of it taken with
+ * no trackpad; redrawn as the page is laid out again.
+ */
+const previewBubble = (
+  value: string | undefined,
+  gestures: SwipeGestures,
+  host: ViewHost,
+  pageAt: ReturnType<typeof createTabViews>["pageAt"]
+) => {
+  const preview = parseSwipePreview(value);
+
+  if (!preview) {
+    return;
+  }
+
+  const timer = setInterval(() => {
+    const window = hostWindow(host);
+
+    if (!window) {
+      clearInterval(timer);
+
+      return;
+    }
+
+    const [width = 0, height = 0] = window.getContentSize();
+    // Right of the tab list, which the page's left edge leaves alone.
+    const page = pageAt(host.hostId, { x: width * 0.75, y: height / 2 });
+
+    if (page) {
+      gestures.previewBubble(
+        window.getNativeWindowHandle(),
+        page.bounds,
+        preview.direction,
+        preview.progress
+      );
+    }
+  }, 500);
+
+  timer.unref();
+};
 
 /**
  * Back and Forward on macOS's two-finger swipe over a page of the main
@@ -56,6 +101,15 @@ export const wireTwoFingerSwipe = ({
   }
 
   exposeSwipeGesturesToSuite(loaded);
+
+  if ((MERU_BUILD_MODE === "dev" || MERU_E2E_BUILD) && loaded) {
+    previewBubble(
+      process.env.MERU_SWIPE_PREVIEW,
+      loaded,
+      shell.window.host,
+      views.pageAt
+    );
+  }
 
   const gestures = suiteSwipeGestures(loaded);
 

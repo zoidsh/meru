@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SWIPE_TUNING } from "#core/swipe-gesture.ts";
+import { SWIPE_TUNING, swipeBubbleLayout } from "#core/swipe-gesture.ts";
 import type { SwipeGestureDirection } from "#core/swipe-gesture.ts";
 
 import { swipeGesturesOver } from "./swipe-gesture.ts";
@@ -16,6 +16,7 @@ type AddonEnd = Parameters<Parameters<SwipeAddon["start"]>[1]>;
 /** The addon's calls as the native side makes them, and the answer it reads. */
 const fakeAddon = () => {
   let started: Parameters<SwipeAddon["start"]> | undefined;
+  const previews: unknown[][] = [];
 
   const addon: SwipeAddon = {
     start: (...args) => {
@@ -26,6 +27,15 @@ const fakeAddon = () => {
     },
     isTrackingEnabled: () => true,
     hasWindow: () => false,
+    previewBubble: (...args) => {
+      previews.push([
+        ...args.slice(0, -1),
+        [...new Float64Array(args.at(-1) as ArrayBuffer)],
+      ]);
+
+      return true;
+    },
+    hideBubble: () => {},
   };
 
   const begun = () => {
@@ -39,8 +49,9 @@ const fakeAddon = () => {
   return {
     addon,
     begun,
+    previews,
     candidate: (...args: AddonCandidate) => {
-      const [onCandidate, , buffer] = begun();
+      const { 0: onCandidate, 3: buffer } = begun();
 
       onCandidate(...args);
 
@@ -48,6 +59,16 @@ const fakeAddon = () => {
     },
     end: (...args: AddonEnd) => {
       begun()[1](...args);
+    },
+    /** A step of the tracked swipe, after the addon marks the layout unwritten. */
+    progress: (progress: number) => {
+      const { 2: onProgress, 4: buffer } = begun();
+      const layout = new Float64Array(buffer);
+
+      layout[0] = 0;
+      onProgress(progress);
+
+      return [...layout];
     },
   };
 };
@@ -83,21 +104,90 @@ const setup = ({
     onEnd,
   });
 
-  return { fake, rethrown, candidates };
+  return { fake, gestures, rethrown, candidates };
+};
+
+const PAGE = { x: 100, y: 40, width: 800, height: 600 };
+
+/** What the addon draws the bubble from, as `swipeBubbleLayout` lays it out. */
+const drawn = (progress: number, direction: SwipeGestureDirection) => {
+  const layout = swipeBubbleLayout(progress, PAGE, direction);
+
+  return [
+    1,
+    layout.centerX,
+    layout.centerY,
+    layout.diameter,
+    layout.opacity,
+    layout.chevronHalfHeight,
+    layout.chevronHalfWidth,
+    layout.lineWidth,
+    SWIPE_TUNING.overlayFill,
+    SWIPE_TUNING.overlayChevron,
+    SWIPE_TUNING.overlayShadowOpacity,
+    SWIPE_TUNING.overlayShadowBlur,
+    SWIPE_TUNING.overlayFadeOutDuration,
+  ];
 };
 
 describe(swipeGesturesOver, () => {
-  it("hands the addon the tracking tuning and a buffer for seven answers", () => {
+  it("hands the addon the tracking tuning, a buffer for seven answers and one for thirteen numbers of the bubble", () => {
     const { fake } = setup();
-    const [buffer, completionAmount, stale] = fake.begun().slice(2) as [
+    const [answer, layout, completionAmount, stale] = fake.begun().slice(3) as [
+      ArrayBuffer,
       ArrayBuffer,
       number,
       number,
     ];
 
-    expect(buffer.byteLength).toBe(7 * 8);
-    expect(completionAmount).toBe(SWIPE_TUNING.completionAmount);
-    expect(stale).toBe(SWIPE_TUNING.staleTrackingTimeout);
+    expect([
+      answer.byteLength,
+      layout.byteLength,
+      completionAmount,
+      stale,
+    ]).toStrictEqual([
+      7 * 8,
+      13 * 8,
+      SWIPE_TUNING.completionAmount,
+      SWIPE_TUNING.staleTrackingTimeout,
+    ]);
+  });
+
+  it("lays the bubble out over the page the last answer tracked, and writes nothing once none is", () => {
+    const answers: SwipeAnswer[] = [
+      "pending",
+      { id: 12, bounds: PAGE, direction: "right" },
+      "refuse",
+    ];
+    const { fake } = setup({ answer: () => answers.shift() ?? "pending" });
+
+    fake.candidate(1, 1, 0, 0n, 0, 0, false);
+    const [beforeAnyTarget] = fake.progress(0.5);
+
+    fake.candidate(1, -5, 0, 0n, 0, 0, false);
+    const steps = [fake.progress(0.1), fake.progress(0.6)];
+
+    fake.candidate(2, -5, 0, 0n, 0, 0, false);
+    const [afterRefusal] = fake.progress(0.5);
+
+    expect({ beforeAnyTarget, steps, afterRefusal }).toStrictEqual({
+      beforeAnyTarget: 0,
+      steps: [drawn(0.1, "right"), drawn(0.6, "right")],
+      afterRefusal: 0,
+    });
+  });
+
+  it("previews the bubble over a page in a window by its handle, laid out as a swipe would be", () => {
+    const { fake, gestures } = setup();
+    const handle = Buffer.alloc(8, 1);
+
+    expect([
+      gestures.previewBubble(handle, PAGE, "left", 0.15),
+      fake.previews,
+    ]).toStrictEqual([
+      true,
+      [[handle, 100, 40, 800, 600, 0, drawn(0.15, "left")]],
+    ]);
   });
 
   it("gives the handler the window as the eight bytes Electron's handle holds", () => {

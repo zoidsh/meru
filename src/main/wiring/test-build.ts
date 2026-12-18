@@ -559,16 +559,24 @@ const addToSuiteSwipe = (fields: Record<string, unknown>) => {
 };
 
 /**
- * The suite reads from `meruTestSwipe` whether the swipe addon loaded and
- * whether it finds a window by the handle Electron gives.
+ * The suite reads from `meruTestSwipe` whether the swipe addon loaded,
+ * whether it finds a window by the handle Electron gives, and whether it
+ * draws the arrow bubble there.
  */
 export const exposeSwipeGesturesToSuite = (
-  gestures: Pick<SwipeGestures, "hasWindow"> | undefined
+  gestures:
+    | Pick<SwipeGestures, "hasWindow" | "previewBubble" | "hideBubble">
+    | undefined
 ) => {
   if (MERU_E2E_BUILD) {
     addToSuiteSwipe({
       loaded: gestures !== undefined,
       hasWindow: (handle: Buffer) => gestures?.hasWindow(handle) ?? false,
+      previewBubble: (...args: Parameters<SwipeGestures["previewBubble"]>) =>
+        gestures?.previewBubble(...args) ?? false,
+      hideBubble: () => {
+        gestures?.hideBubble();
+      },
     });
   }
 };
@@ -650,5 +658,9 @@ export const suiteSwipeGestures = (
       gestures?.stop();
     },
     hasWindow: (handle) => gestures?.hasWindow(handle) ?? false,
+    previewBubble: (...args) => gestures?.previewBubble(...args) ?? false,
+    hideBubble: () => {
+      gestures?.hideBubble();
+    },
   };
 };

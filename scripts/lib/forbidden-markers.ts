@@ -186,6 +186,10 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may expose the swipe addon to the suite",
     },
     {
+      marker: "MERU_SWIPE_PREVIEW",
+      why: "only development and the end-to-end build may draw the swipe's bubble with no swipe",
+    },
+    {
       marker: "en-XA",
       why: "only the end-to-end build may show its pseudo-language",
     },

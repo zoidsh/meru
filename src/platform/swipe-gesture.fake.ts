@@ -25,6 +25,10 @@ export const createFakeSwipeGestures = ({
       handlers = undefined;
     },
     hasWindow: (handle) => windows.some((window) => window.equals(handle)),
+    previewBubble: (handle) => windows.some((window) => window.equals(handle)),
+    hideBubble: () => {
+      // The fake draws nothing.
+    },
   };
 
   const candidate = (

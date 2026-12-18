@@ -1,7 +1,11 @@
 import path from "node:path";
 
 import type { Platform } from "#core/platform.ts";
-import { SWIPE_ADDON_FILE } from "#core/swipe-gesture.ts";
+import {
+  SWIPE_ADDON_FILE,
+  SWIPE_TUNING,
+  swipeBubbleLayout,
+} from "#core/swipe-gesture.ts";
 import type {
   SwipeGestureDirection,
   SwipeTuning,
@@ -35,7 +39,7 @@ export interface SwipeTarget {
 export type SwipeAnswer = "pending" | "refuse" | SwipeTarget;
 
 export interface SwipeHandlers {
-  tuning: Pick<SwipeTuning, "completionAmount" | "staleTrackingTimeout">;
+  tuning: SwipeTuning;
   /** Answered synchronously, as the scroll event waits for it. */
   onCandidate: (candidate: SwipeCandidate) => SwipeAnswer;
   /** A tracked swipe's release, once. */
@@ -55,6 +59,18 @@ export interface SwipeGestures {
   stop: () => void;
   /** Whether a window of the app has the content view `handle` names. */
   hasWindow: (handle: Buffer) => boolean;
+  /**
+   * Draws the arrow bubble over the page at `bounds` in that window, as a
+   * swipe at `progress` would, until `hideBubble` or a swipe; whether it
+   * found the window.
+   */
+  previewBubble: (
+    handle: Buffer,
+    bounds: Rectangle,
+    direction: SwipeGestureDirection,
+    progress: number
+  ) => boolean;
+  hideBubble: () => void;
 }
 
 /**
@@ -78,19 +94,38 @@ export interface SwipeAddon {
       committed: boolean,
       maxProgress: number
     ) => void,
+    /** Each step of a tracked swipe until its release, for the bubble. */
+    onProgress: (progress: number) => void,
     answer: ArrayBuffer,
+    layout: ArrayBuffer,
     completionAmount: number,
     staleTrackingTimeout: number
   ) => void;
   stop: () => void;
   isTrackingEnabled: () => boolean;
   hasWindow: (handle: Buffer) => boolean;
+  previewBubble: (
+    handle: Buffer,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    direction: number,
+    layout: ArrayBuffer
+  ) => boolean;
+  hideBubble: () => void;
 }
 
 /** What the addon reads an answer from: kind, id, direction, x, y, width, height. */
 export const SWIPE_ANSWER_LENGTH = 7;
 
 export const SWIPE_ANSWER_KINDS = { pending: 0, refuse: 1, track: 2 } as const;
+
+/**
+ * What the addon draws a step of the bubble from: whether one was written,
+ * then the layout and the look.
+ */
+export const SWIPE_LAYOUT_LENGTH = 13;
 
 const DIRECTIONS: readonly SwipeGestureDirection[] = ["left", "right"];
 
@@ -134,6 +169,45 @@ const write = (into: Float64Array, answer: SwipeAnswer) => {
   ]);
 };
 
+const doubles = (length: number) => {
+  // An ArrayBuffer of its own, so its memory lies outside V8's heap and
+  // stays where the addon found it.
+  const buffer = new ArrayBuffer(length * Float64Array.BYTES_PER_ELEMENT);
+
+  return { buffer, values: new Float64Array(buffer) };
+};
+
+const writeLayout = (
+  into: Float64Array,
+  progress: number,
+  { width, height }: Rectangle,
+  direction: SwipeGestureDirection,
+  tuning: SwipeTuning
+) => {
+  const layout = swipeBubbleLayout(
+    progress,
+    { width, height },
+    direction,
+    tuning
+  );
+
+  into.set([
+    1,
+    layout.centerX,
+    layout.centerY,
+    layout.diameter,
+    layout.opacity,
+    layout.chevronHalfHeight,
+    layout.chevronHalfWidth,
+    layout.lineWidth,
+    tuning.overlayFill,
+    tuning.overlayChevron,
+    tuning.overlayShadowOpacity,
+    tuning.overlayShadowBlur,
+    tuning.overlayFadeOutDuration,
+  ]);
+};
+
 /** The gestures over the addon's calls, which tests give a fake of. */
 export const swipeGesturesOver = (
   addon: SwipeAddon,
@@ -141,30 +215,33 @@ export const swipeGesturesOver = (
 ): SwipeGestures => ({
   isTrackingEnabled: () => addon.isTrackingEnabled(),
   start: ({ tuning, onCandidate, onEnd }) => {
-    // An ArrayBuffer of its own, so its memory lies outside V8's heap and
-    // stays where the addon found it.
-    const buffer = new ArrayBuffer(
-      SWIPE_ANSWER_LENGTH * Float64Array.BYTES_PER_ELEMENT
-    );
-    const answer = new Float64Array(buffer);
+    const answer = doubles(SWIPE_ANSWER_LENGTH);
+    const layout = doubles(SWIPE_LAYOUT_LENGTH);
+    /** The page the addon tracks a swipe over, which the bubble is drawn in. */
+    let tracked: SwipeTarget | undefined;
 
     addon.start(
       (gesture, deltaX, deltaY, window, x, y, afterSettling) => {
+        tracked = undefined;
+
         try {
-          write(
-            answer,
-            onCandidate({
-              gesture,
-              deltaX,
-              deltaY,
-              window: handleOf(window),
-              x,
-              y,
-              afterSettling,
-            })
-          );
+          const decided = onCandidate({
+            gesture,
+            deltaX,
+            deltaY,
+            window: handleOf(window),
+            x,
+            y,
+            afterSettling,
+          });
+
+          write(answer.values, decided);
+
+          if (typeof decided === "object") {
+            tracked = decided;
+          }
         } catch (error) {
-          write(answer, "refuse");
+          write(answer.values, "refuse");
           rethrow(error);
         }
       },
@@ -175,7 +252,25 @@ export const swipeGesturesOver = (
           rethrow(error);
         }
       },
-      buffer,
+      (progress) => {
+        // Unwritten, as when it throws, the addon removes the bubble.
+        if (tracked) {
+          try {
+            writeLayout(
+              layout.values,
+              progress,
+              tracked.bounds,
+              tracked.direction,
+              tuning
+            );
+          } catch (error) {
+            layout.values[0] = 0;
+            rethrow(error);
+          }
+        }
+      },
+      answer.buffer,
+      layout.buffer,
       tuning.completionAmount,
       tuning.staleTrackingTimeout
     );
@@ -184,6 +279,24 @@ export const swipeGesturesOver = (
     addon.stop();
   },
   hasWindow: (handle) => addon.hasWindow(handle),
+  previewBubble: (handle, bounds, direction, progress) => {
+    const layout = doubles(SWIPE_LAYOUT_LENGTH);
+
+    writeLayout(layout.values, progress, bounds, direction, SWIPE_TUNING);
+
+    return addon.previewBubble(
+      handle,
+      bounds.x,
+      bounds.y,
+      bounds.width,
+      bounds.height,
+      DIRECTIONS.indexOf(direction),
+      layout.buffer
+    );
+  },
+  hideBubble: () => {
+    addon.hideBubble();
+  },
 });
 
 /**
