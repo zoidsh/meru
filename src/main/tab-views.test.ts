@@ -1128,6 +1128,75 @@ describe(createTabViews, () => {
     ]).toStrictEqual([true, ["open a/c1", "moved a/c1", "close a/c1"], false]);
   });
 
+  it("finds the page shown under a point in a window, never a hidden profile's, a crashed one's or one in another window", async () => {
+    const window = await setup();
+    const calendar = { profileId: "a", tabId: "c1" };
+    const gmailA = window.viewOf("persist:a");
+    const bounds = gmailA?.bounds.at(-1) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    const middle = {
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height / 2,
+    };
+    const shownAt = (windowId: number, point = middle) =>
+      window.tabs.pageAt(windowId, point)?.key.profileId;
+
+    const first = window.tabs.pageAt(MAIN_HOST, middle);
+    const outside = window.tabs.pageAt(MAIN_HOST, {
+      x: bounds.x - 1,
+      y: middle.y,
+    });
+
+    await window.profiles.select("b");
+    const otherProfile = shownAt(MAIN_HOST);
+
+    window.emit(window.viewOf("persist:b"), {
+      kind: "crashed",
+      reason: "killed",
+    });
+    const crashed = shownAt(MAIN_HOST);
+
+    await window.profiles.select("a");
+    await window.profiles.moveToOwnWindow(calendar);
+    // The own window's page covers the same point of its own window.
+    const own = window.tabs.pageAt(2, middle)?.key;
+    const mainOverOwn = window.tabs.pageAt(MAIN_HOST, middle)?.key;
+
+    expect([
+      first,
+      outside,
+      otherProfile,
+      crashed,
+      own,
+      mainOverOwn,
+    ]).toStrictEqual([
+      {
+        key: { profileId: "a", tabId: "gmail" },
+        id: gmailA?.webContentsId,
+        bounds,
+      },
+      undefined,
+      "b",
+      undefined,
+      calendar,
+      { profileId: "a", tabId: "gmail" },
+    ]);
+  });
+
+  it("names the tab whose page a web contents is, and none for another", async () => {
+    const window = await setup();
+    const gmail = window.viewOf("persist:a");
+
+    expect([
+      window.tabs.tabOfPage(gmail?.webContentsId ?? -1),
+      window.tabs.tabOfPage(-1),
+    ]).toStrictEqual([{ profileId: "a", tabId: "gmail" }, undefined]);
+  });
+
   it("gives another profile's selected tab a view of its session when that profile is selected", async () => {
     const window = await setup();
 

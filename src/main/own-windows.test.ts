@@ -476,6 +476,41 @@ describe(createOwnWindows, () => {
     ]);
   });
 
+  it("names the tab of an open window by the window's id, and gives where its find bar sits only while the bar is there", () => {
+    const { windows } = setup();
+
+    windows.open(CALENDAR);
+    const before = windows.findBounds(CALENDAR);
+    const bar = titlebar();
+
+    windows.adoptFind(CALENDAR, bar.view);
+    const open = [
+      windows.tabOfWindow(2),
+      windows.tabOfWindow(1),
+      windows.findBounds(CALENDAR),
+      bar.calls.at(-1),
+    ];
+
+    windows.close(CALENDAR);
+
+    expect([
+      before,
+      open,
+      windows.tabOfWindow(2),
+      windows.findBounds(CALENDAR),
+    ]).toStrictEqual([
+      undefined,
+      [
+        CALENDAR,
+        undefined,
+        { x: 531, y: 48, width: 353, height: 40 },
+        "bounds 531,48 353x40",
+      ],
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("tells of a swipe over a tab's window with the tab it holds", () => {
     const { windows, created } = setup();
     const swiped: string[] = [];

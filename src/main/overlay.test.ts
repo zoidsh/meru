@@ -130,6 +130,29 @@ describe(createOverlays, () => {
     expect(overlays.current()).toBeUndefined();
   });
 
+  it("gives where its view sits as the window is now while one is open, and nothing once closed or its document is gone", () => {
+    const { overlays, resize, destroy } = setup();
+    const toast = { kind: "toast", message: "message-sent" } as const;
+    const closed = overlays.viewBounds();
+
+    overlays.open(toast);
+    resize({ x: 10, y: 20, width: 30, height: 40 });
+    const open = overlays.viewBounds();
+
+    overlays.close();
+    const afterClose = overlays.viewBounds();
+
+    overlays.open(toast);
+    destroy();
+
+    expect([closed, open, afterClose, overlays.viewBounds()]).toStrictEqual([
+      undefined,
+      { x: 10, y: 20, width: 30, height: 40 },
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("gives no focus back on close once a tab's own window has taken it", () => {
     const { overlays, focus, events } = setup();
 
