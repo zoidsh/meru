@@ -458,8 +458,8 @@ export const clickMenuItem = (
 /**
  * A native menu the app popped up, as the end-to-end build records it in
  * place of showing it: each item as its label, "(off)" after a disabled
- * one, "[x]" or "[ ]" after a checkbox, its shortcut after that, and
- * "—" for a line.
+ * one, "[x]" or "[ ]" after a checkbox, its shortcut after that, "shares"
+ * and the addresses after macOS's Share submenu, and "—" for a line.
  */
 export interface ContextMenu {
   /** The id of the window it popped up in. */
@@ -489,6 +489,7 @@ export const readContextMenu = (app: ElectronApplication) =>
             enabled: boolean;
             checked: boolean | null;
             accelerator: string | null;
+            share: string[] | null;
           }
         | { separator: true }
       )[];
@@ -510,6 +511,7 @@ export const readContextMenu = (app: ElectronApplication) =>
           return [
             `${item.label}${item.enabled ? "" : " (off)"}${check}`,
             item.accelerator,
+            item.share && `shares ${item.share.join(" ")}`,
           ]
             .filter(Boolean)
             .join(" ");

@@ -59,7 +59,7 @@ describe("a page's context menu", () => {
         messageLink: { link: "meru://a@b.example/message/x", allowed: true },
       },
       "darwin",
-      "copyLinkAddress, |, copyMessageLink, |, inspectElement",
+      "copyLinkAddress, |, copyMessageLink, shareMessageLink, |, inspectElement",
     ],
     [
       "a message Gmail shows, on the free version",
@@ -69,7 +69,27 @@ describe("a page's context menu", () => {
         messageLink: { link: "meru://a@b.example/message/x", allowed: false },
       },
       "darwin",
-      "copyMessageLink off, |, inspectElement",
+      "copyMessageLink off, shareMessageLink off, |, inspectElement",
+    ],
+    [
+      "a message Gmail shows on Windows, with no Share",
+      {},
+      {
+        ...GMAIL,
+        messageLink: { link: "meru://a@b.example/message/x", allowed: true },
+      },
+      "win32",
+      "selectAll, |, copyMessageLink, |, inspectElement",
+    ],
+    [
+      "a message Gmail shows on Linux, with no Share",
+      {},
+      {
+        ...GMAIL,
+        messageLink: { link: "meru://a@b.example/message/x", allowed: true },
+      },
+      "linux",
+      "selectAll, |, copyMessageLink, |, inspectElement",
     ],
     [
       "plain text in Gmail on Windows",

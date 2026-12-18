@@ -3282,6 +3282,11 @@ msgstr "Settings sections"
 msgid "Settings…"
 msgstr "Settings…"
 
+#. Submenu of the menu of Gmail's page on macOS, on an open message or conversation, that shares a Meru link to it through the system's Share menu
+#: src/main/page-menu.ts
+msgid "Share"
+msgstr "Share"
+
 #. Button of the screen sharing card that shares the window or screen chosen with the meeting
 #: src/shell/screen-picker.tsx
 msgctxt "screen sharing"

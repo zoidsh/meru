@@ -8,16 +8,24 @@ export interface NativeMenuOptions<Id extends string> {
   accelerator?: (command: string) => string | undefined;
   /** What it gives, as a promise of the item's work, the menu ignores. */
   choose: (id: Id) => unknown;
+  /** The addresses an enabled item shares through macOS's Share submenu, if it is one. */
+  share?: (id: Id) => readonly string[] | undefined;
 }
 
 /** A menu's description as the native menu shows it. */
 export const nativeMenu = <Id extends string>(
   entries: readonly MenuEntry<Id>[],
-  { label, accelerator, choose }: NativeMenuOptions<Id>
+  { label, accelerator, choose, share }: NativeMenuOptions<Id>
 ): ContextMenuItem[] =>
   entries.map((entry): ContextMenuItem => {
     if (entry.kind === "separator") {
       return { type: "separator" };
+    }
+
+    const urls = entry.enabled ? share?.(entry.id) : undefined;
+
+    if (urls) {
+      return { label: label(entry.id), enabled: true, share: { urls } };
     }
 
     const shown =

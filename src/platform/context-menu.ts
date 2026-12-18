@@ -27,6 +27,11 @@ export type ContextMenuItem =
       accelerator?: string;
       /** None for a line that only says something; what it gives is ignored. */
       click?: () => unknown;
+      /**
+       * Makes the item macOS's Share submenu for these addresses, which the
+       * system fills and acts on, so the item has no click. macOS alone.
+       */
+      share?: { urls: readonly string[] };
     }
   | { type: "separator" };
 
@@ -64,6 +69,17 @@ const template = (
       : applicationMenu.flatMap(({ label, submenu }) =>
           submenu ? [{ label, submenu }] : []
         );
+  }
+
+  if (item.share) {
+    return [
+      {
+        label: item.label,
+        enabled: item.enabled,
+        role: "shareMenu",
+        sharingItem: { urls: [...item.share.urls] },
+      },
+    ];
   }
 
   return [
@@ -154,6 +170,8 @@ interface CapturedContextMenu {
         enabled: boolean;
         checked: boolean | null;
         accelerator: string | null;
+        /** What a Share item shares; null for any other item. */
+        share: string[] | null;
       }
     | { separator: true }
   )[];
@@ -169,6 +187,7 @@ const applicationMenuItems = () =>
     enabled: item.enabled,
     checked: null,
     accelerator: null,
+    share: null,
   }));
 
 /**
@@ -205,6 +224,7 @@ export const createCapturedContextMenus = (): ContextMenus => {
                   typeof item.accelerator === "string"
                     ? item.accelerator
                     : null,
+                share: item.sharingItem?.urls ?? null,
               }
         ),
         choose: (label) => {
@@ -217,6 +237,10 @@ export const createCapturedContextMenus = (): ContextMenus => {
 
           if (!item?.enabled) {
             throw new Error(`The menu has no enabled item ${label}`);
+          }
+
+          if (item.role === "shareMenu") {
+            throw new Error(`${label} is the system's share menu`);
           }
 
           // Our items' clicks take no arguments, which Electron's would pass.

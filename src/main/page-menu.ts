@@ -117,6 +117,12 @@ const LABELS: Record<FixedId, () => string> = {
       comment:
         "Item of the menu of Gmail's page on an open message or conversation that copies a Meru link to it, which opens it in Meru again",
     }),
+  shareMessageLink: () =>
+    t({
+      message: "Share",
+      comment:
+        "Submenu of the menu of Gmail's page on macOS, on an open message or conversation, that shares a Meru link to it through the system's Share menu",
+    }),
   copyUrl: MENU_LABELS.copyUrl,
   openInBrowser: MENU_LABELS.openInBrowser,
   inspectElement: () =>
@@ -129,7 +135,7 @@ const LABELS: Record<FixedId, () => string> = {
 
 /**
  * An item's label: a suggestion as Chromium gives it, read as text, Look Up with the
- * selection, Copy Message Link marked for the Meru Pro it needs.
+ * selection, Copy Message Link and Share marked for the Meru Pro they need.
  */
 export const pageMenuLabel =
   (click: PageClick, platform: Platform, host?: PageHost) =>
@@ -146,7 +152,7 @@ export const pageMenuLabel =
       return fixed.replace(SELECTION, () => lookUpText(click.selection));
     }
 
-    return id === "copyMessageLink" &&
+    return (id === "copyMessageLink" || id === "shareMessageLink") &&
       host?.kind === "tab" &&
       host.messageLink?.allowed === false
       ? (proMenuItem(fixed).label ?? fixed)
@@ -310,7 +316,8 @@ export const createPageMenu = ({
         target.inspectElement();
         break;
       }
-      // Disabled, so never chosen.
+      // Disabled, or macOS's Share submenu, which the system acts on.
+      case "shareMessageLink":
       case "noGuesses": {
         break;
       }
@@ -376,6 +383,12 @@ export const createPageMenu = ({
         nativeMenu(entries, {
           label: pageMenuLabel(click, platform, host),
           choose,
+          share: (item) =>
+            item === "shareMessageLink" &&
+            host.kind === "tab" &&
+            host.messageLink
+              ? [host.messageLink.link]
+              : undefined,
         })
       );
     },

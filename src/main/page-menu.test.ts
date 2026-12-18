@@ -146,6 +146,21 @@ const choose = async (items: readonly ContextMenuItem[], label: string) => {
   await nextTurn();
 };
 
+/** Gmail's menu on a message, as the native popup is built: each label, role and shared item. */
+const shareOf = (platform: Platform) => {
+  const page = fakeTarget(
+    "https://mail.google.com/mail/u/0/#inbox/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV"
+  );
+
+  setup(platform).menu.open(GMAIL, click(), page.target);
+
+  return popupTemplate(page.popups[0] ?? [], [], platform).map((item) =>
+    item.type === "separator"
+      ? "—"
+      : [item.label, item.role ?? null, item.sharingItem ?? null]
+  );
+};
+
 describe("which pages get the menu", () => {
   it("pops one up in a tab's view and a window a page opened, the tab items only in a tab other than Gmail's", () => {
     const { menu } = setup();
@@ -365,6 +380,7 @@ describe("choosing an item", () => {
       "Copy Link Address",
       "—",
       "Copy Message Link",
+      "Share",
       "—",
       "Inspect Element",
     ]);
@@ -373,6 +389,38 @@ describe("choosing an item", () => {
 
     expect(copied).toStrictEqual([
       "meru://ana@example.com/message/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV",
+    ]);
+  });
+
+  it("on macOS shares that link through the system's Share submenu after Copy Message Link, and on Windows and Linux offers no Share", () => {
+    const link =
+      "meru://ana@example.com/message/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
+
+    expect([
+      shareOf("darwin"),
+      shareOf("win32"),
+      shareOf("linux"),
+    ]).toStrictEqual([
+      [
+        ["Copy Message Link", null, null],
+        ["Share", "shareMenu", { urls: [link] }],
+        "—",
+        ["Inspect Element", null, null],
+      ],
+      [
+        ["&Select All", null, null],
+        "—",
+        ["&Copy Message Link", null, null],
+        "—",
+        ["&Inspect Element", null, null],
+      ],
+      [
+        ["&Select All", null, null],
+        "—",
+        ["&Copy Message Link", null, null],
+        "—",
+        ["&Inspect Element", null, null],
+      ],
     ]);
   });
 
@@ -397,7 +445,7 @@ describe("choosing an item", () => {
     ).toStrictEqual([false, false, false, false]);
   });
 
-  it("shows Copy Message Link disabled and marked Pro on the free version, copying nothing", async () => {
+  it("shows Copy Message Link and Share disabled and marked Pro on the free version, copying and sharing nothing", async () => {
     const { menu, copied, logs } = setup("darwin", { pro: false });
     const page = fakeTarget(
       "https://mail.google.com/mail/u/0/#inbox/FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV"
@@ -409,15 +457,21 @@ describe("choosing an item", () => {
 
     expect(labelsOf(items)).toStrictEqual([
       "Copy Message Link (Pro) (off)",
+      "Share (Pro) (off)",
       "—",
       "Inspect Element",
     ]);
+    expect(items.filter((item) => "share" in item)).toStrictEqual([]);
 
     await choose(items, "Copy Message Link (Pro)");
+    await choose(items, "Share (Pro)");
 
     expect([copied, logs]).toStrictEqual([
       [],
-      ["page-menu-refused item=copyMessageLink"],
+      [
+        "page-menu-refused item=copyMessageLink",
+        "page-menu-refused item=shareMessageLink",
+      ],
     ]);
   });
 

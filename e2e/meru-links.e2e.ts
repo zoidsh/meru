@@ -386,7 +386,7 @@ test("without Meru Pro a Meru link and a web link open nothing, each saying so i
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
 });
 
-test("Copy Message Link in Gmail's page menu copies the message's Meru link, and is not offered off a message", async ({
+test("Copy Message Link in Gmail's page menu copies the message's Meru link, Share on macOS shares it, and neither is offered off a message", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -413,12 +413,16 @@ test("Copy Message Link in Gmail's page menu copies the message's Meru link, and
   }, HOME_ID);
   // Offered once the feed has named the account.
   await expect.poll(menuOnHeading).toContain("Copy Message Link");
-  expect(await menuOnHeading()).toStrictEqual([
-    ...(process.platform === "darwin" ? [] : ["Select All", "—"]),
-    "Copy Message Link",
-    "—",
-    "Inspect Element",
-  ]);
+  expect(await menuOnHeading()).toStrictEqual(
+    process.platform === "darwin"
+      ? [
+          "Copy Message Link",
+          `Share shares meru://home@example.org/message/${HOME_ID}`,
+          "—",
+          "Inspect Element",
+        ]
+      : ["Select All", "—", "Copy Message Link", "—", "Inspect Element"]
+  );
 
   await chooseContextMenuItem(app, "Copy Message Link");
   await expect
@@ -433,4 +437,9 @@ test("Copy Message Link in Gmail's page menu copies the message's Meru link, and
     location.hash = "#inbox";
   });
   await expect.poll(menuOnHeading).not.toContain("Copy Message Link");
+  const offMessage = await menuOnHeading();
+
+  expect(offMessage.filter((item) => item.startsWith("Share"))).toStrictEqual(
+    []
+  );
 });

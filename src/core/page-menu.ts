@@ -20,6 +20,7 @@ export const PAGE_MENU_ITEMS = [
   "copyEmailAddress",
   "copyLinkAddress",
   "copyMessageLink",
+  "shareMessageLink",
   "copyUrl",
   "openInBrowser",
   "inspectElement",
@@ -179,8 +180,8 @@ const editGroup = (click: PageClick, platform: Platform): Item[] => {
  * A page's context menu, in the design's groups: spelling for a misspelt
  * word in a field, Look Up on macOS and Search with Google for a selection
  * off a link, the edit commands as Chromium enables them, the image's and
- * an email link's items, the link's, Copy Message Link on a message in
- * Gmail's tab, a tab's page items for a tab that is not Gmail's, and
+ * an email link's items, the link's, Copy Message Link and on macOS Share
+ * on a message in Gmail's tab, a tab's page items for a tab that is not Gmail's, and
  * Inspect Element.
  */
 export const pageMenu = (
@@ -211,7 +212,12 @@ export const pageMenu = (
     ],
     linked && !image ? [item("copyLinkAddress")] : [],
     host.kind === "tab" && host.messageLink
-      ? [item("copyMessageLink", host.messageLink.allowed)]
+      ? [
+          item("copyMessageLink", host.messageLink.allowed),
+          ...(platform === "darwin"
+            ? [item("shareMessageLink", host.messageLink.allowed)]
+            : []),
+        ]
       : [],
     host.kind === "tab" && !host.gmail
       ? [item("copyUrl"), item("openInBrowser", opensInBrowser(host.url))]
