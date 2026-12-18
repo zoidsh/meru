@@ -79,7 +79,7 @@ const setOverride = (
     { profileId, key, value }
   );
 
-const tab = (shell: Page, title: string) =>
+const tab = (shell: Page, title: string | RegExp) =>
   shell.getByRole("tablist", { name: "Tabs" }).getByRole("tab", {
     name: title,
     exact: true,
@@ -446,8 +446,9 @@ test("Calendar's page is muted, through a reload, a navigation, sleep and waking
   await expect.poll(() => readOwnWindows(app)).toHaveLength(0);
   expect(await calendarMuted()).toStrictEqual([true]);
 
-  // Not loaded yet, so named by its app.
-  await tab(shell, "Meet").click();
+  // Named by its app until it loads, which the move to Calendar's own window
+  // may have started by selecting it.
+  await tab(shell, /^Meet(?: stand-in)?$/u).click();
   await findPage(app, standIn.meetUrl);
   await expect.poll(() => muted(app, standIn.meetUrl)).toStrictEqual([false]);
 });
