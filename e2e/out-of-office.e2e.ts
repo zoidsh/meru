@@ -3,6 +3,7 @@ import path from "node:path";
 
 import type { ElectronApplication, Page } from "@playwright/test";
 
+import type { GmailHealth } from "#contract/gmail.ts";
 import { DAY } from "#core/entitlement.ts";
 
 import {
@@ -47,6 +48,30 @@ const setSetting = (app: ElectronApplication, value: boolean) =>
 
     await settings.set("hideOutOfOfficeBanner", on);
   }, value);
+
+/** The hooks of the last health report the suite's build captured. */
+const lastHooks = (app: ElectronApplication) =>
+  app.evaluate(
+    () =>
+      (
+        Reflect.get(globalThis, "meruTestGmailPage") as {
+          health: GmailHealth[];
+        }
+      ).health.at(-1)?.hooks
+  );
+
+/** Activates a license from Settings' Meru Pro page, as a person would. */
+const activate = async (page: Page) => {
+  await openSection(page, "Meru Pro");
+  await page.getByRole("button", { name: "Enter license key…" }).click();
+  await page
+    .getByRole("textbox", { name: "License key" })
+    .fill("MERU-TEST-AAAA-BBBB-CCCC-7Q2K");
+  await page.getByRole("button", { name: "Activate" }).click();
+  await expect(
+    page.getByRole("button", { name: "Change license key" })
+  ).toBeVisible();
+};
 
 /**
  * Moves within the page, as Gmail does between views, after which the page
@@ -150,7 +175,7 @@ test("the out-of-office button takes the profile's Gmail tab to its General sett
     ]);
 });
 
-test("the free version shows the setting as a Pro row, leaves the banner in view and shows no button", async ({
+test("the free version shows the setting as a Pro row, leaves the banner in view and shows no button though main heard the banner, and a license shows the button on the same document", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -179,6 +204,11 @@ test("the free version shows the setting as a Pro row, leaves the banner in view
 
   await showOutOfOffice(gmail, true);
   await moveTo(gmail, "#inbox/1");
+  // The page sends the banner's word in the same check as the report, and
+  // before it, so main has heard it once the report reads the banner.
+  await expect
+    .poll(() => lastHooks(app))
+    .toMatchObject({ outOfOffice: "matched" });
   await expect(gmail.getByText(OUT_OF_OFFICE_BANNER)).toBeVisible();
 
   const page = await openSettings(app);
@@ -190,6 +220,10 @@ test("the free version shows the setting as a Pro row, leaves the banner in view
     page.getByRole("button", { name: `Meru Pro ${ROW}`, exact: true })
   ).toBeVisible();
   await expect(button(shell)).toHaveCount(0);
+
+  await activate(page);
+  await expect(gmail.getByText(OUT_OF_OFFICE_BANNER)).toBeHidden();
+  await expect(button(shell)).toBeVisible();
 });
 
 test.describe("shots", () => {
