@@ -116,8 +116,8 @@ describe(featureStylesheet, () => {
     ).join("");
 
     expect([hex, sheet.length]).toStrictEqual([
-      "a17eb2d183e03675bef9bed4e450efc66951dcd3c4061b104fd83cb62266353a",
-      19_296,
+      "2fdb9d2a8d7cabdfd096f0b76d6acf1b3789f90a022ed07aa7b303964886e4f4",
+      19_473,
     ]);
   });
 
@@ -151,6 +151,16 @@ describe(featureStylesheet, () => {
         ` > iframe[name^="${CLIPPED_FRAME_NAME}"]`
       )
     ).toStrictEqual(["background-color: transparent !important;"]);
+  });
+
+  it("gives the Subject field's hint the layer's secondary text, in the docked and the maximised compose", () => {
+    expect(
+      darkRules(
+        "darkComposeText",
+        ':is(.AD, .Hd[role="dialog"]) input.aoT',
+        "::placeholder"
+      )
+    ).toStrictEqual(["color: rgba(255, 255, 255, 0.7) !important;"]);
   });
 
   it("inverts an unstarred message header's star outline and lightens a starred one in whatever colour was picked", () => {

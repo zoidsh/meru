@@ -109,6 +109,8 @@ export const DARK_TEXT = {
     secondary: parts(COMPOSE_WINDOW, [".gO", ".aB"]),
     divider: parts(COMPOSE_WINDOW, [".aoD"]),
     icon: parts(COMPOSE_WINDOW, ["svg.aoH"]),
+    // The Subject field, whose hint Gmail draws at 3.08:1 on the dark window.
+    hint: parts(COMPOSE_WINDOW, ["input.aoT"]),
     // The reply's header: its type button and the line of its recipients.
     reply: parts(PANE, ["table.IG .J-JN-M-I.Un", "table.IG .oL.aDm"]),
     font: [COMPOSE_WINDOW, PANE].flatMap((surface) =>

@@ -7,6 +7,7 @@ import { expect, findPage, test } from "./lib/app.ts";
 import {
   DARK_PARTS,
   REPLY_BAR_SHADOW,
+  SUBJECT_HINT,
   maximiseCompose,
   openLabelDialog,
   openDarkThread,
@@ -106,10 +107,12 @@ const starFilter = (checkbox: Locator) =>
 /** What paints the compose window's parts, read from its dialog. */
 const composeColours = (dialog: Locator) =>
   dialog.evaluate((element) => {
-    const read = (selector: string, property: string) => {
+    const read = (selector: string, property: string, pseudo?: string) => {
       const part = element.querySelector(selector);
 
-      return part ? getComputedStyle(part).getPropertyValue(property) : "";
+      return part
+        ? getComputedStyle(part, pseudo).getPropertyValue(property)
+        : "";
     };
 
     return {
@@ -117,6 +120,7 @@ const composeColours = (dialog: Locator) =>
       header: read(".l.m", "background-color"),
       title: read(".a3I", "color"),
       to: read("input.agP", "background-color"),
+      hint: read("input.aoT", "color", "::placeholder"),
     };
   });
 
@@ -126,6 +130,7 @@ const DARK_COMPOSE_COLOURS = {
   header: DARK.raised,
   title: DARK.text,
   to: CLEAR,
+  hint: DARK.secondary,
 };
 
 /** Gmail's own tile, which a renamed hook or a copy in mail keeps. */
@@ -270,6 +275,7 @@ test("darkens the maximised compose, which Gmail moves out of its dock, as the d
   await expect.poll(() => paneBackground(view)).toBe(WHITE);
   expect(await composeColours(compose)).toMatchObject({
     header: "rgb(240, 244, 249)",
+    hint: SUBJECT_HINT,
   });
 });
 

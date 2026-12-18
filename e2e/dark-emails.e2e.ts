@@ -17,6 +17,7 @@ import {
   RICH_MAIL,
   SIGN_IN_TITLE,
   STAR_BLUE,
+  SUBJECT_HINT,
   armQuickSettings,
   maximiseCompose,
   openDarkThread,
@@ -730,6 +731,35 @@ test("lightens a starred star in whatever colour was picked to at least 3:1 on G
   await setDarkTheme(app, false);
   await expect.poll(blue).toBe(shownOver(STAR_BLUE, "rgb(0, 0, 0)"));
   expect(contrastRatio(await blue(), SURFACE_HEX)).toBeLessThan(2.5);
+});
+
+test("gives the Subject field's hint in compose at least 4.5:1 on the dark window, where Gmail's own reads 3.08:1, and Gmail's back with the switch off", async ({
+  app,
+  standIn,
+}) => {
+  const view = await findPage(app, standIn.url);
+  const subject = view.getByRole("textbox", { name: DARK_PARTS.subjectField });
+  const hint = () =>
+    subject.evaluate((input) => getComputedStyle(input, "::placeholder").color);
+
+  await setDarkTheme(app, true);
+  await openDarkThread(view, true);
+  await expect.poll(hint).toBe(SECONDARY_TEXT);
+
+  const window = await subject.evaluate(
+    (input) => getComputedStyle(input.closest(".aaZ") ?? input).backgroundColor
+  );
+
+  expect(window).toBe(SURFACE_RGB);
+  expect(
+    contrastRatio(shownOver(await hint(), window), SURFACE_HEX)
+  ).toBeGreaterThanOrEqual(4.5);
+  expect(
+    contrastRatio(shownOver(SUBJECT_HINT, window), SURFACE_HEX)
+  ).toBeLessThan(3.1);
+
+  await setDarkTheme(app, false);
+  await expect.poll(hint).toBe(SUBJECT_HINT);
 });
 
 test("paints a pop-out's body dark while the tab's Gmail is Dark, leaving the window's own page as Gmail draws it", async ({
