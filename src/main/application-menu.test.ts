@@ -870,6 +870,40 @@ describe(createApplicationMenu, () => {
     }
   );
 
+  it("on win32 shows a profile's ampersand in the Window menu as itself and keys the name on a letter, unique in the menu", () => {
+    const menu = setup({ platform: "win32" });
+
+    menu.setState({
+      ...oneProfile,
+      profiles: [newProfile("a", "R&D"), newProfile("b", "Sales & Marketing")],
+    });
+
+    const windowMenu = (menu.set.at(-1) ?? []).find(
+      (each) => withoutAccessKey(each.label ?? "", "win32") === "Window"
+    );
+    const items = submenu(windowMenu ?? {}).filter(
+      (item) => item.type !== "separator"
+    );
+    const profiles = items.filter(
+      (item) => item.id?.startsWith("profile.select.") ?? false
+    );
+    const keys = items.map((item) => accessKeyOf(item.label ?? "", "win32"));
+
+    expect(
+      profiles.map(({ label = "" }) => [
+        withoutAccessKey(label, "win32"),
+        accessKeyOf(label, "win32"),
+      ])
+    ).toStrictEqual([
+      ["R&&D", "r"],
+      ["Sales && Marketing", "s"],
+    ]);
+    expect(
+      keys.filter((key) => key === undefined || !/\p{L}/u.test(key))
+    ).toStrictEqual([]);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
   it("sets a menu with no access key on macOS", () => {
     expect(
       // Read as Windows would, to find any mark main added.

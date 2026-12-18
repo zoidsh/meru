@@ -662,7 +662,7 @@ export const buildMenuTemplate = ({
     (profile, index) =>
       item(selectProfileCommandId(index + 1)).map((each) => ({
         ...each,
-        label: profileDisplayName(profile),
+        label: menuText(profileDisplayName(profile), platform),
       }))
   );
 
