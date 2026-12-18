@@ -178,7 +178,7 @@ export const TabsAppsPage = () => {
     unpinned: t({
       message: "Unpinned tabs",
       comment:
-        "Option of the Sleep idle tabs menu in Settings: every tab that is not pinned sleeps once idle",
+        "Option of the Sleep idle tabs menu in Settings: every tab that is not pinned sleeps once idle, unless the tab's own Sleep When Idle in its context menu says otherwise",
     }),
     chosen: t({
       message: "Tabs you choose",
@@ -188,7 +188,7 @@ export const TabsAppsPage = () => {
     all: t({
       message: "All tabs",
       comment:
-        "Option of the Sleep idle tabs menu in Settings: every tab, pinned or not, sleeps once idle",
+        "Option of the Sleep idle tabs menu in Settings: every tab, pinned or not, sleeps once idle, unless the tab's own Sleep When Idle in its context menu says otherwise",
     }),
   };
   const sleepAfter = {

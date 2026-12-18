@@ -461,7 +461,7 @@ msgstr "all day {days}"
 msgid "All profiles"
 msgstr "All profiles"
 
-#. Option of the Sleep idle tabs menu in Settings: every tab, pinned or not, sleeps once idle
+#. Option of the Sleep idle tabs menu in Settings: every tab, pinned or not, sleeps once idle, unless the tab's own Sleep When Idle in its context menu says otherwise
 #: src/settings/tabs-apps-page.tsx
 msgid "All tabs"
 msgstr "All tabs"
@@ -4270,7 +4270,7 @@ msgstr "Unpin"
 msgid "Unpin Tab"
 msgstr "Unpin Tab"
 
-#. Option of the Sleep idle tabs menu in Settings: every tab that is not pinned sleeps once idle
+#. Option of the Sleep idle tabs menu in Settings: every tab that is not pinned sleeps once idle, unless the tab's own Sleep When Idle in its context menu says otherwise
 #: src/settings/tabs-apps-page.tsx
 msgid "Unpinned tabs"
 msgstr "Unpinned tabs"
