@@ -373,7 +373,7 @@ test.describe("the General page", () => {
     );
   });
 
-  test("Swipe between pages shows on macOS alone, on by default, and off leaves a two-finger swipe to the page until it is on again", async ({
+  test("Swipe between pages shows on macOS alone, on by default, and while it is off main answers no two-finger swipe, so none navigates, until it is on again", async ({
     app,
     standIn,
   }) => {
