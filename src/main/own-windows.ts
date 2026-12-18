@@ -112,12 +112,19 @@ export const createOwnWindows = ({
     return tab ? shownTabTitle(tab, apps) : "";
   };
 
+  /** Where the window's find bar sits as its size has it now. */
+  const findBarBounds = (entry: Entry) =>
+    findRectangle(
+      ownWindowPageBounds(entry.window.getContentAreaSize()),
+      undefined
+    );
+
   /** Places the window's documents as its size has it now. */
   const placeDocuments = (entry: Entry) => {
     const size = entry.window.getContentAreaSize();
 
     entry.titlebar?.setBounds({ x: 0, y: 0, ...size });
-    entry.find?.setBounds(findRectangle(ownWindowPageBounds(size), undefined));
+    entry.find?.setBounds(findBarBounds(entry));
     // Over the whole page, as the main window's overlay covers its pages,
     // so a press beside the card closes it rather than reaching the page.
     entry.card?.setBounds(ownWindowPageBounds(size));
@@ -384,12 +391,7 @@ export const createOwnWindows = ({
     findBounds: (key: TabKey): Rectangle | undefined => {
       const entry = entries.get(tabKey(key));
 
-      return entry?.find
-        ? findRectangle(
-            ownWindowPageBounds(entry.window.getContentAreaSize()),
-            undefined
-          )
-        : undefined;
+      return entry?.find ? findBarBounds(entry) : undefined;
     },
     /** Whether the window of that id is a tab's own window, open. */
     isOwnWindow: (windowId: number) =>
