@@ -47,6 +47,7 @@ import { createLanguage } from "./language.ts";
 import { createLogger, LOG_FILE } from "./logger.ts";
 import { createMenuKeys } from "./menu-keys.ts";
 import { createSoundingNotifier } from "./notification-sounds.ts";
+import { createOutOfOffice } from "./out-of-office.ts";
 import { closeCovering, createOverlays } from "./overlay.ts";
 import { createProfileQuestion } from "./profile-question.ts";
 import { wipeAfterReset } from "./reset-meru.ts";
@@ -602,6 +603,7 @@ const start = async () => {
     sleep,
   });
   const unreadCounts = wireUnreadCount({ mail, settings, profiles, senders });
+  const outOfOffice = createOutOfOffice();
 
   wirePageMenu({
     log,
@@ -826,6 +828,7 @@ const start = async () => {
     mainWindow: shell.window,
     linkOpener,
     onUnreadCount: unreadCounts.report,
+    onOutOfOffice: outOfOffice.report,
   });
 
   // A links tab taking a link shows as a notification's click shows a tab.
@@ -1127,12 +1130,14 @@ const start = async () => {
     sentCompose,
     mail,
     unreadCounts,
+    outOfOffice,
     doNotDisturb,
     openApp,
     savedSearches,
     bookmarks,
     menu,
     showGmail,
+    navigateGmail,
     showOwnWindow,
     moveToOwnWindow,
     moveToMainWindow,

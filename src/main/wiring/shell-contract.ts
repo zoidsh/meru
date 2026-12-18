@@ -24,6 +24,7 @@ import type { Language } from "../language.ts";
 import type { MailPoller } from "../mail.ts";
 import type { MenuKeys } from "../menu-keys.ts";
 import type { OpenApp } from "../open-app.ts";
+import type { OutOfOffice } from "../out-of-office.ts";
 import type { Overlays } from "../overlay.ts";
 import type { OwnWindows } from "../own-windows.ts";
 import { createPaneResize } from "../pane-resize.ts";
@@ -94,12 +95,14 @@ export const wireShellContract = ({
   sentCompose,
   mail,
   unreadCounts,
+  outOfOffice,
   doNotDisturb,
   openApp,
   savedSearches,
   bookmarks,
   menu,
   showGmail,
+  navigateGmail,
   showOwnWindow,
   moveToOwnWindow,
   moveToMainWindow,
@@ -145,12 +148,16 @@ export const wireShellContract = ({
   mail: MailPoller;
   /** Each profile's count as shown, which the shell draws. */
   unreadCounts: UnreadCounts;
+  /** Which profiles' Gmail shows its out-of-office banner. */
+  outOfOffice: OutOfOffice;
   doNotDisturb: ReturnType<typeof createDoNotDisturb>;
   openApp: OpenApp;
   savedSearches: SavedSearchesOverlay;
   bookmarks: Bookmarks;
   menu: ReturnType<typeof createApplicationMenu>;
   showGmail: ReturnType<typeof createShowGmail>;
+  /** Takes a profile's Gmail to a hash, as Mail > Gmail Settings does. */
+  navigateGmail: (profileId: string, hash: string) => Promise<unknown>;
   showOwnWindow: (key: TabKey) => void;
   moveToOwnWindow: (key: TabKey) => Promise<boolean>;
   moveToMainWindow: (key: TabKey) => Promise<boolean>;
@@ -273,6 +280,7 @@ export const wireShellContract = ({
           ),
         profileMenu,
         openGmail: showGmail.jumpTo,
+        navigateGmail,
         window: shell.window,
         sidebar,
         trialFooter,
@@ -296,6 +304,7 @@ export const wireShellContract = ({
             find: find.current(),
             bookmarked: bookmarks.bookmarked,
             bookmarks: bookmarks.rows,
+            outOfOffice: outOfOffice.isOutOfOffice,
           },
           overlays.current(),
           unreadCounts.mail,
@@ -318,6 +327,7 @@ export const wireShellContract = ({
                 savedSearches: settings.get("titlebarSavedSearches"),
                 downloads: settings.get("titlebarDownloads"),
                 doNotDisturb: settings.get("titlebarDoNotDisturb"),
+                outOfOffice: settings.get("hideOutOfOfficeBanner"),
               },
             },
             titlebarApps: {
@@ -381,6 +391,7 @@ export const wireShellContract = ({
         profiles.onChange(listener);
         mail.onChange(listener);
         unreadCounts.onChange(listener);
+        outOfOffice.onChange(listener);
         views.onChange(listener);
         overlays.onChange(listener);
         find.onChange(listener);
@@ -397,6 +408,7 @@ export const wireShellContract = ({
           "titlebarSavedSearches",
           "titlebarDownloads",
           "titlebarDoNotDisturb",
+          "hideOutOfOfficeBanner",
           "titlebarAppsDisplay",
           "titlebarAppsPlacement",
           "showWindowsInSidebar",

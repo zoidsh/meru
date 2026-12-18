@@ -55,6 +55,7 @@ export const SHELL_CALL_NAMES = [
   "openApp",
   "openTitlebarApp",
   "openGmail",
+  "openOutOfOfficeSettings",
   "openTabMenu",
   "openOwnWindowMenu",
   "openProfileMenu",

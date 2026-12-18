@@ -68,6 +68,11 @@ export interface GmailPageDeps {
   onHealth?: (key: TabKey, health: GmailHealth) => void;
   /** Told of each text of Gmail's count beside Inbox the tab's page reports. */
   onUnreadCount?: (webContentsId: number, key: TabKey, text: string) => void;
+  /**
+   * Told of each word of the tab's page on whether Gmail shows its
+   * out-of-office banner, and `false` as main forgets a page that said so.
+   */
+  onOutOfOffice?: (webContentsId: number, key: TabKey, on: boolean) => void;
   /** Told of each message refused, by the sender's origin alone. */
   onRefused?: (origin: string | undefined) => void;
   log: Log;
@@ -118,6 +123,7 @@ export const serveGmailContract = ({
   onGmailDark,
   onHealth,
   onUnreadCount,
+  onOutOfOffice,
   onRefused,
   log,
 }: GmailPageDeps) => {
@@ -205,6 +211,13 @@ export const serveGmailContract = ({
     sender.isMainFrame && sender.origin === gmailOrigin;
 
   const forget = (webContentsId: number) => {
+    const key = pages.get(webContentsId);
+
+    // A page on sign-in, gone or elsewhere shows no banner.
+    if (key) {
+      onOutOfOffice?.(webContentsId, key, false);
+    }
+
     pages.delete(webContentsId);
     reports.delete(webContentsId);
     colored.delete(webContentsId);
@@ -223,6 +236,7 @@ export const serveGmailContract = ({
       | "health-report"
       | "unread-count"
       | "theme"
+      | "out-of-office"
       | "sent-notice"
       | "sender-domains"
       | "clipped-link"
@@ -484,6 +498,27 @@ export const serveGmailContract = ({
     }
 
     onGmailDark?.(key, payload);
+  });
+
+  ipc.on(GMAIL_CHANNELS.outOfOffice, (sender, payload) => {
+    const key = accepted(sender);
+
+    if (!key || !pages.has(sender.webContentsId)) {
+      refuse(sender, "out-of-office");
+
+      return;
+    }
+
+    if (typeof payload !== "boolean") {
+      log("gmail-message-refused", {
+        message: "out-of-office",
+        reason: "malformed",
+      });
+
+      return;
+    }
+
+    onOutOfOffice?.(sender.webContentsId, key, payload);
   });
 
   ipc.on(GMAIL_CHANNELS.senderDomains, (sender, payload) => {

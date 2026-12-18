@@ -383,6 +383,11 @@ export const SHELL_CALLS = {
    */
   openGmail: { request: z.object({ profileId }), response: z.undefined() },
   /**
+   * Takes the selected profile's Gmail to its General settings, where the
+   * out-of-office reply is turned off, as the title bar's button asks.
+   */
+  openOutOfOfficeSettings: { request: none, response: z.undefined() },
+  /**
    * Pops up the tab's context menu at a point of the main window's content
    * area, which main refuses outside it or for a tab that is not shown.
    */
@@ -462,6 +467,11 @@ export const SHELL_STATE = {
         mail: z.object({ status: mailStatus, unreadCount }),
         /** Put to sleep: no pages, its mail still checked. */
         asleep: z.boolean(),
+        /**
+         * Whether its Gmail page shows the out-of-office banner, hidden or
+         * not; false while signed out or with no Gmail page.
+         */
+        outOfOffice: z.boolean(),
       })
     ),
     selectedProfileId: profileId,
@@ -607,6 +617,11 @@ export const SHELL_STATE = {
       downloads: z.boolean(),
       /** Hidden only while Do Not Disturb is off. */
       doNotDisturb: z.boolean(),
+      /**
+       * Whether the out-of-office button may show: while Gmail's banner is
+       * hidden by its setting, so never on the free version.
+       */
+      outOfOffice: z.boolean(),
     }),
   }),
   /**

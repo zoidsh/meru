@@ -4,6 +4,7 @@ import { cn } from "cn";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BriefcaseIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleAlertIcon,
@@ -656,6 +657,35 @@ const DoNotDisturbButton = () => {
   );
 };
 
+/**
+ * Stands for Gmail's out-of-office banner while its hide takes it away, and
+ * opens Gmail's settings, where the reply is turned off.
+ */
+const OutOfOfficeButton = () => {
+  const { t } = useLingui();
+
+  return (
+    <TitlebarButton
+      label={t({
+        message: "Open Gmail settings to turn off out of office",
+        comment:
+          "Name and tooltip of the briefcase button in the title bar, shown while Gmail's out-of-office reply is on and its banner hidden; a click opens Gmail's settings, where the reply is turned off",
+      })}
+      onClick={() => {
+        shellCalls().openOutOfOfficeSettings({});
+      }}
+    >
+      <BriefcaseIcon />
+    </TitlebarButton>
+  );
+};
+
+/** Whether the selected profile's Gmail shows its out-of-office banner. */
+const selectedOutOfOffice = (profiles: ShellState["profiles"] | undefined) =>
+  profiles?.profiles.find(
+    (profile) => profile.id === profiles.selectedProfileId
+  )?.outOfOffice ?? false;
+
 /** Before the first snapshot, as the defaults have them. */
 const ALL_SHOWN = {
   sidebar: true,
@@ -664,6 +694,7 @@ const ALL_SHOWN = {
   savedSearches: true,
   downloads: true,
   doNotDisturb: true,
+  outOfOffice: false,
 };
 
 /**
@@ -694,6 +725,7 @@ const TitlebarButtons = ({
         tabs?.tabs.find((tab) => tab.id === tabs.selectedTabId)?.app ===
         "gmail",
       doNotDisturbOn: useShellState("doNotDisturb")?.on ?? false,
+      outOfOffice: selectedOutOfOffice(profiles),
     }
   );
 
@@ -709,6 +741,7 @@ const TitlebarButtons = ({
         />
       )}
       {shown.savedSearches && <SavedSearchesButton />}
+      {shown.outOfOffice && <OutOfOfficeButton />}
       {shown.downloads && <DownloadsButton downloads={downloads} />}
       {shown.doNotDisturb && <DoNotDisturbButton />}
       <MenuButton />
@@ -793,7 +826,7 @@ const useAppButtonsFit = (
  * The row across the top: the sidebar toggle and the page's navigation, the
  * profiles, a gap that drags the window, then New tab while the sidebar is
  * hidden, the Google app buttons, the unified inbox, Saved searches while
- * Gmail is in front, Downloads, Do Not Disturb and, off macOS, Menu. The
+ * Gmail is in front, out of office while its banner is hidden, Downloads, Do Not Disturb and, off macOS, Menu. The
  * whole of it drags the window but for its controls. With `profilesFrom`, the content area's left
  * edge while the sidebar is wide, the profiles start there, the left group
  * widening to reach it; where the group is wider, they follow it a button

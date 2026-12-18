@@ -420,6 +420,7 @@ describe("an end no date holds", () => {
                 savedSearches: true,
                 downloads: true,
                 doNotDisturb: true,
+                outOfOffice: false,
               },
             },
             titlebarApps: { apps: [], display: "auto", placement: "auto" },

@@ -9,6 +9,7 @@ const ALL = {
   savedSearches: true,
   downloads: true,
   doNotDisturb: true,
+  outOfOffice: true,
 };
 
 const NONE = {
@@ -18,6 +19,7 @@ const NONE = {
   savedSearches: false,
   downloads: false,
   doNotDisturb: false,
+  outOfOffice: false,
 };
 
 const AT_REST = {
@@ -25,6 +27,7 @@ const AT_REST = {
   profileCount: 2,
   gmailActive: true,
   doNotDisturbOn: false,
+  outOfOffice: true,
 };
 
 describe(titlebarButtonsShown, () => {
@@ -50,6 +53,15 @@ describe(titlebarButtonsShown, () => {
       unifiedInbox: false,
       savedSearches: false,
     });
+  });
+
+  it("shows the out-of-office button only while the profile in view is out of office and its banner is hidden, with one profile or several", () => {
+    expect([
+      titlebarButtonsShown(ALL, AT_REST).outOfOffice,
+      titlebarButtonsShown(ALL, { ...AT_REST, profileCount: 1 }).outOfOffice,
+      titlebarButtonsShown(ALL, { ...AT_REST, outOfOffice: false }).outOfOffice,
+      titlebarButtonsShown({ ...ALL, outOfOffice: false }, AT_REST).outOfOffice,
+    ]).toStrictEqual([true, true, false, false]);
   });
 
   it("lets the sidebar's toggle show only where the sidebar may", () => {

@@ -286,6 +286,11 @@ const setup = ({
 
       return Promise.resolve();
     },
+    navigateGmail: (profileId, hash) => {
+      calls.push(["navigateGmail", profileId, hash]);
+
+      return Promise.resolve();
+    },
     window: {
       getContentAreaSize: () => ({ width: 1000, height: 700 }),
       showContextMenu: (items, at) => {
@@ -605,6 +610,7 @@ const CHROME = {
       savedSearches: true,
       downloads: true,
       doNotDisturb: true,
+      outOfOffice: false,
     },
   },
   titlebarApps: {
@@ -763,7 +769,7 @@ const boxOf = (selectedTabId: string, split = true) =>
   ).tabs.boxes;
 
 describe(shellState, () => {
-  it("gives the shell the profiles with names to show, their colours by place, their mail and whether each sleeps, and nothing else of them", () => {
+  it("gives the shell the profiles with names to show, their colours by place, their mail, whether each sleeps and whether its Gmail shows the out-of-office banner, and nothing else of them", () => {
     expect(
       shellState(
         {
@@ -774,7 +780,12 @@ describe(shellState, () => {
           ],
         },
         () => ({ kind: "live" }),
-        { selectedAsleep: false, panes: null, handles: [] },
+        {
+          selectedAsleep: false,
+          panes: null,
+          handles: [],
+          outOfOffice: (profileId) => profileId === "b",
+        },
         undefined,
         (profileId) =>
           profileId === "a" ? { status: "ok", unreadCount: 4 } : NO_MAIL,
@@ -791,6 +802,7 @@ describe(shellState, () => {
           color: "#2d52d2",
           mail: { status: "ok", unreadCount: 4 },
           asleep: false,
+          outOfOffice: false,
         },
         {
           id: "b",
@@ -798,6 +810,7 @@ describe(shellState, () => {
           color: "#ff6227",
           mail: NO_MAIL,
           asleep: true,
+          outOfOffice: true,
         },
       ],
       selectedProfileId: "a",
@@ -1226,6 +1239,16 @@ describe("New tab in the shell", () => {
     await shell.handlers.openGmail({ profileId: "b" });
 
     expect(shell.calls).toStrictEqual([["openGmail", "b"]]);
+  });
+
+  it("takes the selected profile's Gmail to its General settings for the out-of-office button", async () => {
+    const shell = setup();
+
+    await shell.handlers.openOutOfOfficeSettings({});
+
+    expect(shell.calls).toStrictEqual([
+      ["navigateGmail", two.selectedProfileId, "#settings/general"],
+    ]);
   });
 });
 

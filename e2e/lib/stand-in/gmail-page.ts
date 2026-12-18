@@ -443,3 +443,36 @@ export const labelPart = async (
 
   return paint[part];
 };
+
+/** What the stand-in's out-of-office banner says. */
+export const OUT_OF_OFFICE_BANNER = "Your out-of-office reply is on";
+
+/**
+ * Shows Gmail's out-of-office banner at the top of the page, or takes it
+ * away, in the shape v3 reads: the element Gmail names `:7`, which it keeps
+ * empty and hidden with the reply off, holding a `div` it names `:k`.
+ */
+export const showOutOfOffice = (view: Page, shown: boolean) =>
+  view.evaluate(
+    ([text, show]) => {
+      let holder = document.querySelector(String.raw`#\:7`);
+
+      if (!holder) {
+        holder = document.createElement("div");
+        holder.id = ":7";
+        document.body.prepend(holder);
+      }
+
+      holder.replaceChildren();
+      holder.toggleAttribute("hidden", !show);
+
+      if (show) {
+        const banner = document.createElement("div");
+
+        banner.id = ":k";
+        banner.textContent = text;
+        holder.append(banner);
+      }
+    },
+    [OUT_OF_OFFICE_BANNER, shown] as const
+  );

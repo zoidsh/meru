@@ -12,6 +12,7 @@ import { composeInWindow, composeWindow } from "./compose.ts";
 import { createFeatureSheets } from "./features.ts";
 import { RECHECK_MS, checkHealth, hookMatches } from "./health.ts";
 import { keepHooks, keptHooks, pageHook } from "./hooks.ts";
+import { watchOutOfOffice } from "./out-of-office.ts";
 import { followPicks } from "./picks.ts";
 import { dockReplies } from "./reply-forward.ts";
 import { undoSent, watchSentNotice } from "./sent.ts";
@@ -31,6 +32,10 @@ const sheets = createFeatureSheets(webFrame);
 
 const unreadCount = watchUnreadCount(document, (text) => {
   ipcRenderer.send(GMAIL_CHANNELS.unreadCount, text);
+});
+
+const outOfOffice = watchOutOfOffice(document, (on) => {
+  ipcRenderer.send(GMAIL_CHANNELS.outOfOffice, on);
 });
 
 /** The setup's name for a clipped message's frame. */
@@ -169,10 +174,11 @@ const check = (): number | undefined => {
   });
   const ms = Math.round(performance.now() - lastRun);
 
-  // A page that shows no view yet has drawn no navigation either, and its
-  // empty count would replace what main holds from the last document.
+  // A page that shows no view yet has drawn no navigation or banner either,
+  // and what it read would replace what main holds from the last document.
   if (found.views.length > 0) {
     unreadCount.check();
+    outOfOffice.check();
   }
 
   const settled =

@@ -4,6 +4,7 @@ import { findApp } from "#core/apps.ts";
 import type { App } from "#core/apps.ts";
 import { menuPointInside } from "#core/context-menu.ts";
 import type { FindBar } from "#core/find.ts";
+import { OUT_OF_OFFICE_SETTINGS_HASH } from "#core/gmail-hash.ts";
 import { viewFrame } from "#core/layout.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
@@ -115,6 +116,8 @@ export interface ShellHandlersDeps {
   profileMenu: Pick<ProfileMenu, "open">;
   /** Selects the profile's Gmail as the tray's profile item does. */
   openGmail: (profileId: string) => Promise<unknown>;
+  /** Takes a profile's Gmail to a hash, as Mail > Gmail Settings does. */
+  navigateGmail: (profileId: string, hash: string) => Promise<unknown>;
   window: Pick<
     AppWindow,
     "showContextMenu" | "toggleApplicationMenu" | "getContentAreaSize"
@@ -322,6 +325,8 @@ export const shellState = (
     bookmarked?: (key: TabKey) => boolean | undefined;
     /** The profile's bookmarks as New tab lists them. */
     bookmarks?: (profileId: string) => BookmarkRows;
+    /** Whether the profile's Gmail shows its out-of-office banner. */
+    outOfOffice?: (profileId: string) => boolean;
   },
   overlay: Overlay | undefined,
   mail: (profileId: string) => Mail,
@@ -355,6 +360,7 @@ export const shellState = (
         color: profileColor(state, candidate.id),
         mail: mail(candidate.id),
         asleep: isAsleep(state, candidate),
+        outOfOffice: page.outOfOffice?.(candidate.id) ?? false,
       })),
       selectedProfileId: state.selectedProfileId,
     },
@@ -417,6 +423,7 @@ export const createShellHandlers = ({
   pageSize,
   profileMenu,
   openGmail,
+  navigateGmail,
   window,
   sidebar,
   trialFooter,
@@ -756,6 +763,12 @@ export const createShellHandlers = ({
     },
     openGmail: async ({ profileId }) => {
       await openGmail(profileId);
+    },
+    openOutOfOfficeSettings: async () => {
+      await navigateGmail(
+        profiles.get().selectedProfileId,
+        OUT_OF_OFFICE_SETTINGS_HASH
+      );
     },
     openTabMenu: (request) => {
       tabMenu.open(request);

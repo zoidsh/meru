@@ -125,6 +125,7 @@ const setup = (
   const reports: (TabKey & GmailHealth)[] = [];
   const counts: (TabKey & { webContentsId: number; text: string })[] = [];
   const themes: (TabKey & { dark: boolean })[] = [];
+  const away: (TabKey & { webContentsId: number; on: boolean })[] = [];
   const refused: (string | undefined)[] = [];
   let features = ON;
   let watching = false;
@@ -205,6 +206,8 @@ const setup = (
     onUnreadCount: (webContentsId, key, text) =>
       counts.push({ webContentsId, ...key, text }),
     onGmailDark: (key, dark) => themes.push({ ...key, dark }),
+    onOutOfOffice: (webContentsId, key, on) =>
+      away.push({ webContentsId, ...key, on }),
     onRefused: (origin) => refused.push(origin),
     log: recordInto(logs, {
       profiles: () => [
@@ -235,6 +238,9 @@ const setup = (
       emit(GMAIL_CHANNELS.health, sender, payload),
     tellDark: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.dark, sender, payload),
+    away,
+    tellOutOfOffice: (sender: IpcSender, payload: unknown) =>
+      emit(GMAIL_CHANNELS.outOfOffice, sender, payload),
     reportDomains: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.senderDomains, sender, payload),
     opened,
@@ -595,6 +601,47 @@ describe(serveGmailContract, () => {
       "gmail-message-refused message=theme webContents=13 frame=main origin=mail.google.com",
       "gmail-message-refused message=theme webContents=11 frame=sub origin=mail.google.com",
       "gmail-message-refused message=theme reason=malformed",
+    ]);
+  });
+
+  it("tells on what a Gmail tab's page that shook hands says of the out-of-office banner, and refuses it from anything else or malformed", () => {
+    const contract = setup();
+
+    contract.tellOutOfOffice(from(GMAIL_VIEW), true);
+    contract.shake(from(GMAIL_VIEW));
+    contract.tellOutOfOffice(from(GMAIL_VIEW), true);
+    contract.tellOutOfOffice(from(CALENDAR_VIEW), true);
+    contract.tellOutOfOffice(from(CHILD_WINDOW), true);
+    contract.tellOutOfOffice(from(GMAIL_VIEW, { isMainFrame: false }), true);
+    contract.tellOutOfOffice(from(GMAIL_VIEW), "away");
+
+    expect(contract.away).toStrictEqual([
+      { webContentsId: GMAIL_VIEW, profileId: "a", tabId: "gmail", on: true },
+    ]);
+    expect(
+      contract.logs.filter((line) => line.startsWith("gmail-message-refused"))
+    ).toStrictEqual([
+      "gmail-message-refused message=out-of-office webContents=11 frame=main origin=mail.google.com",
+      "gmail-message-refused message=out-of-office webContents=12 frame=main origin=mail.google.com",
+      "gmail-message-refused message=out-of-office webContents=13 frame=main origin=mail.google.com",
+      "gmail-message-refused message=out-of-office webContents=11 frame=sub origin=mail.google.com",
+      "gmail-message-refused message=out-of-office reason=malformed",
+    ]);
+  });
+
+  it("tells no banner for a page it forgets, as it leaves Gmail or its view goes", () => {
+    const contract = setup();
+
+    contract.shake(from(GMAIL_VIEW));
+    contract.tellOutOfOffice(from(GMAIL_VIEW), true);
+    contract.shake(from(GMAIL_VIEW, { origin: "https://accounts.google.com" }));
+    contract.shake(from(GMAIL_VIEW));
+    contract.dropGmailView();
+
+    expect(contract.away.map(({ on }) => on)).toStrictEqual([
+      true,
+      false,
+      false,
     ]);
   });
 

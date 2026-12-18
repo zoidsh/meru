@@ -58,12 +58,14 @@ const serveGmailPage = ({
   mainWindow,
   linkOpener,
   onUnreadCount,
+  onOutOfOffice,
   log,
 }: {
   log: Log;
   senderIcons: SenderIcons;
   linkOpener: SystemBrowser;
   onUnreadCount: NonNullable<GmailPageDeps["onUnreadCount"]>;
+  onOutOfOffice: NonNullable<GmailPageDeps["onOutOfOffice"]>;
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   gmailOrigin: string | undefined;
   senders: SenderRegistry;
@@ -146,6 +148,7 @@ const serveGmailPage = ({
     onComposeDocument: sentCompose.newDocument,
     onGmailDark: darkEmails.gmailDark,
     onUnreadCount,
+    onOutOfOffice,
     log,
   });
 
@@ -197,6 +200,7 @@ export const wireGmail = ({
   mainWindow,
   linkOpener,
   onUnreadCount,
+  onOutOfOffice,
   log,
 }: {
   background: boolean;
@@ -204,6 +208,7 @@ export const wireGmail = ({
   linkOpener: SystemBrowser;
   /** Told of what each Gmail tab's page shows beside Inbox. */
   onUnreadCount: NonNullable<GmailPageDeps["onUnreadCount"]>;
+  onOutOfOffice: NonNullable<GmailPageDeps["onOutOfOffice"]>;
   /** The main window, whose toast says a compose window sent. */
   mainWindow: Pick<PlainWindow, "isVisible" | "isMinimized">;
   entitlement: Pick<Entitlement, "can">;
@@ -260,6 +265,7 @@ export const wireGmail = ({
     mainWindow,
     linkOpener,
     onUnreadCount,
+    onOutOfOffice,
     log,
   });
   const { catchUp, sentCompose } = gmailPage;

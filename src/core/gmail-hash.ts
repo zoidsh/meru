@@ -3,6 +3,9 @@ export const COMPOSE_HASH = "#compose";
 
 export const SETTINGS_HASH = "#settings";
 
+/** Gmail's General settings, which hold its out-of-office reply. */
+export const OUT_OF_OFFICE_SETTINGS_HASH = "#settings/general";
+
 /** The longest query a saved search holds. */
 export const SEARCH_QUERY_MAX_LENGTH = 1000;
 

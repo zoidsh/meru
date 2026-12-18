@@ -2564,6 +2564,11 @@ msgstr "Open at login"
 msgid "Open email links in Meru"
 msgstr "Open email links in Meru"
 
+#. Name and tooltip of the briefcase button in the title bar, shown while Gmail's out-of-office reply is on and its banner hidden; a click opens Gmail's settings, where the reply is turned off
+#: src/shell/titlebar.tsx
+msgid "Open Gmail settings to turn off out of office"
+msgstr "Open Gmail settings to turn off out of office"
+
 #. Description under No Google apps open when there are several profiles; {name} is the selected profile's name
 #: src/shell/nothing-open.tsx
 msgid "Open Gmail, Calendar or another Google app in {name}."

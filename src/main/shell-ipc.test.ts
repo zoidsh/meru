@@ -55,6 +55,7 @@ const profilesSlice = (selectedProfileId: string) => ({
       color: "#2d52d2",
       mail: NO_MAIL,
       asleep: false,
+      outOfOffice: false,
     },
     {
       id: "b",
@@ -62,6 +63,7 @@ const profilesSlice = (selectedProfileId: string) => ({
       color: "#ff6227",
       mail: NO_MAIL,
       asleep: false,
+      outOfOffice: false,
     },
   ],
   selectedProfileId,
@@ -108,6 +110,7 @@ const setup = () => {
         savedSearches: true,
         downloads: true,
         doNotDisturb: true,
+        outOfOffice: false,
       },
     },
     titlebarApps: { apps: [], display: "auto", placement: "auto" },
@@ -386,6 +389,11 @@ const setup = () => {
     },
     openGmail: (request) => {
       calls.push(["openGmail", request]);
+
+      return Promise.resolve();
+    },
+    openOutOfOfficeSettings: () => {
+      calls.push(["openOutOfOfficeSettings"]);
 
       return Promise.resolve();
     },

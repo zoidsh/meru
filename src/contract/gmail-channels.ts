@@ -32,6 +32,12 @@ export const GMAIL_CHANNELS = {
    */
   unreadCount: "gmail:unread-count",
   /**
+   * Page to main: whether Gmail shows its out-of-office banner, a boolean,
+   * hidden or not, from each document's first check that finds a view, then
+   * at each later check that finds it changed.
+   */
+  outOfOffice: "gmail:out-of-office",
+  /**
    * Page to main: whether Gmail's own theme is Dark, a boolean, told at once
    * when it reads Dark and otherwise only from a settled check, so a
    * document's early light reading says nothing; first from each document's
