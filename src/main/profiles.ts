@@ -53,6 +53,7 @@ import {
   setProfileColor,
   selectProfile,
   setTabbedInbox,
+  setDelegatedAccountId,
   setCheckMail,
   setProfileEnabled,
   sleepProfile,
@@ -694,6 +695,9 @@ export const createProfiles = ({
     /** Writes only a change, so a page saying the same again costs nothing. */
     setTabbedInbox: (profileId: string, tabbed: boolean) =>
       exclusive(() => commit(setTabbedInbox(state, profileId, tabbed))),
+    /** Writes only a change, so a switch to the mailbox shown costs nothing. */
+    setDelegatedAccountId: (profileId: string, id: string | undefined) =>
+      exclusive(() => commit(setDelegatedAccountId(state, profileId, id))),
     /** Why the search cannot be added, or nothing once it is. */
     addSavedSearch: (profileId: string, query: string, name?: string) =>
       exclusive(async (): Promise<SavedSearchRefusal | undefined> => {

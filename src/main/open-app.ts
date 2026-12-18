@@ -6,7 +6,7 @@ import type { Log } from "#core/log.ts";
 import { openableApps, splittableApps } from "#core/open-app.ts";
 import type { PaneDirection } from "#core/pane-tree.ts";
 import { splitFits, splitTarget } from "#core/split.ts";
-import { knownTabs, selectedProfile } from "#core/state.ts";
+import { appHome, knownTabs, selectedProfile } from "#core/state.ts";
 import type { Profile, State } from "#core/state.ts";
 import type { OpenedTab, OpenHow, TabKey } from "#core/tabs.ts";
 import { createRepeatOpenGuard, titlebarApps } from "#core/titlebar-apps.ts";
@@ -139,10 +139,13 @@ export const createOpenApp = ({
    * own is `openTab`'s to decide. The tab it opened; nothing for the
    * browser.
    */
-  const openHome = (profileId: string, app: App, how: OpenHow) =>
-    leaves(profileId, app, app.home, how)
+  const openHome = (profileId: string, app: App, how: OpenHow) => {
+    const home = appHome(state(), profileId, app);
+
+    return leaves(profileId, app, home, how)
       ? Promise.resolve(undefined)
-      : openTab(profileId, app, app.home, undefined, undefined, how);
+      : openTab(profileId, app, home, undefined, undefined, how);
+  };
 
   const fits = (profile: Profile, direction: PaneDirection) => {
     const size = pageSize();
@@ -172,9 +175,10 @@ export const createOpenApp = ({
     const existing = app.singleInstance
       ? knownTabs(profile).find((tab) => tab.app === app.id)
       : undefined;
+    const home = appHome(state(), profile.id, app);
 
     if (
-      (!existing && leaves(profile.id, app, app.home)) ||
+      (!existing && leaves(profile.id, app, home)) ||
       !fits(profile, direction)
     ) {
       return;
@@ -182,7 +186,7 @@ export const createOpenApp = ({
 
     await (existing
       ? splitTab({ profileId: profile.id, tabId: existing.id }, direction)
-      : openTab(profile.id, app, app.home, undefined, direction));
+      : openTab(profile.id, app, home, undefined, direction));
   };
 
   return {

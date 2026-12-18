@@ -17,6 +17,7 @@ const setup = () => {
   const opened: string[] = [];
   const tabs: string[] = [];
   const logged: string[] = [];
+  const stored: (string | undefined)[] = [];
   const routing = createWindowOpenRouting({
     apps: () => APPS,
     appOpening: () => ({ openAppsInMeru: true, appsInDefaultBrowser: [] }),
@@ -36,10 +37,15 @@ const setup = () => {
     },
     takeLink: () => false,
     addProfile: () => Promise.resolve(),
+    storeMailbox: (_profileId, delegatedAccountId) => {
+      stored.push(delegatedAccountId);
+
+      return Promise.resolve();
+    },
     log: recordInto(logged),
   });
 
-  return { routing, opened, tabs, logged };
+  return { routing, opened, tabs, logged, stored };
 };
 
 /** Opens a blank pop-up and holds it; `closed` counts the times main closed it. */
@@ -141,5 +147,49 @@ describe("a blank pop-up", () => {
     const { navigate } = openBlank(routing);
 
     expect(navigate("about:blank")).toBe("deny");
+  });
+});
+
+describe("a delegated mailbox", () => {
+  const DELEGATED = "https://mail.google.com/mail/u/0/d/AEIkF2wX-abc";
+  const OWNER = "https://mail.google.com/mail/u/0/";
+
+  it("opens no window for the mailbox Gmail's account menu switches to, loading it in Gmail's tab and keeping its id", () => {
+    const { routing, tabs, stored } = setup();
+
+    expect(routing.onWindowOpen(FROM, DELEGATED, SCRIPTED)).toBe("deny");
+    expect(routing.onWindowOpen(FROM, OWNER, SCRIPTED)).toBe("deny");
+
+    expect(tabs).toStrictEqual([
+      `gmail ${DELEGATED} foreground`,
+      `gmail ${OWNER} foreground`,
+    ]);
+    expect(stored).toStrictEqual(["AEIkF2wX-abc", undefined]);
+  });
+
+  it("switches from a blank pop-up the page sends there", () => {
+    vi.useFakeTimers();
+
+    const { routing, tabs, stored } = setup();
+    const { navigate } = openBlank(routing);
+
+    expect(navigate(DELEGATED)).toBe("deny");
+    expect([tabs, stored]).toStrictEqual([
+      [`gmail ${DELEGATED} foreground`],
+      ["AEIkF2wX-abc"],
+    ]);
+    vi.useRealTimers();
+  });
+
+  it("routes a middle click on it as any pop-out's, storing nothing", () => {
+    const { routing, tabs, stored } = setup();
+
+    expect(
+      routing.onWindowOpen(FROM, DELEGATED, {
+        disposition: "background-tab",
+        features: "",
+      })
+    ).toBe("allow");
+    expect([tabs, stored]).toStrictEqual([[], []]);
   });
 });

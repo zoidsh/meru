@@ -29,7 +29,10 @@ const setup = (pageIsUp: boolean, composeInWindow = false) => {
     reveal: (profileId) => {
       calls.push(`reveal ${profileId}`);
     },
-    home: "https://mail.google.com/mail/u/0",
+    home: (profileId) =>
+      profileId === "p2"
+        ? "https://mail.google.com/mail/u/0/d/delegated"
+        : "https://mail.google.com/mail/u/0",
   });
 
   return { calls, navigate };
@@ -57,6 +60,14 @@ describe(createGmailNavigation, () => {
       "send p1 #settings",
       "open p1 https://mail.google.com/mail/u/0#settings",
       "reveal p1",
+    ]);
+
+    await navigate("p2", "#settings");
+
+    expect(calls.slice(3)).toStrictEqual([
+      "send p2 #settings",
+      "open p2 https://mail.google.com/mail/u/0/d/delegated#settings",
+      "reveal p2",
     ]);
   });
 

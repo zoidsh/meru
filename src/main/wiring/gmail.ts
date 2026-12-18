@@ -5,7 +5,7 @@ import { senderIconsStylesheet } from "#core/gmail-stylesheets.ts";
 import { GMAIL_FEATURES, gmailFeatures } from "#core/gmail-views.ts";
 import { profileLabelColorsStylesheet } from "#core/label-colors.ts";
 import type { Log } from "#core/log.ts";
-import { gmailOwnWindow, profilePartition } from "#core/state.ts";
+import { appHome, gmailOwnWindow, profilePartition } from "#core/state.ts";
 import { findTab } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
@@ -229,6 +229,8 @@ export const wireGmail = ({
   revealGmail: (profileId: string) => void;
   log: Log;
 }) => {
+  const homeOf = (profileId: string) =>
+    gmail ? appHome(profiles.get(), profileId, gmail) : gmailHome;
   const showGmail = createShowGmail({
     state: profiles.get,
     openInGmailTab: async (profileId, url) => {
@@ -242,7 +244,7 @@ export const wireGmail = ({
       // oxlint-disable-next-line no-use-before-define -- the inbox opens messages through this
       inbox.setOpen(false);
     },
-    home: gmailHome,
+    home: homeOf,
     log,
   });
   const senderIcons = wireSenderIcons({
@@ -280,7 +282,7 @@ export const wireGmail = ({
     // notification's click, it may take the foreground; never under the
     // background flag.
     reveal: revealGmail,
-    home: gmailHome,
+    home: homeOf,
   });
 
   // A removed profile's pending catch-up is dropped with it.

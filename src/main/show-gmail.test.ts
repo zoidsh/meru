@@ -39,7 +39,7 @@ const setup = ({ fails = false } = {}) => {
     closeInbox: () => {
       calls.push(["closeInbox"]);
     },
-    home: "https://mail.google.com/mail/u/0",
+    home: (profileId) => `https://mail.google.com/mail/u/0/d/of-${profileId}`,
     log: recordInto(calls, {}, "log "),
   });
 
@@ -150,14 +150,14 @@ describe(createShowGmail, () => {
     ]);
   });
 
-  it("opens Gmail at its home in a profile where it was closed, before selecting the profile", async () => {
+  it("opens Gmail at the profile's own home where it was closed, before selecting the profile", async () => {
     const app = setup();
 
     app.closeGmail("b");
     await app.show.jumpTo("b");
 
     expect(app.calls).toStrictEqual([
-      ["open", "b", "https://mail.google.com/mail/u/0"],
+      ["open", "b", "https://mail.google.com/mail/u/0/d/of-b"],
       ["selectProfile", "b"],
       ["closeInbox"],
     ]);

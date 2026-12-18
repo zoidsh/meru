@@ -12,8 +12,11 @@ export interface ShowGmailDeps {
   selectProfile: (profileId: string) => Promise<unknown>;
   /** Puts the tab back in place of the unified inbox, if it is open. */
   closeInbox: () => void;
-  /** Gmail's home, or the suite's stand-in's, where a closed Gmail opens. */
-  home: string;
+  /**
+   * The profile's Gmail home, or the suite's stand-in's, where a closed
+   * Gmail opens.
+   */
+  home: (profileId: string) => string;
   log: Log;
 }
 
@@ -87,7 +90,7 @@ export const createShowGmail = ({
       if (gmailTab) {
         await selectTab({ profileId, tabId: gmailTab.id });
       } else if (profile) {
-        await openInGmailTab(profileId, home);
+        await openInGmailTab(profileId, home(profileId));
       }
 
       await selectProfile(profileId);

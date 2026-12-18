@@ -33,6 +33,7 @@ export const createWindowOpenRouting = ({
   openAsTab,
   takeLink,
   addProfile,
+  storeMailbox,
   log,
 }: {
   /** The apps a link may open a tab of, as they are now. */
@@ -56,6 +57,11 @@ export const createWindowOpenRouting = ({
    */
   takeLink: (profileId: string, app: App, url: string) => boolean;
   addProfile: () => Promise<unknown>;
+  /** Keeps the mailbox the profile's Gmail tab switched to, `undefined` for the owner's. */
+  storeMailbox: (
+    profileId: string,
+    delegatedAccountId: string | undefined
+  ) => Promise<unknown>;
   log: Log;
 }) => {
   const openInSystemBrowser = async (url: string) => {
@@ -63,6 +69,17 @@ export const createWindowOpenRouting = ({
       await systemBrowser.open(url);
     } catch (error) {
       log("system-browser-open-failed", { code: scrub.code(error) });
+    }
+  };
+
+  const keepMailbox = async (
+    profileId: string,
+    delegatedAccountId: string | undefined
+  ) => {
+    try {
+      await storeMailbox(profileId, delegatedAccountId);
+    } catch (error) {
+      log("mailbox-store-failed", { error: scrub.error(error) });
     }
   };
 
@@ -112,6 +129,11 @@ export const createWindowOpenRouting = ({
           );
         }
 
+        break;
+      }
+      case "mailbox": {
+        keepMailbox(from.profileId, route.delegatedAccountId);
+        openAsTab(from, route.app, url, "foreground");
         break;
       }
       case "add-profile": {

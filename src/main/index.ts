@@ -701,6 +701,7 @@ const start = async () => {
     closeTab: profiles.closeTab,
     newId,
     addProfile: addProfileFromPage,
+    storeMailbox: profiles.setDelegatedAccountId,
     // No key reaches a view before the menu below exists, as nothing between
     // them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the views' commands

@@ -19,6 +19,7 @@ import {
   signInTarget,
 } from "#core/sign-in-redirect.ts";
 import {
+  appHome,
   inOwnWindow,
   hasNoPages,
   knownTabs,
@@ -122,6 +123,11 @@ export interface TabViewsDeps {
   newId: () => string;
   /** Answers Google's "Add another account". */
   addProfile: () => Promise<unknown>;
+  /** Keeps the mailbox a profile's Gmail tab switched to, delegated or the owner's. */
+  storeMailbox: (
+    profileId: string,
+    delegatedAccountId: string | undefined
+  ) => Promise<unknown>;
   /**
    * Runs the shortcut a key in a page is, if it is one; `from` names the
    * web contents that heard it.
@@ -251,6 +257,7 @@ export const createTabViews = ({
   closeTab,
   newId,
   addProfile,
+  storeMailbox,
   handleKey,
   handleWindowKey,
   onWheelZoom,
@@ -429,7 +436,9 @@ export const createTabViews = ({
     const tab = findTab(state(), { profileId, tabId });
     const app = tab && findApp(apps, tab.app);
 
-    return tab && app ? restoreUrl(apps, app, tab.url) : undefined;
+    return tab && app
+      ? restoreUrl(apps, app, tab.url, appHome(state(), profileId, app))
+      : undefined;
   };
 
   /** A failure arrives as `did-fail-load` too, which the machine hears. */
@@ -477,7 +486,15 @@ export const createTabViews = ({
     const page = tab.view.url();
 
     return app && page !== "" && isWhereTabIs(from)
-      ? { wake: restoreUrl(apps, app, page), page }
+      ? {
+          wake: restoreUrl(
+            apps,
+            app,
+            page,
+            appHome(state(), tab.key.profileId, app)
+          ),
+          page,
+        }
       : undefined;
   };
 
@@ -788,6 +805,7 @@ export const createTabViews = ({
     },
     takeLink,
     addProfile,
+    storeMailbox,
     log,
   });
 

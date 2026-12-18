@@ -16,8 +16,8 @@ export interface GmailNavigationDeps {
    * the main one, as a notification's click does.
    */
   reveal: (profileId: string) => void;
-  /** Gmail's home, or the suite's stand-in's. */
-  home: string;
+  /** The profile's Gmail home, or the suite's stand-in's. */
+  home: (profileId: string) => string;
 }
 
 /**
@@ -48,7 +48,7 @@ export const createGmailNavigation =
 
     await (send(profileId, hash)
       ? jumpTo(profileId)
-      : openMessage(profileId, `${home}${hash}`));
+      : openMessage(profileId, `${home(profileId)}${hash}`));
     // On macOS a closed window is only hidden, and would go on hiding the page.
     reveal(profileId);
   };

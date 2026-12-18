@@ -341,6 +341,7 @@ const setup = async ({
 
       return `new-${ids}`;
     },
+    storeMailbox: () => Promise.resolve(),
     addProfile: () => {
       profilesAdded += 1;
 
