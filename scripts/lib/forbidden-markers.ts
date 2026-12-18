@@ -102,6 +102,14 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may log the Electron calls it withheld",
     },
     {
+      marker: "meruTestPathOpener",
+      why: "only the end-to-end build may capture the files and folders it would open or show in place of opening them",
+    },
+    {
+      marker: "meruTestMailHandler",
+      why: "only the end-to-end build may stand in for the system's mail handler in place of changing it",
+    },
+    {
       marker: "meruTestClipboard",
       why: "only the end-to-end build may capture clipboard writes in place of making them",
     },
