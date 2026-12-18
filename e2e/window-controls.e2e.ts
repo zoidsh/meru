@@ -141,10 +141,21 @@ test("the main window has one title bar: off macOS the window controls sit over 
     if (hasOverlay) {
       // The width core counts in every window's minimum, read back from
       // the own window's, which adds nothing else to it.
-      expect(width - (overlay.right - overlay.left), `${width}`).toBe(
+      const controls =
         ownWindowMinimumSize(platform).width -
-          ownWindowMinimumSize("darwin").width +
-          (titlebarStart("darwin") - titlebarStart(platform))
+        ownWindowMinimumSize("darwin").width +
+        (titlebarStart("darwin") - titlebarStart(platform));
+      const free = width - (overlay.right - overlay.left);
+      // Linux CI has read the whole width as free now and then: a second
+      // read tells a rectangle Chromium corrects from one it keeps.
+      const again =
+        free === controls
+          ? undefined
+          : // oxlint-disable-next-line no-await-in-loop -- read only on a failure
+            await readOverlay(shell);
+
+      expect(free, `${width} ${JSON.stringify({ overlay, again })}`).toBe(
+        controls
       );
     }
 
