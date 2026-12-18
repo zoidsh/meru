@@ -451,13 +451,7 @@ export const APPS: readonly App[] = [
   {
     ...entry("meet", "Meet", googleSubdomain("meet", { links: MEET_LINKS })),
     // Unprompted, as v3: macOS asks for the camera and microphone itself.
-    // A screen is shared only through the display-media handler's picker.
-    permissions: [
-      "notifications",
-      "media",
-      "speaker-selection",
-      "display-capture",
-    ],
+    permissions: ["notifications", "media", "speaker-selection"],
   },
   {
     // Opened from links alone, as v3: a page from Gmail's account menu, in

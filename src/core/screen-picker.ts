@@ -56,10 +56,7 @@ export const blocksListing = (
   status: ScreenCaptureStatus
 ) => platform === "darwin" && (status === "denied" || status === "restricted");
 
-/**
- * Whether a frame may be offered a screen at all: only a frame whose own
- * origin is that of an app given `display-capture`, Meet's.
- */
+/** Whether a frame may be offered a screen at all: only one on an app's own origin. */
 export const mayShareScreen = (
   apps: readonly App[],
   frameOrigin: string | undefined

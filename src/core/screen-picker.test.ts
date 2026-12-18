@@ -57,16 +57,18 @@ describe(usesSystemPicker, () => {
 });
 
 describe(mayShareScreen, () => {
-  it("offers a screen only to a frame on Meet's own origin", () => {
+  it("offers a screen to a frame on any app's own origin, and to no other", () => {
     expect(
       [
         "https://meet.google.com",
         "https://mail.google.com",
+        "https://docs.google.com",
+        "https://vids.google.com",
         "https://www.youtube.com",
         "https://example.com",
         "null",
         undefined,
       ].map((origin) => mayShareScreen(APPS, origin))
-    ).toStrictEqual([true, false, false, false, false, false]);
+    ).toStrictEqual([true, true, true, true, false, false, false, false]);
   });
 });

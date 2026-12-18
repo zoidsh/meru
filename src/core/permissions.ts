@@ -1,9 +1,13 @@
 import type { App } from "./apps.ts";
 
-/** What every app's own pages get, by Electron's names. */
+/**
+ * What every app's own pages get, by Electron's names. Any app may capture
+ * the screen, as in v3, since the screen picker asks the person each time.
+ */
 const BASE: ReadonlySet<string> = new Set([
   "fullscreen",
   "clipboard-sanitized-write",
+  "display-capture",
 ]);
 
 /** The media `media` may carry; anything else riding on it is refused. */

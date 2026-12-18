@@ -151,7 +151,6 @@ describe(createScreenPicker, () => {
     ["a web contents Meru does not know", 99, MEET],
     ["no web contents", undefined, MEET],
     ["the shell", SHELL, MEET],
-    ["Gmail's origin in a Meet tab", PAGE, "https://mail.google.com"],
     ["a third-party frame in Meet", PAGE, "https://www.youtube.com"],
     ["a page no app claims", PAGE, "https://example.com"],
   ])("answers %s with no stream, opening nothing", (_, id, origin) => {

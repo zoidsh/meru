@@ -165,6 +165,67 @@ test("shares a window chosen over a Meet tab in the main window, video alone, Wi
   ]);
 });
 
+test("offers the picker to any app's page, not Meet's alone: a Calendar tab asking shares the window chosen", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p",
+        name: "Default",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "calendar",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: "",
+          },
+        ],
+        selectedTabId: "calendar",
+      },
+    ],
+    selectedProfileId: "p",
+  });
+
+  const app = await launchApp();
+  const calendar = await findPage(app, standIn.calendarUrl);
+  const overlay = await findOverlayDocument(app);
+
+  await calendar.evaluate(() => {
+    Reflect.set(
+      globalThis,
+      "shared",
+      navigator.mediaDevices.getDisplayMedia({ video: true }).then((stream) => {
+        const count = stream.getVideoTracks().length;
+
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+
+        return `${count} video`;
+      })
+    );
+  });
+
+  const card = picker(overlay);
+
+  await card.getByRole("radio", { name: "Notes" }).click();
+  await card.getByRole("button", { name: "Share" }).click();
+  await expect(card).toBeHidden();
+
+  expect(
+    await calendar.evaluate(
+      () => Reflect.get(globalThis, "shared") as Promise<string>
+    )
+  ).toBe("1 video");
+  const { shared } = await readSources(app);
+
+  expect(shared).toStrictEqual([{ id: "window:101:0", name: "Notes" }]);
+});
+
 test("Enter on a source, reached by the keys alone or chosen, and a double-click, share it", async ({
   launchApp,
   userDataDir,

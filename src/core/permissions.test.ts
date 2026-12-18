@@ -37,8 +37,6 @@ describe(allowsPermission, () => {
     ["notifications", "https://mail.google.com/mail/u/0/"],
     ["media", "https://mail.google.com"],
     ["media", "https://calendar.google.com"],
-    ["display-capture", "https://mail.google.com/mail/u/0/"],
-    ["display-capture", "https://calendar.google.com"],
     ["clipboard-read", "https://docs.google.com"],
     ["geolocation", "https://meet.google.com"],
     ["openExternal", "https://mail.google.com"],
@@ -60,18 +58,28 @@ describe(allowsPermission, () => {
     expect(allows("display-capture", url)).toBeFalsy();
   });
 
-  it("refuses screen capture to a third-party frame in Meet, and to a Meet panel Gmail embeds", () => {
+  it("gives screen capture to every app's own pages, the unlisted My Account's too, so Vids can record and Docs present", () => {
     expect(
-      allows("display-capture", YOUTUBE, undefined, "https://meet.google.com")
-    ).toBeFalsy();
-    expect(
-      allows(
-        "display-capture",
+      [
+        "https://docs.google.com/videos/d/1/edit",
+        "https://vids.google.com",
+        "https://docs.google.com/document/d/1/edit",
         "https://mail.google.com/mail/u/0/",
-        undefined,
-        "https://meet.google.com"
-      )
-    ).toBeFalsy();
+        "https://calendar.google.com",
+        "https://voice.google.com/u/0/calls",
+        "https://myaccount.google.com",
+      ].map((url) => allows("display-capture", url))
+    ).toStrictEqual([true, true, true, true, true, true, true]);
+  });
+
+  it("judges screen capture by the frame that asks, refusing a third-party frame in Vids, Docs or Meet", () => {
+    expect(
+      [
+        "https://docs.google.com/videos/d/1/edit",
+        "https://docs.google.com/document/d/1/edit",
+        "https://meet.google.com",
+      ].map((page) => allows("display-capture", YOUTUBE, undefined, page))
+    ).toStrictEqual([false, false, false]);
   });
 
   it("judges fullscreen by the page, so a video another site embeds in an app fills the screen", () => {
@@ -118,7 +126,7 @@ describe(allowsPermission, () => {
     ).toBeFalsy();
   });
 
-  it("gives Voice audio, video and the choice of speaker for its calls, but not screen capture, and nothing to a third-party frame in it", () => {
+  it("gives Voice audio, video and the choice of speaker for its calls, and nothing to a third-party frame in it", () => {
     const voice = "https://voice.google.com/u/0/calls";
 
     expect([
@@ -126,11 +134,10 @@ describe(allowsPermission, () => {
       allows("media", voice, ["audio", "video"]),
       allows("speaker-selection", voice),
       allows("notifications", voice),
-      allows("display-capture", voice),
       allows("media", voice, ["unknown"]),
       allows("media", YOUTUBE, ["audio"], voice),
       allows("speaker-selection", YOUTUBE, undefined, voice),
-    ]).toStrictEqual([true, true, true, true, false, false, false, false]);
+    ]).toStrictEqual([true, true, true, true, false, false, false]);
   });
 
   it("gives Meet audio and video, and nothing else riding on media", () => {
