@@ -26,7 +26,7 @@ import type { LabelColorChange } from "#core/label-colors.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import type { PaneDirection, Split } from "#core/pane-tree.ts";
-import { partitionFolderName } from "#core/partition-folders.ts";
+import { isFolderName } from "#core/partition-folders.ts";
 import { firstUnusedColor } from "#core/profile-color.ts";
 import type { ProfileColorName } from "#core/profile-color.ts";
 import {
@@ -232,12 +232,14 @@ export const createProfiles = ({
 
   /**
    * Within `exclusive`: clears each session, and takes off the list each id
-   * whose data is then all gone: one with no folder Meru may delete, or one
-   * of `folderRefused`. A failure is logged and the id kept for next time.
+   * whose data is then all gone, which is one with no folder a launch may
+   * delete: its id is not its folder's name, or `foldersMayGo` is false and
+   * its folder stays, as before Meru deleted folders. A failure is logged and
+   * the id kept for next time.
    */
   const clearAndForget = async (
     profileIds: readonly string[],
-    folderRefused: readonly string[] = []
+    foldersMayGo: boolean
   ) => {
     const results = await Promise.allSettled(
       profileIds.map((profileId) => clearSession(profilePartition(profileId)))
@@ -251,8 +253,7 @@ export const createProfiles = ({
 
       return (
         result?.status === "fulfilled" &&
-        (partitionFolderName(profileId) === undefined ||
-          folderRefused.includes(profileId))
+        !(foldersMayGo && isFolderName(profileId))
       );
     });
 
@@ -292,19 +293,18 @@ export const createProfiles = ({
   /**
    * Within `exclusive`, at launch before any session of these profiles
    * exists: deletes the folder of each one Meru may delete, taking it off
-   * the list once gone, and clears the session of the rest and of any whose
-   * folder would not go, which stays on the list for the next launch.
+   * the list once gone or refused, then clears the session of the rest and
+   * of any whose folder would not go, which stays on the list for the next
+   * launch. A refused folder's session is never cleared, since through a
+   * link it may be another profile's.
    */
   const finishRemovals = async () => {
     const { ids, foldersMayGo } = await unlisted(stored.profilesToClear ?? []);
-    const withFolder = foldersMayGo
-      ? ids.filter((id) => partitionFolderName(id) !== undefined)
-      : [];
+    const withFolder = foldersMayGo ? ids.filter(isFolderName) : [];
     const results = await Promise.allSettled(
       withFolder.map((id) => removePartitionFolder(id))
     );
-    const gone: string[] = [];
-    const refused: string[] = [];
+    const done: string[] = [];
 
     for (const [index, profileId] of withFolder.entries()) {
       const result = results[index];
@@ -314,20 +314,21 @@ export const createProfiles = ({
           profile: scrub.profile(profileId),
           code: scrub.code(result.reason),
         });
-      } else if (result?.value === "refused") {
-        refused.push(profileId);
-        log("profile-folder-refused", { profile: scrub.profile(profileId) });
       } else if (result) {
-        gone.push(profileId);
+        if (result.value === "refused") {
+          log("profile-folder-refused", { profile: scrub.profile(profileId) });
+        }
+
+        done.push(profileId);
       }
     }
 
-    await forget(gone);
+    await forget(done);
     // Only once the deletes are done, since a session made for a profile
     // brings its folder back.
     await clearAndForget(
-      ids.filter((id) => !gone.includes(id)),
-      refused
+      ids.filter((id) => !done.includes(id)),
+      foldersMayGo
     );
   };
 
@@ -674,9 +675,9 @@ export const createProfiles = ({
 
         log("profile-removed", { place, profiles: state.profiles.length });
 
-        const { ids } = await unlisted([profileId]);
+        const { ids, foldersMayGo } = await unlisted([profileId]);
 
-        await clearAndForget(ids);
+        await clearAndForget(ids, foldersMayGo);
 
         return true;
       }),

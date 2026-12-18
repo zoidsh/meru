@@ -862,6 +862,32 @@ describe(sortProfilesToClear, () => {
     ).toMatchObject({ clear: ["x"], stillListed: ["B"] });
   });
 
+  it.each(["work/", "./work", "work.", "work "])(
+    "lets no folder go while an entry's id is %j, whose folder may be another's, readable or not",
+    (id) => {
+      const readable = decodeState({
+        version: 1,
+        profiles: [{ id, name: "W" }],
+        profilesToClear: ["work"],
+      });
+      const unreadable = decodeState({
+        version: 1,
+        profiles: [
+          { id: "a", name: "A" },
+          { id, name: 5 },
+        ],
+        profilesToClear: ["work"],
+      });
+
+      if (readable.kind !== "read" || unreadable.kind !== "read") {
+        throw new Error("unread");
+      }
+
+      expect(sortProfilesToClear(readable.value).foldersMayGo).toBeFalsy();
+      expect(sortProfilesToClear(unreadable.value).foldersMayGo).toBeFalsy();
+    }
+  );
+
   it.each([{ name: "No id" }, { id: 7, name: "Number" }, "profile", null])(
     "lets no folder go while %j, an entry that does not parse, has no id to read",
     (entry) => {

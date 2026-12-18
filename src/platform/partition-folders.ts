@@ -1,10 +1,9 @@
 import { realpath, rm } from "node:fs/promises";
 import path from "node:path";
 
-import {
-  isPartitionFolder,
-  partitionFolderName,
-} from "#core/partition-folders.ts";
+import { isFolderName, isPartitionFolder } from "#core/partition-folders.ts";
+
+import { RETRIES } from "./user-data-files.ts";
 
 export type PartitionFolderRemoval = "deleted" | "missing" | "refused";
 
@@ -19,9 +18,6 @@ export interface PartitionFolders {
   remove: (name: string) => Promise<PartitionFolderRemoval>;
 }
 
-/** Retried as `nodeUserDataFiles` does, for a file a virus scanner holds on Windows. */
-const RETRIES = { maxRetries: 4, retryDelay: 100 };
-
 const isMissing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
@@ -29,7 +25,7 @@ export const createPartitionFolders = (
   userDataPath: string
 ): PartitionFolders => ({
   remove: async (name) => {
-    if (partitionFolderName(name) !== name) {
+    if (!isFolderName(name)) {
       return "refused";
     }
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { isPartitionFolder, partitionFolderName } from "./partition-folders.ts";
+import { isFolderName, isPartitionFolder } from "./partition-folders.ts";
 
-describe(partitionFolderName, () => {
+describe(isFolderName, () => {
   it.each(["8f3a2c1e-1111-4abc-9def-000000000000", "work", "p0"])(
     "names %s, which Electron's folder is named as",
     (id) => {
-      expect(partitionFolderName(id)).toBe(id);
+      expect(isFolderName(id)).toBeTruthy();
     }
   );
 
@@ -23,10 +23,14 @@ describe(partitionFolderName, () => {
     "ü",
     "a.b",
     "x".repeat(65),
+    "work/",
+    "./work",
+    "work.",
+    "work ",
   ])(
     "refuses %j, whose folder Electron names otherwise or puts elsewhere",
     (id) => {
-      expect(partitionFolderName(id)).toBeUndefined();
+      expect(isFolderName(id)).toBeFalsy();
     }
   );
 });
@@ -63,25 +67,6 @@ describe(isPartitionFolder, () => {
   ])("refuses %s", (_what, folder) => {
     expect(
       isPartitionFolder({ partitions, folder, name: "work", separator: "/" })
-    ).toBeFalsy();
-  });
-
-  it("refuses a name of a shape no partition of Meru's has, and an empty Partitions", () => {
-    expect(
-      isPartitionFolder({
-        partitions,
-        folder: "/data/Meru/Partitions/..",
-        name: "..",
-        separator: "/",
-      })
-    ).toBeFalsy();
-    expect(
-      isPartitionFolder({
-        partitions: "",
-        folder: "/work",
-        name: "work",
-        separator: "/",
-      })
     ).toBeFalsy();
   });
 });

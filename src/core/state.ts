@@ -4,6 +4,7 @@ import { z } from "zod/mini";
 import { APPS, isAppId } from "./apps.ts";
 import { paneTabs, readSplit } from "./pane-tree.ts";
 import type { Split } from "./pane-tree.ts";
+import { isFolderName } from "./partition-folders.ts";
 import { withColorsStored } from "./profile-color.ts";
 import type { ProfileColorName } from "./profile-color.ts";
 import { decodeVersioned } from "./store-file.ts";
@@ -966,23 +967,24 @@ export const forgetProfilesToClear = (
  * and those that are still listed as profiles, readable or not, as in a
  * hand-edited file, whose data must never be. Ids are compared without case,
  * since Electron lowercases a partition's name for its folder, so `Work` and
- * `work` share one. `foldersMayGo` is false while an entry that does not
- * parse has no id to read, since its folder could be any of theirs.
+ * `work` share one. `foldersMayGo` is false while any entry's id is not its
+ * folder's own name, or an entry that does not parse has no id to read,
+ * since that folder could be one of theirs.
  */
 export const sortProfilesToClear = (state: State) => {
   const unread = unreadProfileIds(state);
-  const listed = new Set(
-    [...state.profiles.map((profile) => profile.id), ...unread.ids].map((id) =>
-      id.toLowerCase()
-    )
-  );
+  const entryIds = [
+    ...state.profiles.map((profile) => profile.id),
+    ...unread.ids,
+  ];
+  const listed = new Set(entryIds.map((id) => id.toLowerCase()));
   const ids = state.profilesToClear ?? [];
   const isListed = (id: string) => listed.has(id.toLowerCase());
 
   return {
     clear: ids.filter((id) => !isListed(id)),
     stillListed: ids.filter(isListed),
-    foldersMayGo: !unread.unknown,
+    foldersMayGo: !unread.unknown && entryIds.every(isFolderName),
   };
 };
 

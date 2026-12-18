@@ -353,7 +353,7 @@ describe("finishing removals at launch", () => {
     ]);
   });
 
-  it("clears the session of a profile whose folder is refused, as one that leaves Partitions through a link, and then takes it off the list", async () => {
+  it("takes a profile whose folder is refused, as a link to another profile's, off the list and clears nothing through it", async () => {
     const { profiles, steps, logs } = setup({
       initial: leftOver(["x"]),
       folders: { x: "refused" },
@@ -363,7 +363,6 @@ describe("finishing removals at launch", () => {
 
     expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
       "delete x",
-      "clear persist:x",
       "save a,b to clear []",
     ]);
     expect(logs).toStrictEqual([
@@ -434,7 +433,7 @@ describe("finishing removals at launch", () => {
     expect(steps).toContain("delete y");
   });
 
-  it("deletes no folder while an unreadable entry has no id to read, which could be any of theirs, and keeps the ids for a later launch", async () => {
+  it("deletes no folder while an unreadable entry has no id to read, which could be any of theirs, and clears and forgets the id as before", async () => {
     const decoded = decodeState({
       ...leftOver(["x"]),
       profiles: [...two.profiles, { name: "No id" }],
@@ -450,8 +449,41 @@ describe("finishing removals at launch", () => {
 
     expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
       "clear persist:x",
+      "save a,b to clear []",
     ]);
-    expect(profiles.get().profilesToClear).toStrictEqual(["x"]);
+  });
+
+  it("deletes no folder while a listed profile's id is not its folder's name, as `work.`, and clears and forgets the removed one as before", async () => {
+    const { profiles, steps } = setup({
+      initial: {
+        ...leftOver(["work"]),
+        profiles: [newProfile("a", "A"), newProfile("work.", "Odd")],
+      },
+    });
+
+    await profiles.finishRemovals();
+
+    expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
+      "clear persist:work",
+      "save a,work. to clear []",
+    ]);
+  });
+
+  it("forgets a profile removed while folders may not go once its clear succeeds, so no later launch clears it again", async () => {
+    const { profiles, steps } = setup({
+      initial: {
+        ...two,
+        profiles: [...two.profiles, newProfile("work/", "Odd")],
+      },
+    });
+
+    await profiles.remove("b");
+
+    expect(steps.filter((step) => !step.startsWith("views"))).toStrictEqual([
+      "save a,work/ to clear [b]",
+      "clear persist:b",
+      "save a,work/ to clear []",
+    ]);
   });
 
   it("deletes nothing from a state file that was set aside, which starts with no list", async () => {

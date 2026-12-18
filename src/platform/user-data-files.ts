@@ -21,7 +21,7 @@ export interface UserDataFiles {
  * run that just quit can for a moment, or a virus scanner; Node retries on
  * those codes, here about a second in all: 100, 200, 300 and 400 ms.
  */
-const RETRIES = { maxRetries: 4, retryDelay: 100 };
+export const RETRIES = { maxRetries: 4, retryDelay: 100 };
 
 export const nodeUserDataFiles: UserDataFiles = {
   exists: existsSync,
