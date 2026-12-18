@@ -30,10 +30,13 @@ export interface App {
    */
   pageMuted: boolean;
   /**
-   * Whether its pages may paste through `document.execCommand("paste")`,
-   * which Docs' Edit menu uses, as v3 let them. Electron 47 removes that
-   * paste and its `deprecated-sync-clipboard-read` permission, after which
-   * Edit > Paste shows Docs' own message about the keyboard shortcut instead.
+   * Whether its views have Electron's old paste, `document.execCommand("paste")`,
+   * which Docs' Edit menu uses. It is on for the whole view: Electron lets any
+   * frame in it paste after a click in that frame without asking Meru, whose
+   * check of `deprecated-sync-clipboard-read` decides only a paste with no
+   * click. Tim accepted that on 18 December 2026 as v3 had it, for the five
+   * editors alone. Electron 47 removes the old paste, after which Edit >
+   * Paste shows Docs' own message about the keyboard shortcut instead.
    */
   deprecatedPaste: boolean;
   /**
@@ -50,6 +53,11 @@ export interface App {
  */
 export interface Claim {
   origin: string;
+  /**
+   * Whether the origin serves files people upload, which never read the
+   * clipboard whatever their app may.
+   */
+  userContent?: boolean;
   paths?: readonly string[];
   /**
    * The pages of this origin a link from outside Meru may open; any other
@@ -129,6 +137,7 @@ const googleSubdomain = (
   },
   {
     origin: `https://${subdomain}.usercontent.google.com`,
+    userContent: true,
     ...(paths && { paths }),
   },
 ];
@@ -351,7 +360,11 @@ const entry = (id: AppId, name: string, claims: readonly Claim[]): App => ({
  */
 const editor = (app: App): App => ({
   ...app,
-  permissions: ["clipboard-read", "deprecated-sync-clipboard-read"],
+  permissions: [
+    ...app.permissions,
+    "clipboard-read",
+    "deprecated-sync-clipboard-read",
+  ],
   deprecatedPaste: true,
 });
 

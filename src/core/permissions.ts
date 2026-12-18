@@ -10,6 +10,12 @@ const BASE: ReadonlySet<string> = new Set([
   "display-capture",
 ]);
 
+/** What a user content origin is refused, whatever its app may. */
+const READS_CLIPBOARD: ReadonlySet<string> = new Set([
+  "clipboard-read",
+  "deprecated-sync-clipboard-read",
+]);
+
 /** The media `media` may carry; anything else riding on it is refused. */
 const MEDIA_TYPES: ReadonlySet<string> = new Set(["audio", "video"]);
 
@@ -43,7 +49,11 @@ export const allowsPermission = (
     permission === "fullscreen" ? (topLevelUrl ?? requestingUrl) : requestingUrl
   );
   const claiming = apps.filter((app) =>
-    app.claims.some((claim) => claim.origin === origin)
+    app.claims.some(
+      (claim) =>
+        claim.origin === origin &&
+        !(claim.userContent === true && READS_CLIPBOARD.has(permission))
+    )
   );
 
   if (origin === undefined || claiming.length === 0) {

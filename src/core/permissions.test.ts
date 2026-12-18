@@ -282,16 +282,24 @@ describe("reading the clipboard", () => {
     ]).toStrictEqual([false, false, false]);
   });
 
-  it("judges by the frame that asks, so a third-party frame inside Docs is refused", () => {
-    expect(
-      answer(
-        {
-          permission: "clipboard-read",
-          requestingUrl: "https://www.youtube.com/embed/abc",
-          topLevelUrl: "https://docs.google.com/document/d/1/edit",
-        },
-        true
-      )
-    ).toBeFalsy();
+  it("is granted, of every origin an app claims, to the editors' own five hosts alone, never to their user content hosts", () => {
+    const origins = [
+      ...new Set(APPS.flatMap((app) => app.claims.map(({ origin }) => origin))),
+    ];
+
+    for (const permission of [
+      "clipboard-read",
+      "deprecated-sync-clipboard-read",
+    ]) {
+      expect(
+        origins.filter((origin) => ask(permission, origin, false))
+      ).toStrictEqual([
+        "https://docs.google.com",
+        "https://forms.google.com",
+        "https://sheets.google.com",
+        "https://slides.google.com",
+        "https://vids.google.com",
+      ]);
+    }
   });
 });
