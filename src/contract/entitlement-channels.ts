@@ -23,3 +23,12 @@ export const SHELL_ENTITLEMENT_CALL_NAMES = [
   "continueFree",
   "openMeruPro",
 ] as const satisfies readonly EntitlementCallName[];
+
+/** The calls of the Settings window's Meru Pro page, which never ends a trial. */
+export const SETTINGS_ENTITLEMENT_CALL_NAMES = [
+  "activateLicense",
+  "setDeviceName",
+  "retryEntitlement",
+  "copyLicenseKey",
+  "openMeruPro",
+] as const satisfies readonly EntitlementCallName[];

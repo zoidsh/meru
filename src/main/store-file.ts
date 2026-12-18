@@ -21,11 +21,12 @@ export interface StoreFile<T> {
   log: Log;
 }
 
-const parse = (text: string): unknown => {
+/** The text as JSON, or `undefined` when it is not JSON. */
+export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    // Text that is not JSON decodes as unreadable.
+    return undefined;
   }
 };
 
@@ -56,7 +57,7 @@ export const openStore = async <T>(
 ): Promise<OpenedStore<T>> => {
   const { file, name, decode, initial, now, log } = store;
   const text = await file.read();
-  const parsed = text === undefined ? undefined : parse(text);
+  const parsed = text === undefined ? undefined : parseJson(text);
   const decoded = text === undefined ? undefined : decode(parsed);
 
   if (decoded?.kind === "read") {

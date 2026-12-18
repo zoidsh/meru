@@ -3,6 +3,7 @@ import { withTimeout } from "es-toolkit";
 import { INBOX_TYPE_EXPRESSION, isSectioned } from "#core/feed.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
+import { originOf } from "#core/permissions.ts";
 import type { TabKey } from "#core/tabs.ts";
 
 import type { LoadedPage } from "./tab-views.ts";
@@ -21,8 +22,6 @@ export interface InboxTypesDeps {
   onChange: (profileId: string) => void;
   log: Log;
 }
-
-const originOf = (url: string) => URL.parse(url)?.origin ?? "";
 
 const readInboxType = async (page: LoadedPage) => {
   try {

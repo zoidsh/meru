@@ -6,20 +6,14 @@ import type { KeyObject } from "node:crypto";
 import { entitlementSchema } from "#core/entitlement.ts";
 import type { Entitlement } from "#core/entitlement.ts";
 
+import { parseJson } from "./store-file.ts";
+
 /** An Ed25519 public key as the 32 raw bytes, base64url. */
 export const publicKeyFromRaw = (raw: string): KeyObject =>
   createPublicKey({
     key: { kty: "OKP", crv: "Ed25519", x: raw },
     format: "jwk",
   });
-
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    // Not JSON: no token.
-  }
-};
 
 /**
  * The token's payload, `<payload>.<signature>` in base64url with an Ed25519

@@ -93,13 +93,7 @@ export type SwipeRecognition =
  */
 export const recognizeSwipe = (
   state: SwipeAccumulator,
-  event: { deltaX: number; deltaY: number },
-  tuning: Pick<
-    SwipeTuning,
-    | "minimumHorizontalDelta"
-    | "maximumVerticalDelta"
-    | "horizontalDominanceRatio"
-  > = SWIPE_TUNING
+  event: { deltaX: number; deltaY: number }
 ): { state: SwipeAccumulator; recognition: SwipeRecognition } => {
   if (state.refused) {
     return { state, recognition: "refuse" };
@@ -113,13 +107,13 @@ export const recognizeSwipe = (
   const horizontal = Math.abs(next.deltaX);
   const vertical = Math.abs(next.deltaY);
 
-  if (vertical > tuning.maximumVerticalDelta) {
+  if (vertical > SWIPE_TUNING.maximumVerticalDelta) {
     return { state: { ...next, refused: true }, recognition: "refuse" };
   }
 
   if (
-    horizontal < tuning.minimumHorizontalDelta ||
-    horizontal <= vertical * tuning.horizontalDominanceRatio
+    horizontal < SWIPE_TUNING.minimumHorizontalDelta ||
+    horizontal <= vertical * SWIPE_TUNING.horizontalDominanceRatio
   ) {
     return { state: next, recognition: "pending" };
   }

@@ -1,3 +1,4 @@
+import { pick } from "es-toolkit";
 import { z } from "zod/mini";
 
 import { APP_IDS } from "#core/apps.ts";
@@ -19,10 +20,11 @@ import type {
   ContractState,
   SyncMessage,
 } from "./contract.ts";
+import { SETTINGS_ENTITLEMENT_CALL_NAMES } from "./entitlement-channels.ts";
 import { ENTITLEMENT_CALLS, ENTITLEMENT_STATE } from "./entitlement.ts";
 import type { SettingsCallName } from "./settings-channels.ts";
 
-export { SETTINGS_CALL_NAMES, SETTINGS_CHANNELS } from "./settings-channels.ts";
+export { SETTINGS_CHANNELS } from "./settings-channels.ts";
 
 /** The Gmail page's settings, in its order; the app holds them, never a profile. */
 export const GMAIL_PAGE_KEYS = [
@@ -668,7 +670,7 @@ export const SETTINGS_CALLS = {
     request: z.object({ id: z.string() }),
     response: z.nullable(z.string()),
   },
-  ...ENTITLEMENT_CALLS,
+  ...pick(ENTITLEMENT_CALLS, SETTINGS_ENTITLEMENT_CALL_NAMES),
 } as const satisfies Record<
   SettingsCallName,
   { request: z.ZodMiniType; response: z.ZodMiniType }

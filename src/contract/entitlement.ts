@@ -9,8 +9,6 @@ import {
 
 import type { EntitlementCallName } from "./entitlement-channels.ts";
 
-export { ENTITLEMENT_CALL_NAMES } from "./entitlement-channels.ts";
-
 /** How a call about the license ended; `message` is worded for the person. */
 const result = z.union([
   z.object({ ok: z.literal(true) }),

@@ -53,8 +53,8 @@ const useFormats = () => {
   const { i18n } = useLingui();
   const { locale } = i18n;
 
-  const size = (bytes: number, unitOf = bytes) => {
-    const { unit, divisor } = sizeUnit(unitOf);
+  const size = (bytes: number) => {
+    const { unit, divisor } = sizeUnit(bytes);
 
     return new Intl.NumberFormat(locale, {
       style: "unit",

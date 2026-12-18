@@ -179,7 +179,6 @@ type BookmarkRows = Extract<
 const shellOverlay = (
   state: State,
   overlay: Overlay | undefined,
-  status: (key: TabKey) => TabStatus,
   apps: readonly App[],
   find: FindBar | undefined,
   bookmarkRows: (profileId: string) => BookmarkRows
@@ -392,7 +391,6 @@ export const shellState = (
     overlay: shellOverlay(
       state,
       overlay,
-      status,
       apps,
       page.find,
       page.bookmarks ?? (() => [])

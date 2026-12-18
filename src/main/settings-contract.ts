@@ -1,3 +1,6 @@
+import { pick } from "es-toolkit";
+
+import { SETTINGS_ENTITLEMENT_CALL_NAMES } from "#contract/entitlement-channels.ts";
 import {
   PAGE_OVERRIDABLE_KEYS,
   PAGE_SETTING_KEYS,
@@ -650,7 +653,10 @@ export const settingsHandlers = ({
     setShortcut: async ({ id, accelerator, pressed }) =>
       (await shortcutEditor.set(id, accelerator, pressed)) ?? null,
     resetShortcut: async ({ id }) => (await shortcutEditor.reset(id)) ?? null,
-    ...entitlementHandlers({ entitlement, licenseRequests, systemBrowser }),
+    ...pick(
+      entitlementHandlers({ entitlement, licenseRequests, systemBrowser }),
+      SETTINGS_ENTITLEMENT_CALL_NAMES
+    ),
   };
 };
 

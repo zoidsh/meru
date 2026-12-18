@@ -2,7 +2,7 @@
 // which needs only these names, carries no zod.
 
 import { contractChannels } from "./channels.ts";
-import { ENTITLEMENT_CALL_NAMES } from "./entitlement-channels.ts";
+import { SETTINGS_ENTITLEMENT_CALL_NAMES } from "./entitlement-channels.ts";
 
 export const SETTINGS_CALL_NAMES = [
   "update",
@@ -60,7 +60,7 @@ export const SETTINGS_CALL_NAMES = [
   "recordShortcut",
   "setShortcut",
   "resetShortcut",
-  ...ENTITLEMENT_CALL_NAMES,
+  ...SETTINGS_ENTITLEMENT_CALL_NAMES,
 ] as const;
 
 export type SettingsCallName = (typeof SETTINGS_CALL_NAMES)[number];

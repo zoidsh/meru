@@ -184,7 +184,7 @@ export const MEET_CALL = `<button type="button" data-is-muted="false" aria-label
       }
     </script>`;
 
-/** A page on Meet's origin that Present now leaves, as Meet's own links do. */
+/** A page on Meet's origin to leave Present now for, as Meet's own links do. */
 export const MEET_NEXT_PATH = "/next";
 
 /**
@@ -194,7 +194,6 @@ export const MEET_NEXT_PATH = "/next";
  */
 export const MEET_PRESENT = `<button type="button" id="present">Present now</button>
     <p role="status" id="sharing">Not sharing</p>
-    <a href="${MEET_NEXT_PATH}">Next meeting</a>
     <script>
       document.getElementById("present").addEventListener("click", async () => {
         const said = document.getElementById("sharing");
