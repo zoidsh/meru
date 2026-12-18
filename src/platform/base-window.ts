@@ -1,7 +1,8 @@
+import { screen } from "electron";
 import type { BaseWindow, BaseWindowConstructorOptions } from "electron";
 
 import type { MenuPoint } from "#core/context-menu.ts";
-import { TITLEBAR_HEIGHT } from "#core/layout.ts";
+import { TITLEBAR_HEIGHT, windowsOverlayHeight } from "#core/layout.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
 
@@ -113,6 +114,41 @@ export interface PlainWindow {
   toggleApplicationMenu: (at: MenuPoint) => void;
 }
 
+/**
+ * Keeps a Windows window's controls overlay from ending below its titlebar,
+ * for the scale of the screen it is on and whether it is maximized, both of
+ * which change while it is open.
+ */
+const fitWindowsOverlay = (window: BaseWindow) => {
+  let height: number | undefined;
+  const fit = () => {
+    if (window.isDestroyed()) {
+      return;
+    }
+
+    const next = windowsOverlayHeight(
+      screen.getDisplayMatching(window.getBounds()).scaleFactor,
+      window.isMaximized()
+    );
+
+    if (next !== height) {
+      height = next;
+      window.setTitleBarOverlay({ height });
+    }
+  };
+
+  fit();
+
+  // Maximizing and restoring resize the window too.
+  window.on("resize", fit);
+  window.on("move", fit);
+
+  screen.on("display-metrics-changed", fit);
+  window.once("closed", () => {
+    screen.off("display-metrics-changed", fit);
+  });
+};
+
 export const plainWindow = (
   window: BaseWindow,
   menus: ContextMenus,
@@ -130,6 +166,10 @@ export const plainWindow = (
       listener();
     }
   };
+
+  if (hasOverlay && process.platform === "win32") {
+    fitWindowsOverlay(window);
+  }
 
   return {
     host: viewHost(window),

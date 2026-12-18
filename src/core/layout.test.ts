@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { contentViewBounds, viewFrame } from "./layout.ts";
+import {
+  contentViewBounds,
+  viewFrame,
+  windowsOverlayHeight,
+} from "./layout.ts";
 import { titlebarStart } from "./titlebar.ts";
 
 const WINDOW = { width: 1280, height: 800 };
@@ -75,5 +79,23 @@ describe(viewFrame, () => {
 
   it("rounds the view's corners by 8px", () => {
     expect(viewFrame({ sidebar: "wide", trialFooter: false }).radius).toBe(8);
+  });
+});
+
+describe(windowsOverlayHeight, () => {
+  it("asks for the titlebar's height where the overlay ends on it, and a pixel less restored at 150%, 175% and 250%, where it would end a pixel into the page", () => {
+    expect(
+      [1, 1.25, 1.5, 1.75, 2, 2.5].map((scale) => [
+        windowsOverlayHeight(scale, false),
+        windowsOverlayHeight(scale, true),
+      ])
+    ).toStrictEqual([
+      [40, 40],
+      [40, 40],
+      [39, 40],
+      [39, 40],
+      [40, 40],
+      [39, 40],
+    ]);
   });
 });
