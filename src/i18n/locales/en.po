@@ -3669,6 +3669,11 @@ msgstr "Sleeping tabs free up memory and reload when you open them."
 msgid "Sounds"
 msgstr "Sounds"
 
+#. Submenu of the Edit menu on macOS that reads the selected text aloud, named as macOS names it
+#: src/main/application-menu.ts
+msgid "Speech"
+msgstr "Speech"
+
 #. Label of the menu in Settings choosing the languages spelling is checked in as you type
 #: src/settings/language-group.tsx
 msgid "Spelling"
@@ -3694,6 +3699,11 @@ msgstr "Split this pane"
 msgid "Stable"
 msgstr "Stable"
 
+#. Item of the Edit menu's Speech submenu on macOS that reads the selected text aloud
+#: src/main/application-menu.ts
+msgid "Start Speaking"
+msgstr "Start Speaking"
+
 #. Second line of a download in the Downloads card before anything of it has arrived
 #: src/shell/downloads.tsx
 msgid "Starting…"
@@ -3715,6 +3725,11 @@ msgstr "Startup"
 #: src/shell/titlebar.tsx
 msgid "Stop"
 msgstr "Stop"
+
+#. Item of the Edit menu's Speech submenu on macOS that stops reading aloud
+#: src/main/application-menu.ts
+msgid "Stop Speaking"
+msgstr "Stop Speaking"
 
 #. Said by screen readers after a tab's title when its page crashed
 #: src/shell/tab-strip.tsx

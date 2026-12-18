@@ -261,6 +261,36 @@ export const roleLabel = (id: RoleShortcutId, appName: string) => {
   }
 };
 
+/**
+ * macOS's Speech submenu, which reads aloud the selection of whatever has
+ * focus. The roles exist on macOS alone.
+ */
+const speechMenu = (): MenuItemConstructorOptions => ({
+  label: t({
+    message: "Speech",
+    comment:
+      "Submenu of the Edit menu on macOS that reads the selected text aloud, named as macOS names it",
+  }),
+  submenu: [
+    {
+      label: t({
+        message: "Start Speaking",
+        comment:
+          "Item of the Edit menu's Speech submenu on macOS that reads the selected text aloud",
+      }),
+      role: "startSpeaking",
+    },
+    {
+      label: t({
+        message: "Stop Speaking",
+        comment:
+          "Item of the Edit menu's Speech submenu on macOS that stops reading aloud",
+      }),
+      role: "stopSpeaking",
+    },
+  ],
+});
+
 /** The Edit menu's items that are the system's roles, which keep text editing working. */
 const editRoles = (appName: string): MenuItemConstructorOptions[] => [
   { label: roleLabel("undo", appName), role: "undo", id: "edit.undo" },
@@ -490,6 +520,7 @@ export const buildMenuTemplate = ({
       ...item("tab.find"),
       ...item("tab.findNext"),
       ...item("tab.findPrevious"),
+      ...(isMacOS ? [speechMenu()] : []),
     ],
   };
 

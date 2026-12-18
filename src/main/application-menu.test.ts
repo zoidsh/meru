@@ -43,6 +43,18 @@ const outline = (menus: MenuItemConstructorOptions[]) =>
       .map((item) => item.role ?? item.id),
   ]);
 
+/** The Edit menu's items by role or id, a line as `-` and a submenu with its labels and roles. */
+const editMenuOf = (platform: Platform) =>
+  submenu(template(platform)[1] ?? {}).map((item) => {
+    if (item.type === "separator") {
+      return "-";
+    }
+
+    return item.submenu
+      ? [item.label, submenu(item).map(({ label, role }) => [label, role])]
+      : (item.role ?? item.id);
+  });
+
 const itemOf = (menus: MenuItemConstructorOptions[], id: string) =>
   menus.flatMap(submenu).find((item) => (item.role ?? item.id) === id);
 
@@ -388,11 +400,40 @@ describe(buildMenuTemplate, () => {
     ]);
   });
 
-  it("ends the Edit menu with Find, Find Next and Find Previous", () => {
-    expect(outline(template("darwin"))[1]?.[1]?.slice(-3)).toStrictEqual([
+  it("ends the Edit menu with Find, Find Next and Find Previous, then on macOS alone the Speech submenu with no line before it", () => {
+    const editRoles = [
+      "undo",
+      "redo",
+      "-",
+      "cut",
+      "copy",
+      "paste",
+      "pasteAndMatchStyle",
+      "delete",
+      "selectAll",
+      "-",
       "tab.find",
       "tab.findNext",
       "tab.findPrevious",
+    ];
+
+    expect([
+      editMenuOf("darwin"),
+      editMenuOf("win32"),
+      editMenuOf("linux"),
+    ]).toStrictEqual([
+      [
+        ...editRoles,
+        [
+          "Speech",
+          [
+            ["Start Speaking", "startSpeaking"],
+            ["Stop Speaking", "stopSpeaking"],
+          ],
+        ],
+      ],
+      editRoles,
+      editRoles,
     ]);
   });
 
