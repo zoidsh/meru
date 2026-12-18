@@ -6,7 +6,9 @@
 // Calls into JS go through napi_make_callback, which enters Node's context:
 // an AppKit callback runs from Chromium's message loop, where none need be
 // entered. Only values V8 makes without a context (numbers, booleans,
-// BigInts) are created outside it.
+// BigInts) are created outside it, and nothing JS returns is read: JS writes
+// its answer into an ArrayBuffer it handed over at start, read here as
+// plain memory once the call is back.
 
 #import <AppKit/AppKit.h>
 
@@ -34,6 +36,10 @@ struct State {
   napi_env env = nullptr;
   napi_ref onCandidate = nullptr;
   napi_ref onEnd = nullptr;
+  napi_ref answerBuffer = nullptr;
+  napi_async_context async = nullptr;
+  // [answer, page, direction, x, y, width, height], which JS writes.
+  double* answer = nullptr;
   id monitor = nil;
   double completionAmount = 1;
   double staleSeconds = 10;
@@ -62,7 +68,7 @@ void clearException(napi_env env) {
   }
 }
 
-bool callJs(napi_ref ref, size_t argc, napi_value* argv, napi_value* result) {
+bool callJs(napi_ref ref, size_t argc, napi_value* argv) {
   napi_env env = state.env;
   napi_value fn;
 
@@ -71,7 +77,10 @@ bool callJs(napi_ref ref, size_t argc, napi_value* argv, napi_value* result) {
     return false;
   }
 
-  if (napi_make_callback(env, nullptr, fn, fn, argc, argv, result) != napi_ok) {
+  napi_value ignored;
+
+  if (napi_make_callback(env, state.async, fn, fn, argc, argv, &ignored) !=
+      napi_ok) {
     clearException(env);
     return false;
   }
@@ -98,8 +107,7 @@ void reportEnd(const Tracked& gesture, bool committed) {
   napi_get_boolean(env, committed, &argv[2]);
   napi_create_double(env, gesture.maxProgress, &argv[3]);
 
-  napi_value ignored;
-  callJs(state.onEnd, 4, argv, &ignored);
+  callJs(state.onEnd, 4, argv);
   napi_close_handle_scope(env, scope);
 }
 
@@ -128,19 +136,6 @@ struct Target {
   int32_t direction = 0;
 };
 
-double elementOf(napi_env env, napi_value array, uint32_t index) {
-  napi_value element;
-  double value = 0;
-
-  if (napi_get_element(env, array, index, &element) == napi_ok) {
-    napi_get_value_double(env, element, &value);
-  }
-
-  return value;
-}
-
-// JS answers a number, 0 pending or 1 refuse, or an array whose first
-// element is 2: [2, id, direction, x, y, width, height].
 Target askCandidate(NSEvent* event) {
   napi_env env = state.env;
   Target target;
@@ -173,22 +168,17 @@ Target askCandidate(NSEvent* event) {
   napi_create_double(env, point.y, &argv[5]);
   napi_get_boolean(env, state.afterSettling, &argv[6]);
 
-  napi_value result;
-  napi_valuetype type = napi_undefined;
+  // Unwritten, as when the handler threw, it refuses.
+  state.answer[0] = kRefuse;
 
-  if (callJs(state.onCandidate, 7, argv, &result) &&
-      napi_typeof(env, result, &type) == napi_ok) {
-    if (type == napi_number) {
-      int32_t code = 0;
-      napi_get_value_int32(env, result, &code);
-      target.answer = code == kRefuse ? kRefuse : kPending;
-    } else if (type == napi_object && static_cast<int>(elementOf(env, result, 0)) == kTrack) {
-      target.answer = kTrack;
-      target.page = elementOf(env, result, 1);
-      target.direction = static_cast<int32_t>(elementOf(env, result, 2));
-    } else {
-      target.answer = kRefuse;
-    }
+  if (callJs(state.onCandidate, 7, argv)) {
+    int answer = static_cast<int>(state.answer[0]);
+
+    target.answer = answer == kPending ? kPending
+                    : answer == kTrack ? kTrack
+                                       : kRefuse;
+    target.page = state.answer[1];
+    target.direction = static_cast<int32_t>(state.answer[2]);
   } else {
     target.answer = kRefuse;
   }
@@ -311,56 +301,86 @@ void forget() {
   state.afterSettling = false;
 }
 
-void deleteRefs(napi_env env) {
-  if (state.onCandidate != nullptr) {
-    napi_delete_reference(env, state.onCandidate);
-    state.onCandidate = nullptr;
-  }
-
-  if (state.onEnd != nullptr) {
-    napi_delete_reference(env, state.onEnd);
-    state.onEnd = nullptr;
+void deleteRef(napi_env env, napi_ref& ref) {
+  if (ref != nullptr) {
+    napi_delete_reference(env, ref);
+    ref = nullptr;
   }
 }
 
+// Lets go of what start holds of JS; the next start makes it again.
+void release() {
+  napi_env env = state.env;
+
+  if (env != nullptr) {
+    deleteRef(env, state.onCandidate);
+    deleteRef(env, state.onEnd);
+    deleteRef(env, state.answerBuffer);
+
+    if (state.async != nullptr) {
+      napi_async_destroy(env, state.async);
+    }
+  }
+
+  state.async = nullptr;
+  state.answer = nullptr;
+  state.env = nullptr;
+}
+
+// Node's environment is going: no AppKit callback may call into it after.
 void cleanup(void*) {
   forget();
-  // The environment is going; its references go with it.
-  state.onCandidate = nullptr;
-  state.onEnd = nullptr;
-  state.env = nullptr;
+  release();
 }
 
-napi_value Stop(napi_env env, napi_callback_info) {
+napi_value Stop(napi_env, napi_callback_info) {
   forget();
-  deleteRefs(env);
-  state.env = nullptr;
+  release();
 
   return nullptr;
 }
 
-// start(onCandidate, onEnd, completionAmount, staleTrackingTimeoutMs)
+constexpr size_t kAnswerLength = 7;
+
+// start(onCandidate, onEnd, answerBuffer, completionAmount,
+// staleTrackingTimeoutMs)
 napi_value Start(napi_env env, napi_callback_info info) {
-  size_t argc = 4;
-  napi_value argv[4];
+  size_t argc = 5;
+  napi_value argv[5];
+  void* answer = nullptr;
+  size_t answerBytes = 0;
 
   napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
 
-  if (argc < 4) {
-    napi_throw_type_error(env, nullptr, "start takes four arguments");
+  if (argc < 5 ||
+      napi_get_arraybuffer_info(env, argv[2], &answer, &answerBytes) !=
+          napi_ok ||
+      answerBytes < kAnswerLength * sizeof(double)) {
+    napi_throw_type_error(
+        env, nullptr,
+        "start takes two functions, an ArrayBuffer of seven doubles and two "
+        "numbers");
     return nullptr;
   }
 
   forget();
-  deleteRefs(env);
+  release();
 
   double staleMs = 0;
-  napi_get_value_double(env, argv[2], &state.completionAmount);
-  napi_get_value_double(env, argv[3], &staleMs);
+  napi_get_value_double(env, argv[3], &state.completionAmount);
+  napi_get_value_double(env, argv[4], &staleMs);
   state.staleSeconds = staleMs / 1000;
+  state.env = env;
   napi_create_reference(env, argv[0], 1, &state.onCandidate);
   napi_create_reference(env, argv[1], 1, &state.onEnd);
-  state.env = env;
+  // Held, so the memory read after each call stays the buffer's.
+  napi_create_reference(env, argv[2], 1, &state.answerBuffer);
+  state.answer = static_cast<double*>(answer);
+
+  napi_value name;
+  napi_create_string_utf8(env, "MeruSwipeGesture", NAPI_AUTO_LENGTH, &name);
+  napi_async_init(env, nullptr, name, &state.async);
+
   state.monitor =
       [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskScrollWheel
                                             handler:^NSEvent*(NSEvent* event) {

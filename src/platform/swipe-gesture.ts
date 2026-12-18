@@ -57,8 +57,11 @@ export interface SwipeGestures {
   hasWindow: (handle: Buffer) => boolean;
 }
 
-/** The addon's own calls, which take and give only what it can make cheaply. */
-interface SwipeAddon {
+/**
+ * The addon's own calls, which take and give only what it can make without
+ * Node's context: the answer is written into `answer`, never returned.
+ */
+export interface SwipeAddon {
   start: (
     onCandidate: (
       gesture: number,
@@ -68,13 +71,14 @@ interface SwipeAddon {
       x: number,
       y: number,
       afterSettling: boolean
-    ) => number | number[],
+    ) => void,
     onEnd: (
       id: number,
       direction: number,
       committed: boolean,
       maxProgress: number
     ) => void,
+    answer: ArrayBuffer,
     completionAmount: number,
     staleTrackingTimeout: number
   ) => void;
@@ -83,11 +87,12 @@ interface SwipeAddon {
   hasWindow: (handle: Buffer) => boolean;
 }
 
-const DIRECTIONS: readonly SwipeGestureDirection[] = ["left", "right"];
+/** What the addon reads an answer from: kind, id, direction, x, y, width, height. */
+export const SWIPE_ANSWER_LENGTH = 7;
 
-const PENDING = 0;
-const REFUSE = 1;
-const TRACK = 2;
+export const SWIPE_ANSWER_KINDS = { pending: 0, refuse: 1, track: 2 } as const;
+
+const DIRECTIONS: readonly SwipeGestureDirection[] = ["left", "right"];
 
 /**
  * Hands what escaped a handler to the process's uncaught-exception
@@ -107,35 +112,47 @@ const handleOf = (pointer: bigint) => {
   return handle;
 };
 
-const encode = (answer: SwipeAnswer) => {
-  if (answer === "pending") {
-    return PENDING;
-  }
+const write = (into: Float64Array, answer: SwipeAnswer) => {
+  into.fill(0);
 
-  if (answer === "refuse") {
-    return REFUSE;
+  if (typeof answer === "string") {
+    into[0] = SWIPE_ANSWER_KINDS[answer];
+
+    return;
   }
 
   const { id, bounds, direction } = answer;
 
-  return [
-    TRACK,
+  into.set([
+    SWIPE_ANSWER_KINDS.track,
     id,
     DIRECTIONS.indexOf(direction),
     bounds.x,
     bounds.y,
     bounds.width,
     bounds.height,
-  ];
+  ]);
 };
 
-const swipeGesturesOver = (addon: SwipeAddon): SwipeGestures => ({
+/** The gestures over the addon's calls, which tests give a fake of. */
+export const swipeGesturesOver = (
+  addon: SwipeAddon,
+  rethrow: (error: unknown) => void = rethrowLater
+): SwipeGestures => ({
   isTrackingEnabled: () => addon.isTrackingEnabled(),
   start: ({ tuning, onCandidate, onEnd }) => {
+    // An ArrayBuffer of its own, so its memory lies outside V8's heap and
+    // stays where the addon found it.
+    const buffer = new ArrayBuffer(
+      SWIPE_ANSWER_LENGTH * Float64Array.BYTES_PER_ELEMENT
+    );
+    const answer = new Float64Array(buffer);
+
     addon.start(
       (gesture, deltaX, deltaY, window, x, y, afterSettling) => {
         try {
-          return encode(
+          write(
+            answer,
             onCandidate({
               gesture,
               deltaX,
@@ -147,18 +164,18 @@ const swipeGesturesOver = (addon: SwipeAddon): SwipeGestures => ({
             })
           );
         } catch (error) {
-          rethrowLater(error);
-
-          return REFUSE;
+          write(answer, "refuse");
+          rethrow(error);
         }
       },
       (id, direction, committed, maxProgress) => {
         try {
           onEnd(id, DIRECTIONS[direction] ?? "left", committed, maxProgress);
         } catch (error) {
-          rethrowLater(error);
+          rethrow(error);
         }
       },
+      buffer,
       tuning.completionAmount,
       tuning.staleTrackingTimeout
     );
