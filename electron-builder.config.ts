@@ -68,6 +68,9 @@ export const createConfig = (variant: PackageVariant): Configuration => {
     npmRebuild: false,
     nodeGypRebuild: false,
     asar: true,
+    // A native addon cannot be mapped from inside the archive; Electron
+    // redirects its load to the unpacked copy.
+    asarUnpack: ["*.node"],
     extraMetadata: {
       description:
         "Tired of losing your inbox in browser tabs? Meru brings Gmail to your fingertips as a desktop app",

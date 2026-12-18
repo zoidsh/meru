@@ -14,6 +14,7 @@ import { Arch, build, Platform } from "electron-builder";
 
 import { createConfig, packOutputDir } from "../electron-builder.config.ts";
 import { repositoryRoot } from "./lib/bundles.ts";
+import { checkPackedSwipeAddon } from "./lib/swipe-addon.ts";
 
 const args = new Set(process.argv.slice(2));
 const isE2e = args.delete("--e2e");
@@ -80,4 +81,16 @@ const outputs = await build({
 
 for (const output of outputs) {
   console.log(path.relative(repositoryRoot, output));
+}
+
+if (platform === Platform.MAC) {
+  const problems = await checkPackedSwipeAddon(packOutputDir(variant));
+
+  if (problems.length > 0) {
+    for (const problem of problems) {
+      console.error(problem);
+    }
+
+    process.exit(1);
+  }
 }

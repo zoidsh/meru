@@ -1,8 +1,10 @@
 import type { ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { watch as watchFile } from "node:fs";
+import type { FSWatcher } from "node:fs";
 import path from "node:path";
 
-import { Mutex } from "es-toolkit";
+import { debounce, Mutex } from "es-toolkit";
 import { watch } from "rolldown";
 import type { RolldownWatcher } from "rolldown";
 import { createServer } from "vite";
@@ -26,10 +28,12 @@ import {
   stopElectron,
   wasStoppedByScript,
 } from "./lib/launch.ts";
+import { buildSwipeAddon, SWIPE_ADDON_SOURCE } from "./lib/swipe-addon.ts";
 
 let electron: ChildProcess | undefined;
 let vite: ViteDevServer | undefined;
 let watcher: RolldownWatcher | undefined;
+let addonWatcher: FSWatcher | undefined;
 let isStopping = false;
 
 /*
@@ -67,6 +71,7 @@ const shutdown = async (code: number) => {
       await stopElectron(electron);
     }
   });
+  addonWatcher?.close();
   await Promise.all([watcher?.close(), vite?.close()]);
   process.exit(code);
 };
@@ -171,6 +176,7 @@ setup = (async () => {
   await copyTrayImages("dev");
   await copyWindowIcon("dev");
   await copySounds("dev");
+  await buildSwipeAddon("dev", { required: false });
 
   vite = await createServer({
     configFile: rendererViteConfig,
@@ -201,6 +207,24 @@ setup = (async () => {
   }
 
   watcher = watch(appBundles("dev"));
+
+  if (process.platform === "darwin") {
+    // An editor may save by replacing the file, which a watch of the file
+    // itself would lose; a save also fires more than once.
+    const rebuildAddon = debounce(async () => {
+      await buildSwipeAddon("dev", { required: false });
+      queueRestart(devServerUrl);
+    }, 100);
+
+    addonWatcher = watchFile(
+      path.dirname(SWIPE_ADDON_SOURCE),
+      (_event, name) => {
+        if (name === path.basename(SWIPE_ADDON_SOURCE)) {
+          rebuildAddon();
+        }
+      }
+    );
+  }
 
   /** A round that failed keeps the running app, rather than one that cannot start. */
   let hasRoundFailed = false;

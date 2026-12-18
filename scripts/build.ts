@@ -31,6 +31,7 @@ import {
   FORBIDDEN_IN_RELEASE,
   findForbiddenMarkers,
 } from "./lib/forbidden-markers.ts";
+import { buildSwipeAddon } from "./lib/swipe-addon.ts";
 
 const target = process.argv.includes("--e2e") ? "e2e" : "prod";
 const out = outDir(target);
@@ -55,6 +56,8 @@ await Promise.all([
     }
   }),
   writeAppManifest(target),
+  // A macOS package never ships without the two-finger swipe.
+  buildSwipeAddon(target, { required: true }),
   copyTrayImages(target),
   copyWindowIcon(target),
 ]);
