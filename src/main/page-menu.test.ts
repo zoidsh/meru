@@ -8,6 +8,7 @@ import { messageIdOf, messageLink } from "#core/meru-link.ts";
 import { PAGE_MENU_ITEMS } from "#core/page-menu.ts";
 import type { PageClick } from "#core/page-menu.ts";
 import type { Platform } from "#core/platform.ts";
+import { popupTemplate } from "#platform/context-menu.ts";
 import type { ContextMenuItem } from "#platform/context-menu.ts";
 import type { PageMenuTarget } from "#platform/page-menu.ts";
 
@@ -454,8 +455,10 @@ const keysOf = (platform: Platform) => {
     page.target
   );
 
-  return (page.popups[0] ?? []).flatMap((item) =>
-    "type" in item ? [] : [[item.label, accessKeyOf(item.label, platform)]]
+  return popupTemplate(page.popups[0] ?? [], [], platform).flatMap((item) =>
+    item.type === "separator"
+      ? []
+      : [[item.label, accessKeyOf(item.label ?? "", platform)]]
   );
 };
 

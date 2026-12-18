@@ -5,7 +5,11 @@ import type {
   WebFrameMain,
 } from "electron";
 
-import { accessKeyOf, withoutAccessKey } from "#core/access-keys.ts";
+import {
+  accessKeyOf,
+  withAccessKeys,
+  withoutAccessKey,
+} from "#core/access-keys.ts";
 import type { MenuPoint } from "#core/context-menu.ts";
 import type { Platform } from "#core/platform.ts";
 
@@ -50,11 +54,14 @@ export interface ContextMenus {
   toggleApplicationMenu: (window: BaseWindow, at: MenuPoint) => void;
 }
 
-const template = (item: PopupItem): MenuItemConstructorOptions[] => {
+const template = (
+  item: PopupItem,
+  applicationMenu: readonly { label: string; submenu?: Menu | null }[]
+): MenuItemConstructorOptions[] => {
   if ("type" in item) {
     return item.type === "separator"
       ? [{ type: "separator" }]
-      : (Menu.getApplicationMenu()?.items ?? []).flatMap(({ label, submenu }) =>
+      : applicationMenu.flatMap(({ label, submenu }) =>
           submenu ? [{ label, submenu }] : []
         );
   }
@@ -76,6 +83,21 @@ const template = (item: PopupItem): MenuItemConstructorOptions[] => {
   ];
 };
 
+/**
+ * The popped up menu's template, its items keyed after the application
+ * menu's menus are in place, so the window's own items take the letters
+ * those menus left.
+ */
+export const popupTemplate = (
+  items: readonly PopupItem[],
+  applicationMenu: readonly { label: string; submenu?: Menu | null }[],
+  platform: Platform
+) =>
+  withAccessKeys(
+    items.flatMap((item) => template(item, applicationMenu)),
+    platform
+  );
+
 const platform = process.platform as Platform;
 
 /** Native menus, as the system draws them. */
@@ -84,7 +106,9 @@ export const createContextMenus = (): ContextMenus => {
 
   return {
     popup: (window, items, at, frame) => {
-      Menu.buildFromTemplate(items.flatMap(template)).popup({
+      Menu.buildFromTemplate(
+        popupTemplate(items, Menu.getApplicationMenu()?.items ?? [], platform)
+      ).popup({
         window,
         ...(at && { x: at.x, y: at.y }),
         ...(frame && { frame }),
@@ -159,38 +183,44 @@ export const createCapturedContextMenus = (): ContextMenus => {
 
   return {
     popup: (window, items, at) => {
+      const shown = popupTemplate(
+        items,
+        Menu.getApplicationMenu()?.items ?? [],
+        platform
+      );
+
       captured.push({
         windowId: window.id,
         at: at ?? null,
-        items: items.flatMap((item): CapturedContextMenu["items"] => {
-          if (!("type" in item)) {
-            return [
-              {
-                label: withoutAccessKey(item.label, platform),
-                accessKey: accessKeyOf(item.label, platform) ?? null,
-                enabled: item.enabled,
-                checked: item.checked ?? null,
-                accelerator: item.accelerator ?? null,
-              },
-            ];
-          }
-
-          return item.type === "separator"
-            ? [{ separator: true as const }]
-            : applicationMenuItems();
-        }),
+        items: shown.map((item) =>
+          item.type === "separator"
+            ? { separator: true as const }
+            : {
+                label: withoutAccessKey(item.label ?? "", platform),
+                accessKey: accessKeyOf(item.label ?? "", platform) ?? null,
+                enabled: item.enabled ?? true,
+                checked:
+                  item.type === "checkbox" ? (item.checked ?? false) : null,
+                accelerator:
+                  typeof item.accelerator === "string"
+                    ? item.accelerator
+                    : null,
+              }
+        ),
         choose: (label) => {
-          const item = items.find(
+          const item = shown.find(
             (candidate) =>
-              !("type" in candidate) &&
-              withoutAccessKey(candidate.label, platform) === label
+              candidate.type !== "separator" &&
+              candidate.submenu === undefined &&
+              withoutAccessKey(candidate.label ?? "", platform) === label
           );
 
-          if (!item || "type" in item || !item.enabled) {
+          if (!item?.enabled) {
             throw new Error(`The menu has no enabled item ${label}`);
           }
 
-          item.click?.();
+          // Our items' clicks take no arguments, which Electron's would pass.
+          (item.click as (() => unknown) | undefined)?.();
         },
       });
     },

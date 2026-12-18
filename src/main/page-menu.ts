@@ -1,6 +1,5 @@
 import { t } from "@lingui/core/macro";
 
-import { withAccessKeys } from "#core/access-keys.ts";
 import { menuItem } from "#core/context-menu.ts";
 import type { Capability } from "#core/entitlement.ts";
 import { scrub } from "#core/log.ts";
@@ -374,13 +373,10 @@ export const createPageMenu = ({
       };
 
       target.popup(
-        withAccessKeys(
-          nativeMenu(entries, {
-            label: pageMenuLabel(click, platform, host),
-            choose,
-          }),
-          platform
-        )
+        nativeMenu(entries, {
+          label: pageMenuLabel(click, platform, host),
+          choose,
+        })
       );
     },
   };

@@ -1,6 +1,10 @@
 import path from "node:path";
 
 import { Menu, Tray, nativeImage } from "electron";
+import type { MenuItemConstructorOptions } from "electron";
+
+import { withAccessKeys } from "#core/access-keys.ts";
+import type { Platform } from "#core/platform.ts";
 
 export type TrayMenuItem =
   | { kind: "item"; label: string; click: () => void }
@@ -32,16 +36,20 @@ export interface TrayFactory {
   create: (imageName: string) => TrayIcon;
 }
 
-const buildMenu = (items: readonly TrayMenuItem[]) =>
-  Menu.buildFromTemplate(
-    items.map((item) => {
+/** The tray menu's template, each item with an access key off macOS. */
+export const trayTemplate = (
+  items: readonly TrayMenuItem[],
+  platform: Platform
+): MenuItemConstructorOptions[] =>
+  withAccessKeys(
+    items.map((item): MenuItemConstructorOptions => {
       switch (item.kind) {
         case "separator": {
-          return { type: "separator" as const };
+          return { type: "separator" };
         }
         case "checkbox": {
           return {
-            type: "checkbox" as const,
+            type: "checkbox",
             label: item.label,
             checked: item.checked,
             enabled: item.enabled,
@@ -52,8 +60,12 @@ const buildMenu = (items: readonly TrayMenuItem[]) =>
           return { label: item.label, click: item.click };
         }
       }
-    })
+    }),
+    platform
   );
+
+const buildMenu = (items: readonly TrayMenuItem[]) =>
+  Menu.buildFromTemplate(trayTemplate(items, process.platform as Platform));
 
 /**
  * Real tray icons, their images read from `imageDirectory`. A name ending in
