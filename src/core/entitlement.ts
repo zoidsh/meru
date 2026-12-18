@@ -193,12 +193,11 @@ const fromProvisional = (record: EntitlementRecord, now: number) => {
 
 /**
  * Where the entitlement stands at `now`, from what the store holds. Days are
- * counted in `timeZone`, the device's own when none is given.
+ * counted in the device's zone.
  */
 export const entitlementAt = (
   record: EntitlementRecord,
-  now: number,
-  timeZone?: string
+  now: number
 ): EntitlementView => {
   const { token } = record;
 
@@ -240,7 +239,7 @@ export const entitlementAt = (
 
   return view("trial", token, {
     tier: "trial",
-    trialDaysLeft: trialDaysLeft(Number(token.trialEndsAt), now, timeZone),
+    trialDaysLeft: trialDaysLeft(Number(token.trialEndsAt), now),
   });
 };
 
@@ -302,11 +301,7 @@ export const downgradeToast = ({
  * The next instant after `now` at which `entitlementAt` can answer
  * differently with the record unchanged, or `undefined` for none.
  */
-export const nextChangeAt = (
-  record: EntitlementRecord,
-  now: number,
-  timeZone?: string
-) => {
+export const nextChangeAt = (record: EntitlementRecord, now: number) => {
   const { token } = record;
   const candidates: number[] = [];
 
@@ -319,12 +314,12 @@ export const nextChangeAt = (
     }
   } else if (
     token.tier !== "free" &&
-    entitlementAt(record, now, timeZone).status !== "trialEnded"
+    entitlementAt(record, now).status !== "trialEnded"
   ) {
     candidates.push(token.issuedAt - CLOCK_TOLERANCE, token.expiresAt);
 
     if (token.trialEndsAt !== undefined) {
-      candidates.push(token.trialEndsAt, nextLocalDay(now, timeZone));
+      candidates.push(token.trialEndsAt, nextLocalDay(now));
     }
   }
 

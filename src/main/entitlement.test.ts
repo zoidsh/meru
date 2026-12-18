@@ -1,6 +1,14 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { withUnconfirmedKey } from "#core/entitlement-file.ts";
 import type { EntitlementFile } from "#core/entitlement-file.ts";
@@ -112,6 +120,12 @@ const createFakeServer = () => {
 };
 
 const setup = (initial?: EntitlementFile, deviceId = DEVICE) => {
+  // Trial days are counted in the device's zone, here UTC.
+  vi.stubEnv("TZ", "UTC");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+
   const fake = createFakeServer();
   const saved: EntitlementFile[] = [];
   const logs: string[] = [];
@@ -140,7 +154,6 @@ const setup = (initial?: EntitlementFile, deviceId = DEVICE) => {
         },
       },
       now: Date.now,
-      timeZone: "UTC",
       log: recordInto(logs),
     });
 

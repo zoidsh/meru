@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   CAPABILITIES,
@@ -43,6 +43,15 @@ describe(tierCan, () => {
 });
 
 describe(entitlementAt, () => {
+  // Days are counted in the device's zone, here UTC.
+  beforeEach(() => {
+    vi.stubEnv("TZ", "UTC");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("is free with no token and no key", () => {
     expect(entitlementAt({}, ISSUED)).toMatchObject({
       status: "none",
@@ -70,17 +79,17 @@ describe(entitlementAt, () => {
   });
 
   it("counts a trial's calendar days to its last, 0 on it", () => {
-    expect(entitlementAt({ token: trial }, ISSUED, "UTC")).toMatchObject({
+    expect(entitlementAt({ token: trial }, ISSUED)).toMatchObject({
       status: "trial",
       tier: "trial",
       trialDaysLeft: 9,
     });
-    expect(
-      entitlementAt({ token: trial }, ISSUED + 8.9 * DAY, "UTC")
-    ).toMatchObject({ trialDaysLeft: 1 });
-    expect(
-      entitlementAt({ token: trial }, ISSUED + 9 * DAY, "UTC")
-    ).toMatchObject({ trialDaysLeft: 0 });
+    expect(entitlementAt({ token: trial }, ISSUED + 8.9 * DAY)).toMatchObject({
+      trialDaysLeft: 1,
+    });
+    expect(entitlementAt({ token: trial }, ISSUED + 9 * DAY)).toMatchObject({
+      trialDaysLeft: 0,
+    });
   });
 
   it("ends a trial at its end, offline too", () => {
@@ -177,16 +186,23 @@ describe(entitlementAt, () => {
 });
 
 describe(nextChangeAt, () => {
+  // Days are counted in the device's zone, here UTC.
+  beforeEach(() => {
+    vi.stubEnv("TZ", "UTC");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("is the next local midnight of a trial, then its end", () => {
-    expect(nextChangeAt({ token: trial }, ISSUED + 0.3 * DAY, "UTC")).toBe(
+    expect(nextChangeAt({ token: trial }, ISSUED + 0.3 * DAY)).toBe(
       ISSUED + DAY
     );
-    expect(nextChangeAt({ token: trial }, ISSUED + 9 * DAY, "UTC")).toBe(
+    expect(nextChangeAt({ token: trial }, ISSUED + 9 * DAY)).toBe(
       ISSUED + 9.5 * DAY
     );
-    expect(
-      nextChangeAt({ token: trial }, ISSUED + 9.5 * DAY, "UTC")
-    ).toBeUndefined();
+    expect(nextChangeAt({ token: trial }, ISSUED + 9.5 * DAY)).toBeUndefined();
   });
 
   it("is a license's expiry, or its issue's tolerance while the clock is behind", () => {

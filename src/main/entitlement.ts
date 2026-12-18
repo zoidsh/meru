@@ -128,8 +128,6 @@ export interface EntitlementDeps {
   /** Where the license key goes when the person copies it. */
   clipboard: Clipboard;
   now: () => number;
-  /** Where trial days are counted; the device's own zone when absent. */
-  timeZone?: string;
   log: Log;
 }
 
@@ -157,7 +155,6 @@ export const createEntitlement = ({
   deviceId,
   clipboard,
   now,
-  timeZone,
   log,
 }: EntitlementDeps) => {
   let file = initial;
@@ -197,10 +194,10 @@ export const createEntitlement = ({
     };
   };
 
-  let granted = entitlementAt(record(), now(), timeZone).tier;
+  let granted = entitlementAt(record(), now()).tier;
 
   const snapshot = (): EntitlementState => {
-    const current = entitlementAt(record(), now(), timeZone);
+    const current = entitlementAt(record(), now());
     const licenseKey = storedLicenseKey(file);
 
     granted = sessionTier(granted, current.tier);
@@ -225,7 +222,7 @@ export const createEntitlement = ({
   const scheduleChange = (onDue: () => void) => {
     clearTimeout(changeTimer);
 
-    const at = nextChangeAt(record(), now(), timeZone);
+    const at = nextChangeAt(record(), now());
 
     if (at !== undefined) {
       changeTimer = setTimeout(onDue, Math.min(at - now(), MAX_TIMER));
@@ -585,8 +582,7 @@ export const createEntitlement = ({
 
       try {
         const pending =
-          !disposed &&
-          entitlementAt(record(), now(), timeZone).trialChoicePending;
+          !disposed && entitlementAt(record(), now()).trialChoicePending;
 
         if (pending && !(await store(withContinuedFree(file, now())))) {
           return failed("notSaved");
