@@ -45,6 +45,7 @@ import { appValueText, effectiveSettings } from "./scope.ts";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
 import { Rows, SettingRow } from "./setting-row.tsx";
 import { settingsCalls, useSettingsState } from "./sync.ts";
+import { unreadBadgesOffReason } from "./unread-badges-off.ts";
 import { VolumeSlider } from "./volume-slider.tsx";
 import { volumeSound } from "./volume.ts";
 
@@ -222,21 +223,23 @@ export const NotificationsPage = () => {
     key: BooleanKey,
     label: string,
     description?: string,
-    pausable = false
+    pausable = false,
+    /** Why the row does nothing now, which disables it with its value kept. */
+    offReason?: string
   ) => (
     <SettingRow
       key={key}
       label={label}
-      description={description}
+      description={offReason ?? description}
       paused={pausable ? paused : undefined}
       scope={scopeOf(key, label)}
       pro={needsPro.setting(key)}
-      disabled={needsPro.setting(key)}
+      disabled={needsPro.setting(key) || offReason !== undefined}
     >
       {(ids) => (
         <Switch
           checked={values[key]}
-          disabled={needsPro.setting(key)}
+          disabled={needsPro.setting(key) || offReason !== undefined}
           aria-labelledby={ids.label}
           aria-describedby={ids.description || undefined}
           onCheckedChange={(checked) => {
@@ -680,7 +683,9 @@ export const NotificationsPage = () => {
                         "Shows how many unread emails you have on the app icon.",
                       comment:
                         "Description of the Show unread count switch in Settings on Windows and Linux",
-                    })
+                    }),
+                false,
+                settings.unreadBadges ? undefined : unreadBadgesOffReason()
               ),
               <SettingRow
                 key="inboxCategories"

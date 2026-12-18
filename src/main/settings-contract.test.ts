@@ -1803,6 +1803,7 @@ describe("the Settings window's Appearance page", () => {
     ).toStrictEqual({
       theme: "light",
       profileTint: true,
+      unreadBadges: true,
       linuxWindowControls: "auto",
       titlebarNewTab: true,
       titlebarUnifiedInbox: true,
@@ -1821,6 +1822,7 @@ describe("the Settings window's Appearance page", () => {
     await app.handlers.setDoNotDisturb({ on: true });
     await app.handlers.update({ key: "theme", value: "dark" });
     await app.handlers.update({ key: "profileTint", value: false });
+    await app.handlers.update({ key: "unreadBadges", value: false });
     await app.handlers.update({ key: "titlebarDoNotDisturb", value: false });
 
     expect([app.saved.at(-1), app.read().doNotDisturb.on]).toStrictEqual([
@@ -1828,6 +1830,7 @@ describe("the Settings window's Appearance page", () => {
         version: 1,
         theme: "dark",
         profileTint: false,
+        unreadBadges: false,
         titlebarDoNotDisturb: false,
       },
       true,

@@ -311,6 +311,15 @@ export const SETTINGS = {
     default: true,
   }),
   /**
+   * Whether any unread count shows outside Gmail's page: the profile buttons,
+   * Gmail's tile, the tray and the Dock or taskbar, which `unreadBadge` and
+   * `trayUnreadCount` then govern. v3's `accounts.unreadBadge`.
+   */
+  unreadBadges: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
+  /**
    * On Linux, whether windows draw the close, minimize and maximize
    * buttons; `auto` hides them under a tiling window manager. Read once at
    * launch, since Electron sets a window's controls only as it opens it:

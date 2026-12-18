@@ -18,6 +18,7 @@ import { Switch } from "#ui/switch.tsx";
 import { SettingGroup, SettingGroups } from "./setting-group.tsx";
 import { Rows, SettingRow } from "./setting-row.tsx";
 import { settingsCalls, useSettingsState } from "./sync.ts";
+import { unreadBadgesOffReason } from "./unread-badges-off.ts";
 
 type SwitchKey = "dockIcon" | "tray" | "trayUnreadCount" | "trayJumpsToUnread";
 
@@ -67,6 +68,12 @@ export const MenuBarPage = () => {
         comment:
           "Description of a setting in Settings on Windows and Linux while Show in system tray, the switch it depends on, is off; it says what to do to use the setting",
       });
+
+  // With no count to read, the menu bar's count shows none and a click finds
+  // no profile with unread mail to jump to.
+  const badgesOffReason = settings.unreadBadges
+    ? undefined
+    : unreadBadgesOffReason();
 
   const switchRow = ({
     key,
@@ -127,13 +134,14 @@ export const MenuBarPage = () => {
     }),
     description: trayOff
       ? trayOffReason
-      : t({
+      : (badgesOffReason ??
+        t({
           message:
             "Clicking the icon opens the first profile that has unread mail.",
           comment:
             "Description of the Jump to unread mail switch in Settings; the icon is Meru's in the menu bar or the system tray",
-        }),
-    disabled: trayOff,
+        })),
+    disabled: trayOff || badgesOffReason !== undefined,
   });
 
   return (
@@ -208,8 +216,8 @@ export const MenuBarPage = () => {
                   comment:
                     "Label of the switch in Settings on macOS that shows the unread count beside Meru's menu bar icon",
                 }),
-                description: trayOff ? trayOffReason : undefined,
-                disabled: trayOff,
+                description: trayOff ? trayOffReason : badgesOffReason,
+                disabled: trayOff || badgesOffReason !== undefined,
               })
             ) : (
               <SettingRow

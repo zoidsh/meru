@@ -421,6 +421,7 @@ describe("the settings contract", () => {
       downloadsFolder: "/Users/example/Mail",
       theme: "dark",
       profileTint: false,
+      unreadBadges: false,
       linuxWindowControls: "hide",
       titlebarNewTab: true,
       titlebarUnifiedInbox: false,

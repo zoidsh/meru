@@ -3516,6 +3516,11 @@ msgstr "Show the links mark"
 msgid "Show trimmed content"
 msgstr "Show trimmed content"
 
+#. Label of the switch in Settings that shows the number of unread emails on the profile buttons, in the sidebar, in the menu bar or system tray and on the app's icon; off, none of them shows a count
+#: src/settings/appearance-page.tsx
+msgid "Show unread badges"
+msgstr "Show unread badges"
+
 #. Label of the switch in Settings on macOS that shows the unread count beside Meru's menu bar icon
 #. Label of the switch in Settings that adds unread mail to the number on the app's icon
 #: src/settings/menu-bar-page.tsx
@@ -3597,6 +3602,16 @@ msgstr "Shows the quoted text that Gmail hides behind the ••• button."
 #: src/settings/profile-page.tsx
 msgid "Shows unread counts and notifies you about new mail for this profile."
 msgstr "Shows unread counts and notifies you about new mail for this profile."
+
+#. Description of the Show unread badges switch in Settings on macOS; the Dock is where macOS shows the app's icon
+#: src/settings/appearance-page.tsx
+msgid "Shows unread counts in the title bar, the sidebar, the menu bar and on the Dock icon."
+msgstr "Shows unread counts in the title bar, the sidebar, the menu bar and on the Dock icon."
+
+#. Description of the Show unread badges switch in Settings on Windows and Linux
+#: src/settings/appearance-page.tsx
+msgid "Shows unread counts in the title bar, the sidebar, the system tray and on the app icon."
+msgstr "Shows unread counts in the title bar, the sidebar, the system tray and on the app icon."
 
 #. Option of the Placement menu: always at the foot of the sidebar, which then stays open
 #: src/settings/appearance-page.tsx
@@ -4162,6 +4177,11 @@ msgstr "Turn on Show in system tray first."
 #: src/shell/inbox.tsx
 msgid "Turn on Show in Unified inbox on a profile's page in Settings to see its unread mail here."
 msgstr "Turn on Show in Unified inbox on a profile's page in Settings to see its unread mail here."
+
+#. Description of a setting in Settings while Show unread badges, the switch on the Appearance page it depends on, is off; it says what to do to use the setting
+#: src/settings/unread-badges-off.ts
+msgid "Turn on Show unread badges in Appearance first."
+msgstr "Turn on Show unread badges in Appearance first."
 
 #. Description of the Use hardware acceleration switch in Settings once it was changed, which applies only when Meru starts again
 #: src/settings/advanced-page.tsx

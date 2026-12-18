@@ -6,8 +6,9 @@ import { createUnreadCounts } from "../unread-count.ts";
 
 /**
  * Each profile's count as shown, from its feed and its Gmail page's count
- * beside Inbox as its unread count preference has it, which the shell, the
- * tray and the badge show in place of the feed's.
+ * beside Inbox as its unread count preference has it, none while unread
+ * badges are off, which the shell, the tray and the badge show in place of
+ * the feed's.
  */
 export const wireUnreadCount = ({
   mail,
@@ -22,8 +23,10 @@ export const wireUnreadCount = ({
 }) =>
   createUnreadCounts({
     mail,
+    badges: () => settings.get("unreadBadges"),
     section: (profileId) => settings.get("unreadCountSection", profileId),
-    onSectionChange: (listener) => {
+    onPreferencesChange: (listener) => {
+      settings.onChange("unreadBadges", listener);
       settings.onChange("unreadCountSection", listener);
     },
     profileIds: () => profiles.get().profiles.map((profile) => profile.id),

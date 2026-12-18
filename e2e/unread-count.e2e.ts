@@ -12,7 +12,12 @@ import {
 } from "./lib/app.ts";
 import { pollAll, profileTab } from "./lib/settings.ts";
 import type { StandIn } from "./lib/stand-in.ts";
-import { setInboxCount, signIn } from "./lib/stand-in.ts";
+import {
+  CALENDAR_TITLE,
+  STAND_IN_TITLE,
+  setInboxCount,
+  signIn,
+} from "./lib/stand-in.ts";
 
 const isMacOS = process.platform === "darwin";
 
@@ -71,14 +76,21 @@ const readBadgeCount = (app: ElectronApplication) =>
       )?.count
   );
 
+/** Sets an app value as a settings page would, its listeners told. */
+const setSetting = (app: ElectronApplication, key: string, value: unknown) =>
+  app.evaluate(
+    async (_electron, change) => {
+      await (
+        Reflect.get(globalThis, "meruTestSettings") as {
+          set: (key: string, value: unknown) => Promise<void>;
+        }
+      ).set(change.key, change.value);
+    },
+    { key, value }
+  );
+
 const setAppSection = (app: ElectronApplication, section: string) =>
-  app.evaluate(async (_electron, value) => {
-    await (
-      Reflect.get(globalThis, "meruTestSettings") as {
-        set: (key: string, value: unknown) => Promise<void>;
-      }
-    ).set("unreadCountSection", value);
-  }, section);
+  setSetting(app, "unreadCountSection", section);
 
 /**
  * Records every name Home's button takes from now on, so a count shown for
@@ -197,4 +209,93 @@ test("shows the first section's count from Gmail's page under First section only
   await setInboxCount(gmail, "4");
   await expect(home).toHaveAccessibleName("Home, 2 unread messages");
   await expect.poll(() => readBadgeCount(app)).toBe(7);
+});
+
+test("Show unread badges off takes every count off the profile buttons, Gmail's tile, the tray and the badge at once, and on brings them back, the unified inbox keeping its count", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await writeState(userDataDir, {
+    profiles: [
+      {
+        id: "p0",
+        name: "Home",
+        tabs: [
+          { id: "gmail", app: "gmail", url: standIn.url, title: "" },
+          {
+            id: "calendar",
+            app: "calendar",
+            url: standIn.calendarUrl,
+            title: CALENDAR_TITLE,
+          },
+        ],
+        selectedTabId: "gmail",
+      },
+      { id: "p1", name: "Work" },
+    ],
+    selectedProfileId: "p0",
+  });
+  await writeSettings(userDataDir, { tray: true });
+  standIn.setFeed("persist:p0", { unreadCount: 2 });
+  standIn.setFeed("persist:p1", { unreadCount: 5 });
+
+  const app = await launchApp();
+  const shell = await findPage(app, "meru-app:");
+  const home = profileTab(shell, "Home");
+  const work = profileTab(shell, "Work");
+  const gmailTile = shell
+    .getByRole("tablist", { name: "Tabs" })
+    .getByRole("tab", { name: STAND_IN_TITLE, exact: true });
+
+  await signIn(app, standIn, "p0");
+  await signIn(app, standIn, "p1");
+  await pollAll(app);
+
+  const shown = async () => {
+    await expect(home).toHaveAccessibleName("Home, 2 unread messages");
+    await expect(home).toHaveText("Home2");
+    await expect(work).toHaveAccessibleName("Work, 5 unread messages");
+    await expect(gmailTile).toHaveText(`${STAND_IN_TITLE}2`);
+    await expect.poll(() => readBadgeCount(app)).toBe(7);
+    await expect
+      .poll(() => readTray(app))
+      .toMatchObject({
+        title: isMacOS ? "7" : "",
+        menu: expect.arrayContaining(["Home (2)", "Work (5)"]),
+      });
+  };
+
+  await shown();
+
+  await setSetting(app, "unreadBadges", false);
+
+  await expect(home).toHaveAccessibleName("Home");
+  await expect(home).toHaveText("Home");
+  await expect(work).toHaveAccessibleName("Work");
+  await expect(gmailTile).toHaveText(STAND_IN_TITLE);
+  await expect.poll(() => readBadgeCount(app)).toBeUndefined();
+  await expect
+    .poll(() => readTray(app))
+    .toMatchObject({
+      title: "",
+      menu: expect.arrayContaining(["Home", "Work"]),
+    });
+
+  // A poll while off shows nothing either, and the unified inbox still lists the mail.
+  await pollAll(app);
+  await expect(home).toHaveAccessibleName("Home");
+
+  const overlay = await findOverlayDocument(app);
+
+  await shell
+    .getByRole("button", { name: "Unified inbox", exact: true })
+    .click();
+  await expect(
+    overlay.getByText("Home: the newest 1 of 2 unread")
+  ).toBeVisible();
+  await clickMenuItem(app, "inbox.toggle");
+
+  await setSetting(app, "unreadBadges", true);
+  await shown();
 });

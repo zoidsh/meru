@@ -35,6 +35,7 @@ import { settingsCalls, useSettingsState } from "./sync.ts";
 
 type SwitchKey =
   | "profileTint"
+  | "unreadBadges"
   | "titlebarNewTab"
   | "titlebarUnifiedInbox"
   | "titlebarSavedSearches"
@@ -48,9 +49,9 @@ type SelectKey =
   | "titlebarAppsPlacement";
 
 /**
- * How Meru looks: its theme, the profile tint, on Linux the window controls,
- * which titlebar buttons show and how the Google app buttons do. App
- * settings alone, so the page has no scopes.
+ * How Meru looks: its theme, the profile tint, the unread badges, on Linux
+ * the window controls, which titlebar buttons show and how the Google app
+ * buttons do. App settings alone, so the page has no scopes.
  */
 export const AppearancePage = () => {
   const { t } = useLingui();
@@ -267,6 +268,28 @@ export const AppearancePage = () => {
                 comment:
                   "Description of the Tint with profile color switch in Settings",
               }),
+            }),
+            switchRow({
+              key: "unreadBadges",
+              label: t({
+                message: "Show unread badges",
+                comment:
+                  "Label of the switch in Settings that shows the number of unread emails on the profile buttons, in the sidebar, in the menu bar or system tray and on the app's icon; off, none of them shows a count",
+              }),
+              description:
+                document.documentElement.dataset.platform === "darwin"
+                  ? t({
+                      message:
+                        "Shows unread counts in the title bar, the sidebar, the menu bar and on the Dock icon.",
+                      comment:
+                        "Description of the Show unread badges switch in Settings on macOS; the Dock is where macOS shows the app's icon",
+                    })
+                  : t({
+                      message:
+                        "Shows unread counts in the title bar, the sidebar, the system tray and on the app icon.",
+                      comment:
+                        "Description of the Show unread badges switch in Settings on Windows and Linux",
+                    }),
             }),
             // Linux alone draws them by the desktop's choice; elsewhere no row.
             ...(windowControls

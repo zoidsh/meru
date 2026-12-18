@@ -532,3 +532,63 @@ test.describe("shots", () => {
     );
   });
 });
+
+test("Show unread badges off disables the rows that show a count outside the window, saying why, and on gives them back with their values", async ({
+  launchApp,
+  userDataDir,
+}) => {
+  await writeSettings(userDataDir, { tray: true, trayJumpsToUnread: true });
+
+  const app = await launchApp();
+  const page = await openSettings(app);
+  const isMacOS = process.platform === "darwin";
+  const offReason = "Turn on Show unread badges in Appearance first.";
+  const badges = switchNamed(page, "Show unread badges");
+
+  await openSection(page, "Appearance");
+  await expect(badges).toBeChecked();
+  await expect(badges).toHaveAccessibleDescription(
+    isMacOS
+      ? "Shows unread counts in the title bar, the sidebar, the menu bar and on the Dock icon."
+      : "Shows unread counts in the title bar, the sidebar, the system tray and on the app icon."
+  );
+  await badges.click();
+  await expect
+    .poll(async () => {
+      const stored = await readSettings(userDataDir);
+
+      return stored.unreadBadges;
+    })
+    .toBe(false);
+
+  const dependents = [
+    ["Notifications", "Show unread count"],
+    [isMacOS ? "Menu Bar & Dock" : "Tray & Taskbar", "Jump to unread mail"],
+    ...(isMacOS ? [["Menu Bar & Dock", "Show unread count"]] : []),
+  ] as const;
+
+  for (const [section, name] of dependents) {
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await openSection(page, section);
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await expect(switchNamed(page, name)).toBeDisabled();
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await expect(switchNamed(page, name)).toBeChecked();
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await expect(switchNamed(page, name)).toHaveAccessibleDescription(
+      offReason
+    );
+  }
+
+  await openSection(page, "Appearance");
+  await badges.click();
+
+  for (const [section, name] of dependents) {
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await openSection(page, section);
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await expect(switchNamed(page, name)).toBeEnabled();
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
+    await expect(switchNamed(page, name)).toBeChecked();
+  }
+});

@@ -17,6 +17,7 @@ const setup = () => {
   ]);
   const mailListeners = new Set<() => void>();
   let appSection: UnreadCountSection = "inbox";
+  let badges = true;
   const ownSections = new Map<string, UnreadCountSection>();
   const sectionListeners = new Set<() => void>();
   const senders = createSenderRegistry();
@@ -46,8 +47,9 @@ const setup = () => {
         mailListeners.add(listener);
       },
     },
+    badges: () => badges,
     section: (profileId) => ownSections.get(profileId) ?? appSection,
-    onSectionChange: (listener) => {
+    onPreferencesChange: (listener) => {
       sectionListeners.add(listener);
     },
     profileIds: () => ["a", "b"],
@@ -85,6 +87,10 @@ const setup = () => {
       for (const listener of mailListeners) {
         listener();
       }
+    },
+    setBadges: (on: boolean) => {
+      badges = on;
+      tellSection();
     },
     setApp: (section: UnreadCountSection) => {
       appSection = section;
@@ -209,5 +215,22 @@ describe(createUnreadCounts, () => {
 
     run.poll("a", { status: "ok", unreadCount: 3 });
     expect(run.told()).toBe(1);
+  });
+
+  it("shows no count while unread badges are off, keeping the status, and every count again once on", () => {
+    const run = setup();
+
+    run.setApp("firstSection");
+    run.report("a", "1 : 2");
+    run.setBadges(false);
+    expect(run.shown()).toStrictEqual([null, null]);
+    expect(run.counts.mail("b").status).toBe("ok");
+
+    run.poll("b", { status: "ok", unreadCount: 9 });
+    expect(run.told()).toBe(2);
+
+    run.setBadges(true);
+    expect(run.shown()).toStrictEqual([1, 9]);
+    expect(run.told()).toBe(3);
   });
 });

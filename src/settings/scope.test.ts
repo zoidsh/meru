@@ -89,6 +89,7 @@ const APP: PageSettings = {
   downloadsNotificationClick: "showInFolder",
   theme: "system",
   profileTint: true,
+  unreadBadges: true,
   linuxWindowControls: "auto",
   titlebarNewTab: true,
   titlebarUnifiedInbox: true,

@@ -8,26 +8,31 @@ import type { SenderRegistry } from "./senders.ts";
 
 export interface UnreadCountsDeps {
   mail: Pick<MailPoller, "mail" | "onChange">;
+  /** Whether unread badges show at all, as it reads now. */
+  badges: () => boolean;
   /** The profile's unread count preference as it reads now. */
   section: (profileId: string) => UnreadCountSection;
-  /** Called after each change of the preference, any profile's included. */
-  onSectionChange: (listener: () => void) => void;
+  /**
+   * Called after each change of either, any profile's preference included.
+   */
+  onPreferencesChange: (listener: () => void) => void;
   /** The listed profiles, whose shown counts are compared on each change. */
   profileIds: () => readonly string[];
   senders: Pick<SenderRegistry, "onDropped">;
 }
 
 /**
- * Each profile's count as shown: the feed's, or, under First section only,
- * the first of the two counts its Gmail page last showed beside Inbox. The
- * page's two counts are held in memory alone, through a reload of the page,
+ * Each profile's count as shown, none while unread badges are off: the
+ * feed's, or, under First section only, the first of the two counts its Gmail
+ * page last showed beside Inbox. The page's two counts are held in memory alone, through a reload of the page,
  * until its next report of something else, its view going, or the feed
  * reading signed out; while they are held no poll changes the count shown.
  */
 export const createUnreadCounts = ({
   mail,
+  badges,
   section,
-  onSectionChange,
+  onPreferencesChange,
   profileIds,
   senders,
 }: UnreadCountsDeps) => {
@@ -37,6 +42,7 @@ export const createUnreadCounts = ({
 
   const shownOf = (profileId: string) =>
     shownUnread({
+      badges: badges(),
       section: section(profileId),
       feed: mail.mail(profileId),
       split: splits.get(profileId)?.split,
@@ -86,7 +92,7 @@ export const createUnreadCounts = ({
     compare();
   });
 
-  onSectionChange(compare);
+  onPreferencesChange(compare);
 
   return {
     /**

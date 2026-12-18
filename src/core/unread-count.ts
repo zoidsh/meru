@@ -46,18 +46,21 @@ export const isNavSplit = (count: NavCount | undefined): count is NavSplit =>
 /**
  * The profile's count as shown: the feed's, unless the first section's is
  * chosen and the page last read two counts. Signed out or not yet polled,
- * none, whatever the page read.
+ * none, whatever the page read; none either while unread badges are off, so
+ * every count Meru shows outside the page goes with them.
  */
 export const shownUnread = ({
+  badges,
   section,
   feed,
   split,
 }: {
+  badges: boolean;
   section: UnreadCountSection;
   feed: { status: MailStatus; unreadCount: number | null };
   split: NavSplit | undefined;
 }): number | null => {
-  if (feed.unreadCount === null) {
+  if (!badges || feed.unreadCount === null) {
     return null;
   }
 
