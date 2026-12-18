@@ -226,13 +226,13 @@ export const GmailPage = () => {
               t({
                 message: "Hide out-of-office banner",
                 comment:
-                  "The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it",
+                  "Label of the switch in Settings that hides Gmail's out-of-office banner. The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it",
               }),
               t({
                 message:
                   "Hide the out-of-office banner at the top of the window.",
                 comment:
-                  "The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it",
+                  "Description, the line under the Hide out-of-office banner switch in Settings. The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it",
               })
             ),
             switchRow(
