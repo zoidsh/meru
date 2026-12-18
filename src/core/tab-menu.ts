@@ -148,6 +148,28 @@ const newAppItems = (
     : [];
 
 /**
+ * Sleep, or Wake without a page, then Sleep When Idle while `sleepIdleTabs`
+ * is "chosen", for any tab but Gmail's. A tab in its own window never
+ * sleeps there, so has Wake alone, while pinned and asleep, its window closed.
+ */
+const sleepItems = (
+  tab: Tab,
+  page: TabPage,
+  sleepIdleTabs: SleepIdleTabs
+): Item[] => {
+  if (inOwnWindow(tab)) {
+    return isPinned(tab) && !page.loaded ? [item("wake", true)] : [];
+  }
+
+  return [
+    item(page.loaded ? "sleep" : "wake", true),
+    ...(sleepIdleTabs === "chosen" && canMarkSleepWhenIdle(tab)
+      ? [item("sleepWhenIdle", true, { checked: marksSleepWhenIdle(tab) })]
+      : []),
+  ];
+};
+
+/**
  * The tab's context menu, in the design's groups; nothing for a tab that is
  * not shown. New <app> Tab comes first, as `newAppItems` has it, for a
  * sleeping tab and one in its own window too. A tab with a page offers Sleep, one without, asleep, Wake;
@@ -159,10 +181,11 @@ const newAppItems = (
  * tab or Remove bookmark is there while the page can be bookmarked. Split
  * right and Split down split beside the tab, starting a split where it is in
  * none; Maximize pane, or Restore panes while its split is maximized, and
- * Separate from split take one in a split. A tab that is not pinned can move
- * to a new window; one in its own window offers Move to main window in its
- * place, no Sleep or Wake, since it never sleeps, and neither splitting nor
- * pinning, which are the main window's. Close other tabs and Close tabs
+ * Separate from split take one in a split. Any tab can move to a new window;
+ * one in its own window offers Move to main window in its place, no Sleep,
+ * since it never sleeps there, Wake only while pinned and asleep, its window
+ * closed, and neither splitting nor pinning, which are the main window's.
+ * Close other tabs and Close tabs
  * below count only the tabs the sidebar lists, as `showWindows` has it.
  */
 export const tabMenu = (
@@ -190,18 +213,7 @@ export const tabMenu = (
 
   return menuOfGroups<TabMenuItemId>([
     newAppItems(profile, app, openAppsIn),
-    own
-      ? []
-      : [
-          item(page.loaded ? "sleep" : "wake", true),
-          ...(sleepIdleTabs === "chosen" && canMarkSleepWhenIdle(tab)
-            ? [
-                item("sleepWhenIdle", true, {
-                  checked: marksSleepWhenIdle(tab),
-                }),
-              ]
-            : []),
-        ],
+    sleepItems(tab, page, sleepIdleTabs),
     [
       item("reload", true, { command: "tab.reload" }),
       item("duplicate", app !== undefined && !app.singleInstance),
@@ -245,9 +257,9 @@ export const tabMenu = (
 
 /**
  * More options in the titlebar of the tab's own window: Move to main
- * window, Copy URL and Open in default browser. Open at Launch is left out,
- * since only a pinned tab has it and a pinned tab never moves to a window
- * of its own. Nothing for a tab not in its own window.
+ * window, Copy URL and Open in default browser. A pinned tab's Open at
+ * Launch is left to its menu in the sidebar, which always lists it. Nothing
+ * for a tab not in its own window.
  */
 export const ownWindowMenu = (
   state: State,

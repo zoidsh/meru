@@ -3,6 +3,7 @@ import type { PaneRectangle, PaneTree } from "./pane-tree.ts";
 import { shownPanes } from "./split.ts";
 import {
   inOwnWindow,
+  isPinned,
   hasNoPages,
   knownTabs,
   opensAtLaunch,
@@ -63,9 +64,12 @@ export interface ViewPlan {
   /** The split's tree while it shows, which places the shown views. */
   panes?: PaneTree;
   /**
-   * The tabs in windows of their own, each its window's one page, which
-   * never sleep: every one of an awake profile whose Open at Launch tabs
-   * have opened, as they open with them.
+   * The tabs in windows of their own, each its window's one page, of an
+   * awake profile whose Open at Launch tabs have opened, as they open with
+   * them: every unpinned one, which never sleeps, and a pinned one only
+   * while it is to have a view, as one that has a view, opens at launch or
+   * is opened in the background does, and not while it sleeps, its window
+   * closed.
    */
   windows: TabKey[];
   /** Open at Launch tabs to load now, without showing them. */
@@ -128,23 +132,25 @@ export const planViews = (
       .map((tab) => ({ profileId: candidate.id, tabId: tab.id }))
   );
   const opensNow = new Set(launching.map((candidate) => candidate.id));
+  const awake = new Set(
+    [
+      ...existing,
+      ...opening.map(tabKey),
+      ...shown.map(tabKey),
+      ...background,
+    ].filter((key) => !sleeping.has(key))
+  );
   const windows = state.profiles.flatMap((candidate) =>
     !hasNoPages(state, candidate) &&
     (launched.has(candidate.id) || opensNow.has(candidate.id))
       ? knownTabs(candidate)
           .filter(inOwnWindow)
-          .map((tab) => ({ profileId: candidate.id, tabId: tab.id }))
+          .map((tab) => ({ profileId: candidate.id, tabId: tab.id, tab }))
+          .filter(({ tab, ...key }) => !isPinned(tab) || awake.has(tabKey(key)))
+          .map(({ tab: _tab, ...key }) => key)
       : []
   );
-  const kept = new Set([
-    ...[
-      ...existing,
-      ...opening.map(tabKey),
-      ...shown.map(tabKey),
-      ...background,
-    ].filter((key) => !sleeping.has(key)),
-    ...windows.map(tabKey),
-  ]);
+  const kept = new Set([...awake, ...windows.map(tabKey)]);
 
   return {
     views: state.profiles.flatMap((candidate) =>

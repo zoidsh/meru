@@ -143,7 +143,7 @@ describe(tabMenu, () => {
       "maximize off",
       "separate off",
       "|",
-      "moveToNewWindow off",
+      "moveToNewWindow",
       "|",
       "closeOthers off",
       "closeBelow off",
@@ -329,6 +329,45 @@ describe(tabMenu, () => {
       "closeOthers off",
       "closeBelow off",
     ]);
+  });
+
+  it("offers a pinned tab in its own window Wake only while it sleeps, Unpin disabled, Open at Launch and no Close tab", () => {
+    const current = state([
+      { ...tab("c", "calendar", true), ownWindow: true },
+      tab("d", "drive"),
+    ]);
+    const menu = (loaded: boolean) =>
+      offered(current, "c", { loaded, bookmarked: false });
+
+    expect({
+      open: menu(true),
+      asleep: menu(false)?.slice(0, 4),
+    }).toStrictEqual({
+      open: [
+        "newAppTab",
+        "|",
+        "reload",
+        "duplicate",
+        "copyUrl",
+        "openInBrowser",
+        "|",
+        "unpin off",
+        "openAtLaunch unchecked",
+        "opensLinks unchecked",
+        "bookmark",
+        "|",
+        "splitRight off",
+        "splitDown off",
+        "maximize off",
+        "separate off",
+        "|",
+        "moveToMainWindow",
+        "|",
+        "closeOthers",
+        "closeBelow",
+      ],
+      asleep: ["newAppTab", "|", "wake", "|"],
+    });
   });
 
   it("offers Separate from split for a tab in the split, and a new split, without Maximize or Separate, beside a tab outside it", () => {

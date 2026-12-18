@@ -348,14 +348,15 @@ describe("decoding tabs", () => {
     ).toStrictEqual({ ids: ["t1", "t2"], selected: "t2" });
   });
 
-  it("reads a tab as in its own window only for true, and never a pinned one", () => {
+  it("reads a tab as in its own window only for true, pinned or not", () => {
     expect(
       [
         { ...tab("t1", "calendar"), ownWindow: true },
         { ...tab("t2", "calendar"), ownWindow: "yes" },
         { ...tab("t3", "calendar"), ownWindow: true, pinned: true },
+        { ...tab("t4", "calendar"), ownWindow: "yes", pinned: true },
       ].map(inOwnWindow)
-    ).toStrictEqual([true, false, false]);
+    ).toStrictEqual([true, false, true, false]);
   });
 
   it("reads a tab as its app's links tab only for opensLinks true, never Gmail's, and only the first of an app in stored order", () => {
@@ -776,6 +777,33 @@ describe(sleepProfile, () => {
       [["b"], "a"],
       [["a", "b"], "c"],
       [["c"], "a"],
+    ]);
+  });
+
+  it("keeps a pinned tab in its own window and moves an unpinned one back", () => {
+    const windowed: State = {
+      ...three,
+      profiles: three.profiles.map((profile) =>
+        profile.id === "a"
+          ? {
+              ...profile,
+              tabs: [
+                { ...gmailTab(), ownWindow: true },
+                { ...tab("c1", "calendar"), ownWindow: true },
+              ],
+            }
+          : profile
+      ),
+    };
+    const asleep = sleepProfile(windowed, "a");
+
+    expect(
+      asleep?.profiles[0]?.tabs.map((entry) =>
+        isTab(entry) ? [entry.id, inOwnWindow(entry)] : undefined
+      )
+    ).toStrictEqual([
+      ["gmail", true],
+      ["c1", false],
     ]);
   });
 

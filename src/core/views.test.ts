@@ -286,6 +286,49 @@ describe(planViews, () => {
     ]);
   });
 
+  it("gives a pinned tab in its own window a window only while it is to have a view: opening at launch, with a view, or opened in the background, and never asleep", () => {
+    const away: State = {
+      ...state,
+      profiles: state.profiles.map((profile) => ({
+        ...profile,
+        tabs: profile.tabs.map((each) =>
+          isTab(each) && (each.id === "a3" || each.id === "b2")
+            ? { ...each, ownWindow: true }
+            : each
+        ),
+      })),
+    };
+    const windows = (
+      existing: string[],
+      sleeping: string[] = [],
+      background: string[] = []
+    ) =>
+      keys(
+        planViews(
+          away,
+          existing,
+          new Set(["a"]),
+          new Set(sleeping),
+          false,
+          new Set(background)
+        ).windows
+      );
+
+    expect({
+      launching: windows([]),
+      withView: windows(["a/a3"]),
+      asleep: windows(["a/a3"], ["a/a3"]),
+      behind: windows([], [], ["a/a3"]),
+      neverOpened: keys(plan(away, [], [], [], true).windows),
+    }).toStrictEqual({
+      launching: ["b/b2"],
+      withView: ["a/a3", "b/b2"],
+      asleep: ["b/b2"],
+      behind: ["a/a3", "b/b2"],
+      neverOpened: [],
+    });
+  });
+
   it("gives a sleeping profile's tab in its own window no window", () => {
     const away: State = {
       ...state,

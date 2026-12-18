@@ -17,6 +17,7 @@ import {
 import type { State, Tab } from "./state.ts";
 import {
   adjacentTab,
+  canMoveToOwnWindow,
   closeTab,
   moveTab,
   moveToMainWindow,
@@ -838,14 +839,49 @@ describe(moveToOwnWindow, () => {
     ).toStrictEqual([["c1", "d1"], "gmail"]);
   });
 
-  it("refuses a pinned tab, one already moved and one that is missing", () => {
+  it("refuses a tab already moved and one that is missing", () => {
     const once = out(three("gmail"), "c1");
 
     expect([
-      moveToOwnWindow(three("gmail"), key("gmail")),
       moveToOwnWindow(once, key("c1")),
       moveToOwnWindow(once, key("gone")),
-    ]).toStrictEqual([undefined, undefined, undefined]);
+    ]).toStrictEqual([undefined, undefined]);
+  });
+
+  it("moves a pinned tab, Gmail's included, keeping its pin, Open at Launch, links mark and Sleep When Idle", () => {
+    const marked = {
+      ...tab("c1", "calendar"),
+      pinned: true,
+      openAtLaunch: true,
+      opensLinks: true,
+      sleepWhenIdle: false,
+    };
+    const current = state([marked, tab("d1", "drive")], "gmail");
+    const gmail = moveToOwnWindow(current, key("gmail"));
+    const calendar = moveToOwnWindow(current, key("c1"));
+
+    expect([
+      moved(gmail),
+      tabsOf(gmail)?.tabs.find((each) => each.id === "gmail")?.pinned,
+      moved(calendar),
+      tabsOf(calendar)?.tabs.find((each) => each.id === "c1"),
+    ]).toStrictEqual([
+      [["gmail"], "c1"],
+      true,
+      [["c1"], "gmail"],
+      { ...marked, ownWindow: true },
+    ]);
+  });
+
+  it("lets any tab not in its own window move to one, pinned or not", () => {
+    expect(
+      [
+        gmailTab(),
+        tab("c1", "calendar"),
+        { ...tab("c2", "calendar"), ownWindow: true as const },
+        { ...gmailTab(), ownWindow: true as const },
+      ].map(canMoveToOwnWindow)
+    ).toStrictEqual([true, true, false, false]);
   });
 
   it("takes a tab out of its split first", () => {
@@ -886,6 +922,19 @@ describe(moveToMainWindow, () => {
       [[], "c1"],
       "p",
     ]);
+  });
+
+  it("keeps a pinned tab pinned", () => {
+    const back = moveToMainWindow(
+      out(three("c1"), "gmail"),
+      key("gmail"),
+      true
+    );
+
+    expect([
+      moved(back),
+      tabsOf(back)?.tabs.find((each) => each.id === "gmail")?.pinned,
+    ]).toStrictEqual([[[], "gmail"], true]);
   });
 
   it("is nothing for a tab in the main window", () => {

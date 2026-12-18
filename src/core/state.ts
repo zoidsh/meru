@@ -219,12 +219,11 @@ export const opensAtLaunch = (tab: Tab) =>
   isPinned(tab) && tab.openAtLaunch === true;
 
 /**
- * Whether the tab was moved to a window of its own. Anything but `true`
- * reads as not, and a pinned tab never is, since a pinned app cannot be
- * moved; either stays as found until the tab is moved.
+ * Whether the tab lives in a window of its own, pinned or not. Anything but
+ * `true` reads as not, and stays as found until the tab is moved. A pinned
+ * one's page is in that window whenever it has one; asleep, it has neither.
  */
-export const inOwnWindow = (tab: Tab) =>
-  tab.ownWindow === true && !isPinned(tab);
+export const inOwnWindow = (tab: Tab) => tab.ownWindow === true;
 
 /** Whether the tab can open its app's links: any app's but a single-instance one's, Gmail's. */
 export const canOpenLinks = (tab: Tab) =>
@@ -248,7 +247,10 @@ export const linksTab = (
 export const opensLinks = (profile: Pick<Profile, "tabs">, tab: Tab) =>
   linksTab(profile, tab.app)?.id === tab.id;
 
-/** The profile's Gmail tab while it is in its own window, which shows its mail there. */
+/**
+ * The profile's Gmail tab while it lives in its own window, which shows its
+ * mail there, pinned and asleep included, as showing it wakes it there.
+ */
 export const gmailOwnWindow = (
   state: State,
   profileId: string
@@ -793,13 +795,20 @@ export const canSleepProfile = (state: State, profileId: string) => {
   return awakeIds.includes(profileId) && awakeIds.length > 1;
 };
 
-/** The profile with every tab in a window of its own back in the main window. */
+/** A tab in a window of its own that goes back to the main window as its profile sleeps. */
+const movesBack = (entry: TabEntry): entry is Tab =>
+  isTab(entry) && inOwnWindow(entry) && !isPinned(entry);
+
+/**
+ * The profile with every unpinned tab in a window of its own back in the
+ * main window; a pinned one stays in its own, asleep with its window closed.
+ */
 const withoutOwnWindows = (profile: Profile): Profile =>
-  profile.tabs.some((entry) => isTab(entry) && inOwnWindow(entry))
+  profile.tabs.some(movesBack)
     ? {
         ...profile,
         tabs: profile.tabs.map((entry) => {
-          if (!isTab(entry) || !inOwnWindow(entry)) {
+          if (!movesBack(entry)) {
             return entry;
           }
 
@@ -811,8 +820,8 @@ const withoutOwnWindows = (profile: Profile): Profile =>
     : profile;
 
 /**
- * Puts the profile to sleep, its tabs in windows of their own back in the
- * main window and closed with the rest; the selected profile gives way to the first
+ * Puts the profile to sleep, its unpinned tabs in windows of their own back
+ * in the main window and closed with the rest; the selected profile gives way to the first
  * awake one in the row. Nothing when it cannot sleep.
  */
 export const sleepProfile = (
@@ -1245,8 +1254,8 @@ export const forgetEndedDoNotDisturb = (state: State, time: number): State =>
     : state;
 
 /**
- * Turns the profile on, or off: its tabs in windows of their own back in the
- * main window, closed with the rest, its data and `asleep` kept, and the
+ * Turns the profile on, or off: its unpinned tabs in windows of their own
+ * back in the main window, closed with the rest, its data and `asleep` kept, and the
  * selection, when it was selected, given to the first enabled awake profile,
  * else the first enabled one, woken. Nothing when it is not listed, is
  * already so, or is the last enabled one.

@@ -248,15 +248,14 @@ export const closeTab = (
     };
   });
 
-/** A tab that is not pinned can go to a window of its own. */
-export const canMoveToOwnWindow = (tab: Tab) =>
-  !isPinned(tab) && !inOwnWindow(tab);
+/** Any tab not in a window of its own can go to one, pinned or not. */
+export const canMoveToOwnWindow = (tab: Tab) => !inOwnWindow(tab);
 
 /**
- * Moves the tab to a window of its own: a tab in a split leaves it first, as
- * Separate takes it, and a selected tab's selection goes where closing it
- * would send it. Nothing for a pinned tab, one already in its own window or
- * one that is not shown.
+ * Moves the tab to a window of its own, keeping every other key, a pin
+ * among them: a tab in a split leaves it first, as Separate takes it, and a
+ * selected tab's selection goes where closing it would send it. Nothing for
+ * one already in its own window or one that is not shown.
  */
 export const moveToOwnWindow = (
   state: State,
@@ -284,8 +283,8 @@ export const moveToOwnWindow = (
   });
 
 /**
- * Puts the tab back in the main window, at its place in the sidebar, and
- * with `select` selects it and its profile. Its window's bounds are kept for
+ * Puts the tab back in the main window, at its place in the sidebar, pinned
+ * if it was, and with `select` selects it and its profile. Its window's bounds are kept for
  * the next time it moves out. Nothing for a tab not in its own window.
  */
 export const moveToMainWindow = (

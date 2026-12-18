@@ -74,7 +74,9 @@ export const itemTabs = <T extends DrawnTab>(
 
 /**
  * The tabs the sidebar lists: all of them, or with Show windows in the
- * sidebar off those in the main window alone.
+ * sidebar off those in the main window and every pinned one, its window
+ * open or not, so the pinned area always holds every pin and the pinned
+ * shortcuts' numbers never shift.
  */
 export const listedTabs = <
   T extends DrawnTab & { ownWindow?: boolean | undefined },
