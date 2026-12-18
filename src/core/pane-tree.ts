@@ -1,5 +1,6 @@
 import { clamp } from "es-toolkit";
 
+import { isRecord } from "./is-record.ts";
 import type { Rectangle, Size } from "./window-bounds.ts";
 
 /** Between two panes, in CSS pixels. */
@@ -500,9 +501,6 @@ export const panesFit = (tree: PaneTree, size: Size) =>
     ({ bounds }) =>
       bounds.width >= PANE_MINIMUM && bounds.height >= PANE_MINIMUM
   );
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const MISSING = Symbol("a pane whose tab is gone");
 

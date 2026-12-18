@@ -9,6 +9,7 @@ import type {
   HookStatus,
   PageHook,
 } from "#core/gmail-views.ts";
+import { isRecord } from "#core/is-record.ts";
 
 export type { GmailFeatures } from "#core/gmail-views.ts";
 
@@ -132,9 +133,6 @@ export interface GmailSetup {
   hooks: PageHook[];
   clippedTitle?: string;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Whether `value` holds exactly one entry per feature, each passing `check`. */
 const isPerFeature = (value: unknown, check: (entry: unknown) => boolean) =>

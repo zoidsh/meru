@@ -4,6 +4,7 @@ import {
   matchesAccelerator,
 } from "./accelerator.ts";
 import type { PressedKey } from "./accelerator.ts";
+import { isRecord } from "./is-record.ts";
 import type { Platform } from "./platform.ts";
 
 /**
@@ -12,9 +13,6 @@ import type { Platform } from "./platform.ts";
  * missing from its platform's set has its default.
  */
 export type CustomShortcuts = Readonly<Record<string, unknown>>;
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * The platform's set, each value that the recorder could have recorded or

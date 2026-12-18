@@ -2,6 +2,7 @@ import { z } from "zod/mini";
 
 import { INBOX_CATEGORIES } from "./feed.ts";
 import type { InboxCategories } from "./feed.ts";
+import { isRecord } from "./is-record.ts";
 import type { CustomShortcuts } from "./keymap.ts";
 import { quietWindowSchema } from "./notification-gate.ts";
 import type { QuietWindow } from "./notification-gate.ts";
@@ -698,9 +699,6 @@ export const createInitialSettings = (): Settings => ({
 /** Only garbage, a version no Meru wrote or a newer one fails to read. */
 export const decodeSettings = (value: unknown): Decoded<Settings> =>
   decodeVersioned(value, SETTINGS_VERSION, settingsSchema);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The file's `profiles`, where it is an object. */
 const profileEntries = (settings: Settings) =>

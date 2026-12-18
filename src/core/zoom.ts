@@ -2,6 +2,7 @@ import { clamp } from "es-toolkit";
 
 import { appForUrl, isAppId } from "./apps.ts";
 import type { App, AppId } from "./apps.ts";
+import { isRecord } from "./is-record.ts";
 import type { State } from "./state.ts";
 
 export type ZoomChange = "in" | "out" | "reset";
@@ -87,9 +88,6 @@ export const ZOOM_KEYS: Readonly<Record<AppId, AppId>> = {
 
 const zoomKey = (appId: string) =>
   isAppId(appId) ? ZOOM_KEYS[appId] : undefined;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The stored factor of the app's key, as found, or 1 for anything else. */
 const storedFactor = (zoom: unknown, appId: string) => {
