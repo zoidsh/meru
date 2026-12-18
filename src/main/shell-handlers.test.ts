@@ -729,7 +729,13 @@ const overlayWith = (find?: FindBar) =>
   shellState(
     two,
     () => ({ kind: "live" }),
-    { selectedAsleep: false, panes: null, handles: [], find },
+    {
+      selectedAsleep: false,
+      inWindow: () => false,
+      panes: null,
+      handles: [],
+      find,
+    },
     { kind: "find", profileId: "a", tabId: "gmail" },
     () => NO_MAIL,
     undefined,
@@ -802,7 +808,7 @@ const boxOf = (selectedTabId: string, split = true) =>
       ],
     },
     () => ({ kind: "live" }),
-    { selectedAsleep: false, panes: null, handles: [] },
+    { selectedAsleep: false, inWindow: () => false, panes: null, handles: [] },
     undefined,
     () => NO_MAIL,
     undefined,
@@ -825,6 +831,7 @@ describe(shellState, () => {
         () => ({ kind: "live" }),
         {
           selectedAsleep: false,
+          inWindow: () => false,
           panes: null,
           handles: [],
           outOfOffice: (profileId) => profileId === "b",
@@ -899,6 +906,7 @@ describe(shellState, () => {
           statuses[`${profileId}/${tabId}`] ?? { kind: "unloaded" },
         {
           selectedAsleep: true,
+          inWindow: () => false,
           panes: null,
           handles: [],
           bookmarked: ({ tabId }) => (tabId === "c1" ? true : undefined),
@@ -1020,7 +1028,7 @@ const overlaySlice = (open: Overlay | undefined) =>
   shellState(
     two,
     () => ({ kind: "live" }),
-    { selectedAsleep: false, panes: null, handles: [] },
+    { selectedAsleep: false, inWindow: () => false, panes: null, handles: [] },
     open,
     () => NO_MAIL,
     undefined,
@@ -1047,6 +1055,7 @@ describe("the overlay slice", () => {
         () => ({ kind: "live" }),
         {
           selectedAsleep: false,
+          inWindow: () => false,
           panes: null,
           handles: [],
           bookmarks: (profileId) => (profileId === "b" ? [row] : []),
@@ -1137,7 +1146,7 @@ const doNotDisturbSlice = (doNotDisturb: State["doNotDisturb"]) =>
   shellState(
     two,
     () => ({ kind: "live" }),
-    { selectedAsleep: false, panes: null, handles: [] },
+    { selectedAsleep: false, inWindow: () => false, panes: null, handles: [] },
     undefined,
     () => NO_MAIL,
     doNotDisturb,
@@ -1186,7 +1195,12 @@ describe("Saved searches in the shell", () => {
       shellState(
         withSearches,
         () => ({ kind: "live" }),
-        { selectedAsleep: false, panes: null, handles: [] },
+        {
+          selectedAsleep: false,
+          inWindow: () => false,
+          panes: null,
+          handles: [],
+        },
         { kind: "saved-searches", profileId: "a" },
         () => NO_MAIL,
         undefined,
