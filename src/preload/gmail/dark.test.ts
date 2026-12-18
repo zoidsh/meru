@@ -175,6 +175,7 @@ const switches = (extendDarkTheme: boolean): GmailFeatures => ({
   hideInboxFooter: false,
   hidePromoBanner: true,
   hideUpgradeButton: false,
+  hideOutOfOfficeBanner: false,
   reverseConversation: true,
   moveAttachmentsToTop: false,
   showTrimmedContent: true,

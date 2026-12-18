@@ -41,6 +41,7 @@ const ON: GmailFeatures = {
   hideInboxFooter: true,
   hidePromoBanner: true,
   hideUpgradeButton: true,
+  hideOutOfOfficeBanner: true,
   reverseConversation: true,
   moveAttachmentsToTop: false,
   showTrimmedContent: true,
@@ -89,6 +90,7 @@ const HEALTH: GmailHealth = {
     replyRow: "matched",
     unreadCount: "matched",
     composeButton: "matched",
+    outOfOffice: "absent",
   },
   ms: 2,
 };
@@ -132,7 +134,7 @@ const setup = (
   const opened: string[] = [];
   const senders = createSenderRegistry();
   /** Views whose main frame is off Gmail's origin and has not shaken hands. */
-  const away = new Set<number>();
+  const offGmail = new Set<number>();
 
   senders.register(SHELL, { role: "shell" });
   const dropGmailView = senders.register(GMAIL_VIEW, {
@@ -163,7 +165,7 @@ const setup = (
       listeners.set(channel, listener);
     },
     send: (to, channel, message, options) => {
-      if (away.has(to)) {
+      if (offGmail.has(to)) {
         return false;
       }
 
@@ -227,7 +229,7 @@ const setup = (
     refused,
     senders,
     dropGmailView,
-    leave: (webContentsId: number) => away.add(webContentsId),
+    leave: (webContentsId: number) => offGmail.add(webContentsId),
     shake: (sender: IpcSender) => emit(GMAIL_CHANNELS.sync, sender),
     report: (sender: IpcSender, payload: unknown) =>
       emit(GMAIL_CHANNELS.health, sender, payload),
@@ -445,7 +447,9 @@ describe(serveGmailContract, () => {
 
   it("names every absent hook in the log, however many there are", () => {
     const contract = setup();
-    const absent = HOOK_NAMES.filter((name) => name !== "unreadCount");
+    const absent = HOOK_NAMES.filter(
+      (name) => name !== "unreadCount" && name !== "outOfOffice"
+    );
 
     contract.shake(from(GMAIL_VIEW));
     contract.report(from(GMAIL_VIEW), {
@@ -453,6 +457,7 @@ describe(serveGmailContract, () => {
       hooks: {
         ...Object.fromEntries(absent.map((name) => [name, "absent"])),
         unreadCount: "matched",
+        outOfOffice: "matched",
       },
     });
 
@@ -476,15 +481,18 @@ describe(serveGmailContract, () => {
     ]);
   });
 
-  it("never logs the unread count's hook as absent, which would say the inbox has no unread mail, and logs it as one report alike either way", () => {
+  it("never logs the unread count's or the out-of-office banner's hook as absent, which would say the inbox has no unread mail or no reply is on, and logs them as one report alike either way", () => {
     const contract = setup();
 
     contract.shake(from(GMAIL_VIEW));
     contract.report(from(GMAIL_VIEW), {
       ...HEALTH,
-      hooks: { ...HEALTH.hooks, unreadCount: "absent" },
+      hooks: { ...HEALTH.hooks, unreadCount: "absent", outOfOffice: "absent" },
     });
-    contract.report(from(GMAIL_VIEW), HEALTH);
+    contract.report(from(GMAIL_VIEW), {
+      ...HEALTH,
+      hooks: { ...HEALTH.hooks, outOfOffice: "matched" },
+    });
 
     expect(contract.logs).toStrictEqual([
       'gmail-hooks-checked tab="profile 1 tab 1 gmail" views=list broken=footer absent=promo ms=2',

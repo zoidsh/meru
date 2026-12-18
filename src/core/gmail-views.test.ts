@@ -11,6 +11,7 @@ describe(gmailFeatures, () => {
       hideInboxFooter: true,
       hidePromoBanner: false,
       hideUpgradeButton: true,
+      hideOutOfOfficeBanner: true,
       reverseConversation: true,
       moveAttachmentsToTop: true,
       showTrimmedContent: true,

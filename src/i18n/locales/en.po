@@ -1664,6 +1664,11 @@ msgstr "Hide inbox footer"
 msgid "Hide Others"
 msgstr "Hide Others"
 
+#. The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it
+#: src/settings/gmail-page.tsx
+msgid "Hide out-of-office banner"
+msgstr "Hide out-of-office banner"
+
 #. Label of the switch in Settings that hides the promotional banners Google shows above the inbox, such as offers to upgrade to Google Workspace
 #: src/settings/gmail-page.tsx
 msgid "Hide promotions"
@@ -1673,6 +1678,11 @@ msgstr "Hide promotions"
 #: src/shell/titlebar.tsx
 msgid "Hide sidebar"
 msgstr "Hide sidebar"
+
+#. The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it
+#: src/settings/gmail-page.tsx
+msgid "Hide the out-of-office banner at the top of the window."
+msgstr "Hide the out-of-office banner at the top of the window."
 
 #. Label of the switch in Settings that hides the Upgrade button Gmail shows at the top of its page; Upgrade is the label of Gmail's button, written as Gmail writes it, not Meru Pro's
 #: src/settings/gmail-page.tsx

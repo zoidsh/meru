@@ -81,6 +81,7 @@ describe("the registry", () => {
       hideInboxFooter: false,
       hidePromoBanner: false,
       hideUpgradeButton: false,
+      hideOutOfOfficeBanner: false,
       reverseConversation: false,
       moveAttachmentsToTop: false,
       showTrimmedContent: false,

@@ -64,6 +64,7 @@ const APP: PageSettings = {
   googleAppNotifications: true,
   hidePromoBanner: true,
   hideUpgradeButton: true,
+  hideOutOfOfficeBanner: true,
   hideInboxFooter: true,
   extendDarkTheme: true,
   showSenderIcons: false,

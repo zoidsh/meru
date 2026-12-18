@@ -56,6 +56,7 @@ export const HOOK_NAMES = [
   "replyRow",
   "unreadCount",
   "composeButton",
+  "outOfOffice",
 ] as const;
 
 export type HookName = (typeof HOOK_NAMES)[number];
@@ -69,6 +70,7 @@ export const GMAIL_FEATURES = [
   "hideInboxFooter",
   "hidePromoBanner",
   "hideUpgradeButton",
+  "hideOutOfOfficeBanner",
   "reverseConversation",
   "moveAttachmentsToTop",
   "showTrimmedContent",

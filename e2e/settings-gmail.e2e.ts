@@ -45,6 +45,7 @@ const storedValue = async (userDataDir: string, key: string) => {
 const SWITCHES = [
   ["Hide promotions", "hidePromoBanner"],
   ["Hide Upgrade button", "hideUpgradeButton"],
+  ["Hide out-of-office banner", "hideOutOfOfficeBanner"],
   ["Hide inbox footer", "hideInboxFooter"],
   ["Extend Gmail's dark theme", "extendDarkTheme"],
   ["Show sender icons", "showSenderIcons"],
@@ -179,6 +180,7 @@ test("each switch shows the stored value and writes the one it is turned to", as
   const stored = {
     hidePromoBanner: true,
     hideUpgradeButton: false,
+    hideOutOfOfficeBanner: false,
     hideInboxFooter: false,
     extendDarkTheme: false,
     showSenderIcons: false,

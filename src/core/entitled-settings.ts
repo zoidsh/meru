@@ -82,6 +82,10 @@ export const GATED_SETTINGS: {
   // The footer's hide was never Pro, so it alone of Gmail's page applies.
   hidePromoBanner: { capability: "gmailPageSettings", free: () => false },
   hideUpgradeButton: { capability: "gmailPageSettings", free: () => false },
+  hideOutOfOfficeBanner: {
+    capability: "gmailPageSettings",
+    free: () => false,
+  },
   extendDarkTheme: { capability: "gmailPageSettings", free: () => false },
   reverseConversation: { capability: "gmailPageSettings", free: () => false },
   moveAttachmentsToTop: { capability: "gmailPageSettings", free: () => false },

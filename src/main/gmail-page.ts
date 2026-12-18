@@ -18,6 +18,7 @@ import { isGmailHash } from "#core/gmail-hash.ts";
 import { pageHooks } from "#core/gmail-hooks.ts";
 import { gmailStylesheets } from "#core/gmail-stylesheets.ts";
 import { HOOK_NAMES } from "#core/gmail-views.ts";
+import type { HookName } from "#core/gmail-views.ts";
 import { scrub } from "#core/log.ts";
 import type { Log } from "#core/log.ts";
 import { SENDER_DOMAINS_MAX, isSenderDomain } from "#core/sender-icons.ts";
@@ -73,15 +74,21 @@ export interface GmailPageDeps {
 }
 
 /**
- * The hooks a report gives `status`. The unread count is absent exactly while
- * nothing is unread, so naming it absent would put in the log whether the
- * inbox has unread mail.
+ * Hooks whose presence says something of the person: the unread count is
+ * absent exactly while nothing is unread, the out-of-office banner while no
+ * reply is on.
  */
+const UNLOGGED_ABSENT: ReadonlySet<HookName> = new Set([
+  "unreadCount",
+  "outOfOffice",
+]);
+
+/** The hooks a report gives `status`, as the log may name them. */
 const hooksThat = (health: GmailHealth, status: "broken" | "absent") =>
   HOOK_NAMES.filter(
     (name) =>
       health.hooks[name] === status &&
-      !(name === "unreadCount" && status === "absent")
+      !(status === "absent" && UNLOGGED_ABSENT.has(name))
   );
 
 /**

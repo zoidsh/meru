@@ -502,6 +502,15 @@ export const HOOKS: readonly Hook[] = [
     anchors: ['[gh="cm"]'],
     requiredIn: ["list", "thread", "compose", "settings"],
   },
+  {
+    name: "outOfOffice",
+    scope: "chrome",
+    // v3's anchor, never seen live with a reply on: ids Gmail generates in
+    // creation order, so `:7` alone also names an empty element with the
+    // reply off, and only the `:k` inside it says the banner is up.
+    anchors: [String.raw`#\:7:has(div#\:k)`],
+    requiredIn: [],
+  },
 ];
 
 /** What no hide may ever take, nor anything holding it. */

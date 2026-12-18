@@ -395,6 +395,7 @@ describe("the settings contract", () => {
       googleAppNotifications: true,
       hidePromoBanner: true,
       hideUpgradeButton: false,
+      hideOutOfOfficeBanner: false,
       hideInboxFooter: true,
       extendDarkTheme: true,
       showSenderIcons: false,

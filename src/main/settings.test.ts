@@ -486,6 +486,7 @@ describe(createSettingsStore, () => {
     for (const key of [
       "hidePromoBanner",
       "hideUpgradeButton",
+      "hideOutOfOfficeBanner",
       "extendDarkTheme",
       "reverseConversation",
       "moveAttachmentsToTop",

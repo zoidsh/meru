@@ -44,9 +44,10 @@ const page = (body: string, hash = "#inbox") => {
 };
 
 const COMPOSE = '<div gh="cm" role="button" tabindex="0">Compose</div>';
+const OUT_OF_OFFICE = '<div id=":7"><div id=":k">Out of office</div></div>';
 
-const inbox = (main: string) =>
-  page(`${UPGRADE}${COMPOSE}<div role="main">${main}</div>`);
+const inbox = (main: string, top = "") =>
+  page(`${top}${UPGRADE}${COMPOSE}<div role="main">${main}</div>`);
 
 /** The clipped hook's status on a thread whose one message ends its body with `end`. */
 const clippedStatus = (end: string) =>
@@ -102,7 +103,7 @@ describe(checkHealth, () => {
 
   it("matches every hook in an inbox that has them all", () => {
     expect(
-      checkHealth(inbox(`${PROMO}${REFRESH}${SENDERS}${FOOTER}`))
+      checkHealth(inbox(`${PROMO}${REFRESH}${SENDERS}${FOOTER}`, OUT_OF_OFFICE))
     ).toStrictEqual({
       views: ["list"],
       hooks: {
@@ -141,6 +142,7 @@ describe(checkHealth, () => {
         replyRow: "absent",
         unreadCount: "absent",
         composeButton: "matched",
+        outOfOffice: "matched",
       },
     });
   });
@@ -359,6 +361,7 @@ const SWALLOWING: Partial<
       `<div role="main"><div data-rp-onramp-container>${inside}</div></div>`,
   ],
   upgrade: [(inside) => `<div data-pep-id="global-pep-gmail">${inside}</div>`],
+  outOfOffice: [(inside) => `<div id=":7"><div id=":k"></div>${inside}</div>`],
 };
 
 const marking = (attribute: string, value: string) => (element: Element) => {

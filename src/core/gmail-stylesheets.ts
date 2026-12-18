@@ -91,6 +91,7 @@ export const FEATURE_RULES: Record<GmailFeature, readonly FeatureRule[]> = {
   hideInboxFooter: [hide("footer")],
   hidePromoBanner: [hide("promo")],
   hideUpgradeButton: [hide("upgrade")],
+  hideOutOfOfficeBanner: [hide("outOfOffice")],
   // Visual only: focus, Gmail's n and p and a screen reader keep the DOM's
   // order, oldest first. reading-flow would make Tab follow the screen, but
   // Chromium then skips every message, since each item has tabindex -1.

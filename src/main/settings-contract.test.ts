@@ -916,6 +916,7 @@ describe("the Settings window's Gmail page", () => {
     ).toStrictEqual({
       hidePromoBanner: true,
       hideUpgradeButton: false,
+      hideOutOfOfficeBanner: false,
       hideInboxFooter: false,
       extendDarkTheme: false,
       showSenderIcons: false,

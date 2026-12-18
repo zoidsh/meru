@@ -14,6 +14,7 @@ const FEATURES = {
   hideInboxFooter: false,
   hidePromoBanner: true,
   hideUpgradeButton: false,
+  hideOutOfOfficeBanner: false,
   reverseConversation: false,
   moveAttachmentsToTop: false,
   showTrimmedContent: true,
@@ -173,6 +174,7 @@ describe("the health report's schema", () => {
       replyRow: "absent",
       unreadCount: "absent",
       composeButton: "matched",
+      outOfOffice: "absent",
     },
     ms: 2,
   };

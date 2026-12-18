@@ -222,6 +222,20 @@ export const GmailPage = () => {
               undefined
             ),
             switchRow(
+              "hideOutOfOfficeBanner",
+              t({
+                message: "Hide out-of-office banner",
+                comment:
+                  "The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it",
+              }),
+              t({
+                message:
+                  "Hide the out-of-office banner at the top of the window.",
+                comment:
+                  "The out-of-office banner is the one Gmail shows while an out-of-office reply is on, so it follows Gmail's word for it",
+              })
+            ),
+            switchRow(
               "hideInboxFooter",
               t({
                 message: "Hide inbox footer",

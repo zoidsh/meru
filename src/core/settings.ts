@@ -451,6 +451,11 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: false,
   }),
+  /** The banner Gmail shows across the top while an out-of-office reply is on. */
+  hideOutOfOfficeBanner: setting<boolean>({
+    schema: z.boolean(),
+    default: false,
+  }),
   /** An open conversation newest message first, on screen only. */
   reverseConversation: setting<boolean>({
     schema: z.boolean(),

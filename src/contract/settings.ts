@@ -28,6 +28,7 @@ export { SETTINGS_CALL_NAMES, SETTINGS_CHANNELS } from "./settings-channels.ts";
 export const GMAIL_PAGE_KEYS = [
   "hidePromoBanner",
   "hideUpgradeButton",
+  "hideOutOfOfficeBanner",
   "hideInboxFooter",
   "extendDarkTheme",
   "showSenderIcons",
