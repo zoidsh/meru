@@ -54,8 +54,9 @@ const refused = (reason: RefusedReason): IncomingLink => ({
 
 /**
  * The URL a link from outside may open: a page the app claiming it lists
- * for its origin (`links` in the registry), rebuilt from that page's path,
- * the parameters it keeps and the hash it keeps, and nothing else.
+ * for its origin (`links` in the registry), rebuilt from that page's path
+ * (or the one it opens in its place), the parameters it keeps and the hash
+ * it keeps, and nothing else.
  */
 const appLinkUrl = (
   apps: readonly App[],
@@ -97,7 +98,9 @@ const appLinkUrl = (
   const query = kept.size > 0 ? `?${kept.toString()}` : "";
   const hash = page.hash?.(parsed.hash) ? parsed.hash : "";
 
-  return { url: `${parsed.origin}${parsed.pathname}${query}${hash}` };
+  return {
+    url: `${parsed.origin}${page.opens ?? parsed.pathname}${query}${hash}`,
+  };
 };
 
 /** The segment's address, lowercased, if it is one. */

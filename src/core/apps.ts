@@ -84,6 +84,8 @@ export interface LinkPath {
   required?: readonly string[];
   /** Whether the hash is kept. */
   hash?: (hash: string) => boolean;
+  /** The path opened in place of the one matched. */
+  opens?: string;
 }
 
 /** v3's ids, in `APPS` order: Gmail, then the rest A to Z by name. */
@@ -407,8 +409,11 @@ export const APPS: readonly App[] = [
       "Gmail",
       googleSubdomain("mail", {
         // Its app, with a view's or a message's hash; not `/mail/logout`.
+        // The bare origin, which people type and paste, opens the app as
+        // `/mail/` does, with nothing of its own kept.
         links: [
           { path: wholePath(String.raw`/mail/(?:u/\d+/)?`), hash: isViewHash },
+          { path: wholePath("/"), opens: "/mail/" },
         ],
       })
     ),

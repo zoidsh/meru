@@ -245,6 +245,12 @@ test("an open link and a web link to a view of Gmail show it in the profile's Gm
   expect(await gmailUrls(app, standIn, "home")).toStrictEqual([standIn.url]);
   expect(await tabsOf(userDataDir, "work")).toStrictEqual(workBefore);
   expect(await readOpenedExternally(app)).toStrictEqual([]);
+
+  // Gmail's bare origin, as people type it, opens Gmail as `/mail/` does.
+  await openUrl(app, `${standIn.url}?hl=en`);
+  await expect
+    .poll(() => gmailUrls(app, standIn, "work"))
+    .toStrictEqual([`${standIn.url}mail/`]);
 });
 
 test("a Calendar event link opens in a Calendar tab of the profile its address names, and a Docs file link in a Docs tab of the selected one, each without the parameters its page does not keep", async ({

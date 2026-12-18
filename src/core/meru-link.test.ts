@@ -82,6 +82,33 @@ describe(readIncomingLink, () => {
   );
 
   it.each([
+    "https://mail.google.com/",
+    "https://mail.google.com",
+    "https://mail.google.com/?logout",
+    "https://mail.google.com?view=cm&to=a@b.example",
+    "https://mail.google.com/#sent",
+    "http://mail.google.com/",
+    "http://mail.google.com?hl=en",
+  ])(
+    "opens Gmail's bare origin %s as /mail/, keeping no parameter or hash",
+    (url) => {
+      expect(read(url)).toStrictEqual({
+        kind: "open",
+        url: "https://mail.google.com/mail/",
+        web: true,
+      });
+    }
+  );
+
+  it("opens Gmail's bare origin named by an open link as /mail/ too", () => {
+    expect(read(open("https://mail.google.com/"))).toStrictEqual({
+      kind: "open",
+      url: "https://mail.google.com/mail/",
+      web: false,
+    });
+  });
+
+  it.each([
     "?logout",
     "?view=cm&to=a@b.example",
     "?ui=2&view=att&th=x",
@@ -141,7 +168,8 @@ describe(readIncomingLink, () => {
       open("https://mail.google.com/url?q=https://example.com/"),
       "not-app-path",
     ],
-    [open("https://mail.google.com/"), "not-app-path"],
+    [open("https://mail.google.com/u/0/"), "not-app-path"],
+    [open("https://mail.google.com/mail"), "not-app-path"],
     [open("https://mail.google.com/mail/u/0"), "not-app-path"],
     [open("https://mail.google.com/mail/u/x/"), "not-app-path"],
     [open("https://mail.google.com/mail/u/0/feed/atom"), "not-app-path"],
