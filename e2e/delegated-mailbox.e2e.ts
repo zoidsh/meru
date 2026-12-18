@@ -77,3 +77,42 @@ test("switches Gmail's tab to the delegated mailbox Gmail opens, with no window,
   await expect.poll(() => storedMailbox(userDataDir)).toBe("none");
   expect(await windowCount(second)).toBe(1);
 });
+
+test("a link in mail to a delegated mailbox Gmail sends back to the owner's loads in Gmail's tab and leaves no mailbox stored, so a relaunch opens Gmail's home", async ({
+  launchApp,
+  standIn,
+  userDataDir,
+}) => {
+  const delegatedUrl = `${standIn.url}${DELEGATED_PATH.slice(1)}`;
+  const ownerUrl = `${standIn.url}${OWNER_ROOT_PATH.slice(1)}`;
+  const first = await launchApp();
+  const view = await findPage(first, standIn.url);
+
+  await view
+    .getByRole("button", { name: "Open the delegated mailbox" })
+    .click();
+  await expect
+    .poll(() => storedMailbox(userDataDir))
+    .toBe(DELEGATED_ACCOUNT_ID);
+
+  const delegated = await findPage(first, delegatedUrl);
+
+  await delegated
+    .getByRole("link", { name: "A delegated mailbox in mail" })
+    .click();
+
+  // A redirect keeps the link's hash.
+  await expect
+    .poll(() => shownUrls(first))
+    .toStrictEqual([`${ownerUrl}#inbox/1`]);
+  await expect.poll(() => storedMailbox(userDataDir)).toBe("none");
+  expect(await windowCount(first)).toBe(1);
+
+  await first.close();
+
+  const second = await launchApp();
+
+  await findPage(second, standIn.url);
+
+  expect(await shownUrls(second)).toStrictEqual([standIn.url]);
+});

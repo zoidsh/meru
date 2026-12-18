@@ -51,6 +51,8 @@ import {
   ELSEWHERE_LINK,
   ELSEWHERE_URL,
   DELEGATED_PATH,
+  OWNER_ROOT_PATH,
+  REVOKED_DELEGATED_PATH,
   FULL_MESSAGE_PATH,
   GMAIL_APP_PATH,
   FULL_MESSAGE_TITLE,
@@ -389,6 +391,12 @@ export const startStandIn = async (): Promise<StandIn> => {
 
     if (request.url === POPOUT_REDIRECT_PATH) {
       response.writeHead(302, { Location: ELSEWHERE_URL }).end();
+
+      return true;
+    }
+
+    if (request.url?.startsWith(REVOKED_DELEGATED_PATH)) {
+      response.writeHead(302, { Location: OWNER_ROOT_PATH }).end();
 
       return true;
     }

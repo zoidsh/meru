@@ -64,6 +64,12 @@ export const DELEGATED_ACCOUNT_ID = "AEIkF2wX-stand-in";
 /** The delegated mailbox, which the stand-in serves as its inbox. */
 export const DELEGATED_PATH = `/mail/u/0/d/${DELEGATED_ACCOUNT_ID}`;
 
+/**
+ * A delegated mailbox the account can no longer open, which the stand-in
+ * sends back to the owner's as Gmail does.
+ */
+export const REVOKED_DELEGATED_PATH = "/mail/u/0/d/AEIkF2wX-revoked";
+
 /** Where Gmail's account menu returns from a delegated mailbox to the owner's. */
 export const OWNER_ROOT_PATH = "/mail/u/0/";
 
@@ -156,7 +162,8 @@ export const gmailWindowLinks = (
     <button type="button" onclick="window.open(undefined, 'blank-redirected', 'width=${POPOUT_SIZE.width},height=${POPOUT_SIZE.height}').location.href = '${POPOUT_REDIRECT_PATH}'">Redirect a blank pop-up off Gmail</button>
     <button type="button" onclick="window.open('${POPOUT_REDIRECT_PATH}', 'redirected', 'width=${POPOUT_SIZE.width},height=${POPOUT_SIZE.height}')">Pop out elsewhere</button>
     <button type="button" onclick="window.open('${DELEGATED_PATH}')">Open the delegated mailbox</button>
-    <button type="button" onclick="window.open('${OWNER_ROOT_PATH}')">Open your own mailbox</button>`;
+    <button type="button" onclick="window.open('${OWNER_ROOT_PATH}')">Open your own mailbox</button>
+    <a href="${REVOKED_DELEGATED_PATH}/#inbox/1" target="_blank">A delegated mailbox in mail</a>`;
 
 export const MEET_TITLE = "Meet stand-in";
 
