@@ -1,22 +1,11 @@
-import { useSyncExternalStore } from "react";
-
-import type {
-  SettingsBridge,
-  SettingsSliceName,
-  SettingsState,
-} from "#contract/settings.ts";
-import { createContractSync } from "#contract/sync.ts";
+import type { SettingsBridge } from "#contract/settings.ts";
+import { createRendererSync } from "#shared/sync.ts";
 
 // Read rather than declared on `Window`, where the shell declares its own,
 // which one type check of both renderers sees.
-const bridge = () => Reflect.get(window, "meru") as unknown as SettingsBridge;
-
-let connection:
-  | ReturnType<typeof createContractSync<SettingsState>>
-  | undefined;
-
-const connect = () => {
-  connection ??= createContractSync<SettingsState>(bridge(), [
+const sync = createRendererSync(
+  () => Reflect.get(window, "meru") as unknown as SettingsBridge,
+  [
     "settings",
     "doNotDisturb",
     "profiles",
@@ -35,34 +24,11 @@ const connect = () => {
     "entitlement",
     "licenseRequest",
     "applicationMenu",
-  ]);
+  ]
+);
 
-  return connection;
-};
+export const { followLanguage } = sync;
 
-/**
- * Shows the page in each language main names after the one it was loaded
- * in, every string at once.
- */
-export const followLanguage = (show: (language: string) => void) => {
-  const { subscribe, read } = connect();
+export const useSettingsState = sync.useSlice;
 
-  subscribe(() => {
-    const language = read("language");
-
-    if (language !== undefined) {
-      show(language);
-    }
-  });
-};
-
-/** A slice of main's state, or nothing until the first snapshot. */
-export const useSettingsState = <Name extends SettingsSliceName>(
-  slice: Name
-) => {
-  const { subscribe, read } = connect();
-
-  return useSyncExternalStore(subscribe, () => read(slice));
-};
-
-export const settingsCalls = () => bridge().calls;
+export const settingsCalls = sync.calls;

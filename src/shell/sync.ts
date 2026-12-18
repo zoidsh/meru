@@ -1,11 +1,5 @@
-import { useSyncExternalStore } from "react";
-
-import type {
-  ShellBridge,
-  ShellSliceName,
-  ShellState,
-} from "#contract/shell.ts";
-import { createContractSync } from "#contract/sync.ts";
+import type { ShellBridge } from "#contract/shell.ts";
+import { createRendererSync } from "#shared/sync.ts";
 
 declare global {
   interface Window {
@@ -13,10 +7,9 @@ declare global {
   }
 }
 
-let connection: ReturnType<typeof createContractSync<ShellState>> | undefined;
-
-const connect = () => {
-  connection ??= createContractSync<ShellState>(window.meru, [
+const sync = createRendererSync(
+  () => window.meru,
+  [
     "profiles",
     "tabs",
     "sidebar",
@@ -34,32 +27,11 @@ const connect = () => {
     "screenPicker",
     "language",
     "pro",
-  ]);
+  ]
+);
 
-  return connection;
-};
+export const { followLanguage } = sync;
 
-/**
- * Shows the page in each language main names after the one it was loaded
- * in, every string at once.
- */
-export const followLanguage = (show: (language: string) => void) => {
-  const { subscribe, read } = connect();
+export const useShellState = sync.useSlice;
 
-  subscribe(() => {
-    const language = read("language");
-
-    if (language !== undefined) {
-      show(language);
-    }
-  });
-};
-
-/** A slice of main's state, or nothing until the first snapshot. */
-export const useShellState = <Name extends ShellSliceName>(slice: Name) => {
-  const { subscribe, read } = connect();
-
-  return useSyncExternalStore(subscribe, () => read(slice));
-};
-
-export const shellCalls = () => window.meru.calls;
+export const shellCalls = sync.calls;
