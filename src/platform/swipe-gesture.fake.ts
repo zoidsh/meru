@@ -15,13 +15,11 @@ export const createFakeSwipeGestures = ({
   windows = [] as Buffer[],
 } = {}) => {
   let handlers: SwipeHandlers | undefined;
-  let starts = 0;
 
   const gestures: SwipeGestures = {
     isTrackingEnabled: () => trackingEnabled,
     start: (next) => {
       handlers = next;
-      starts += 1;
     },
     stop: () => {
       handlers = undefined;
@@ -48,7 +46,6 @@ export const createFakeSwipeGestures = ({
       handlers?.onEnd(...args);
     },
     started: () => handlers !== undefined,
-    starts: () => starts,
     tuning: () => handlers?.tuning,
   };
 };

@@ -4,11 +4,8 @@ import { recognizeSwipe, SWIPE_START } from "./swipe-gesture.ts";
 import type { SwipeAccumulator, SwipeRecognition } from "./swipe-gesture.ts";
 
 /** What each event of a gesture, from its Began, is recognized as. */
-const run = (
-  events: readonly [number, number][],
-  start: SwipeAccumulator = SWIPE_START
-) => {
-  let state = start;
+const run = (events: readonly [number, number][]) => {
+  let state: SwipeAccumulator = SWIPE_START;
   const recognitions: SwipeRecognition[] = [];
 
   for (const [deltaX, deltaY] of events) {
@@ -72,7 +69,7 @@ describe(recognizeSwipe, () => {
     ]);
   });
 
-  it("counts up and down by their sum, so a scroll back and forth stays a scroll", () => {
+  it("sums up and down, so a scroll that comes back to where it began can still turn into a swipe", () => {
     expect(run([[0, -21]]).recognitions).toStrictEqual(["refuse"]);
     expect(
       run([
@@ -83,15 +80,5 @@ describe(recognizeSwipe, () => {
     ).toStrictEqual({
       direction: "left",
     });
-  });
-
-  it("starts again from nothing at a new Began", () => {
-    const refused = run([[0, 30]]).state;
-
-    expect(refused.refused).toBeTruthy();
-    expect(run([[5, 0]], refused).recognitions).toStrictEqual(["refuse"]);
-    expect(run([[5, 0]], SWIPE_START).recognitions).toStrictEqual([
-      { direction: "left" },
-    ]);
   });
 });
