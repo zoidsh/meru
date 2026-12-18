@@ -11,6 +11,8 @@ import path from "node:path";
 
 import { session } from "electron";
 
+import { isMissing } from "./text-file.ts";
+
 /** What the favicon service answered: its status and its body. */
 export interface SenderIconAnswer {
   status: number;
@@ -65,9 +67,6 @@ export interface SenderIconStore {
   write: (name: string, bytes: Uint8Array) => Promise<void>;
   remove: (name: string) => Promise<void>;
 }
-
-const isMissing = (error: unknown) =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
 
 /** A name the caller gives, a digest in hex; nothing else in the folder is the store's. */
 const KEPT_NAME = /^[0-9a-f]{64}$/u;

@@ -73,7 +73,7 @@ export const nodeFileSystem: FileSystem = {
 const codeOf = (error: unknown) =>
   error instanceof Error && "code" in error ? error.code : undefined;
 
-const isMissing = (error: unknown) => codeOf(error) === "ENOENT";
+export const isMissing = (error: unknown) => codeOf(error) === "ENOENT";
 
 /**
  * Windows refuses a rename over a file another process holds open, as a virus

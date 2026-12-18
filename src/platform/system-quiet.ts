@@ -1,5 +1,6 @@
 import { createCommandRunner } from "./command-runner.ts";
 import type { CommandRunner } from "./command-runner.ts";
+import { isMissing } from "./text-file.ts";
 
 /** The longest a read may take before the sound plays as if nothing held it. */
 export const QUIET_READ_MS = 500;
@@ -76,7 +77,7 @@ export const quietDesktop = (
 };
 
 const failureOf = (error: unknown): QuietFailure => {
-  if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+  if (isMissing(error)) {
     return "missing";
   }
 

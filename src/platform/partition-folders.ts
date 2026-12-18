@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { isFolderName, isPartitionFolder } from "#core/partition-folders.ts";
 
+import { isMissing } from "./text-file.ts";
 import { RETRIES } from "./user-data-files.ts";
 
 export type PartitionFolderRemoval = "deleted" | "missing" | "refused";
@@ -17,9 +18,6 @@ export interface PartitionFolders {
    */
   remove: (name: string) => Promise<PartitionFolderRemoval>;
 }
-
-const isMissing = (error: unknown) =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
 
 export const createPartitionFolders = (
   userDataPath: string
