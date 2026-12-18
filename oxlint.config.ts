@@ -75,7 +75,7 @@ export default defineConfig({
     },
     {
       // Held to a byte budget of its own, which zod alone would blow.
-      files: ["src/preload/google-app/**"],
+      files: ["src/preload/google-app/**", "src/preload/docs/**"],
       rules: {
         "no-restricted-imports": [
           "error",
@@ -90,7 +90,7 @@ export default defineConfig({
             patterns: [
               {
                 regex: "^zod(/|$)",
-                message: "The Google apps' preload bundles no zod.",
+                message: "A Google app's preload bundles no zod.",
               },
               NO_RELATIVE_CROSSING,
             ],

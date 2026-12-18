@@ -8,6 +8,8 @@ import manifest from "../package.json" with { type: "json" };
 import {
   GMAIL_PRELOAD,
   GMAIL_PRELOAD_BUDGET,
+  DOCS_PRELOAD,
+  DOCS_PRELOAD_BUDGET,
   GOOGLE_APP_PRELOAD,
   GOOGLE_APP_PRELOAD_BUDGET,
   SETTINGS_ONLY,
@@ -106,9 +108,11 @@ const MAIN_ONLY_IN_GMAIL_PRELOAD = [
 
 const gmail = checkPreload(GMAIL_PRELOAD, GMAIL_PRELOAD_BUDGET);
 const googleApp = checkPreload(GOOGLE_APP_PRELOAD, GOOGLE_APP_PRELOAD_BUDGET);
+const docs = checkPreload(DOCS_PRELOAD, DOCS_PRELOAD_BUDGET);
 const preloadProblems = [
   ...gmail.problems,
   ...googleApp.problems,
+  ...docs.problems,
   // Gmail's preload exposes nothing to the page's world.
   ...(gmail.preload?.contents.includes("contextBridge")
     ? [`${GMAIL_PRELOAD} reaches contextBridge`]
@@ -160,7 +164,7 @@ if (hits.length > 0 || problems.length > 0) {
   process.exit(1);
 }
 
-for (const preload of [gmail, googleApp]) {
+for (const preload of [gmail, googleApp, docs]) {
   console.log(preload.size);
 
   if (preload.warning) {

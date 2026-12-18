@@ -72,6 +72,12 @@ export const CALENDAR_EVENT_PATH = "/calendar/event";
 
 export const DOCS_TITLE = "Docs stand-in";
 
+/**
+ * The Docs stand-in's first script, which keeps what Docs' own would read of
+ * the Docs Offline extension's globals as `seenByFirstScript`.
+ */
+export const DOCS_FIRST_SCRIPT = `<script>window.seenByFirstScript = [window._docs_chrome_extension_exists, window._docs_chrome_extension_permissions];</script>`;
+
 /** A document's page on the Docs stand-in, as a shared link names one. */
 export const DOCS_FILE_PATH = "/document/d/plan2026q4notesAbCdEf/edit";
 

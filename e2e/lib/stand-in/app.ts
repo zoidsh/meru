@@ -41,6 +41,7 @@ import {
   CALENDAR_TITLE,
   CHAT_TITLE,
   DOCS_FILE_PATH,
+  DOCS_FIRST_SCRIPT,
   DOCS_TITLE,
   DRIVE_TITLE,
   MY_ACCOUNT_TITLE,
@@ -497,7 +498,7 @@ export const startStandIn = async (): Promise<StandIn> => {
     current
   );
   const docs = await listen(
-    () => ({ [DOCS_FILE_PATH]: page(DOCS_TITLE, "") }),
+    () => ({ [DOCS_FILE_PATH]: page(DOCS_TITLE, DOCS_FIRST_SCRIPT) }),
     current
   );
   const meet = await listen(

@@ -138,6 +138,16 @@ export const GOOGLE_APP_PRELOAD = "preload-google-app.cjs";
  */
 export const GOOGLE_APP_PRELOAD_BUDGET = 1280;
 
+/** The preload of the editors on `docs.google.com`, which paste from their Edit menu. */
+export const DOCS_PRELOAD = "preload-docs.cjs";
+
+/**
+ * What a production build of the editors' preload should stay under,
+ * minified, which the build warns about when passed: a little above the two
+ * globals it sets, which it is and should stay.
+ */
+export const DOCS_PRELOAD_BUDGET = 256;
+
 /**
  * What's new's Markdown renderer belongs to the Settings window alone. Its
  * bundle is told by the name of one of its options, which survives
@@ -242,6 +252,18 @@ export const appBundles = (target: BuildTarget): BuildOptions[] => {
         format: "cjs",
         // Never with kept names, whose helper the function it hands the page
         // as source would call, and the page has none.
+        minify: mode === "prod",
+        sourcemap: mode === "dev",
+      },
+    },
+    {
+      input: path.join(repositoryRoot, "src", "preload", "docs", "index.ts"),
+      platform: "browser",
+      external: ["electron"],
+      output: {
+        file: path.join(outDir(target), DOCS_PRELOAD),
+        format: "cjs",
+        // As the Google apps' preload: it hands the page a function as source.
         minify: mode === "prod",
         sourcemap: mode === "dev",
       },

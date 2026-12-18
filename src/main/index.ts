@@ -626,11 +626,15 @@ const start = async () => {
     import.meta.dirname,
     "preload-google-app.cjs"
   );
+  const docsPreload = path.join(import.meta.dirname, "preload-docs.cjs");
   const preloads = new Map<string, string>([
     ["gmail", path.join(import.meta.dirname, "preload-gmail.cjs")],
     ...apps
       .filter((app) => app.permissions.includes("notifications"))
       .map((app) => [app.id, googleAppPreload] as const),
+    ...apps
+      .filter((app) => app.deprecatedPaste)
+      .map((app) => [app.id, docsPreload] as const),
   ]);
   const { addProfile, addProfileFromPage } = wireAddProfile({
     profiles,
