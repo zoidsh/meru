@@ -34,12 +34,9 @@ type SwitchKey =
 const platform = () => document.documentElement.dataset.platform;
 
 /**
- * Meru's language and spelling, how it starts, whether email links open in
- * it, on macOS whether two fingers swipe between pages, and where downloads
- * go. Only the downloads folder may be a profile's
- * own, so a profile's scope shows that row alone; the spelling languages,
- * the login item, the mail handler and the folder are main's to set, through
- * calls of their own.
+ * Only the downloads folder may be a profile's own, so a profile's scope
+ * shows that row alone. The spelling languages, the login item, the mail
+ * handler and the folder are main's to set, through calls of their own.
  */
 export const GeneralPage = () => {
   const { t } = useLingui();
