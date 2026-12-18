@@ -137,6 +137,7 @@ const setup = ({
   const values = { ...createInitialSettings(), tray: true, ...settings };
   let visible = true;
   let minimized = false;
+  let active = true;
   let dark = false;
   let locale = "en";
   let holding = doNotDisturb;
@@ -202,6 +203,7 @@ const setup = ({
         visible = false;
       },
     },
+    activity: { isActive: () => active },
     reveal: (profileId) => {
       calls.push(profileId === undefined ? "reveal" : `reveal ${profileId}`);
       visible = true;
@@ -237,6 +239,10 @@ const setup = ({
     setVisible: (next: boolean) => {
       visible = next;
       tray.update();
+    },
+    /** Another app coming in front, or Meru coming back; nothing is told. */
+    setActive: (next: boolean) => {
+      active = next;
     },
     /** As Electron on macOS hides a window another covers: no event. */
     hideUntold: () => {
@@ -464,18 +470,46 @@ describe(createTray, () => {
     expect(app.calls).toStrictEqual(["reveal"]);
   });
 
-  it("still offers Hide for a window merely covered on macOS, which Electron tells as hide", () => {
+  it("offers Show for an open window while another app is in front on macOS, and Hide once Meru is in front", () => {
     const app = setup();
 
-    // What the wiring does on Electron's occlusion `hide`.
     app.tray.update();
-    app.icon()?.rightClick?.();
+    app.setActive(false);
 
-    expect(labels(app.icon()?.popped)).toContain("Hide Meru");
+    expect(labels(app.open())).toContain("Show Meru");
+
+    app.icon()?.click?.();
+    clickLabel(app.icon()?.popped, "Show Meru");
+
+    expect(app.calls).toStrictEqual(["reveal", "reveal"]);
+
+    app.setActive(true);
+
+    expect(labels(app.open())).toContain("Hide Meru");
 
     app.icon()?.click?.();
 
-    expect(app.calls).toStrictEqual(["hide"]);
+    expect(app.calls).toStrictEqual(["reveal", "reveal", "hide"]);
+  });
+
+  it("hides an open window on Windows and Linux whatever app is in front", () => {
+    const windows = setup({ platform: "win32" });
+
+    windows.tray.update();
+    windows.setActive(false);
+
+    expect(labels(windows.open())).toContain("Hide Meru");
+
+    windows.icon()?.click?.();
+
+    expect(windows.calls).toStrictEqual(["hide"]);
+
+    const linux = setup({ platform: "linux" });
+
+    linux.setActive(false);
+    linux.tray.update();
+
+    expect(labels(linux.icon()?.contextMenu)).toContain("Hide Meru");
   });
 
   it("reveals the window as it was on a click, or first jumps to unread mail when asked to", async () => {

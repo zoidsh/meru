@@ -78,6 +78,10 @@ export const FORBIDDEN_IN_RELEASE: readonly { marker: string; why: string }[] =
       why: "only the end-to-end build may capture its tray in place of showing one",
     },
     {
+      marker: "meruTestAppActive",
+      why: "only the end-to-end build may say whether Meru is in front in place of asking the system",
+    },
+    {
       marker: "meruTestDownloadFiles",
       why: "only the end-to-end build may save downloads in a folder of its own and capture what it opens in place of opening it",
     },

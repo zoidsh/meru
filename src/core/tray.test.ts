@@ -8,6 +8,7 @@ import {
   trayImageName,
   trayImageNames,
   trayMenuOpensOnClick,
+  trayToggle,
 } from "./tray.ts";
 
 const HOME = { id: "p0", name: "Home", unreadCount: 0 };
@@ -93,7 +94,7 @@ describe(trayEntries, () => {
     expect(
       trayEntries({
         profiles: [HOME],
-        windowVisible: false,
+        toggle: "show",
         doNotDisturb: undefined,
       })
     ).toStrictEqual([
@@ -109,7 +110,7 @@ describe(trayEntries, () => {
     expect(
       trayEntries({
         profiles: [HOME, WORK, { id: "p2", name: "Out", unreadCount: null }],
-        windowVisible: true,
+        toggle: "hide",
         doNotDisturb: undefined,
       })
     ).toStrictEqual([
@@ -132,7 +133,7 @@ describe(trayEntries, () => {
     };
 
     expect(
-      trayEntries({ profiles: [HOME], windowVisible: true, doNotDisturb })
+      trayEntries({ profiles: [HOME], toggle: "hide", doNotDisturb })
     ).toStrictEqual([
       { kind: "profile", profileId: "p0", name: "Home", unreadCount: 0 },
       { kind: "separator" },
@@ -142,6 +143,41 @@ describe(trayEntries, () => {
       { kind: "separator" },
       { kind: "quit" },
     ]);
+  });
+});
+
+describe(trayToggle, () => {
+  const shown = { visible: true, minimized: false };
+
+  it("hides a window in front on every platform", () => {
+    for (const platform of ["darwin", "win32", "linux"] as const) {
+      expect(trayToggle({ platform, ...shown, appActive: true })).toBe("hide");
+    }
+  });
+
+  it("shows a hidden or minimized window on every platform, active or not", () => {
+    for (const platform of ["darwin", "win32", "linux"] as const) {
+      for (const appActive of [false, true]) {
+        expect(
+          trayToggle({ platform, visible: false, minimized: false, appActive })
+        ).toBe("show");
+        expect(
+          trayToggle({ platform, visible: true, minimized: true, appActive })
+        ).toBe("show");
+      }
+    }
+  });
+
+  it("shows an open window on macOS while another app is in front", () => {
+    expect(trayToggle({ platform: "darwin", ...shown, appActive: false })).toBe(
+      "show"
+    );
+  });
+
+  it("hides an open window on Windows and Linux whatever is in front, since clicking the tray takes the focus", () => {
+    for (const platform of ["win32", "linux"] as const) {
+      expect(trayToggle({ platform, ...shown, appActive: false })).toBe("hide");
+    }
   });
 });
 
@@ -159,14 +195,14 @@ describe(menuText, () => {
 describe(trayClick, () => {
   it("hides a shown window", () => {
     expect(
-      trayClick({ windowVisible: true, jumpsToUnread: true, profiles: [WORK] })
+      trayClick({ toggle: "hide", jumpsToUnread: true, profiles: [WORK] })
     ).toStrictEqual({ kind: "hide" });
   });
 
   it("reveals a hidden one as it was", () => {
     expect(
       trayClick({
-        windowVisible: false,
+        toggle: "show",
         jumpsToUnread: false,
         profiles: [HOME, WORK],
       })
@@ -176,13 +212,13 @@ describe(trayClick, () => {
   it("first selects the first profile with unread mail when asked to", () => {
     expect(
       trayClick({
-        windowVisible: false,
+        toggle: "show",
         jumpsToUnread: true,
         profiles: [HOME, WORK],
       })
     ).toStrictEqual({ kind: "reveal", profileId: "p1" });
     expect(
-      trayClick({ windowVisible: false, jumpsToUnread: true, profiles: [HOME] })
+      trayClick({ toggle: "show", jumpsToUnread: true, profiles: [HOME] })
     ).toStrictEqual({ kind: "reveal" });
   });
 });

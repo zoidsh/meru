@@ -58,6 +58,30 @@ export interface TrayDoNotDisturb {
   needsPro: boolean;
 }
 
+export type TrayToggle = "show" | "hide";
+
+/**
+ * Whether the tray's Show or Hide hides the window. A minimized window is
+ * visible to Electron but not on screen. On macOS a window behind another
+ * app is not in front of the person either, so it hides only while Meru is
+ * the active app. Elsewhere clicking the tray takes the focus from the
+ * window, so whether Meru was in front cannot be read at the click.
+ */
+export const trayToggle = ({
+  platform,
+  visible,
+  minimized,
+  appActive,
+}: {
+  platform: Platform;
+  visible: boolean;
+  minimized: boolean;
+  appActive: boolean;
+}): TrayToggle =>
+  visible && !minimized && (platform !== "darwin" || appActive)
+    ? "hide"
+    : "show";
+
 export type TrayEntry =
   | { kind: "profile"; profileId: string; name: string; unreadCount: number }
   | { kind: "separator" }
@@ -72,11 +96,11 @@ export type TrayEntry =
  */
 export const trayEntries = ({
   profiles,
-  windowVisible,
+  toggle,
   doNotDisturb,
 }: {
   profiles: readonly TrayProfile[];
-  windowVisible: boolean;
+  toggle: TrayToggle;
   doNotDisturb: TrayDoNotDisturb | undefined;
 }): TrayEntry[] => [
   ...profiles.map((profile) => ({
@@ -92,7 +116,7 @@ export const trayEntries = ({
         { kind: "separator" as const },
       ]
     : []),
-  { kind: "toggle", hides: windowVisible },
+  { kind: "toggle", hides: toggle === "hide" },
   { kind: "separator" },
   { kind: "quit" },
 ];
@@ -111,15 +135,15 @@ export type TrayClick =
 
 /** What a click on the icon itself does, the menu aside. */
 export const trayClick = ({
-  windowVisible,
+  toggle,
   jumpsToUnread,
   profiles,
 }: {
-  windowVisible: boolean;
+  toggle: TrayToggle;
   jumpsToUnread: boolean;
   profiles: readonly TrayProfile[];
 }): TrayClick => {
-  if (windowVisible) {
+  if (toggle === "hide") {
     return { kind: "hide" };
   }
 

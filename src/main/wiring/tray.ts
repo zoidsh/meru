@@ -17,7 +17,12 @@ import type { createShowGmail } from "../show-gmail.ts";
 import { createTray } from "../tray.ts";
 import type { UnreadCounts } from "../unread-count.ts";
 import { revealWindow } from "../windows.ts";
-import { systemBadge, systemDock, systemTrays } from "./test-build.ts";
+import {
+  systemAppActivity,
+  systemBadge,
+  systemDock,
+  systemTrays,
+} from "./test-build.ts";
 
 /**
  * The tray, the Dock icon on macOS, and the Dock's or taskbar's unread badge,
@@ -81,6 +86,7 @@ export const wireTray = ({
     state: profiles.get,
     unread,
     window: shell.window,
+    activity: systemAppActivity(),
     reveal: (profileId) => {
       if (profileId === undefined) {
         reveal();
@@ -137,8 +143,9 @@ export const wireTray = ({
   entitlement.onChange(tray.update);
   // Linux's menu is set on the icon before it opens, so its Show or Hide is
   // set again as the window shows or hides. Elsewhere the menu and the click
-  // read `isVisible()` as they happen, since on macOS Electron's `show` and
-  // `hide` follow the window's occlusion and are only a cue to redraw.
+  // read the window and, on macOS, whether Meru is in front as they happen,
+  // since there Electron's `show` and `hide` follow the window's occlusion
+  // and are only a cue to redraw.
   shell.window.on("show", tray.update);
   shell.window.on("hide", tray.update);
   shell.window.on("minimize", tray.update);

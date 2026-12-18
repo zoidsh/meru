@@ -13,9 +13,11 @@ import {
   trayEntries,
   trayImageName,
   trayMenuOpensOnClick,
+  trayToggle,
 } from "#core/tray.ts";
 import type { TrayDoNotDisturb, TrayEntry, TrayProfile } from "#core/tray.ts";
 import { totalUnread } from "#core/unread.ts";
+import type { AppActivity } from "#platform/app-activity.ts";
 import type { TrayFactory, TrayIcon, TrayMenuItem } from "#platform/tray.ts";
 import type { AppWindow } from "#platform/window.ts";
 
@@ -36,6 +38,8 @@ export interface TrayDeps {
   /** The profile's count as its feed last gave it. */
   unread: (profileId: string) => number | null;
   window: Pick<AppWindow, "isVisible" | "isMinimized" | "hide">;
+  /** Read as the menu opens and at a click, so both see the same moment. */
+  activity: AppActivity;
   /**
    * Shows the window, through `revealWindow`; with a profile, the one
    * that shows its Gmail, its own or the main one.
@@ -92,6 +96,7 @@ export const createTray = ({
   state,
   unread,
   window,
+  activity,
   reveal,
   jumpTo,
   doNotDisturb,
@@ -209,20 +214,24 @@ export const createTray = ({
       }
     });
 
-  // A minimized window is visible to Electron but not on screen, and the
-  // tray brings it back rather than hiding it.
-  const windowShown = () => window.isVisible() && !window.isMinimized();
+  const toggleNow = () =>
+    trayToggle({
+      platform,
+      visible: window.isVisible(),
+      minimized: window.isMinimized(),
+      appActive: activity.isActive(),
+    });
 
   const entriesNow = (listed = profiles()) =>
     trayEntries({
       profiles: listed,
-      windowVisible: windowShown(),
+      toggle: toggleNow(),
       doNotDisturb: doNotDisturb(),
     });
 
   const click = () => {
     const action = trayClick({
-      windowVisible: windowShown(),
+      toggle: toggleNow(),
       jumpsToUnread: setting("trayJumpsToUnread"),
       profiles: profiles(),
     });

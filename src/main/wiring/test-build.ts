@@ -14,6 +14,10 @@ import { SENDER_ICON_SERVICE } from "#core/sender-icons.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
 import { LANDING_ORIGINS } from "#core/sign-in-redirect.ts";
 import { SIGN_IN_ORIGINS } from "#core/window-open.ts";
+import {
+  createAppActivity,
+  createCapturedAppActivity,
+} from "#platform/app-activity.ts";
 import { capturedRelaunch } from "#platform/app.ts";
 import type { AppLifecycle } from "#platform/app.ts";
 import { createBadge, createCapturedBadge } from "#platform/badge.ts";
@@ -348,6 +352,10 @@ export const systemTrays = () =>
   MERU_E2E_BUILD
     ? createCapturedTrayFactory()
     : createTrayFactory(path.join(import.meta.dirname, "tray"));
+
+/** The suite's build is told by its test whether Meru is in front. */
+export const systemAppActivity = () =>
+  MERU_E2E_BUILD ? createCapturedAppActivity() : createAppActivity();
 
 /**
  * The suite's build records the Dock icon's showing and hiding, so a test

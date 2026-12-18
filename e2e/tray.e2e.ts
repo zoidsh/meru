@@ -427,6 +427,38 @@ test("closing the window with the tray shown hides it, and the tray's Show or a 
   await expect.poll(() => windowVisible(app)).toBeTruthy();
 });
 
+/** As another app coming in front, or Meru coming back, which no test can make real. */
+const setAppActive = (app: ElectronApplication, active: boolean) =>
+  app.evaluate((_electron, next) => {
+    Reflect.set(globalThis, "meruTestAppActive", next);
+  }, active);
+
+test("the tray offers Show for an open window while another app is in front on macOS and shows it, and Hide once Meru is in front; elsewhere Hide either way", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  await seed(userDataDir, standIn, { tray: true });
+
+  const app = await launchApp();
+
+  await findPage(app, "meru-app:");
+  await expect.poll(() => windowVisible(app)).toBeTruthy();
+  await setAppActive(app, false);
+
+  if (isMacOS) {
+    await expect.poll(() => readTrayMenu(app)).toContain(`Show ${productName}`);
+    await clickTrayItem(app, `Show ${productName}`);
+    await expect.poll(() => windowVisible(app)).toBeTruthy();
+
+    await setAppActive(app, true);
+  }
+
+  await expect.poll(() => readTrayMenu(app)).toContain(`Hide ${productName}`);
+  await clickTrayItem(app, `Hide ${productName}`);
+  await expect.poll(() => windowVisible(app)).toBeFalsy();
+});
+
 test("closing the window quits with the tray off on Windows and Linux, and the tray's Quit ends Meru", async ({
   launchApp,
   userDataDir,
