@@ -69,6 +69,17 @@ export const baseWindowOptions = (
   autoHideMenuBar: true,
 });
 
+/**
+ * Named after the sign of AppKit's `deltaX`, so `left` is the swipe that goes
+ * back.
+ */
+export type SwipeDirection = "up" | "right" | "down" | "left";
+
+const SWIPE_DIRECTIONS = new Set<string>(["up", "right", "down", "left"]);
+
+const isSwipeDirection = (direction: string): direction is SwipeDirection =>
+  SWIPE_DIRECTIONS.has(direction);
+
 /** What every window of Meru's offers, whatever it holds. */
 export interface PlainWindow {
   /** What views are put in it by. */
@@ -105,6 +116,12 @@ export interface PlainWindow {
   onHide: (listener: () => void) => void;
   /** Windows alone: the session ends, for a shutdown, restart or sign-out. */
   onSessionEnd: (listener: () => void) => void;
+  /**
+   * macOS alone: AppKit's navigation swipe over it, which a three-finger
+   * trackpad swipe sends, and mouse drivers such as Logi Options+ for their
+   * back and forward buttons.
+   */
+  onSwipe: (listener: (direction: SwipeDirection) => void) => void;
   /** Closes it at once, asking nothing. */
   destroy: () => void;
   isDestroyed: () => boolean;
@@ -231,6 +248,17 @@ export const plainWindow = (
     },
     onSessionEnd: (listener) => {
       window.on("session-end", listener);
+    },
+    onSwipe: (listener) => {
+      if (process.platform !== "darwin") {
+        return;
+      }
+
+      window.on("swipe", (_event, direction) => {
+        if (!window.isDestroyed() && isSwipeDirection(direction)) {
+          listener(direction);
+        }
+      });
     },
     destroy: () => {
       if (!window.isDestroyed()) {

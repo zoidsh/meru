@@ -92,6 +92,7 @@ const createFakeWindow = () => {
     onSessionEnd: (listener) => {
       sessionEnd = listener;
     },
+    onSwipe: () => false,
     setOverlayIcon: () => false,
     setProgressBar: () => {},
     setBackgroundColor: (color) => {

@@ -103,6 +103,7 @@ import { APP_SCHEME, resolveShell } from "./wiring/shell-source.ts";
 import { wireSleep } from "./wiring/sleep.ts";
 import { wireSoundFiles } from "./wiring/sound-files.ts";
 import { wireStores } from "./wiring/stores.ts";
+import { wireSwipeNavigation } from "./wiring/swipe-navigation.ts";
 import {
   soundOutput,
   suiteRunsInBackground,
@@ -748,6 +749,8 @@ const start = async () => {
   });
 
   const find = wireFind({ views, overlays, focus, ownWindows, barsAwaited });
+
+  wireSwipeNavigation({ shell, ownWindows, views, overlays });
 
   const { screenPicker, hasWindowCard } = wireScreenPicker({
     log,

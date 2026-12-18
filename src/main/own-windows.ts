@@ -14,6 +14,7 @@ import { findTab, tabKey } from "#core/tabs.ts";
 import type { TabKey } from "#core/tabs.ts";
 import { ownWindowMinimumSize } from "#core/titlebar.ts";
 import type { Rectangle } from "#core/window-bounds.ts";
+import type { SwipeDirection } from "#platform/base-window.ts";
 import type { Displays } from "#platform/displays.ts";
 import type { OverlayView } from "#platform/overlay-view.ts";
 import type { OwnWindow, OwnWindowFactory } from "#platform/own-window.ts";
@@ -99,6 +100,9 @@ export const createOwnWindows = ({
   const resizeListeners = new Set<(key: TabKey) => void>();
   const blurListeners = new Set<(key: TabKey) => void>();
   const closedListeners = new Set<(key: TabKey) => void>();
+  const swipeListeners = new Set<
+    (key: TabKey, direction: SwipeDirection) => void
+  >();
   const saving = new Set<Promise<unknown>>();
   let quitting = false;
 
@@ -258,6 +262,11 @@ export const createOwnWindows = ({
         listener(key);
       }
     });
+    window.onSwipe((direction) => {
+      for (const listener of swipeListeners) {
+        listener(key, direction);
+      }
+    });
     window.onClose((event) => {
       if (quitting) {
         return;
@@ -406,6 +415,10 @@ export const createOwnWindows = ({
     /** Told when keys stop going to a tab's window. */
     onBlur: (listener: (key: TabKey) => void) => {
       blurListeners.add(listener);
+    },
+    /** Told of a navigation swipe over a tab's window, macOS alone. */
+    onSwipe: (listener: (key: TabKey, direction: SwipeDirection) => void) => {
+      swipeListeners.add(listener);
     },
     /** Told when a tab's window closes, its tab back in the main window or gone. */
     onClosed: (listener: (key: TabKey) => void) => {

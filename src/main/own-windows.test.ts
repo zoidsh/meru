@@ -7,7 +7,10 @@ import { gmailTab, newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import { tabKey } from "#core/tabs.ts";
 import type { Rectangle } from "#core/window-bounds.ts";
-import type { BaseWindowOptions } from "#platform/base-window.ts";
+import type {
+  BaseWindowOptions,
+  SwipeDirection,
+} from "#platform/base-window.ts";
 import type { OverlayView } from "#platform/overlay-view.ts";
 import type { OwnWindow } from "#platform/own-window.ts";
 
@@ -49,6 +52,7 @@ interface FakeWindow {
   focus: () => void;
   blur: () => void;
   endSession: () => void;
+  swipe: (direction: SwipeDirection) => void;
   /** Asks it to close by its control; says whether it was kept open. */
   close: () => boolean;
 }
@@ -83,6 +87,7 @@ const setup = ({
           focus: noop,
           blur: noop,
           endSession: noop,
+          swipe: noop,
           close: () => false,
         };
         const window: OwnWindow = {
@@ -136,6 +141,9 @@ const setup = ({
           onHide: noop,
           onSessionEnd: (listener) => {
             fake.endSession = listener;
+          },
+          onSwipe: (listener) => {
+            fake.swipe = listener;
           },
           destroy: () => {
             fake.destroyed = true;
@@ -465,6 +473,23 @@ describe(createOwnWindows, () => {
       ],
       ["close"],
       undefined,
+    ]);
+  });
+
+  it("tells of a swipe over a tab's window with the tab it holds", () => {
+    const { windows, created } = setup();
+    const swiped: string[] = [];
+
+    windows.onSwipe((key, direction) => {
+      swiped.push(`${tabKey(key)} ${direction}`);
+    });
+    windows.open(CALENDAR);
+    created[0]?.swipe("left");
+    created[0]?.swipe("right");
+
+    expect(swiped).toStrictEqual([
+      `${tabKey(CALENDAR)} left`,
+      `${tabKey(CALENDAR)} right`,
     ]);
   });
 
