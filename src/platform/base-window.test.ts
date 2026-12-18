@@ -123,6 +123,12 @@ describe(baseWindowOptions, () => {
     ]);
   });
 
+  it("hands Electron the icon it is given", () => {
+    expect(baseWindowOptions({ ...OPTIONS, icon: "/meru/icon.png" }).icon).toBe(
+      "/meru/icon.png"
+    );
+  });
+
   it("with the system's frame, sets no overlay", () => {
     const options = baseWindowOptions({ ...OPTIONS, titleBarStyle: "default" });
 

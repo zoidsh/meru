@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { BuildOptions } from "rolldown";
 
-import { appIdentity } from "#core/app-identity.ts";
+import { appIdentity, WINDOW_ICON } from "#core/app-identity.ts";
 import type { Platform } from "#core/platform.ts";
 import { trayImageNames } from "#core/tray.ts";
 
@@ -76,6 +76,21 @@ export const copyTrayImages = async (target: BuildTarget) => {
         path.join(directory, name)
       )
     )
+  );
+};
+
+/**
+ * Linux's window icon beside main's bundle, which `openingOptions` names;
+ * macOS and Windows take theirs from the bundle and the executable.
+ */
+export const copyWindowIcon = async (target: BuildTarget) => {
+  if (process.platform !== "linux") {
+    return;
+  }
+
+  await copyFile(
+    path.join(repositoryRoot, "build", "icons", "512x512.png"),
+    path.join(outDir(target), WINDOW_ICON)
   );
 };
 

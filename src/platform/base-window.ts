@@ -24,6 +24,8 @@ export interface BaseWindowOptions {
   overlay?: WindowControlsColors;
   /** Shown where nothing has painted, as `#rrggbb`. */
   backgroundColor: string;
+  /** The path of the window's icon, which only Linux is given. */
+  icon?: string;
 }
 
 /**
@@ -59,6 +61,7 @@ export const baseWindowOptions = (
       titleBarOverlay: { ...options.overlay, height: TITLEBAR_HEIGHT },
     }),
   backgroundColor: options.backgroundColor,
+  ...(options.icon !== undefined && { icon: options.icon }),
   // Windows and Linux show the application menu's bar only while Alt is held
   // or after it is pressed, so the content keeps its height; under the
   // overlay never, while its accelerators still work.

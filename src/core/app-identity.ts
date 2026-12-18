@@ -31,3 +31,9 @@ export const appIdentity = ({
   version: string;
   isRelease: boolean;
 }) => (isRelease && !isDevVersion(version) ? RELEASE_IDENTITY : DEV_IDENTITY);
+
+/**
+ * Linux's window icon, a file beside main's bundle: one for every build, as
+ * `build/icons` holds no development build's own.
+ */
+export const WINDOW_ICON = "icon.png";

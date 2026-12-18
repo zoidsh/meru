@@ -195,7 +195,7 @@ export const wireSettingsWindow = ({
           defaultSize: SETTINGS_SIZE,
           minimumSize: SETTINGS_SIZE,
           title: lifecycle.name,
-          isMacOS,
+          platform,
           backgroundColor: colors.color,
           overlay: colors,
           // Decided for the run on Linux alone; elsewhere always drawn.

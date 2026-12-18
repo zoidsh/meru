@@ -15,6 +15,7 @@ import {
   cleanOutDir,
   copySounds,
   copyTrayImages,
+  copyWindowIcon,
   identityFor,
   outDir,
   RENDERERS,
@@ -53,6 +54,7 @@ await Promise.all([
   }),
   writeAppManifest(target),
   copyTrayImages(target),
+  copyWindowIcon(target),
 ]);
 
 const entries = await readdir(out, { recursive: true, withFileTypes: true });

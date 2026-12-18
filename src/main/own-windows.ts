@@ -221,7 +221,7 @@ export const createOwnWindows = ({
         defaultSize: DEFAULT_SIZE,
         minimumSize: ownWindowMinimumSize(platform),
         title: titleOf(key),
-        isMacOS: platform === "darwin",
+        platform,
         backgroundColor: colors.color,
         overlay: colors,
         windowControls,

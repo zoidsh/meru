@@ -65,7 +65,7 @@ export const createShellWindow = ({
       defaultSize: DEFAULT_SIZE,
       minimumSize: mainWindowMinimumSize(platform),
       title,
-      isMacOS: platform === "darwin",
+      platform,
       backgroundColor: first.color,
       overlay: first,
       windowControls,

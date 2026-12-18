@@ -13,6 +13,7 @@ import {
   cleanOutDir,
   copySounds,
   copyTrayImages,
+  copyWindowIcon,
   outDir,
   rendererViteConfig,
   repositoryRoot,
@@ -168,6 +169,7 @@ setup = (async () => {
   await cleanOutDir("dev");
   await writeAppManifest("dev");
   await copyTrayImages("dev");
+  await copyWindowIcon("dev");
   await copySounds("dev");
 
   vite = await createServer({

@@ -1,5 +1,9 @@
+import path from "node:path";
+
 import { debounce } from "es-toolkit";
 
+import { WINDOW_ICON } from "#core/app-identity.ts";
+import type { Platform } from "#core/platform.ts";
 import type { WindowControlsColors } from "#core/shell-grey.ts";
 import { resolveWindowBounds } from "#core/window-bounds.ts";
 import type { Rectangle, Size } from "#core/window-bounds.ts";
@@ -14,7 +18,7 @@ export interface OpeningOptions {
   defaultSize: Size;
   minimumSize: Size;
   title: string;
-  isMacOS: boolean;
+  platform: Platform;
   backgroundColor: string;
   /**
    * The window controls overlay's colours, for a window whose page draws the
@@ -52,6 +56,9 @@ const titleBar = (
  * else the default size on the primary one; on macOS with its title bar
  * hidden under the page-drawn one, and elsewhere too when given the overlay's
  * colours, the window controls drawn over the page unless the run hides them.
+ * On Linux it carries Meru's icon, which an unpacked run would otherwise show
+ * as Electron's; macOS and Windows take theirs from the bundle and the
+ * executable.
  */
 export const openingOptions = ({
   displays,
@@ -59,7 +66,7 @@ export const openingOptions = ({
   defaultSize,
   minimumSize,
   title,
-  isMacOS,
+  platform,
   backgroundColor,
   overlay,
   windowControls = true,
@@ -73,7 +80,10 @@ export const openingOptions = ({
   }),
   minimumSize,
   backgroundColor,
-  ...titleBar(isMacOS, overlay, windowControls),
+  ...titleBar(platform === "darwin", overlay, windowControls),
+  ...(platform === "linux" && {
+    icon: path.join(import.meta.dirname, WINDOW_ICON),
+  }),
 });
 
 /**
