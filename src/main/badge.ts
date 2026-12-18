@@ -9,8 +9,9 @@ import type { Badge, BadgeContent } from "#platform/badge.ts";
 const OVERLAY_SIZES = [16, 32];
 
 /**
- * What the Dock shows for the sign-in mark: AppKit takes an empty label as
- * none, and draws a blank one as the red badge with nothing in it.
+ * What the Dock shows for the sign-in mark, since an empty label clears the
+ * badge; a blank one is expected to draw it red with nothing in it, which
+ * awaits a look on a real Dock.
  */
 const SIGN_IN_TEXT = " ";
 
@@ -36,16 +37,18 @@ export interface UnreadBadgeDeps {
    * so turning it off takes the profile's mail off at once.
    */
   counted: (profileId: string) => boolean;
-  /** Whether the profile is turned on; one turned off never marks the badge. */
-  enabled: (profileId: string) => boolean;
-  /** Whether the profile's account is signed out, as its sign-in mark shows. */
+  /**
+   * Whether the profile's account is signed out, as its sign-in mark shows;
+   * a disabled profile's mail is not checked, so it never reads so.
+   */
   signedOut: (profileId: string) => boolean;
 }
 
 /**
  * Shows the unread count of the profiles that count toward it on the app's
- * icon; with none shown, a plain red badge while an enabled profile needs
- * signing in, whatever the unread settings say, and else nothing.
+ * icon; with none shown, a plain red badge while a profile needs signing in,
+ * whatever the unread settings say, except on Linux, whose launcher only
+ * shows a number, and else nothing.
  */
 export const createUnreadBadge = ({
   badge,
@@ -53,14 +56,13 @@ export const createUnreadBadge = ({
   profiles,
   unread,
   counted,
-  enabled,
   signedOut,
 }: UnreadBadgeDeps) => {
   /** The count shown, `0` for the sign-in mark, `null` for nothing. */
   let shown: number | null = null;
   let closed = false;
 
-  const content = (count: number): BadgeContent | undefined => {
+  const content = (count: number): BadgeContent => {
     if (count > 0) {
       return {
         count,
@@ -80,10 +82,6 @@ export const createUnreadBadge = ({
       };
     }
 
-    if (platform === "linux") {
-      return undefined;
-    }
-
     return {
       count: 0,
       text: SIGN_IN_TEXT,
@@ -94,7 +92,7 @@ export const createUnreadBadge = ({
       description: t({
         message: "A profile needs you to sign in",
         comment:
-          "Read out by a screen reader for the plain red badge on Meru's taskbar button on Windows, shown while no unread count is",
+          "Read out by a screen reader for the plain red badge on Meru's taskbar button on Windows, shown when no unread count is shown",
       }),
     };
   };
@@ -107,9 +105,7 @@ export const createUnreadBadge = ({
 
     const listed = profiles();
     const count = totalUnread(listed.filter(counted).map(unread));
-    const marked = listed.some(
-      (profileId) => enabled(profileId) && signedOut(profileId)
-    );
+    const marked = platform !== "linux" && listed.some(signedOut);
     const next = count > 0 || marked ? count : null;
 
     if (next === shown) {

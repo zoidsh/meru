@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { drawSignInBadge } from "#core/badge-image.ts";
+import type { MailStatus } from "#core/feed.ts";
 import { silentLog } from "#core/log.fake.ts";
 import type { Platform } from "#core/platform.ts";
 import { createInitialSettings } from "#core/settings.ts";
@@ -14,7 +15,6 @@ const setup = (platform: Platform = "darwin") => {
   let total = 0;
   let enabled = true;
   let signedOut = false;
-  let profileEnabled = true;
 
   const badge = createUnreadBadge({
     badge: {
@@ -26,7 +26,6 @@ const setup = (platform: Platform = "darwin") => {
     profiles: () => ["a"],
     unread: () => total,
     counted: () => enabled,
-    enabled: () => profileEnabled,
     signedOut: () => signedOut,
   });
 
@@ -44,10 +43,6 @@ const setup = (platform: Platform = "darwin") => {
     },
     setSignedOut: (next: boolean) => {
       signedOut = next;
-      badge.update();
-    },
-    setProfileEnabled: (next: boolean) => {
-      profileEnabled = next;
       badge.update();
     },
   };
@@ -148,7 +143,6 @@ describe(createUnreadBadge, () => {
       profiles: () => Object.keys(unread),
       unread: (profileId) => unread[profileId] ?? null,
       counted: (profileId) => settings.get("unreadBadge", profileId),
-      enabled: () => true,
       signedOut: () => false,
     });
 
@@ -207,17 +201,9 @@ describe(createUnreadBadge, () => {
     expect(app.texts()).toStrictEqual([" ", undefined]);
   });
 
-  it("never marks the badge for a profile turned off or no longer listed", () => {
-    const app = setup();
-
-    app.setProfileEnabled(false);
-    app.setSignedOut(true);
-    app.setProfileEnabled(true);
-    app.setProfileEnabled(false);
-
-    expect(app.texts()).toStrictEqual([" ", undefined]);
-
+  it("never marks the badge for a profile whose status is not signed out, as a disabled one's is never checked", () => {
     const shown: (BadgeContent | undefined)[] = [];
+    const status: Record<string, MailStatus> = { a: "notChecked", b: "failed" };
     const badge = createUnreadBadge({
       badge: {
         show: (content) => {
@@ -225,16 +211,17 @@ describe(createUnreadBadge, () => {
         },
       },
       platform: "darwin",
-      profiles: () => [],
+      profiles: () => Object.keys(status),
       unread: () => null,
       counted: () => true,
-      enabled: () => true,
-      signedOut: () => true,
+      signedOut: (profileId) => status[profileId] === "signedOut",
     });
 
     badge.update();
+    status.b = "signedOut";
+    badge.update();
 
-    expect(shown).toStrictEqual([]);
+    expect(shown.map((content) => content?.text)).toStrictEqual([" "]);
   });
 
   it("shows nothing for sign-in on Linux, whose launcher only shows a number", () => {
@@ -248,8 +235,6 @@ describe(createUnreadBadge, () => {
 
     expect(app.shown.map((content) => content?.count)).toStrictEqual([
       2,
-      undefined,
-      undefined,
       undefined,
     ]);
   });

@@ -1,6 +1,5 @@
 import type { Log } from "#core/log.ts";
 import type { Platform } from "#core/platform.ts";
-import { isDisabled } from "#core/state.ts";
 import type { createAppLifecycle } from "#platform/app.ts";
 import type { createTheme } from "#platform/theme.ts";
 
@@ -113,12 +112,6 @@ export const wireTray = ({
     profiles: () => profiles.get().profiles.map((profile) => profile.id),
     unread,
     counted: (profileId) => settings.get("unreadBadge", profileId),
-    enabled: (profileId) => {
-      const state = profiles.get();
-      const profile = state.profiles.find(({ id }) => id === profileId);
-
-      return profile !== undefined && !isDisabled(state, profile);
-    },
     signedOut: (profileId) =>
       unreadCounts.mail(profileId).status === "signedOut",
   });

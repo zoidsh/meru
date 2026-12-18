@@ -365,7 +365,7 @@ msgstr "6 hours"
 msgid "A download finished"
 msgstr "A download finished"
 
-#. Read out by a screen reader for the plain red badge on Meru's taskbar button on Windows, shown while no unread count is
+#. Read out by a screen reader for the plain red badge on Meru's taskbar button on Windows, shown when no unread count is shown
 #: src/main/badge.ts
 msgid "A profile needs you to sign in"
 msgstr "A profile needs you to sign in"
