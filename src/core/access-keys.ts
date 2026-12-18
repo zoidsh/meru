@@ -16,11 +16,14 @@ interface Letter {
 
 // A caseless script (CJK, Hangul, Arabic, Hebrew, Thai) is typed through an
 // input method or has no key a menu can wait for, so its labels take none.
-const isLetter = (character: string) =>
-  character.toLowerCase() !== character.toUpperCase();
+// A digit is a key on every layout, which keeps For 4 Hours reachable once
+// its letters are taken.
+const isKeyable = (character: string) =>
+  character.toLowerCase() !== character.toUpperCase() ||
+  /^[0-9]$/u.test(character);
 
 const isWordCharacter = (character: string) =>
-  isLetter(character) || /\p{L}|\p{N}/u.test(character);
+  isKeyable(character) || /\p{L}|\p{N}/u.test(character);
 
 /**
  * The label read as Electron does: `&&` a literal ampersand, `&` before a
@@ -54,7 +57,7 @@ const readLabel = (label: string) => {
       continue;
     }
 
-    if (isLetter(character)) {
+    if (isKeyable(character)) {
       letters.push({
         index,
         key: character.toLowerCase(),
@@ -127,8 +130,8 @@ const keyLevel = <T extends AccessKeyItem>(items: readonly T[]): T[] => {
 };
 
 /**
- * The menu with an access key on each shown item that a letter of its label
- * can give one unique within its level, each submenu a level of its own;
+ * The menu with an access key on each shown item that a letter or digit of
+ * its label can give one unique within its level, each submenu a level of its own;
  * a key a label already carries is kept. macOS shows none, so it is left as
  * it is there.
  */

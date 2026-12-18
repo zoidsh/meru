@@ -7,6 +7,7 @@ import {
   readState,
   test,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import {
   askedRemovals,
@@ -427,13 +428,18 @@ test("Back and Forward step between the list and a profile's page, by button and
 test("the Window menu no longer adds, renames or removes a profile, which Settings does", async ({
   app,
 }) => {
-  const windowLabels = () =>
-    app.evaluate(({ Menu }) =>
-      (
-        Menu.getApplicationMenu()?.items.find((item) => item.label === "Window")
-          ?.submenu?.items ?? []
-      ).map((item) => item.label)
+  const windowLabels = async () => {
+    const menus = await app.evaluate(({ Menu }) =>
+      (Menu.getApplicationMenu()?.items ?? []).map((item) => ({
+        label: item.label,
+        items: (item.submenu?.items ?? []).map((entry) => entry.label),
+      }))
     );
+
+    return (
+      menus.find((menu) => shownLabel(menu.label) === "Window")?.items ?? []
+    ).map(shownLabel);
+  };
 
   // The menu is set once startup has wired it.
   await expect.poll(windowLabels).toContain("Sleep Profile");

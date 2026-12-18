@@ -22,6 +22,7 @@ import {
   stubSystemBrowser,
   test,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import {
   THEMES,
@@ -119,9 +120,11 @@ const readOutside = (app: ElectronApplication) =>
   }));
 
 const menuLabels = (app: ElectronApplication) =>
-  app.evaluate(({ Menu }) =>
-    (Menu.getApplicationMenu()?.items ?? []).map((item) => item.label)
-  );
+  app
+    .evaluate(({ Menu }) =>
+      (Menu.getApplicationMenu()?.items ?? []).map((item) => item.label)
+    )
+    .then((labels) => labels.map(shownLabel));
 
 /** Asks the license server again from the shell, as a refresh every few hours does. */
 const refresh = (shell: Page) =>

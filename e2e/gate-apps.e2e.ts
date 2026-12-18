@@ -23,6 +23,7 @@ import {
   test,
   writeSettings,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import { KEYS } from "./lib/keys.ts";
 import {
@@ -181,11 +182,13 @@ const launchFree = async (
 };
 
 const menuItem = (app: ElectronApplication, id: string) =>
-  app.evaluate(({ Menu }, itemId) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
+  app
+    .evaluate(({ Menu }, itemId) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
 
-    return item ? { label: item.label, enabled: item.enabled } : undefined;
-  }, id);
+      return item ? { label: item.label, enabled: item.enabled } : undefined;
+    }, id)
+    .then((item) => item && { ...item, label: shownLabel(item.label) });
 
 /** Each item the free version keeps in the menu, disabled and saying Pro. */
 const PRO_ITEMS = [

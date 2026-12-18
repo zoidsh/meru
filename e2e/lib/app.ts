@@ -16,8 +16,10 @@ import type {
 } from "@playwright/test";
 import { delay, omit, withTimeout } from "es-toolkit";
 
+import { withoutAccessKey } from "#core/access-keys.ts";
 import { DEV_IDENTITY } from "#core/app-identity.ts";
 import { REFUSED_MARKER } from "#core/loopback.ts";
+import type { Platform } from "#core/platform.ts";
 import { WITHHELD_MARKER } from "#core/withheld.ts";
 
 import { startStandIn } from "./stand-in.ts";
@@ -464,6 +466,8 @@ export interface ContextMenu {
   windowId: number;
   at: { x: number; y: number } | null;
   items: string[];
+  /** Each item's access key, lower case; null for a line or an item with none. */
+  accessKeys: (string | null)[];
 }
 
 /** How many menus the app has popped up so far. */
@@ -481,6 +485,7 @@ export const readContextMenu = (app: ElectronApplication) =>
       items: (
         | {
             label: string;
+            accessKey: string | null;
             enabled: boolean;
             checked: boolean | null;
             accelerator: string | null;
@@ -509,6 +514,9 @@ export const readContextMenu = (app: ElectronApplication) =>
             .filter(Boolean)
             .join(" ");
         }),
+        accessKeys: last.items.map((item) =>
+          "separator" in item ? null : item.accessKey
+        ),
       }
     );
   });
@@ -584,25 +592,38 @@ export const chooseContextMenuItem = (
     last.choose(name);
   }, label);
 
+/**
+ * A native menu's label as the person reads it, without the mark of the
+ * access key Windows and Linux give it.
+ */
+export const shownLabel = (label: string | undefined) =>
+  label === undefined
+    ? undefined
+    : withoutAccessKey(label, process.platform as Platform);
+
 /** The label of the application menu's item, as it is now. */
 export const readMenuLabel = (app: ElectronApplication, id: string) =>
-  app.evaluate(
-    ({ Menu }, itemId) =>
-      Menu.getApplicationMenu()?.getMenuItemById(itemId)?.label,
-    id
-  );
+  app
+    .evaluate(
+      ({ Menu }, itemId) =>
+        Menu.getApplicationMenu()?.getMenuItemById(itemId)?.label,
+      id
+    )
+    .then(shownLabel);
 
 /** The application menu's item's label, and whether it is enabled and checked. */
 export const readMenuItem = (app: ElectronApplication, id: string) =>
-  app.evaluate(({ Menu }, itemId) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
+  app
+    .evaluate(({ Menu }, itemId) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
 
-    return {
-      label: item?.label,
-      enabled: item?.enabled,
-      checked: item?.checked,
-    };
-  }, id);
+      return {
+        label: item?.label,
+        enabled: item?.enabled,
+        checked: item?.checked,
+      };
+    }, id)
+    .then((item) => ({ ...item, label: shownLabel(item.label) }));
 
 /**
  * The unread mail across profiles, as the badge would count it: what a test

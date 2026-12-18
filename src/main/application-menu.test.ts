@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it } from "vitest";
 
 import type { KeyInput } from "#core/accelerator.ts";
+import { accessKeyOf, withoutAccessKey } from "#core/access-keys.ts";
 import { BUILT_IN_SHORTCUTS } from "#core/built-in-shortcuts.ts";
 import type { BuiltInShortcutId } from "#core/built-in-shortcuts.ts";
 import { searchHash } from "#core/gmail-hash.ts";
@@ -692,7 +693,10 @@ const zoomItems = (menus: MenuItemConstructorOptions[]) =>
     (id) => viewItem(menus, id)?.enabled
   );
 
-const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
+const setup = ({
+  can = () => true,
+  platform = "darwin",
+}: { can?: () => boolean; platform?: Platform } = {}) => {
   const set: MenuItemConstructorOptions[][] = [];
   const logs: string[] = [];
   let state = oneProfile;
@@ -728,7 +732,7 @@ const setup = ({ can = () => true }: { can?: () => boolean } = {}) => {
     },
   } as Partial<CommandActions> as CommandActions;
   const menu = createApplicationMenu({
-    platform: "darwin",
+    platform,
     appName: "Meru",
     commands: () => COMMANDS,
     context: () => ({
@@ -827,7 +831,54 @@ describe(buildLaunchMenuTemplate, () => {
   });
 });
 
+/** Each shown item of each level, by its path, with the access key it carries. */
+const accessKeys = (
+  items: readonly MenuItemConstructorOptions[],
+  platform: Platform,
+  path = ""
+): { path: string; level: string; key: string | undefined }[] =>
+  items.flatMap((item) => {
+    if (item.type === "separator" || item.visible === false) {
+      return [];
+    }
+
+    const label = item.label ?? "";
+    const itemPath = `${path}/${withoutAccessKey(label, platform)}`;
+
+    return [
+      { path: itemPath, level: path, key: accessKeyOf(label, platform) },
+      ...(Array.isArray(item.submenu)
+        ? accessKeys(item.submenu, platform, itemPath)
+        : []),
+    ];
+  });
+
 describe(createApplicationMenu, () => {
+  it.each(["win32", "linux"] as const)(
+    "on %s sets a menu whose every shown item has an access key unique within its menu",
+    (platform) => {
+      const keys = accessKeys(setup({ platform }).set.at(-1) ?? [], platform);
+      const levels = Map.groupBy(keys, ({ level }) => level);
+
+      expect(keys.filter(({ key }) => key === undefined)).toStrictEqual([]);
+      expect(
+        [...levels].filter(
+          ([, level]) =>
+            new Set(level.map(({ key }) => key)).size < level.length
+        )
+      ).toStrictEqual([]);
+    }
+  );
+
+  it("sets a menu with no access key on macOS", () => {
+    expect(
+      // Read as Windows would, to find any mark main added.
+      accessKeys(setup().set.at(-1) ?? [], "win32").filter(
+        ({ key }) => key !== undefined
+      )
+    ).toStrictEqual([]);
+  });
+
   it("runs a command a window asks for by id, but not one the run's Meru Pro refuses", async () => {
     const free = setup({ can: () => false });
     const pro = setup();

@@ -4,6 +4,7 @@ import { isEqual } from "es-toolkit";
 
 import { matchesAccelerator } from "#core/accelerator.ts";
 import type { KeyInput } from "#core/accelerator.ts";
+import { withAccessKeys } from "#core/access-keys.ts";
 import {
   BUILT_IN_SHORTCUTS,
   ZOOM_IN_KEYS,
@@ -796,18 +797,21 @@ export const createApplicationMenu = ({
 
     shown = next;
     setMenu(
-      buildMenuTemplate({
-        platform,
-        appName,
-        commands: commands(),
-        context: current,
-        run: (command) => {
-          run(command);
-        },
-        locale: locale(),
-        zoom,
-        ...(developerTools && { developerTools }),
-      })
+      withAccessKeys(
+        buildMenuTemplate({
+          platform,
+          appName,
+          commands: commands(),
+          context: current,
+          run: (command) => {
+            run(command);
+          },
+          locale: locale(),
+          zoom,
+          ...(developerTools && { developerTools }),
+        }),
+        platform
+      )
     );
   };
 

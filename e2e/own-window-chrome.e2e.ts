@@ -13,6 +13,7 @@ import {
   openContextMenu,
   test,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import { pressInPage } from "./lib/keys.ts";
 import { findTitlebar } from "./lib/own-window.ts";
@@ -223,9 +224,11 @@ test("a tab's own window has one title bar: off macOS the window controls sit ov
 
 /** The application menu's top-level labels, as a captured menu lists them. */
 const applicationMenuLabels = (app: ElectronApplication) =>
-  app.evaluate(({ Menu }) =>
-    (Menu.getApplicationMenu()?.items ?? []).map((item) => item.label)
-  );
+  app
+    .evaluate(({ Menu }) =>
+      (Menu.getApplicationMenu()?.items ?? []).map((item) => item.label)
+    )
+    .then((labels) => labels.map(shownLabel));
 
 test("Settings has one title bar: off macOS the window controls sit over it in the untinted frame's colours and its last button, Menu, not a tab stop, pops up the application menu under itself, as a bare tap of Alt does; macOS draws no Menu", async ({
   launchApp,

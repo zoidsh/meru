@@ -1,13 +1,13 @@
-// The free version's gates after the profiles': what each Pro capability
-// leaves undone with no license, what Settings shows of it, and that a
-// license activated while running brings it back with nothing stored lost.
-// Each entitlement is reached through its stored file and the stand-in
-// server the suite's build holds in place of the entitlement API.
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
 
+// The free version's gates after the profiles': what each Pro capability
+// leaves undone with no license, what Settings shows of it, and that a
+// license activated while running brings it back with nothing stored lost.
+// Each entitlement is reached through its stored file and the stand-in
+// server the suite's build holds in place of the entitlement API.
 import { DAY } from "#core/entitlement.ts";
 
 import {
@@ -24,6 +24,7 @@ import {
   test,
   writeSettings,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import {
   openProfiles,
@@ -95,21 +96,26 @@ const arrive = async (
 };
 
 /** The application menu's submenu labelled `label` or with Pro after it, as an item is read. */
-const menuNamed = (app: ElectronApplication, label: string) =>
-  app.evaluate(({ Menu }, wanted) => {
-    const item = Menu.getApplicationMenu()
-      ?.items.flatMap((menu) => menu.submenu?.items ?? [])
-      .find(
-        (candidate) =>
-          candidate.label === wanted || candidate.label === `${wanted} (Pro)`
-      );
+const menuNamed = async (app: ElectronApplication, label: string) => {
+  const items = await app.evaluate(({ Menu }) =>
+    (Menu.getApplicationMenu()?.items ?? [])
+      .flatMap((menu) => menu.submenu?.items ?? [])
+      .map((item) => ({
+        label: item.label,
+        badge: item.badge?.content,
+        enabled: item.enabled,
+      }))
+  );
+  const item = items.find(({ label: shown }) =>
+    [label, `${label} (Pro)`].includes(shownLabel(shown) ?? "")
+  );
 
-    return {
-      label: item?.label,
-      badge: item?.badge?.content,
-      enabled: item?.enabled,
-    };
-  }, label);
+  return {
+    label: shownLabel(item?.label),
+    badge: item?.badge,
+    enabled: item?.enabled,
+  };
+};
 
 const KEY = "MERU-TEST-AAAA-BBBB-CCCC-7Q2K";
 
@@ -180,15 +186,17 @@ const activate = async (page: Page) => {
 
 /** The application menu's item: its label, any badge, which no item may carry, and whether it is enabled. */
 const menuItem = (app: ElectronApplication, id: string) =>
-  app.evaluate(({ Menu }, itemId) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
+  app
+    .evaluate(({ Menu }, itemId) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
 
-    return {
-      label: item?.label,
-      badge: item?.badge?.content,
-      enabled: item?.enabled,
-    };
-  }, id);
+      return {
+        label: item?.label,
+        badge: item?.badge?.content,
+        enabled: item?.enabled,
+      };
+    }, id)
+    .then((item) => ({ ...item, label: shownLabel(item.label) }));
 
 /** How a disabled item says Pro, on every platform. */
 const proItem = (label: string) => ({
@@ -654,23 +662,27 @@ test("the free version loads no user styles into Gmail's page and leaves the fil
 
 /** The labels of the application menu's items that run a saved search, in order. */
 const menuSearches = (app: ElectronApplication) =>
-  app.evaluate(({ Menu }) => {
-    const labels: string[] = [];
-    const walk = (menu: Electron.Menu | null | undefined) => {
-      for (const item of menu?.items ?? []) {
-        // An item made without an id has none.
-        if ((item.id as string | undefined)?.startsWith("savedSearch.open.")) {
-          labels.push(item.label);
+  app
+    .evaluate(({ Menu }) => {
+      const labels: string[] = [];
+      const walk = (menu: Electron.Menu | null | undefined) => {
+        for (const item of menu?.items ?? []) {
+          // An item made without an id has none.
+          if (
+            (item.id as string | undefined)?.startsWith("savedSearch.open.")
+          ) {
+            labels.push(item.label);
+          }
+
+          walk(item.submenu);
         }
+      };
 
-        walk(item.submenu);
-      }
-    };
+      walk(Menu.getApplicationMenu());
 
-    walk(Menu.getApplicationMenu());
-
-    return labels;
-  });
+      return labels;
+    })
+    .then((labels) => labels.map(shownLabel));
 
 test("the free version lists no saved search or bookmark and saves none, shows each card's Manage… and the title bar switch as Pro, offers no Saved searches card or button, and keeps each one stored", async ({
   launchApp,

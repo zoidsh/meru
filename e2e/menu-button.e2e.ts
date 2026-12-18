@@ -110,7 +110,7 @@ const followKeys = async (page: Page) => {
     page.evaluate(() => Reflect.get(window, "heardKeys") as string[]);
 };
 
-test("off macOS the title bar's last button, Menu, pops up the application menu under itself, as F10 and a bare tap of Alt do from the main window's page, overlay and shell, swallowing the key, while Alt with another key or a click opens none, and a pop-up keeps both keys for its page; macOS draws no button and leaves F10 to the page", async ({
+test("off macOS the title bar's last button, Menu, pops up the application menu under itself, each of its menus with an access key of its own, as F10 and a bare tap of Alt do from the main window's page, overlay and shell, swallowing the key, while Alt with another key or a click opens none, and a pop-up keeps both keys for its page; macOS draws no button and leaves F10 to the page", async ({
   launchApp,
   standIn,
   userDataDir,
@@ -174,7 +174,12 @@ test("off macOS the title bar's last button, Menu, pops up the application menu 
     );
   };
 
-  expectUnderButton(await openContextMenu(app, () => button.click()));
+  const clicked = await openContextMenu(app, () => button.click());
+
+  expectUnderButton(clicked);
+  // Alt then a menu's letter walks to it, so no two menus share one.
+  expect(clicked.accessKeys).not.toContain(null);
+  expect(new Set(clicked.accessKeys).size).toBe(clicked.accessKeys.length);
 
   const gmailPage = { url: standIn.url };
 

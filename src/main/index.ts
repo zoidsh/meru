@@ -4,6 +4,7 @@ import path from "node:path";
 import { once, pick } from "es-toolkit";
 
 import { SHELL_ENTITLEMENT_CALL_NAMES } from "#contract/entitlement-channels.ts";
+import { withAccessKeys } from "#core/access-keys.ts";
 import { entitledApps } from "#core/apps.ts";
 import { launchWindow } from "#core/launch-window.ts";
 import { scrub } from "#core/log.ts";
@@ -417,7 +418,10 @@ const start = async () => {
     // mail check, notification, tray or unified inbox, and no command that
     // would reach one.
     setApplicationMenu(
-      buildLaunchMenuTemplate({ platform, appName: lifecycle.name })
+      withAccessKeys(
+        buildLaunchMenuTemplate({ platform, appName: lifecycle.name }),
+        platform
+      )
     );
 
     const reveal = () => {

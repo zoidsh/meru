@@ -84,6 +84,17 @@ describe(withAccessKeys, () => {
     ]);
   });
 
+  it("falls back on a digit once a label's letters are taken", () => {
+    expect(
+      labels(
+        withAccessKeys(
+          [{ label: "For 1 Hour" }, { label: "For 4 Hours" }, { label: "Fur" }],
+          "win32"
+        )
+      )
+    ).toStrictEqual(["&For 1 Hour", "For &4 Hours", "F&ur"]);
+  });
+
   it("keeps a literal ampersand literal and keys another letter", () => {
     expect(
       labels(withAccessKeys([{ label: "&&Co" }, { label: "R&&D" }], "win32"))

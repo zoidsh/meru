@@ -7,6 +7,7 @@ import {
   readState,
   test,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import {
   listFades,
@@ -76,23 +77,27 @@ const expectCount = (page: Page, line: string) =>
 
 /** The labels of the Mail menu's items that run a saved search, in order. */
 const menuSearches = (app: ElectronApplication) =>
-  app.evaluate(({ Menu }) => {
-    const labels: string[] = [];
-    const walk = (menu: Electron.Menu | null | undefined) => {
-      for (const item of menu?.items ?? []) {
-        // An item made without an id has none.
-        if ((item.id as string | undefined)?.startsWith("savedSearch.open.")) {
-          labels.push(item.label);
+  app
+    .evaluate(({ Menu }) => {
+      const labels: string[] = [];
+      const walk = (menu: Electron.Menu | null | undefined) => {
+        for (const item of menu?.items ?? []) {
+          // An item made without an id has none.
+          if (
+            (item.id as string | undefined)?.startsWith("savedSearch.open.")
+          ) {
+            labels.push(item.label);
+          }
+
+          walk(item.submenu);
         }
+      };
 
-        walk(item.submenu);
-      }
-    };
+      walk(Menu.getApplicationMenu());
 
-    walk(Menu.getApplicationMenu());
-
-    return labels;
-  });
+      return labels;
+    })
+    .then((labels) => labels.map(shownLabel));
 
 const readSaved = async (userDataDir: string) => {
   const { profiles } = await readState<{

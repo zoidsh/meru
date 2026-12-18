@@ -13,6 +13,7 @@ import {
   test,
   writeSettings,
   writeState,
+  shownLabel,
 } from "./lib/app.ts";
 import { gmailOf, seedProfiles } from "./lib/settings.ts";
 import {
@@ -22,11 +23,13 @@ import {
 } from "./lib/stand-in.ts";
 
 const menuItem = (app: ElectronApplication, id: string) =>
-  app.evaluate(({ Menu }, itemId) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
+  app
+    .evaluate(({ Menu }, itemId) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
 
-    return item && { enabled: item.enabled, label: item.label };
-  }, id);
+      return item && { enabled: item.enabled, label: item.label };
+    }, id)
+    .then((item) => item && { ...item, label: shownLabel(item.label) });
 
 /** The ids of the menu's items that run a saved search, in order. */
 const savedSearchItems = (app: ElectronApplication) =>
