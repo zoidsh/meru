@@ -304,7 +304,9 @@ export const wireShellContract = ({
             find: find.current(),
             bookmarked: bookmarks.bookmarked,
             bookmarks: bookmarks.rows,
-            outOfOffice: outOfOffice.isOutOfOffice,
+            // v3's indicator is Pro, the banner's hide or not.
+            outOfOffice: (profileId) =>
+              can("gmailPageSettings") && outOfOffice.isOutOfOffice(profileId),
           },
           overlays.current(),
           unreadCounts.mail,

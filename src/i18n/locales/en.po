@@ -235,6 +235,11 @@ msgstr "{productName} could not start"
 msgid "{productName} logs {day}.txt"
 msgstr "{productName} logs {day}.txt"
 
+#. A profile's name as its button in the title bar says it while the profile's Gmail has an out-of-office reply on, which the other names of the button put where they put the name; {profileName} is the profile's name
+#: src/shell/titlebar.tsx
+msgid "{profileName}, out of office"
+msgstr "{profileName}, out of office"
+
 #. Second line of a finished download in the Downloads card, such as 2.4 MB · 2 hours ago; {saved} is its size with its unit, {when} when it started, such as 2 hours ago or yesterday
 #: src/shell/downloads.tsx
 msgid "{saved} · {when}"

@@ -469,7 +469,8 @@ export const SHELL_STATE = {
         asleep: z.boolean(),
         /**
          * Whether its Gmail page shows the out-of-office banner, hidden or
-         * not; false while signed out or with no Gmail page.
+         * not; false while signed out, with no Gmail page, and on the free
+         * version.
          */
         outOfOffice: z.boolean(),
       })

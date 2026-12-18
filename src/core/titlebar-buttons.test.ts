@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { titlebarButtonsShown } from "./titlebar-buttons.ts";
+import { marksOutOfOffice, titlebarButtonsShown } from "./titlebar-buttons.ts";
 
 const ALL = {
   sidebar: true,
@@ -30,9 +30,23 @@ const AT_REST = {
   outOfOffice: true,
 };
 
+describe(marksOutOfOffice, () => {
+  it("marks an out-of-office profile's button only where profile buttons show, two profiles or more", () => {
+    expect([
+      marksOutOfOffice(2, true),
+      marksOutOfOffice(5, true),
+      marksOutOfOffice(1, true),
+      marksOutOfOffice(2, false),
+    ]).toStrictEqual([true, true, false, false]);
+  });
+});
+
 describe(titlebarButtonsShown, () => {
-  it("shows every button where it would show anyway", () => {
-    expect(titlebarButtonsShown(ALL, AT_REST)).toStrictEqual(ALL);
+  it("shows every button where it would show anyway, the out-of-office one giving way to the profile buttons' mark", () => {
+    expect(titlebarButtonsShown(ALL, AT_REST)).toStrictEqual({
+      ...ALL,
+      outOfOffice: false,
+    });
   });
 
   it("hides each one turned off", () => {
@@ -55,13 +69,16 @@ describe(titlebarButtonsShown, () => {
     });
   });
 
-  it("shows the out-of-office button only while the profile in view is out of office and its banner is hidden, with one profile or several", () => {
+  it("shows the out-of-office button only with one profile, while it is out of office and its banner is hidden", () => {
+    const one = { ...AT_REST, profileCount: 1 };
+
     expect([
+      titlebarButtonsShown(ALL, one).outOfOffice,
+      titlebarButtonsShown(ALL, { ...one, profileCount: 0 }).outOfOffice,
       titlebarButtonsShown(ALL, AT_REST).outOfOffice,
-      titlebarButtonsShown(ALL, { ...AT_REST, profileCount: 1 }).outOfOffice,
-      titlebarButtonsShown(ALL, { ...AT_REST, outOfOffice: false }).outOfOffice,
-      titlebarButtonsShown({ ...ALL, outOfOffice: false }, AT_REST).outOfOffice,
-    ]).toStrictEqual([true, true, false, false]);
+      titlebarButtonsShown(ALL, { ...one, outOfOffice: false }).outOfOffice,
+      titlebarButtonsShown({ ...ALL, outOfOffice: false }, one).outOfOffice,
+    ]).toStrictEqual([true, true, false, false, false]);
   });
 
   it("lets the sidebar's toggle show only where the sidebar may", () => {

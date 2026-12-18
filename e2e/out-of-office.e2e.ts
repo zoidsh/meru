@@ -18,6 +18,7 @@ import {
 } from "./lib/app.ts";
 import {
   gmailOf,
+  launchWithMail,
   openSection,
   openSettings,
   switchNamed,
@@ -82,7 +83,7 @@ const moveTo = (view: Page, hash: string) =>
     location.hash = next;
   }, hash);
 
-/** Personal, with Gmail and Calendar, Calendar in front, and Work with Gmail. */
+/** Personal alone, with Gmail and Calendar, Calendar in front. */
 const seed = (userDataDir: string, standIn: StandIn) =>
   writeState(userDataDir, {
     profiles: [
@@ -95,17 +96,41 @@ const seed = (userDataDir: string, standIn: StandIn) =>
         ],
         selectedTabId: "c1",
       },
-      {
-        id: "work",
-        name: "Work",
-        tabs: [{ id: "gmail", app: "gmail", url: standIn.url, title: "" }],
-        selectedTabId: "gmail",
-      },
     ],
     selectedProfileId: "personal",
   });
 
-test("hides Gmail's out-of-office banner while its setting is on, at once, and shows the title bar's button only while the profile in view is out of office with its banner hidden", async ({
+/** Longer than a profile button's 160px holds, so the button cuts it short. */
+const LONG_NAME = "Personal mail of a made-up person";
+
+const profileButton = (shell: Page, name: string) =>
+  shell
+    .getByRole("group", { name: "Profiles" })
+    .getByRole("button", { name, exact: true });
+
+/**
+ * A long-named profile, with three unread, and Work, with none, each signed in to the
+ * stand-in's feed under a made-up address.
+ */
+const launchTwo = (
+  launchApp: () => Promise<ElectronApplication>,
+  userDataDir: string,
+  standIn: StandIn
+) =>
+  launchWithMail(launchApp, userDataDir, standIn, [
+    {
+      id: "personal",
+      name: LONG_NAME,
+      feed: { unreadCount: 3, address: "personal@example.org" },
+    },
+    {
+      id: "work",
+      name: "Work",
+      feed: { unreadCount: 0, address: "work@example.org" },
+    },
+  ]);
+
+test("with one profile, hides Gmail's out-of-office banner while its setting is on, at once, and shows the title bar's button only while the profile is out of office with its banner hidden", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -127,17 +152,6 @@ test("hides Gmail's out-of-office banner while its setting is on, at once, and s
   await expect(banner).toBeHidden();
   await expect(button(shell)).toBeVisible();
 
-  await shell
-    .getByRole("group", { name: "Profiles" })
-    .getByRole("button", { name: /^Work/u })
-    .click();
-  await expect(button(shell)).toHaveCount(0);
-  await shell
-    .getByRole("group", { name: "Profiles" })
-    .getByRole("button", { name: /^Personal/u })
-    .click();
-  await expect(button(shell)).toBeVisible();
-
   // Gmail takes the banner away as the reply is turned off.
   await showOutOfOffice(gmail, false);
   await moveTo(gmail, "#inbox");
@@ -149,6 +163,61 @@ test("hides Gmail's out-of-office banner while its setting is on, at once, and s
   await setSetting(app, false);
   await expect(banner).toBeVisible();
   await expect(button(shell)).toHaveCount(0);
+});
+
+test("with two profiles, the out-of-office one's button carries the mark and says so beside its unread count, the other's does not, and no button stands apart, whether the banner is hidden or not", async ({
+  launchApp,
+  userDataDir,
+  standIn,
+}) => {
+  const { app, shell } = await launchTwo(launchApp, userDataDir, standIn);
+  const gmail = await gmailOf(app, standIn, "personal");
+  const marked = profileButton(
+    shell,
+    `${LONG_NAME}, out of office, 3 unread messages`
+  );
+  // Every part of the button but its name, which is cut short, shows whole.
+  const unclipped = () =>
+    marked.evaluate((element) => {
+      const outer = element.getBoundingClientRect();
+      const name = element.querySelector(":scope > span.truncate");
+
+      return [...element.children].every((child) => {
+        const inner = child.getBoundingClientRect();
+
+        return (
+          inner.left >= outer.left &&
+          inner.right <= outer.right &&
+          (child !== name || name.scrollWidth > name.clientWidth)
+        );
+      });
+    });
+
+  await expect(
+    profileButton(shell, `${LONG_NAME}, 3 unread messages`)
+  ).toBeVisible();
+  await showOutOfOffice(gmail, true);
+  await moveTo(gmail, "#inbox/1");
+  await expect(marked).toBeVisible();
+  await expect(profileButton(shell, "Work")).toBeVisible();
+  await expect(button(shell)).toHaveCount(0);
+  await expect.poll(unclipped).toBe(true);
+
+  await setSetting(app, true);
+  await expect(gmail.getByText(OUT_OF_OFFICE_BANNER)).toBeHidden();
+  await expect(marked).toBeVisible();
+  await expect(button(shell)).toHaveCount(0);
+
+  // The mark follows the profile, not the one in view.
+  await profileButton(shell, "Work").click();
+  await expect(marked).toBeVisible();
+  await expect(button(shell)).toHaveCount(0);
+
+  await showOutOfOffice(gmail, false);
+  await moveTo(gmail, "#inbox");
+  await expect(
+    profileButton(shell, `${LONG_NAME}, 3 unread messages`)
+  ).toBeVisible();
 });
 
 test("the out-of-office button takes the profile's Gmail tab to its General settings", async ({
@@ -250,6 +319,34 @@ test.describe("shots", () => {
       await emulateTheme(app, theme);
       // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
       await shootWindow(app, shell, shotPath("titlebar-out-of-office", theme));
+    }
+  });
+
+  test("the title bar with two profiles, one out of office, light and dark", async ({
+    launchApp,
+    userDataDir,
+    standIn,
+  }) => {
+    await writeSettings(userDataDir, { hideOutOfOfficeBanner: true });
+
+    const { app, shell } = await launchTwo(launchApp, userDataDir, standIn);
+    const gmail = await gmailOf(app, standIn, "personal");
+
+    await showOutOfOffice(gmail, true);
+    await moveTo(gmail, "#inbox/1");
+    await expect(
+      profileButton(shell, `${LONG_NAME}, out of office, 3 unread messages`)
+    ).toBeVisible();
+
+    for (const theme of THEMES) {
+      // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
+      await emulateTheme(app, theme);
+      // oxlint-disable-next-line no-await-in-loop -- one scheme at a time
+      await shootWindow(
+        app,
+        shell,
+        shotPath("titlebar-profiles-out-of-office", theme)
+      );
     }
   });
 });

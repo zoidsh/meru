@@ -18,7 +18,9 @@ export interface TitlebarButtonChoices {
  * holds whatever the choice, so nothing silences notifications with nothing
  * on screen saying so. The out-of-office button stands for the banner its
  * hide took away, so it shows only while the profile in view is out of
- * office and the banner is hidden.
+ * office and the banner is hidden, and only with no profile buttons, which
+ * carry the mark instead (`marksOutOfOffice`), as v3 does with one account
+ * and with several.
  */
 export const titlebarButtonsShown = (
   choices: TitlebarButtonChoices,
@@ -43,5 +45,14 @@ export const titlebarButtonsShown = (
   savedSearches: choices.savedSearches && gmailActive,
   downloads: choices.downloads,
   doNotDisturb: choices.doNotDisturb || doNotDisturbOn,
-  outOfOffice: choices.outOfOffice && outOfOffice,
+  outOfOffice: choices.outOfOffice && outOfOffice && profileCount < 2,
 });
+
+/**
+ * Whether a profile's button carries the out-of-office mark: with profile
+ * buttons drawn, two profiles or more, whatever the banner's hide says.
+ * Main tells a profile out of office only on Pro, so the free version marks
+ * none.
+ */
+export const marksOutOfOffice = (profileCount: number, outOfOffice: boolean) =>
+  profileCount >= 2 && outOfOffice;

@@ -396,24 +396,19 @@ const SIX_APPS = [
   ["meet", "Meet"],
 ] as const;
 
-/** The title bar's button while Gmail's out-of-office banner is hidden. */
-const OUT_OF_OFFICE = "Open Gmail settings to turn off out of office";
-
 /**
- * At 576 on macOS, with two profiles, the sidebar hidden, Gmail in front and
- * the out-of-office button showing, the profile row's width and the drag
- * gap's after it for each count of Expanded apps from none: the spec's
- * measures less the button's 32px, until the sixth app no longer fits and
- * the apps give way to the one button.
+ * At 576 on macOS, with two profiles, the sidebar hidden and Gmail in front,
+ * the profile row's width and the drag gap's after it for each count of
+ * Expanded apps from none, as the spec measured them.
  */
 const MACOS_ROW_AND_GAP = [
+  [136, 64],
   [104, 64],
   [72, 64],
   [40, 64],
   [8, 64],
   [0, 40],
   [0, 8],
-  [72, 64],
 ];
 
 /** The drag gap while the profile row still has width to yield. */
@@ -532,7 +527,7 @@ const callSettings = (
     [name, request] as const
   );
 
-test("at its smallest, with two profiles, the sidebar hidden, Gmail in front and every right-hand button showing, the out-of-office one included, each Expanded Google app takes the profile row's width before the drag gap gives up more than its 8px floor, and apps that no longer fit give way to the one button; the row draws no arrow below 80px and nothing at zero, keeps the selected profile in view, and its shortcut still selects", async ({
+test("at its smallest, with two profiles, the selected one out of office, the sidebar hidden and Gmail in front, each Expanded Google app takes the profile row's width before the drag gap gives up more than its 8px floor; the row draws no arrow below 80px and nothing at zero, keeps the selected profile in view, and its shortcut still selects", async ({
   launchApp,
   userDataDir,
   standIn,
@@ -548,10 +543,7 @@ test("at its smallest, with two profiles, the sidebar hidden, Gmail in front and
     })),
     selectedProfileId: "work",
   });
-  await writeSettings(userDataDir, {
-    titlebarAppsDisplay: "expanded",
-    hideOutOfOfficeBanner: true,
-  });
+  await writeSettings(userDataDir, { titlebarAppsDisplay: "expanded" });
 
   const app = await launchApp();
   const shell = await findPage(app, "meru-app:");
@@ -559,23 +551,19 @@ test("at its smallest, with two profiles, the sidebar hidden, Gmail in front and
   const row = bar.getByRole("group", { name: "Profiles", includeHidden: true });
   const work = row.getByRole("button", { name: /^Work/u, includeHidden: true });
   const newTab = bar.getByRole("button", { name: "New tab", exact: true });
-  const launcher = bar.getByRole("button", {
-    name: "Open Google app",
-    exact: true,
-  });
 
   const resize = (outerWidth: number) => resizeMain(app, shell, outerWidth);
 
   const gmail = await gmailOf(app, standIn, "work");
 
+  // Its mark widens its button, which still takes the row's room alone.
   await showOutOfOffice(gmail, true);
-  // The page reads the banner again at its next move.
   await gmail.evaluate(() => {
     location.hash = "#inbox/1";
   });
   await expect(newTab).toBeVisible();
   await expect(
-    bar.getByRole("button", { name: OUT_OF_OFFICE, exact: true })
+    row.getByRole("button", { name: /^Work, out of office/u })
   ).toBeVisible();
 
   const settings = await openSettings(app);
@@ -623,12 +611,9 @@ test("at its smallest, with two profiles, the sidebar hidden, Gmail in front and
         });
         // oxlint-disable-next-line no-await-in-loop -- one app after another
         await expect(
-          bar.getByRole("button", { name: added[1], exact: true }).or(launcher)
+          bar.getByRole("button", { name: added[1], exact: true })
         ).toBeVisible();
       }
-
-      // oxlint-disable-next-line no-await-in-loop -- one count after another
-      const folded = await launcher.isVisible();
 
       // oxlint-disable-next-line no-await-in-loop -- one count after another
       const { rowWidth, gap, room, content } = await measure();
@@ -651,12 +636,9 @@ test("at its smallest, with two profiles, the sidebar hidden, Gmail in front and
         "Forward",
         "Reload",
         "New tab",
-        ...(folded
-          ? ["Open Google app"]
-          : SIX_APPS.slice(0, count).map(([, each]) => each)),
+        ...SIX_APPS.slice(0, count).map(([, each]) => each),
         "Unified inbox",
         "Saved searches",
-        OUT_OF_OFFICE,
         "Downloads",
         "Do Not Disturb",
         ...(process.platform === "darwin" ? [] : ["Menu"]),

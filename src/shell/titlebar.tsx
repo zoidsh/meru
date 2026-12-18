@@ -24,7 +24,10 @@ import { TITLEBAR_HEIGHT } from "#core/layout.ts";
 import { endsTomorrow } from "#core/notification-gate.ts";
 import { selectProfileCommandId } from "#core/profile-shortcuts.ts";
 import { appButtonsFit } from "#core/titlebar-apps.ts";
-import { titlebarButtonsShown } from "#core/titlebar-buttons.ts";
+import {
+  marksOutOfOffice,
+  titlebarButtonsShown,
+} from "#core/titlebar-buttons.ts";
 import { titlebarInsets } from "#core/titlebar.ts";
 import { useNowByTheDay } from "#shared/now-by-the-day.ts";
 import { Button } from "#ui/button.tsx";
@@ -282,12 +285,21 @@ type ShellProfile = ShellState["profiles"]["profiles"][number];
  * "sign in required" as they apply, and for the name its unread count.
  */
 const useProfileLabels = (
-  name: string,
+  profileName: string,
   asleep: boolean,
   signedOut: boolean,
-  count: number
+  count: number,
+  outOfOffice: boolean
 ) => {
   const { t } = useLingui();
+  // Said first, after the name, so each of the other names below carries it.
+  const name = outOfOffice
+    ? t({
+        message: `${profileName}, out of office`,
+        comment:
+          "A profile's name as its button in the title bar says it while the profile's Gmail has an out-of-office reply on, which the other names of the button put where they put the name; {profileName} is the profile's name",
+      })
+    : profileName;
 
   if (asleep && signedOut) {
     return {
@@ -345,16 +357,19 @@ const useProfileLabels = (
     };
   }
 
-  return {
-    label: asleep
-      ? t({
-          message: `${name}, asleep`,
-          comment:
-            "Accessible name of a profile's button in the title bar, read by screen readers, while the profile sleeps: its pages are closed, its mail still checked; {name} is the profile's name",
-        })
-      : undefined,
-    tooltip,
-  };
+  if (asleep) {
+    return {
+      label: t({
+        message: `${name}, asleep`,
+        comment:
+          "Accessible name of a profile's button in the title bar, read by screen readers, while the profile sleeps: its pages are closed, its mail still checked; {name} is the profile's name",
+      }),
+      tooltip,
+    };
+  }
+
+  // The button's text is the bare name, which says nothing of the mark.
+  return { label: outOfOffice ? name : undefined, tooltip };
 };
 
 /** Asks for the profile's menu at a point of the window. */
@@ -364,6 +379,7 @@ const openProfileMenu = (profileId: string, x: number, y: number) => {
 
 const ProfileButton = ({
   profile: { id, name, color, mail, asleep },
+  marked,
   selected,
   focusable,
   shortcut,
@@ -371,6 +387,8 @@ const ProfileButton = ({
   onLeave,
 }: {
   profile: ShellProfile;
+  /** Whether it carries the out-of-office mark. */
+  marked: boolean;
   selected: boolean;
   /** The one profile of the row the Tab key reaches. */
   focusable: boolean;
@@ -382,7 +400,13 @@ const ProfileButton = ({
   const shortcutTitle = useShortcutTitle();
   const signedOut = mail.status === "signedOut";
   const count = mail.unreadCount ?? 0;
-  const { label, tooltip } = useProfileLabels(name, asleep, signedOut, count);
+  const { label, tooltip } = useProfileLabels(
+    name,
+    asleep,
+    signedOut,
+    count,
+    marked
+  );
 
   return (
     <Button
@@ -443,6 +467,7 @@ const ProfileButton = ({
         className="mr-0.5 size-2 shrink-0 rounded-full"
         style={{ backgroundColor: color }}
       />
+      {marked && <BriefcaseIcon aria-hidden className="size-3.5 shrink-0" />}
       <span className="truncate">{name}</span>
       {signedOut ? (
         <CircleAlertIcon aria-hidden className="size-3.5 text-destructive" />
@@ -534,6 +559,10 @@ const ProfileRow = ({
           <ProfileButton
             key={profile.id}
             profile={profile}
+            marked={marksOutOfOffice(
+              profiles.profiles.length,
+              profile.outOfOffice
+            )}
             selected={profile.id === profiles.selectedProfileId}
             focusable={profile.id === focusable}
             shortcut={shortcuts?.[selectProfileCommandId(index + 1)]}
