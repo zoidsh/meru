@@ -944,6 +944,7 @@ const start = async () => {
   const composeWindows = wireComposeWindows({
     log,
     background,
+    platform,
     // No compose window opens before the menu below exists, as nothing
     // between them awaits.
     // oxlint-disable-next-line no-use-before-define -- the menu runs the window's keys

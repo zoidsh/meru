@@ -1,10 +1,14 @@
+import path from "node:path";
+
 import { noop } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { WINDOW_ICON } from "#core/app-identity.ts";
 import { APPS, entitledApps } from "#core/apps.ts";
 import type { App, AppOpening } from "#core/apps.ts";
 import type { FoundInPage } from "#core/find.ts";
 import { recordInto } from "#core/log.fake.ts";
+import type { Platform } from "#core/platform.ts";
 import type { OpenAppsIn } from "#core/settings.ts";
 import type { SidebarState } from "#core/sidebar.ts";
 import { LANDING_ORIGINS } from "#core/sign-in-redirect.ts";
@@ -96,7 +100,9 @@ const setup = async ({
   whileLoading,
   heldLoads,
   openAppsIn,
+  platform = "linux",
 }: {
+  platform?: Platform;
   /**
    * Where each load leaves the call that settles it, as a slow network
    * would, rather than settling at once.
@@ -324,7 +330,7 @@ const setup = async ({
     senders,
     state: profiles.get,
     frame: () => ({ sidebar, trialFooter }),
-    platform: "linux",
+    platform,
     openTab: profiles.openTab,
     selectTab: profiles.selectTab,
     showLinksTab: (key) => showLinksTab(key),
@@ -797,6 +803,22 @@ describe(createTabViews, () => {
 
     expect(window.views.map((view) => view.options.preload)).toStrictEqual([
       "/app/preload-gmail.cjs",
+      undefined,
+    ]);
+  });
+
+  it("gives each window a page opens Meru's icon on Linux, beside main's bundle, and none on macOS or Windows", async () => {
+    const icons = await Promise.all(
+      (["linux", "darwin", "win32"] as const).map(async (platform) => {
+        const window = await setup({ platform });
+
+        return window.views[0]?.options.windowIcon;
+      })
+    );
+
+    expect(icons).toStrictEqual([
+      path.join(import.meta.dirname, WINDOW_ICON),
+      undefined,
       undefined,
     ]);
   });

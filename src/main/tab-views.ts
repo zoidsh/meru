@@ -52,6 +52,7 @@ import type { OwnWindowPlace, OwnWindows } from "./own-windows.ts";
 import { createPageWriter } from "./page-writer.ts";
 import type { SenderRegistry } from "./senders.ts";
 import { createWindowOpenRouting } from "./window-open-routing.ts";
+import { windowIcon } from "./windows.ts";
 
 export interface TabViewsDeps {
   window: Pick<
@@ -90,7 +91,10 @@ export interface TabViewsDeps {
   state: () => State;
   /** The sidebar and the trial footer as they are now; `relayout` follows a change. */
   frame: () => ShellFrame;
-  /** Where the narrow sidebar's width comes from. */
+  /**
+   * Where the narrow sidebar's width and the icon of each window a page opens
+   * come from.
+   */
   platform: Platform;
   /**
    * Opens the tab as `how` asks, under `tabId` when it is a new one, after
@@ -829,6 +833,8 @@ export const createTabViews = ({
     };
   };
 
+  const icon = windowIcon(platform);
+
   const create = (key: string, tabKeyed: TabKey) => {
     const partition = profilePartition(tabKeyed.profileId);
 
@@ -856,6 +862,7 @@ export const createTabViews = ({
           appForUrl(apps, url)?.id === app ? preload : undefined,
       }),
       background,
+      ...(icon !== undefined && { windowIcon: icon }),
       onWindowOpen: (url, request) =>
         routing.onWindowOpen(tabKeyed, url, request),
       onChildNavigation: (url) => routing.onChildNavigation(tabKeyed, url),

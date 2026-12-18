@@ -7,6 +7,7 @@ import type {
   MeruLinkTarget,
   RefusedReason,
 } from "#core/meru-link.ts";
+import type { Platform } from "#core/platform.ts";
 import {
   enabledProfiles,
   GMAIL_TAB_ID,
@@ -23,6 +24,7 @@ import type {
 } from "#platform/content-view.ts";
 
 import type { SenderRegistry } from "./senders.ts";
+import { windowIcon } from "./windows.ts";
 
 /** Asks which of `profileIds`, in that order, writes; the one picked, if any. */
 export type AskProfile = (
@@ -217,6 +219,7 @@ export const createComposeWindows = ({
   gmailHome,
   preload,
   background,
+  platform,
   handleWindowKey,
   onWheelZoom,
   onWindowNavigated,
@@ -241,6 +244,8 @@ export const createComposeWindows = ({
   /** Gmail's preload, which the compose window's own page gets. */
   preload?: string;
   background: boolean;
+  /** Where the icon of the window, and of each it opens, comes from. */
+  platform: Platform;
   /** Runs the zoom or command a key in the window, or one it opens, is. */
   handleWindowKey: SessionWindowOptions["onWindowKey"];
   /** Zooms what the window, or one it opens, shows, for Ctrl with the wheel. */
@@ -250,6 +255,7 @@ export const createComposeWindows = ({
   log: Log;
 }) => {
   const open = new Map<SessionWindow, string>();
+  const icon = windowIcon(platform);
 
   const gmailTabOf = (profileId: string): TabKey | undefined => {
     const profile = enabledProfiles(state()).find(
@@ -286,6 +292,7 @@ export const createComposeWindows = ({
         ...(preload !== undefined && { preload }),
         url: composeUrl(gmailHome, mailto),
         background,
+        ...(icon !== undefined && { windowIcon: icon }),
         childZoomFactor: (url) => windowZoom(profileId, url),
         onWindowKey: handleWindowKey,
         onWheelZoom,

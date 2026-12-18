@@ -102,6 +102,11 @@ export interface ContentViewOptions {
   /** Child windows show without activating the app, as the shell window does. */
   background: boolean;
   /**
+   * The path of the icon of each window the page, or a window it opened,
+   * opens, which only Linux is given.
+   */
+  windowIcon?: string;
+  /**
    * Told of the view's webContents and of each child window's as it is
    * created, a window with the URL it was opened for; what it returns is
    * called when that webContents is destroyed.
@@ -341,11 +346,15 @@ const childPasting = (options: WindowOpenOptions, url: string) => ({
   enableDeprecatedPaste: options.childPastes?.(url) === true,
 });
 
+const childIcon = ({ windowIcon }: WindowOpenOptions) =>
+  windowIcon === undefined ? {} : { icon: windowIcon };
+
 type WindowOpenOptions = Pick<
   ContentViewOptions,
   | "onWindowOpen"
   | "onChildNavigation"
   | "background"
+  | "windowIcon"
   | "onWebContents"
   | "childPreload"
   | "childPastes"
@@ -442,6 +451,7 @@ const routeWindowOpens = (
         action: "allow",
         overrideBrowserWindowOptions: {
           show: false,
+          ...childIcon(options),
           webPreferences: {
             ...isolatedZoom(options.childZoomFactor(url)),
             ...childPasting(options, url),
@@ -470,6 +480,7 @@ const routeWindowOpens = (
       action: "allow",
       overrideBrowserWindowOptions: {
         show: !background,
+        ...childIcon(options),
         // Merged over what the child inherits, which keeps the sandbox.
         webPreferences: {
           ...(preload !== undefined && { preload }),
@@ -501,6 +512,7 @@ export type SessionWindowOptions = Pick<
   | "onWindowOpen"
   | "onChildNavigation"
   | "background"
+  | "windowIcon"
   | "onWebContents"
 > & {
   url: string;
@@ -518,8 +530,9 @@ const SESSION_WINDOW_SIZE = { width: 800, height: 600 };
 /**
  * A window of its own in a profile's session, opened by Meru rather than a
  * page, for a page that needs no tab: the kind a page's pop-out gets, with no
- * menu, its own pop-ups and navigations answered as a view's windows' are. Shown and focused, since the person asked for it, unless
- * the background flags hold it back.
+ * menu, its own pop-ups and navigations answered as a view's windows' are,
+ * and `windowIcon` its own icon as theirs. Shown and focused, since the
+ * person asked for it, unless the background flags hold it back.
  */
 export const openSessionWindow = (
   options: SessionWindowOptions
@@ -537,6 +550,7 @@ export const openSessionWindow = (
   const window = new BrowserWindow({
     ...SESSION_WINDOW_SIZE,
     show: !background,
+    ...childIcon(options),
     webPreferences: {
       partition,
       ...(preload !== undefined && { preload }),

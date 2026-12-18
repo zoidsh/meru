@@ -76,6 +76,7 @@ export const registerAsMailApp = async (
  */
 export const wireComposeWindows = ({
   background,
+  platform,
   handleWindowKey,
   onWheelZoom,
   onWindowNavigated,
@@ -88,6 +89,7 @@ export const wireComposeWindows = ({
   log,
 }: {
   background: boolean;
+  platform: Platform;
   /** Runs the zoom or command a key in the window is, as in a pop-out. */
   handleWindowKey: (input: KeyInput, from: number) => boolean;
   /** Zooms what the window shows, for Ctrl with the wheel. */
@@ -115,6 +117,7 @@ export const wireComposeWindows = ({
     gmailHome,
     ...(preload !== undefined && { preload }),
     background,
+    platform,
     handleWindowKey,
     onWheelZoom,
     onWindowNavigated,

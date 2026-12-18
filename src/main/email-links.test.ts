@@ -1,11 +1,15 @@
+import path from "node:path";
+
 import { delay } from "es-toolkit";
 import { describe, expect, it } from "vitest";
 
+import { WINDOW_ICON } from "#core/app-identity.ts";
 import { APPS } from "#core/apps.ts";
 import type { Capability } from "#core/entitlement.ts";
 import { recordInto, silentLog } from "#core/log.fake.ts";
 import { readIncomingLink } from "#core/meru-link.ts";
 import type { MeruLinkTarget } from "#core/meru-link.ts";
+import type { Platform } from "#core/platform.ts";
 import { newProfile } from "#core/state.ts";
 import type { State } from "#core/state.ts";
 import type { TabKey } from "#core/tabs.ts";
@@ -366,7 +370,7 @@ const commandKey = (name: string) => ({
   isAutoRepeat: false,
 });
 
-const composing = (initial: State) => {
+const composing = (initial: State, platform: Platform = "linux") => {
   let state = initial;
   const opened: (SessionWindowOptions & { closed: boolean })[] = [];
   const prepared: string[] = [];
@@ -415,6 +419,7 @@ const composing = (initial: State) => {
     state: () => state,
     gmailHome: "https://mail.google.com/mail/u/0",
     background: false,
+    platform,
     handleWindowKey: (input, from) => {
       keys.push(`${input.key} ${from}`);
 
@@ -491,6 +496,22 @@ describe(createComposeWindows, () => {
       keys,
       wheels,
     ]).toStrictEqual([true, false, ["= 7", "a 8"], ["in 7", "navigated"]]);
+  });
+
+  it("gives the window, and each it opens, Meru's icon on Linux, beside main's bundle, and none on macOS or Windows", () => {
+    const icons = (["linux", "darwin", "win32"] as const).map((platform) => {
+      const { windows, opened } = composing(THREE, platform);
+
+      windows.open("c", LINK);
+
+      return opened[0]?.windowIcon;
+    });
+
+    expect(icons).toStrictEqual([
+      path.join(import.meta.dirname, WINDOW_ICON),
+      undefined,
+      undefined,
+    ]);
   });
 
   it("opens the window and each it opens at the factor of the profile the link resolved to for where each is", () => {

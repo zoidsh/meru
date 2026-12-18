@@ -52,13 +52,21 @@ const titleBar = (
 };
 
 /**
+ * The icon every window Meru or a page opens carries: on Linux Meru's, which
+ * an unpacked run would otherwise show as Electron's; none on macOS and
+ * Windows, which take theirs from the bundle and the executable.
+ */
+export const windowIcon = (platform: Platform) =>
+  platform === "linux"
+    ? path.join(import.meta.dirname, WINDOW_ICON)
+    : undefined;
+
+/**
  * Where a window opens and how: where it last was while that is on a screen,
  * else the default size on the primary one; on macOS with its title bar
  * hidden under the page-drawn one, and elsewhere too when given the overlay's
- * colours, the window controls drawn over the page unless the run hides them.
- * On Linux it carries Meru's icon, which an unpacked run would otherwise show
- * as Electron's; macOS and Windows take theirs from the bundle and the
- * executable.
+ * colours, the window controls drawn over the page unless the run hides them;
+ * with `windowIcon`'s icon.
  */
 export const openingOptions = ({
   displays,
@@ -70,21 +78,23 @@ export const openingOptions = ({
   backgroundColor,
   overlay,
   windowControls = true,
-}: OpeningOptions): BaseWindowOptions => ({
-  title,
-  bounds: resolveWindowBounds({
-    saved,
-    displays: displays.getAll(),
-    defaultSize,
+}: OpeningOptions): BaseWindowOptions => {
+  const icon = windowIcon(platform);
+
+  return {
+    title,
+    bounds: resolveWindowBounds({
+      saved,
+      displays: displays.getAll(),
+      defaultSize,
+      minimumSize,
+    }),
     minimumSize,
-  }),
-  minimumSize,
-  backgroundColor,
-  ...titleBar(platform === "darwin", overlay, windowControls),
-  ...(platform === "linux" && {
-    icon: path.join(import.meta.dirname, WINDOW_ICON),
-  }),
-});
+    backgroundColor,
+    ...titleBar(platform === "darwin", overlay, windowControls),
+    ...(icon !== undefined && { icon }),
+  };
+};
 
 /**
  * Brings the window back, hidden or minimized: for a second launch, the Dock,
