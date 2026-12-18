@@ -216,6 +216,12 @@ bool drawBubble(NSView* content, NSRect bounds, int32_t direction,
 
   [bubble setFrame:frame];
 
+  // Layers of our own render at 1x unless told, which blurs the chevron on
+  // Retina; read each time, as the window may have moved to another display.
+  CGFloat scale = [[content window] backingScaleFactor];
+  circle.contentsScale = scale;
+  chevron.contentsScale = scale;
+
   CGRect square = CGRectMake(0, 0, diameter, diameter);
   CGPathRef round = CGPathCreateWithEllipseInRect(square, nullptr);
   circle.frame = CGRectMake(layout[kCenterX] - middle,
