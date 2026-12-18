@@ -326,6 +326,62 @@ test("on Linux, Hide opens the main window, a tab's own window and Settings with
   ).toHaveAccessibleDescription(WINDOW_CONTROLS_DESCRIPTION);
 });
 
+test("on Windows at 150% the window controls end on the titlebar's bottom, a pixel shorter restored, where Electron would draw them a pixel into the page, and the titlebar keeps its height and insets", async ({
+  launchApp,
+}) => {
+  test.skip(platform !== "win32", "the overlay's rounding is Windows' alone");
+
+  const app = await launchApp({}, ["--force-device-scale-factor=1.5"]);
+  const shell = await findPage(app, "meru-app:");
+  const setMaximized = (maximized: boolean) =>
+    app.evaluate(
+      ({ BrowserWindow }, { value, shellUrl }) => {
+        const window = BrowserWindow.getAllWindows().find((candidate) =>
+          candidate.webContents.getURL().startsWith(shellUrl)
+        );
+
+        if (value) {
+          window?.maximize();
+        } else {
+          window?.unmaximize();
+        }
+      },
+      { value: maximized, shellUrl: SHELL_URL }
+    );
+  const titlebar = shell.getByRole("banner", { name: "Title bar" });
+  const overlayHeight = async () => {
+    const { height } = await readOverlay(shell);
+
+    return height;
+  };
+
+  for (const [maximized, height] of [
+    [false, 39],
+    [true, 40],
+    [false, 39],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- one state after another
+    await setMaximized(maximized);
+    // oxlint-disable-next-line no-await-in-loop -- one state after another
+    await expect.poll(overlayHeight, `${maximized}`).toBe(height);
+
+    // oxlint-disable-next-line no-await-in-loop -- one state after another
+    const overlay = await readOverlay(shell);
+
+    // oxlint-disable-next-line no-await-in-loop -- one state after another
+    const box = await titlebar.boundingBox();
+
+    expect(box?.height, `${maximized}`).toBe(40);
+    // oxlint-disable-next-line no-await-in-loop -- one state after another
+    await expect
+      .poll(() => edges(shell), `${maximized}`)
+      .toStrictEqual([
+        overlay.left + titlebarStart(platform),
+        overlay.right - 8,
+      ]);
+  }
+});
+
 test("on macOS and Windows, Appearance has no Window controls row", async ({
   app,
 }) => {

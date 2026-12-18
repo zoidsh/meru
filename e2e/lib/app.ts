@@ -835,9 +835,13 @@ interface AppFixtures {
   standIn: StandIn;
   /**
    * Launches the app on the test's user data, with `env` added to its
-   * environment; closed when the test ends.
+   * environment and `args` after the launch's own; closed when the test
+   * ends.
    */
-  launchApp: (env?: Record<string, string>) => Promise<ElectronApplication>;
+  launchApp: (
+    env?: Record<string, string>,
+    args?: readonly string[]
+  ) => Promise<ElectronApplication>;
   app: ElectronApplication;
   /** The shell window, once it has loaded. */
   shell: Page;
@@ -917,10 +921,10 @@ export const test = base.extend<AppFixtures, WorkerFixtures>({
     let unwithheld = false;
 
     try {
-      await use(async (added = {}) => {
+      await use(async (added = {}, args = []) => {
         const app = await _electron.launch({
           executablePath,
-          args: launchArgs(userDataDir),
+          args: [...launchArgs(userDataDir), ...args],
           env: {
             ...env,
             MERU_TEST_APP_URLS: standIn.appUrls,
