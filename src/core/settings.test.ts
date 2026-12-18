@@ -324,6 +324,20 @@ describe(readSetting, () => {
     expect(readSetting(settings, "unreadBadge", "darwin")).toBeTruthy();
   });
 
+  it("keeps sleeping profiles signed in by default and for a value no build wrote, which stays in the file, and reads it off where the file says so", () => {
+    const odd = { version: 1, keepSignedIn: "sometimes" };
+
+    expect(
+      [{ version: 1 }, { version: 1, keepSignedIn: false }, odd].map((file) =>
+        readSetting(read(file), "keepSignedIn", "linux")
+      )
+    ).toStrictEqual([true, false, true]);
+    expect(writeSetting(read(odd), "unreadBadge", false)).toStrictEqual({
+      ...odd,
+      unreadBadge: false,
+    });
+  });
+
   it("reads a downloads folder that is not an absolute path as none chosen, and keeps it in the file", () => {
     const folders = [
       "/Users/example/Mail",

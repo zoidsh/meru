@@ -662,6 +662,15 @@ export const SETTINGS = {
     schema: z.boolean(),
     default: true,
   }),
+  /**
+   * Whether a sleeping profile's Google sign-in is kept fresh by loading a
+   * small hidden page when its rotating cookie is two days old; read at each
+   * check, so a change applies at the next one.
+   */
+  keepSignedIn: setting<boolean>({
+    schema: z.boolean(),
+    default: true,
+  }),
   /** Checks for a new version at launch and every three hours. */
   autoUpdate: setting<boolean>({
     schema: z.boolean(),

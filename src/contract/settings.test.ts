@@ -448,6 +448,7 @@ describe("the settings contract", () => {
       sleepAfter: "6h",
       hardwareAcceleration: false,
       systemScreenPicker: false,
+      keepSignedIn: false,
       autoUpdate: false,
       updateChannel: "beta",
     };

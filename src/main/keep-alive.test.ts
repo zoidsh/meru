@@ -84,6 +84,7 @@ const setup = ({
     withViews: new Set<string>(),
     signedOut: new Set<string>(),
     online: true,
+    enabled: true,
   };
   const prepared: string[] = [];
   const keepAlive = createKeepAlive({
@@ -92,6 +93,7 @@ const setup = ({
     hasView: (id) => world.withViews.has(id),
     signedOut: (id) => world.signedOut.has(id),
     isOnline: () => world.online,
+    enabled: () => world.enabled,
     prepareSession: (partition) => {
       prepared.push(partition);
     },
@@ -268,6 +270,51 @@ describe(createKeepAlive, () => {
     await vi.advanceTimersByTimeAsync(HOUR);
     expect(run.opened.map(({ partition }) => partition)).toStrictEqual([
       "persist:a",
+    ]);
+  });
+
+  it("loads nothing while Keep sleeping profiles signed in is off, and resumes at the next check once it is on", async () => {
+    const run = setup();
+
+    run.world.enabled = false;
+    await vi.advanceTimersByTimeAsync(MINUTE + 3 * HOUR);
+    expect(run.opened).toHaveLength(0);
+
+    run.world.enabled = true;
+    run.keepAlive.follow();
+    expect(run.opened).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(run.open()).toStrictEqual(["persist:a"]);
+  });
+
+  it("ends the page in flight once the setting is turned off", async () => {
+    const run = setup();
+
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(run.open()).toStrictEqual(["persist:a"]);
+    run.world.enabled = false;
+    run.keepAlive.follow();
+    expect(run.open()).toStrictEqual([]);
+
+    await vi.advanceTimersByTimeAsync(DAY);
+    expect(run.opened).toHaveLength(1);
+  });
+
+  it("opens no next profile's page once the setting is off, though the one before rotates", async () => {
+    const run = setup({
+      ids: ["a", "b"],
+      expiries: {
+        "persist:a": rotatedAgo(3 * DAY),
+        "persist:b": rotatedAgo(5 * DAY),
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    run.world.enabled = false;
+    run.rotate("persist:b");
+    expect(run.open()).toStrictEqual([]);
+    expect(run.opened.map(({ partition }) => partition)).toStrictEqual([
+      "persist:b",
     ]);
   });
 

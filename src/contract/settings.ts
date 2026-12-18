@@ -161,6 +161,7 @@ export const ABOUT_PAGE_KEYS = ["autoUpdate", "updateChannel"] as const;
 export const ADVANCED_PAGE_KEYS = [
   "hardwareAcceleration",
   "systemScreenPicker",
+  "keepSignedIn",
 ] as const;
 
 /**

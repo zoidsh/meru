@@ -1453,14 +1453,18 @@ describe("the Settings window's About page", () => {
 });
 
 describe("the Settings window's Advanced page", () => {
-  it("sends hardware acceleration and the macOS screen picker on where none is stored, beside what the run started with", () => {
+  it("sends hardware acceleration, the macOS screen picker and Keep sleeping profiles signed in on where none is stored, beside what the run started with", () => {
     const app = setup(stateOf("Work"));
 
     expect(
       Object.fromEntries(
         ADVANCED_PAGE_KEYS.map((key) => [key, app.read().settings[key]])
       )
-    ).toStrictEqual({ hardwareAcceleration: true, systemScreenPicker: true });
+    ).toStrictEqual({
+      hardwareAcceleration: true,
+      systemScreenPicker: true,
+      keepSignedIn: true,
+    });
     expect(app.read().advanced).toStrictEqual({
       hardwareAccelerationAtLaunch: false,
     });

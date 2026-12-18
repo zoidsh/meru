@@ -116,6 +116,7 @@ const APP: PageSettings = {
   sleepAfter: "1h",
   hardwareAcceleration: true,
   systemScreenPicker: true,
+  keepSignedIn: true,
   autoUpdate: true,
   updateChannel: "stable",
 };

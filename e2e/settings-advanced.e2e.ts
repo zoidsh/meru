@@ -50,6 +50,12 @@ const storedAcceleration = async (userDataDir: string) => {
   return stored.hardwareAcceleration;
 };
 
+const storedKeepSignedIn = async (userDataDir: string) => {
+  const stored = await readStored(userDataDir);
+
+  return stored.keepSignedIn;
+};
+
 /** Each content view's page and session, in the window's order. */
 const viewPages = async (app: ElectronApplication) => {
   const { views } = await readViews(app);
@@ -165,6 +171,27 @@ test("on the free version the macOS screen picker is a Pro row, disabled, and ev
   await expect
     .poll(async () => Object.values(await sessionsUseSystemPicker(app)))
     .toStrictEqual([false]);
+});
+
+test("Keep sleeping profiles signed in is on in the first card, and its switch stores the choice", async ({
+  app,
+  userDataDir,
+}) => {
+  const page = await openAdvanced(app);
+  const keepSignedIn = switchNamed(page, "Keep sleeping profiles signed in");
+
+  await expect(keepSignedIn).toBeChecked();
+  await expect(keepSignedIn).toHaveAccessibleDescription(
+    "Loads a small Google page for a sleeping profile every couple of days, so Google doesn't sign it out."
+  );
+
+  await keepSignedIn.click();
+  await expect(keepSignedIn).not.toBeChecked();
+  await expect.poll(() => storedKeepSignedIn(userDataDir)).toBe(false);
+
+  await keepSignedIn.click();
+  await expect(keepSignedIn).toBeChecked();
+  await expect.poll(() => storedKeepSignedIn(userDataDir)).toBe(true);
 });
 
 test("turning hardware acceleration off says to restart, and the next launch runs without it", async ({

@@ -1785,6 +1785,11 @@ msgstr "Its page quit unexpectedly. Reload it to carry on."
 msgid "Jump to unread mail"
 msgstr "Jump to unread mail"
 
+#. Label of the switch in Settings that lets Meru keep each profile without an open page signed in to Google; a sleeping profile is one none of whose tabs is loaded
+#: src/settings/advanced-page.tsx
+msgid "Keep sleeping profiles signed in"
+msgstr "Keep sleeping profiles signed in"
+
 #. Under the Downloads title: how long a downloaded file stays in the list below
 #: src/shell/downloads.tsx
 msgid "Kept for 30 days"
@@ -1929,6 +1934,11 @@ msgstr "Loading what's new"
 #: src/shell/screen-picker.tsx
 msgid "Loading…"
 msgstr "Loading…"
+
+#. Description of the Keep sleeping profiles signed in switch in Settings; the page is loaded hidden, never shown
+#: src/settings/advanced-page.tsx
+msgid "Loads a small Google page for a sleeping profile every couple of days, so Google doesn't sign it out."
+msgstr "Loads a small Google page for a sleeping profile every couple of days, so Google doesn't sign it out."
 
 #. Label of the row in Settings that saves a copy of the app's logs, a record of its own events and errors without anything personal
 #: src/settings/advanced-page.tsx

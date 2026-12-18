@@ -172,8 +172,8 @@ const ResetMeru = ({
 
 /**
  * Hardware acceleration, which applies at the next launch, the macOS screen
- * picker, and the troubleshooting that needs no setting: app-wide alone, so
- * the page has no scopes.
+ * picker, keeping sleeping profiles signed in, and the troubleshooting that
+ * needs no setting: app-wide alone, so the page has no scopes.
  */
 export const AdvancedPage = () => {
   const { t } = useLingui();
@@ -272,6 +272,33 @@ export const AdvancedPage = () => {
                   </SettingRow>,
                 ]
               : []),
+            <SettingRow
+              key="keepSignedIn"
+              label={t({
+                message: "Keep sleeping profiles signed in",
+                comment:
+                  "Label of the switch in Settings that lets Meru keep each profile without an open page signed in to Google; a sleeping profile is one none of whose tabs is loaded",
+              })}
+              description={t({
+                message:
+                  "Loads a small Google page for a sleeping profile every couple of days, so Google doesn't sign it out.",
+                comment:
+                  "Description of the Keep sleeping profiles signed in switch in Settings; the page is loaded hidden, never shown",
+              })}
+            >
+              {(ids) => (
+                <Switch
+                  checked={settings.keepSignedIn}
+                  aria-labelledby={ids.label}
+                  aria-describedby={ids.description || undefined}
+                  onCheckedChange={(checked) => {
+                    calls
+                      .update({ key: "keepSignedIn", value: checked })
+                      .catch(noop);
+                  }}
+                />
+              )}
+            </SettingRow>,
           ]}
         </Rows>
       </SettingGroup>

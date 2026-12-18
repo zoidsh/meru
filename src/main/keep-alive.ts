@@ -16,6 +16,8 @@ export interface KeepAliveDeps {
   hasView: (profileId: string) => boolean;
   signedOut: (profileId: string) => boolean;
   isOnline: () => boolean;
+  /** Whether the person lets Meru keep sleeping profiles signed in. */
+  enabled: () => boolean;
   /** Guards the session's permissions before its first page loads. */
   prepareSession: (partition: string) => void;
   url: string;
@@ -39,6 +41,7 @@ export const createKeepAlive = ({
   hasView,
   signedOut,
   isOnline,
+  enabled,
   prepareSession,
   url,
   cookie,
@@ -68,6 +71,12 @@ export const createKeepAlive = ({
   };
 
   const check = () => {
+    if (!enabled()) {
+      finish();
+
+      return;
+    }
+
     const ids = profileIds();
     const profileId = dueKeepAlive(
       {
@@ -157,9 +166,10 @@ export const createKeepAlive = ({
   };
 
   /**
-   * Follows the profiles and their views: a profile's cookie is watched while
-   * it is listed, and its keep-alive closes once it is removed or has a view
-   * of its own, whose page rotates the cookie.
+   * Follows the profiles, their views and the setting: a profile's cookie is
+   * watched while it is listed, and its keep-alive closes once it is removed,
+   * has a view of its own, whose page rotates the cookie, or the setting is
+   * turned off.
    */
   const follow = () => {
     const listed = new Set(profileIds());
@@ -181,7 +191,9 @@ export const createKeepAlive = ({
 
     if (
       running &&
-      (!listed.has(running.profileId) || hasView(running.profileId))
+      (!enabled() ||
+        !listed.has(running.profileId) ||
+        hasView(running.profileId))
     ) {
       finish();
     }

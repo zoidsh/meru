@@ -932,6 +932,7 @@ const start = async () => {
     profiles,
     views,
     mail,
+    settings,
     keepAliveUrl,
     keepAliveTiming,
   });
