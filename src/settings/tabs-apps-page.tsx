@@ -489,9 +489,9 @@ export const TabsAppsPage = () => {
                 })}
                 description={t({
                   message:
-                    "Sleeping tabs free up memory and reload when you open them.",
+                    "Sleeping tabs free up memory and reload when you open them. To change this for one tab, use Sleep When Idle in its menu.",
                   comment:
-                    "Description of the Sleep idle tabs menu in Settings",
+                    "Description of the Sleep idle tabs menu in Settings. Sleep When Idle quotes the checkbox item of a tab's context menu and must match its translation exactly",
                 })}
                 disabled={sleepPro}
                 pro={sleepPro}

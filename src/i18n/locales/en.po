@@ -3766,10 +3766,10 @@ msgstr "Sleep Tab"
 msgid "Sleep When Idle"
 msgstr "Sleep When Idle"
 
-#. Description of the Sleep idle tabs menu in Settings
+#. Description of the Sleep idle tabs menu in Settings. Sleep When Idle quotes the checkbox item of a tab's context menu and must match its translation exactly
 #: src/settings/tabs-apps-page.tsx
-msgid "Sleeping tabs free up memory and reload when you open them."
-msgstr "Sleeping tabs free up memory and reload when you open them."
+msgid "Sleeping tabs free up memory and reload when you open them. To change this for one tab, use Sleep When Idle in its menu."
+msgstr "Sleeping tabs free up memory and reload when you open them. To change this for one tab, use Sleep When Idle in its menu."
 
 #. Title of the group of Settings on the Notifications page over the menus choosing notification sounds and their volume
 #: src/settings/notifications-page.tsx

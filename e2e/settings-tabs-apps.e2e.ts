@@ -208,7 +208,7 @@ test("opens from the sidebar after Gmail with no scopes, Open Google apps in sec
 
   await expect(which).toContainText("Unpinned tabs");
   await expect(which).toHaveAccessibleDescription(
-    "Sleeping tabs free up memory and reload when you open them."
+    "Sleeping tabs free up memory and reload when you open them. To change this for one tab, use Sleep When Idle in its menu."
   );
   await expect(after).toContainText("1 hour");
   await expect(after).toHaveAccessibleDescription(
