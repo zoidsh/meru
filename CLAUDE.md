@@ -41,6 +41,8 @@ Compare `MERU_BUILD_MODE` and `MERU_E2E_BUILD` directly, never through a variabl
 
 `appIdentity` in `src/core/app-identity.ts` names every build: `Meru` (`sh.zoid.meru`) only for a `prod` build of a release or beta version, else `Meru Dev` (`sh.zoid.meru.dev`), which claims no URL scheme and never shares an installed Meru's user data. The e2e variant (`pnpm package --e2e`, into `dist/e2e`) has the inspector fuse on and is never packed into installers.
 
+Every pack is unsigned except `op run --env-file .env.signing.op -- pnpm package --sign`, which on macOS signs the unpacked `Meru Dev` app in `dist/release` with the Developer ID from `CSC_LINK`, hardened runtime and `build/entitlements.mac.plist`, with no secure timestamp or notarization, so it is for a hand test on another Mac and never for shipping. It refuses `--e2e`, `--installers`, another platform and the release identity.
+
 ## Dev and start runs
 
 - `--profile <name>` uses `.meru/<name>` as the user data directory; without it a linked worktree uses a profile named after its branch and the main checkout `default`.

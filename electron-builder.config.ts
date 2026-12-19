@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { Configuration } from "electron-builder";
 
-import { appIdentity } from "#core/app-identity.ts";
+import { appIdentity, DEV_IDENTITY } from "#core/app-identity.ts";
 
 import manifest from "./package.json" with { type: "json" };
 import { packedSwipeAddonProblem } from "./scripts/lib/swipe-addon.ts";
@@ -57,11 +57,35 @@ const finishMacApp: Configuration["afterPack"] = async (context) => {
 export const packOutputDir = (variant: PackageVariant) =>
   path.join(root, "dist", variant);
 
-export const createConfig = (variant: PackageVariant): Configuration => {
+/**
+ * What `pnpm package --sign` adds: a Developer ID signature found from
+ * `CSC_LINK`, with the hardened runtime and no secure timestamp, which only
+ * notarization needs and which is most of a signed build's time, so the app is
+ * fit for a hand test on another Mac and never for shipping.
+ */
+const signedMac = {
+  hardenedRuntime: true,
+  entitlements: path.join(root, "build", "entitlements.mac.plist"),
+  entitlementsInherit: path.join(root, "build", "entitlements.mac.plist"),
+  notarize: false,
+  timestamp: "none",
+} satisfies Configuration["mac"];
+
+export const createConfig = (
+  variant: PackageVariant,
+  { sign = false }: { sign?: boolean } = {}
+): Configuration => {
   const identity = appIdentity({
     version: manifest.version,
     isRelease: variant === "release",
   });
+
+  // A launch from Finder or the Dock carries no --user-data-dir, so a signed
+  // build named Meru would open the installed Meru's profiles.
+  if (sign && identity.appId !== DEV_IDENTITY.appId) {
+    throw new Error(`A signed build is never ${identity.appId}`);
+  }
+
   // A development build claims no link or mail scheme, so the system never
   // hands it what the installed Meru should get.
   const schemes = identity.productName === "Meru" ? SCHEMES : [];
@@ -101,16 +125,19 @@ export const createConfig = (variant: PackageVariant): Configuration => {
       // The renderer is served from `meru-app://`, never from `file://`.
       grantFileProtocolExtraPrivileges: false,
       // Flipping a fuse breaks the signature, and an unsigned arm64 app whose
-      // signature is broken is killed at launch.
+      // signature is broken is killed at launch; a signed build is signed after.
       resetAdHocDarwinSignature: true,
     },
     ...(schemes.length > 0 ? { protocols: { name: "Meru", schemes } } : {}),
-    // Signing, notarisation and publishing are not configured yet, so every
-    // build is unsigned whatever identities the keychain or environment holds.
+    // Unless `sign` asks, a build is unsigned whatever identities the keychain
+    // or environment holds, and a signed one fails rather than come out
+    // unsigned when electron-builder finds no identity in CSC_LINK.
+    // Notarization and publishing are not configured.
     publish: null,
+    ...(sign ? { forceCodeSigning: true } : {}),
     afterPack: finishMacApp,
     mac: {
-      identity: null,
+      ...(sign ? signedMac : { identity: null }),
       category: "public.app-category.productivity",
       minimumSystemVersion: "13.0.0",
       icon: "build/icon.icns",
