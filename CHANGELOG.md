@@ -8,3 +8,4 @@ This file is the draft of the next release, written one line at a time as work l
 
 - On KDE Plasma under Wayland, switching away from the main window with Alt+Tab no longer brings it straight back to the front
 - Meru no longer checks for new mail, shows notifications or plays their sounds while the computer sleeps, and after waking notifies only mail that arrives from then on
+- Gmail no longer gets stuck on "Loading..." when going back to the inbox from a label or a conversation, and new mail that arrived meanwhile shows in the inbox once you are back on it

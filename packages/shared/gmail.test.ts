@@ -3,6 +3,7 @@ import {
   diffInboxFeed,
   filterNewMailIdsByImportance,
   GMAIL_INBOX_FEED_URL,
+  isGmailInboxListHash,
   gmailFeedUrl,
   gmailSearchHash,
   inboxFeedPollDelay,
@@ -11,6 +12,46 @@ import {
 import { ms } from "./ms";
 
 const MESSAGE_ID = "FMfcgzQhVWzcNswCzNbqBmBjxGmZBbbV";
+
+describe("isGmailInboxListHash", () => {
+  test("is the inbox list on the inbox and its pages", () => {
+    expect(isGmailInboxListHash("#inbox")).toBe(true);
+    expect(isGmailInboxListHash("#inbox/p2")).toBe(true);
+    expect(isGmailInboxListHash("inbox")).toBe(true);
+  });
+
+  test("is the inbox list before Gmail has set a hash", () => {
+    expect(isGmailInboxListHash("")).toBe(true);
+    expect(isGmailInboxListHash("#")).toBe(true);
+  });
+
+  test("is the inbox list with a compose window open over it", () => {
+    expect(isGmailInboxListHash("#inbox?compose=new")).toBe(true);
+    expect(isGmailInboxListHash("#inbox/p3?compose=new")).toBe(true);
+  });
+
+  test("is not the inbox list with a thread open", () => {
+    expect(isGmailInboxListHash(`#inbox/${MESSAGE_ID}`)).toBe(false);
+    expect(isGmailInboxListHash(`#inbox/${MESSAGE_ID}?compose=new`)).toBe(false);
+  });
+
+  test("is not the inbox list on a category tab", () => {
+    expect(isGmailInboxListHash("#category/social")).toBe(false);
+    expect(isGmailInboxListHash("#category/promotions/p2")).toBe(false);
+  });
+
+  test("is not the inbox list on another list", () => {
+    expect(isGmailInboxListHash("#starred")).toBe(false);
+    expect(isGmailInboxListHash("#label/Inbox")).toBe(false);
+    expect(isGmailInboxListHash("#search/in%3Ainbox")).toBe(false);
+    expect(isGmailInboxListHash("#section_query/in%3Ainbox+is%3Aimportant")).toBe(false);
+    expect(isGmailInboxListHash("#inboxes")).toBe(false);
+  });
+
+  test("is not the inbox list in settings", () => {
+    expect(isGmailInboxListHash("#settings/inbox")).toBe(false);
+  });
+});
 
 describe("parseGmailMessageId", () => {
   test("parses a message opened from a system label view", () => {

@@ -108,6 +108,54 @@ function renderLargeDataImagePage() {
 `;
 }
 
+const GMAIL_LISTS_PATH = "/gmail-lists";
+
+export const GMAIL_LISTS_INBOX_DRAW_DELAY = 300;
+
+/*
+ * Gmail's habit of keeping one list container per list it has drawn, each with
+ * its own Refresh control, and showing only the current one: the inbox at
+ * `#inbox`, Starred at `#starred`, and neither in a thread. The inbox is drawn
+ * a little after the hash reaches it, as a list Gmail has to draw again is. A
+ * press is recorded with whether its control was showing, which is what the
+ * page reads back as `window.presses`.
+ */
+function renderGmailListsPage() {
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Gmail Lists Stand-In</title>
+<style>[act="20"] { width: 20px; height: 20px; background: gray; }</style></head>
+<body>
+<span><a href="#inbox">Inbox</a></span>
+<div id="inbox-list" hidden><div act="20" data-list="inbox"></div></div>
+<div id="starred-list" hidden><div act="20" data-list="starred"></div></div>
+<script>
+  window.presses = [];
+  document.addEventListener("pointerdown", (event) => {
+    const control = event.target.closest('[act="20"]');
+    if (control) {
+      window.presses.push({ list: control.dataset.list, shown: control.checkVisibility(), hash: location.hash });
+    }
+  });
+  const inboxList = document.getElementById("inbox-list");
+  const starredList = document.getElementById("starred-list");
+  let drawInbox;
+  const show = () => {
+    clearTimeout(drawInbox);
+    inboxList.hidden = true;
+    starredList.hidden = location.hash !== "#starred";
+    if (location.hash === "#inbox") {
+      drawInbox = setTimeout(() => { inboxList.hidden = false; }, ${GMAIL_LISTS_INBOX_DRAW_DELAY});
+    }
+  };
+  window.addEventListener("hashchange", show);
+  show();
+</script>
+</body>
+</html>
+`;
+}
+
 const FILE_PATH = "/file";
 
 const DROPPED_FILE_PART = Buffer.alloc(200_000, "a");
@@ -290,6 +338,14 @@ function respond(
     return;
   }
 
+  if (requestUrl.pathname === GMAIL_LISTS_PATH) {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+
+    response.end(renderGmailListsPage());
+
+    return;
+  }
+
   if (requestUrl.pathname === FILE_PATH) {
     const file = JSON.parse(requestUrl.searchParams.get("file") ?? "{}") as TestFile;
 
@@ -310,6 +366,8 @@ export type TestServer = {
   pageUrl(pageTitle: string): string;
   /** The URL of a page with a link, an image, an email address and a text field, each carrying `token`. */
   contextMenuPageUrl(token: string): string;
+  /** The URL of a page standing in for Gmail's list containers and their Refresh controls. */
+  gmailListsUrl: string;
   /** The URL of a file sent as an attachment, delivered as it says. */
   fileUrl(file: TestFile): string;
   /** How many held responses are waiting on `releaseHeld`. */
@@ -373,6 +431,7 @@ export async function startTestServer(): Promise<TestServer> {
     contextMenuPageUrl(token) {
       return `${origin}${CONTEXT_MENU_PATH}${token}`;
     },
+    gmailListsUrl: `${origin}${GMAIL_LISTS_PATH}`,
     fileUrl(file) {
       return `${origin}${FILE_PATH}?file=${encodeURIComponent(JSON.stringify(file))}`;
     },
