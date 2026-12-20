@@ -214,6 +214,18 @@ export function parseGmailMessageId(hash: string) {
   return messageId;
 }
 
+/*
+ * Gmail draws the inbox at `#inbox` whatever the inbox type, and a page of it at
+ * `#inbox/p2`. A category tab such as `#category/social` is a list of its own,
+ * whose Refresh control fetches that list alone and leaves the inbox's rows as
+ * they were, so it is not the inbox list here.
+ */
+export function isGmailInboxListHash(hash: string) {
+  const [hashPath = ""] = hash.replace(/^#/, "").split("?");
+
+  return /^(inbox(\/p\d+)?)?$/.test(hashPath);
+}
+
 type GmailLabelTextScope = "none" | "self" | "descendants";
 
 function buildGmailLabelTargets(
