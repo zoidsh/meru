@@ -84,7 +84,6 @@ test("a refresh on another list presses that list's own control, and the inbox's
       { list: "inbox", shown: true, hash: "#inbox" },
     ]);
 
-  // Two refreshes owed one press, and nothing presses again once it is paid.
   await accountView.waitForTimeout(GMAIL_LISTS_INBOX_DRAW_DELAY * 3);
 
   expect(await readPresses(accountView)).toHaveLength(3);

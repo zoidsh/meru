@@ -196,10 +196,14 @@ function payOwedInboxRefresh() {
 
     // No Refresh control anywhere means Gmail no longer marks it as this
     // expects, and the Inbox link is the one other press that syncs. Taken
-    // only on the inbox list, since elsewhere it navigates away.
+    // only on the inbox's first page, since anywhere else it navigates away.
     const inboxAnchorElement = $(inboxAnchorElementSelector);
 
-    if (!$(refreshButtonElementSelector) && inboxAnchorElement) {
+    if (
+      !$(refreshButtonElementSelector) &&
+      inboxAnchorElement &&
+      /^#?(inbox)?(\?|$)/.test(window.location.hash)
+    ) {
       settleOwedInboxRefresh();
 
       inboxAnchorElement.click();

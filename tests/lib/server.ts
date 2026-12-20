@@ -110,7 +110,6 @@ function renderLargeDataImagePage() {
 
 const GMAIL_LISTS_PATH = "/gmail-lists";
 
-/** How long the stand-in takes to draw the inbox list after the hash lands on it. */
 export const GMAIL_LISTS_INBOX_DRAW_DELAY = 300;
 
 /*
