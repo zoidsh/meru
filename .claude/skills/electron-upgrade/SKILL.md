@@ -91,7 +91,7 @@ Under `## Not verified` goes only what this Mac cannot do: Touch ID and Bitwarde
 
 ## Record
 
-Add a section for the target to `$PROJECT_DOCS_DIR/zoidsh/meru/electron-<major>-upgrade.md`: the versions with Chromium and Node, what reaches Meru, the check and end-to-end results, and the VM round. Edit it with Read, Edit and Write only, never `sed` or a shell redirection, since other sessions share the docs.
+Bring `$PROJECT_DOCS_DIR/zoidsh/meru/electron-<major>-upgrade.md` up to date in place, with no section per upgrade: the version with its Chromium and Node, the behavior and open upstream issues Meru has to know about, and what could not be checked. Remove what the target fixed. The check, end-to-end and VM results go in the pull request only. Edit it with Read, Edit and Write only, never `sed` or a shell redirection, since other sessions share the docs.
 
 ## Pull request
 
