@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Meru is an Electron desktop client for Gmail and Google Workspace. This branch is Meru 4, built slice by slice through the `v4-build` skill (`.claude/skills/v4-build`). The plan, architecture and decisions are in `$PROJECT_DOCS_DIR/zoidsh/meru/v4`; read `05-architecture.md` and `06-process.md` there before changing structure, and record a decision in the doc it belongs to.
+Meru is an Electron desktop client for Gmail and Google Workspace. This branch is Meru 4.
 
 ## Commands
 
@@ -47,12 +47,12 @@ Every pack is unsigned except `op run --env-file .env.signing.op -- pnpm package
 
 - `--profile <name>` uses `.meru/<name>` as the user data directory; without it a linked worktree uses a profile named after its branch and the main checkout `default`.
 - `--debug-port <n>` opens Chromium's remote debugging port; `0` lets Chromium pick and print one.
-- `--background`, or `MERU_BACKGROUND=1` (which `.claude/settings.json` sets), opens the window without taking the foreground or focus. On this shared Mac drive it over CDP, never by raising it.
+- `--background`, or `MERU_BACKGROUND=1`, opens the window without taking the foreground or focus. Drive it over CDP, never by raising it.
 - A page that prints or shows an `alert`, `confirm` or `prompt` (Gmail's Print all, a discard in its pop-out) brings the app forward even under the background flag; when driving Gmail live, replace `window.print`, `alert`, `confirm` and `prompt` in each page through `executeJavaScript` before any click. A link that leaves Meru for the default browser shows a native alert first, so a driven dev profile sets `"confirmLinks": false` in its `settings.json` or clicks no such link.
 - `pnpm dev:pro` runs as Meru Pro, licensed with no key or device name, and `pnpm dev:trial` on the trial with 7 days left, whatever the profile's record; either answers every other license call as offline and writes neither `entitlement.json` nor `entitlement-stub.json`. A plain `pnpm dev` follows the profile's own record.
 - Any other flag passes through to Electron. `pnpm dev` serves the shell from Vite on `PORT`, or a free port.
 - `MERU_SWIPE_PREVIEW=left:0.5` (or `right:<0..1>`) draws the two-finger swipe's arrow bubble over the main window's page in a dev run on macOS, for picturing it.
-- On the Mac mini the `v4` worktree's `.meru/signed-in` holds the Google test account: `--profile signed-in` there, one app at a time, never with `--debug-port`, which Google refuses; a second copy of the session gets signed out. `--inspect=0` opens main's inspector alone, enough to watch a view.
+- Google refuses a sign-in in an app started with `--debug-port`. `--inspect=0` opens main's inspector alone, enough to watch a view.
 
 ## End-to-end tests
 
