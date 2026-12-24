@@ -95,7 +95,7 @@ export function sharedSubjectsMessage(shared: ReturnType<typeof sharedSubjects>)
         `  ${sha.slice(0, 10)} ${subject} (main: ${mainSha.slice(0, 10)})`,
     ),
     "",
-    "A promoted commit the rebase kept: rebase again with the sequence editor in CLAUDE.md, which drops it.",
+    "A promoted commit the rebase kept: rebase again with `todo` from this script as the sequence editor, which drops it.",
     "A different commit that happens to match an older one on main: give it its own subject, with",
     "`git rebase -i <sha>~1` and `reword` on its line. The check reads all of main on purpose, so",
     "the subject has to change rather than the check.",
